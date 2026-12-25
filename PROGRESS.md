@@ -88633,3 +88633,36 @@ four sizes; whole heats by careless hands on six small phones at six spots.
 What went wrong: the first try at the check for the second had them ride out and not jump out, which the edit already
 left out, so it passed for the wrong reason on the old tree. It jumps now, and fails there with 1.20 s.
 Latency: only while a film plays, and nothing measurable there.
+
+## 2026-12-25 Surf: the winner's last shot is not of the wave they went behind
+
+The film of a won heat holds on the winner with both arms up. At Niho Nui they go off the back of the wave
+while it does, and a second and a half of it was the wall they had gone behind, then a dot in the sea. The
+shot now ends when the wave is between them and the lens for good (`seenAhead` in `src/game/surf.js`, used
+by `planEdit`). The film there is 74.9 s where it was 76.3 s.
+
+What went wrong: I first took it for the fault mended in round twenty, somebody riding out over the back,
+and tried three rules for that. The method I added for them was named `fromFront`, which `surf.js` already
+had, so it replaced the camera that looks at a fall from in front. check:surf caught it (two failures) and
+none of that was kept or pushed.
+
+Checked: the new check in `scripts/surf-check.js` fails on the code before it with 1.40 s of the wave. Heats
+filmed and played back at Niho Nui, Ryujin Point and Cannon Reef.
+
+Latency: none in play. It runs once, when a film is made, about forty depth lookups a wave won.
+
+## 2026-12-25, two lines of the check on the bikes' edges
+
+`minigames-check rideedges` failed in the last sweep. One line gives the light a pretend renderer, which had no canvas, and
+the light asks its canvas now when the graphics card comes back (it is given one). The other read the ink of the fall before
+as the ink of this one on a slow machine, since that runs by the real clock (it is put away first). No game code. Latency:
+none.
+
+## 2026-12-25, the load check waits until the fan who runs beside you is ready
+
+`minigames-check rideloads` failed beside other browsers at "nothing is made at the press of Ride": two or three of the
+running fan's strides were still to come, on other tracks each time. They are found and drawn a millisecond a frame while
+the rider stands, and a busy machine has few frames in the three seconds the check gave it. What is late is made at the
+gate, and nobody runs before it is, so a player has nothing of it in a run. The check waits for the runner to say so
+(`ready` in its `stats()`, src/maps/downhill/runners.js, read by checks alone). All five tracks of it passed beside three
+other browsers. Latency: none.

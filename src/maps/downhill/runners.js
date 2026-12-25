@@ -381,7 +381,8 @@ export function buildRunner(crowd, course, ground, parts, low) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.position.set(at[0] - p.x, at[1] - p.y + up * p.size, at[2] - p.z);
     },
-    stats: () => ({ lanes: lanes.length, started, on: Boolean(run.lane), d: run.d, v: run.v, at: [...at] }),
+    /* `ready`: nothing more of them is to be found or made */
+    stats: () => ({ lanes: lanes.length, ready: !search && (!lanes.length || shownTo === poses.length), started, on: Boolean(run.lane), d: run.d, v: run.v, at: [...at] }),
     dispose() {
       (geos || []).forEach((g) => g.dispose());
       if (mesh) {

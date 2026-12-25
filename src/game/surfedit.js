@@ -91,9 +91,10 @@ const GONE_S = 0.35;
  * moment gets `shot`, `set` (the shot's number), `cx cy` (where the quad
  * holds from) and `at` again as film time, with the slow parts in it. The
  * names of any friends whose camera is used go into `by`. `land` says whether
- * they are seen from the land at a moment of it. Gives its length.
+ * they are seen from the land at a moment of it, and `clear` whether they are
+ * from out in front of the wave. Gives its length.
  */
-export function planEdit(F, by = new Set(), land = () => false) {
+export function planEdit(F, by = new Set(), land = () => false, clear = () => true) {
   let set = 0;
   let turn = 0;
   let tubes = 0;
@@ -308,6 +309,12 @@ export function planEdit(F, by = new Set(), land = () => false) {
         gone = gone < 0 ? k : gone;
         W[k].out = W[k].out || at(k) - at(gone) > GONE_S;
       }
+    }
+
+    /* Whoever won it is held on for longer, with both arms up, but not once the
+     * wave is between them and the lens for good. */
+    for (let k = n - 1; k > 0 && W[k].state === DOING.out && W[k].claim && !clear(W[k]); k -= 1) {
+      W[k].out = true;
     }
 
     /* a friend's camera before the bot's, wherever one had them in it: not

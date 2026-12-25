@@ -86867,3 +86867,15 @@ steps to a frame.
 
 Latency: none. Over the line it is two numbers more for the rider's one skeleton; on the way down one test that is false.
 
+
+## 2026-12-25, two sets of words that had gone back to English
+
+**The key line under the set up page of the two car games was in English in all nine languages.** It was reworded to
+"M and N assists" and the catalogues still held the old "M help", so the whole second half of the line fell through.
+Added for GT and drift, with "{0}, less" and "{0}, more" for what a screen reader says of the assist arrows. Found by
+reading every English literal in the game code through the translator, part translations included.
+**Three bike trick words read more naturally** (German "Ein Fuß weg" and "Noch nicht wieder drauf", French "Pas encore en
+place"), and the Hop button is quoted the same way in German, French, Spanish and Portuguese (267a03ca).
+
+Checks: lint:i18n ok, lint:preload passed, the hint lines translated in German and Japanese by the game's own translator.
+Latency: none, words only.

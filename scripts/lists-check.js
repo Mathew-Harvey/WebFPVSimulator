@@ -242,6 +242,13 @@ try {
   check('and leaves the player on their own result', await ev("return document.querySelector('.ride-b-tabs .is-on').textContent === 'Splits' && getComputedStyle(document.querySelector('.ride-b-rows')).visibility === 'hidden';"));
   check('the post says the number that goes up', await text('.ride-b-post') === 'Post 111.25', await text('.ride-b-post'));
   check('and the Leaderboard is a press away', await text('.ride-b-all') === 'Leaderboard');
+  /* pressed on the way out, and its page still to come (2026-12-25) */
+  await ev("document.querySelector('.ride-b-all').click(); document.querySelector('#res').remove(); return 1;");
+  await new Promise((r) => { setTimeout(r, 1200); });
+  check('and does not open once the results have gone', await ev("return !document.querySelector('.gl');"));
+  await ev("const g = document.querySelector('.gl'); if (g) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); } return 1;");
+  await mount();
+  await ready();
   await shots('results');
   /* a word, then a phone number, then a name */
   await ev("window.__names = ['sh1t pilot', 'Call 0412345678', 'Wren Hart']; const { writePilotName } = await import('/src/share/pilot.js'); const next = window.__names; window.__names = { shift: () => { const n = next.shift(); return n ? writePilotName(n) : null; } }; document.querySelector('.ride-b-post').click(); return 1;");

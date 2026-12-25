@@ -589,8 +589,10 @@ export class SetupSheet {
     const s = this.said();
     const more = [...(s.more || [])];
     if (s.lists && hasLists(STEAM_EDITION)) {
-      /* before the last of them: filming is last in every game */
-      more.splice(-1, 0, { label: tr(WORDS.list), act: () => import('./listpage.js').then((m) => m.openLists(s.lists)).catch((e) => console.warn('lists: the page did not load', e)) });
+      /* before the last of them: filming is last in every game. Its page loads
+       * when it is asked for, and whoever has left by then is not shown it
+       * over the menu */
+      more.splice(-1, 0, { label: tr(WORDS.list), act: () => import('./listpage.js').then((m) => this.el && this.el.isConnected && m.openLists(s.lists)).catch((e) => console.warn('lists: the page did not load', e)) });
     }
     /* `leave: false` is a page that lies over another one (the Leaderboard):
      * its way out is Back, and a Leave on it quit the game from a list, or

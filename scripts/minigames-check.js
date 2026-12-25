@@ -6973,6 +6973,45 @@ async function sceneFit() {
   }
 }
 
+/* The Leaderboard's page loads when it is asked for. Asked for and left in
+ * the same breath, it came up over the menu (the random tester, 2026-12-25). */
+async function sceneListLate() {
+  for (const [id, card] of [['surf', 'mg-surf'], ['gtring', 'mg-gtring']]) {
+    console.log(`listlate: the Leaderboard asked for on the way out, ${id}`);
+    const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1' });
+    const { ev, until } = asks(page);
+    const over = async (what) => {
+      await until("return window.__ride() === null && window.__ui.screen === 'title' || Boolean(document.querySelector('.gl'));", 15000);
+      await sleep(2500);
+      const s = await ev("return [window.__ui.screen, document.querySelectorAll('.gl').length, document.body.className];");
+      check(`${what}: no list comes up over the menu`, s[0] === 'title' && s[1] === 0 && !s[2].includes('is-lists'), s.join(' / '));
+    };
+    const pick = async () => {
+      await ev("window.__ui.act('gate-games'); return 1;");
+      await until("return window.__ui.gatePageNow() === 'games'", 8000);
+      await ev(`const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === '${card}')); u.select(); return 1;`);
+      await until("return Boolean(document.querySelector('.tp-page .tp-board'));", 30000);
+      await sleep(400);
+    };
+    const press = (word) => `[...document.querySelectorAll('.gs .gs-acts button')].find((b) => b.textContent === '${word}').click();`;
+    try {
+      await until("return Boolean(window.__shellReady && window.__ui && window.__ui.screen === 'title');", 150000);
+      await pick();
+      await ev("document.querySelector('.tp-page .tp-board').click(); [...document.querySelectorAll('.tp-page button')].find((b) => b.textContent === 'Back').click(); return 1;");
+      await over('off the track page');
+      await pick();
+      await ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
+      await until("return Boolean(window.__ride() && document.querySelector('.gs.is-setup .gs-go'));", 150000);
+      await sleep(400);
+      await ev(`${press('Leaderboard')} ${press('Leave')} return 1;`);
+      await over('off the set up page');
+      check('no errors on the page', pageErrors(page).length === 0, pageErrors(page).slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 /* What every game on the ground has the same (docs/mini-games-pattern.md):
  * its set up page with every button inside the window, whatever its height,
  * and what the pause list says beside each row. */
@@ -8390,6 +8429,7 @@ async function sceneSteamPage() {
 
 try {
   if (wanted('pattern')) await scenePattern();
+  if (wanted('listlate')) await sceneListLate();
   if (wanted('steampage')) await sceneSteamPage();
   if (wanted('words')) await sceneWords();
   for (const [map, card, verb] of [['dhsteps', 'mg-dhsteps', 'Ride'], ['surf', 'mg-surf', 'Surf'], ['drhoshi', 'mg-drive', 'Drive'], ['gtring', 'mg-gtring', 'Race']]) {

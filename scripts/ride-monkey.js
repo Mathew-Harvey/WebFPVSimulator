@@ -173,7 +173,11 @@ async function monkey(map) {
     let lost = 0;
     let loads = 0;
     let bad = '';
+    /* a cup gone at again from another track is that track's page fetched, and
+     * for a moment there is nobody on it to ask */
+    const there = () => page.until('Boolean(window.__ride && window.__ui)', 60000);
     while (Date.now() < end && !bad) {
+      await there();
       if (END) {
         const at = await ev("const r = window.__ride(); return { done: Boolean(r && r.state === 'done'), out: Boolean(r) && window.__ui.screen === 'flight' && !document.querySelector('.ct, .gl, .fs, .gs.is-setup') };");
         if (at.done) {
@@ -230,6 +234,7 @@ async function monkey(map) {
         }
         await sleep(120);
       }
+      await there();
       const s = await ev(`const r = window.__ride(); const odd = r ? Object.keys(r).filter((k) => { const v = r[k]; return v !== v || (v && typeof v === 'object' && (v.isVector3 || v.isQuaternion) && !Number.isFinite(v.x + v.y + v.z)); }).join(' ') : ''; const f = window.__frameFault;
         return { screen: window.__ui.screen, ride: Boolean(r), odd, fault: f ? f.message + ' ' + (f.stack || '').split('\\n').slice(0, 4).join(' ') : ''};`);
       if (s.fault || s.odd || errors().length) {

@@ -87659,6 +87659,37 @@ Checked: three new checks in drivecircuit (a controller taken up, pulled out, an
 
 Latency: three comparisons a frame. Nothing drawn, nothing on the way from the hands to the car.
 
+## 2026-12-25 14:44Z, drift, rounds 38 and 39: what a day of additions weighs
+
+The camera quad was lost against autumn trees: amber on amber. It has green hoops on those two tracks, and lamps of its
+own once the sun is down (`glow`). Written first without a value for daytime places, it came out black there; a picture
+found that, and the check asks it both ways now.
+
+Then the whole day was weighed. Nine rounds of a run, a battle, a free drive and the set up page in one visit: the same
+194 shapes, 39 pictures and 53 programs after every one, and the same number of things on the page. Script a frame in a
+run at Hoshizaka on Low, instrumented, against this morning's b8138718: 85 microseconds then, 104 with the quad as it
+was first written, 99 now. Its propellers made about 200 small arrays a frame and sent their corners to the card every
+frame; they make none and go one frame in three. What is left is the quad's own flying (4), petals and dust (2), the
+charm and stickers (1), and the lens (2).
+
+Latency: script is up by about a hundredth of a millisecond a frame on this machine since this morning. The draws a
+frame are down by 0.3 to 4.9 on Low (round 36), and each costs the processor something of the same order, so the two are
+taken to about cancel out. That is reasoned from counts and not measured as one number.
+
+## 2026-12-25 14:59Z, drift, round 40: a slip onto Tab
+
+The random hands came to a set up page that Escape would not leave. Tab lies beside a driver's left hand and lights a
+button of the page, and Space, the hand brake, then pressed it: the form for a bug came up, the next keys were typed
+into it, and Escape rightly does not throw away a form with words in it. On the road any key of the car's lets go of a
+lit button as it goes down now. First it was done where the hand brake is read, once a frame, and a tap shorter than a
+frame still got through: a check found that, so it is on the key. On the set up page a lit button outside it is what
+Space and Enter press, and not the page's own choice as well.
+
+Checked: a new check in drivecircuit with real keys, for the form's button and Pause, and the same random hands again.
+They discard a form they have opened themselves now (`scripts/ride-monkey.js`): Escape keeping it is meant.
+
+Latency: nothing a frame.
+
 ## 2026-12-25, bikes: Christmas Day round 24, the light
 
 **Every track had one hour of the day.** The set up page has a row for it now, as the circuits' has: midday, overcast,

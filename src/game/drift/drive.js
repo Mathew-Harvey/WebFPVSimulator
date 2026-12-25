@@ -690,7 +690,7 @@ export class Drive {
     this.paper = new Paper(this.posts.mat, this.floor);
     this.posts.group.add(this.paper.mesh);
     this.trophy = new Trophy(this.posts.mat);
-    this.wing = new Wingman(this.posts.mat, this.floor, (a, b) => this.dh.clear(a, b));
+    this.wing = new Wingman(this.posts.mat, this.floor, (a, b) => this.dh.clear(a, b), this.dh.id);
     this.posts.group.add(this.wing.mesh);
     this.group.add(this.posts.group);
     /* a road nobody can see the stones of is a road at no speed; a circuit's
@@ -1874,6 +1874,7 @@ export class Drive {
     this.count = battle ? COUNT_MS : 0;
     this.state = 'wait';
     this.wing.home();
+    this.wing.glow(this.dh.light.night);
     if (duel || this.friends()) {
       this.shadows(14, 9, 3);
     } else {
@@ -3006,8 +3007,25 @@ export class Drive {
     if (this.busy() || this.paging) {
       return true;
     }
+    const on = document.activeElement;
+    const lit = on && on.tagName === 'BUTTON' ? on : null;
+    if (this.state === 'garage' && lit && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter')) {
+      /* a button that Tab has lit is what these press, and not the page's own
+       * choice as well: one press, one thing */
+      if (!this.sheet || !this.sheet.el || !this.sheet.el.contains(lit)) {
+        return true;
+      }
+      lit.blur();
+    }
     if (this.state === 'garage' || this.state === 'done') {
       return this.menuKey(code);
+    }
+    /* Tab is next to where a driver's left hand lies, and it puts the page's
+     * light on a button: the hand brake then pressed it, and in the middle of a
+     * slide the form for a bug came up. A button is let go of as any key of the
+     * car's goes down, before it comes up, which is when Space would count. */
+    if (lit) {
+      lit.blur();
     }
     return this.does(this.rig.canon(code));
   }

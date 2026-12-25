@@ -186,6 +186,7 @@
     'src/game/dogfight.js',
     'src/game/dogroom.js',
     'src/game/drift/attach.js',
+    'src/game/drift/banter.js',
     'src/game/drift/bot.js',
     'src/game/drift/cabin.js',
     'src/game/drift/cabinart.js',

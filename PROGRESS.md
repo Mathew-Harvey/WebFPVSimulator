@@ -85517,3 +85517,22 @@ Checked: drift's Film it walked (set up, Roll, quad, Back, set up with 5 bots ke
 - Left: in Russian on a 360 by 640 phone the four rows of buttons still squeeze the facts. Languages are the Steam edition's, which is not flown on a phone.
 
 Checked: surf's pages walked on 390x844 and 844x390 in German, the track page on 360x640 in German, Russian and English. Latency: none (words and CSS).
+
+## 2026-12-25 06:12Z, drift: round eight, sideways for whoever only touches the key
+
+WHAT WAS WRONG. Assisted says "Hold the gas and steer into the bend". Measured (somebody new on keys, seven tracks, two cars, every bend): the middle bend was slid at twenty degrees, Copper Hollow's at fifteen, and between one and eighteen seconds in a hundred were sideways. Only whoever held the key right over had a drift. Two reasons, both in the help.
+
+- The slide it starts from was 26 degrees and 18 in a small bend (HELPER in bot.js), and holding the key over added nine tenths (FULLER). It starts from forty in every bend now (`least: 1`) and the key adds a quarter, so the MOST there is of it is what it was, and what a key held down is worth.
+- The other way, held for half a second, was read as the end of the slide. It is what everybody does when the nose points at the inside. While the bend goes on it is TRIM shallower, till it has been held for ENDS.
+
+WHAT WENT WRONG ON THE WAY. The first full check:drive had nine failures: eight at Mount Banksia, whose walls stand at the road's edge, so by a wall the slide is WALLED shallower and not only the key's part of it; and one in the V8 at Kirigaoka, thrown in late out of the bend before and off the outside. Its first mend (hung out less) did nothing, because a slide cannot be steered back that has hardly begun: with little angle on and going out over the edge it is steered like a car (LATE).
+
+One page check drove three laps of the Drift Matsuri with the help and stopped waiting for the finish at 7,000 pictures; the lap is 1% longer sideways (7,034 pictures before, 7,103 now, timed on both trees), and it waits for 8,000. What it asks of the run is as it was.
+
+BANTER (banter.js, new): in a battle the rival talks, off their card. Six things to talk about for each of the four manners, once each, seven seconds between them at the least. It reads what is there already (how near, how far, the judge's events, how many mistakes their wits have made) and nothing reads it.
+
+ALSO: a swing down a straight is said once and then counted by threes.
+
+CHECKS: check:drive whole, no failures. check:swing has four more, and the two about the help were run on the tree before this and fail there (25 degrees and 6 of 20 slides still there, against 32 and 21 of 21). minigames-check drive, drivetouch, together-shots --only=drive, ride-monkey --end=1 --map=drhoshi: see the hand over. verify was not run: no quad physics in this.
+
+LATENCY: none to measure. The help does a dozen more sums a step for the one car, the balloon is a line of text written when it changes. No draw, no download but one small file.

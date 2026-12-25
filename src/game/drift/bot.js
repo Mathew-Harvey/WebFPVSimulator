@@ -56,9 +56,16 @@ export const SKILLS = [
  * than a judge wants and go a long way wide of the posts: somebody new gets as
  * much for it as with a better one there (40 of a hundred, the mean of nine
  * roads), and somebody who has learnt the game, who got 53 for holding a key
- * down, gets 43, and 50 and more for driving it themselves. */
+ * down, gets 43, and 50 and more for driving it themselves.
+ *
+ * THEY HUNG IT OUT TWENTY SIX DEGREES, and eighteen in a small bend, for that,
+ * and it was only a drift for whoever held the key right over: somebody new taps
+ * and looks, and went round Copper Hollow at fifteen with one second in a
+ * hundred sideways. It is forty in every bend now, and holding the key over adds
+ * a quarter where it was nine tenths (FULLER), so the most there is of it and
+ * what the most is paid are as they were. */
 export const HELPER = {
-  name: '', angle: 0.46, pace: 0.95, top: 28, gap: 5.5, wander: 0.3, line: 0.4, tipped: 3,
+  name: '', angle: 0.7, least: 1, pace: 0.95, top: 28, gap: 5.5, wander: 0.3, line: 0.4, tipped: 3,
 };
 
 /*
@@ -370,7 +377,7 @@ export function planOf(C, skill) {
    * into any other bend it is come to there, m/s */
   const up = new Float32Array(n);
   for (const c of C.corners) {
-    const size = clamp(c.turn / 1.3, 0.7, 1);
+    const size = clamp(c.turn / 1.3, S.least || 0.7, 1);
     /* thrown in and brought home by the clock and not by the metre */
     const v = Math.min(S.top, Math.sqrt(H.lat * c.radius));
     /* a wide one is only slid at the speed that goes with it: slower, the car

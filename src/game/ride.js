@@ -56,6 +56,7 @@
 
 import * as THREE from 'three';
 import { pointAt, legAt } from '../maps/downhill/course.js';
+import { WHO } from '../maps/downhill/riders.js';
 import { RideModel, RIDE_STEP, surfaceOf } from './ridemodel.js';
 import { RideSound } from './ridesound.js';
 import { earOf } from './ridecrowd.js';
@@ -287,6 +288,11 @@ const SPLIT_LINES = 6;
 const DAY_FIRST = 1100;
 const DAY_NEXT = 620;
 const DAY_SPLITS = 4;
+/* And how much of their run is seen, before the line and after it, ms. */
+const CALL_IN = 2300;
+const CALL_ON = 1300;
+/* and how near the lens they come, m */
+const CALL_NEAR = 3.1;
 /* the track whose race day was asked for while another one was up */
 let dayAt = '';
 /* How long a radio's stick is held forward to press what is picked, ms. */
@@ -426,6 +432,7 @@ export class Ride {
     this.rival = null;
     /* a race day, { F, lead, place } (./raceday.js), or null */
     this.day = null;
+    this.calling = null;
     this.armGhost();
     this.gp = {};
     this.dress(this.prefs.kit);
@@ -950,6 +957,78 @@ export class Ride {
     }
   }
 
+  /*
+   * SEEN TO COME: the last seconds of one of that rider's own filmed runs, one
+   * with no fall in it, over the line and into the lens the finish has. `then`
+   * is called as they cross it. With no film behind the results, or no place
+   * for the lens, it is only the wait.
+   */
+  callIn(name, glad, then) {
+    this.callEnd();
+    const { riders, course } = this.dh;
+    const e = this.edit;
+    const who = WHO.findIndex((w) => w[0] === name);
+    const run = riders.runs.findIndex((r) => r.who === who && !r.falls.length);
+    const line = course.finishS;
+    const eye = run >= 0 && e && !this.screen && !this.paged ? this.gloryShot({ s0: line - 14, s1: Math.min(course.length, line + 7) }) : null;
+    if (!eye) {
+      setTimeout(then, CALL_IN);
+      return;
+    }
+    const q = {};
+    let t = riders.runs[run].over;
+    while (t > 0 && riders.rideAt(run, t - 20, q).s > line) {
+      t -= 20;
+    }
+    this.calling = { run, eye, glad, t: t - CALL_IN, at: t, end: Math.min(riders.runs[run].len, t + CALL_ON), then };
+  }
+
+  /* They are gone, or something else is wanted on the page: whoever waits for
+   * them is told. */
+  callEnd() {
+    const c = this.calling;
+    if (!c) {
+      return;
+    }
+    this.calling = null;
+    this.bikes.callOver();
+    if (c.then) {
+      c.then();
+    }
+  }
+
+  playCall(dtMs) {
+    const c = this.calling;
+    c.t += dtMs;
+    this.dh.time.pace = 1;
+    if (c.t >= c.at && c.then) {
+      const { then } = c;
+      c.then = null;
+      then();
+    }
+    const p = this.calling === c && c.t < c.end ? this.bikes.call(c.run, c.t, c.glad) : null;
+    /* and gone before they are so near that there is only a knee to see */
+    const far = p ? Math.sqrt((c.eye[0] - p.x) ** 2 + (c.eye[1] - p.y - 0.9) ** 2 + (c.eye[2] - p.z) ** 2) : 0;
+    if (!p || (c.t > c.at && far < CALL_NEAR)) {
+      this.callEnd();
+      return false;
+    }
+    this.bikes.hide(this.k);
+    this.useQuat = false;
+    this.bikes.inside(false);
+    const { cam } = this;
+    [cam[0], cam[1], cam[2]] = c.eye;
+    [cam[3], cam[4], cam[5]] = [p.x, p.y + 0.9, p.z];
+    this.fov = Math.max(12, Math.min(46, (2 * Math.atan(3.1 / Math.max(1, far)) * 180) / Math.PI));
+    this.editV = p.v;
+    this.editAir = p.air > 0;
+    /* the film goes on from the line again when they have gone */
+    this.edit.shot = -1;
+    this.camPos = null;
+    this.paint();
+    return true;
+  }
+
   noDay() {
     this.day = null;
     this.aimMs = -1;
@@ -1471,6 +1550,10 @@ export class Ride {
       this.hud.last.credit = '';
     }
     this.settleDay();
+    if (this.hud) {
+      this.hud.panel.hidden = true;
+    }
+    this.callEnd();
     this.numbered();
     this.model.fresh();
     if (this.lesson) {
@@ -2898,7 +2981,7 @@ export class Ride {
     const { find } = r;
     /* a two minute track is split at twenty places, which is right on the way
      * down and a wall of numbers afterwards: SPLIT_LINES of them, evenly */
-    const list = el('div', 'ride-p-splits');
+    const list = el('div', r.day ? 'ride-p-splits is-race' : 'ride-p-splits');
     const n = this.marks.length;
     const rows = Math.min(n, SPLIT_LINES);
     for (let j = 1; !r.day && j <= rows; j += 1) {
@@ -3020,12 +3103,19 @@ export class Ride {
           return;
         }
         if (k > told) {
-          D.n += 1;
-          table();
-          if (this.sound) {
-            this.sound.event('split', q.ms < seat.ms ? 0 : 1);
-          }
-          setTimeout(next, DAY_FIRST);
+          this.callIn(q.name, q.ms < seat.ms, () => {
+            if (!here()) {
+              return;
+            }
+            D.n += 1;
+            table();
+            line.append(' ', el('i', q.ms < seat.ms ? 'is-under' : 'is-over', delta(q.ms - seat.ms)));
+            if (this.sound) {
+              this.sound.event('split', q.ms < seat.ms ? 0 : 1);
+              this.sound.cheer(q.ms < seat.ms, 0.6);
+            }
+            setTimeout(next, DAY_FIRST + CALL_ON);
+          });
           return;
         }
         const i = Math.round((k * n) / (told + 1));
@@ -3076,6 +3166,7 @@ export class Ride {
     const H = this.hud;
     const e = this.edit;
     H.panel.hidden = true;
+    this.callEnd();
     e.t = 0;
     e.i = 0;
     e.shot = -1;
@@ -3419,6 +3510,7 @@ export class Ride {
     if (this.paged || this.screen || !this.edit) {
       return;
     }
+    this.callEnd();
     this.paged = true;
     const over = () => {
       this.paged = null;
@@ -3510,6 +3602,9 @@ export class Ride {
   playCut(dtMs) {
     const e = this.edit;
     this.flashMs -= dtMs;
+    if (this.calling && this.playCall(dtMs)) {
+      return;
+    }
     /* the helmet's own is as it was ridden, and so is what a picture is taken of */
     const pace = e.view === 1 || e.even ? 1 : this.pace(e.t);
     this.dh.time.pace = pace;
@@ -3822,6 +3917,7 @@ export class Ride {
     closePadRow();
     this.dh.time.pace = 1;
     this.dh.self.on = false;
+    this.bikes.callOver();
     this.bikes.solo(-1);
     this.bikes.wear('27');
     this.bikes.ghostHide();

@@ -87295,3 +87295,18 @@ nothing here can say which counts for more on a slow card.
 Latency: none in a run. The field and its times are worked out at a press on the set up page or the results, the number is
 painted there too, and in the run a split does one count of eleven numbers. No draw, no pass, no shader.
 New check: `minigames-check --only=rideday`, and two lines a track in `check:ride`.
+
+## 2026-12-25, bikes: Christmas Day round 21, the last two of a race day are seen
+
+A race day ended as a list of numbers: the two still to come were names whose splits arrived beside the results. They are
+the riders who are filmed now, always, and each is seen: the view goes to the finish and they come off the last jump and
+over the line in their own kit, and the table moves as they cross. An arm goes up only if they went quicker than whoever
+rode here. All five filmed riders are in every field and the other seats have single names, so a name on the table is a
+face on the hill. What is drawn is their own clean run from the track's film, which every track has for all five.
+
+What went wrong: they rode up to the lens until there was only a knee and a shock to see, so the view leaves them at three
+metres. The first field drew its two from all twelve names, and two of those had no body.
+
+Latency: none in a run. Behind the results one filmed bike stands in for the player's own, which is hidden meanwhile.
+Held by `minigames-check --only=rideday` (one bike on the hill, not the player's, the one named, before the line and after
+it) and a line a track in `check:ride` (all five in the field, each with a run with no fall).

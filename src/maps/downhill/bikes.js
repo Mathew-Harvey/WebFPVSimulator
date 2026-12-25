@@ -580,6 +580,38 @@ export function buildRiders(look, R, low = false, light = {}) {
   }
 
   const at = { on: true, run: 0, t: 0 };
+  /*
+   * ANOTHER RIDER ON A HILL THAT IS ONE RIDER'S, for a few seconds of their
+   * run: the last two of a race day, coming over the line behind the results
+   * (src/game/ride.js). In the first of the two bikes that are filmed, which
+   * stands by while somebody rides, and pleased with it only if `glad`. Answers
+   * where they are, or null.
+   */
+  let calling = -1;
+  function call(run, t, glad) {
+    calling = bikes.findIndex((b) => b.slot >= 0);
+    const bike = bikes[calling];
+    at.run = run;
+    at.t = t;
+    R.ride(at, ride);
+    if (!ride.on) {
+      hide(calling);
+      return null;
+    }
+    if (!glad) {
+      ride.cheer = 0;
+    }
+    wearWho(bike, ride.who);
+    poseBike(calling, ride.x, ride.z, ride.hx, ride.hz, ride, ride.s, ride.steer);
+    return ride;
+  }
+  function callOver() {
+    if (calling >= 0) {
+      hide(calling);
+      calling = -1;
+    }
+  }
+
   function place(prev, curr, alpha, now, eye = null) {
     clock = now;
     if (filming) {
@@ -594,7 +626,9 @@ export function buildRiders(look, R, low = false, light = {}) {
         continue;
       }
       if (soloK >= 0) {
-        hide(k);
+        if (k !== calling) {
+          hide(k);
+        }
         continue;
       }
       const q = curr[bike.slot];
@@ -1102,6 +1136,8 @@ export function buildRiders(look, R, low = false, light = {}) {
     ghostReady,
     dress,
     wear: (number) => kit.wear(number),
+    call,
+    callOver,
     kits: KITS,
     kitColours,
     ghostPut,

@@ -3408,7 +3408,7 @@
       }
       /* ten splits down a short window push the buttons off it: two columns */
       @media (max-height: 760px) { .ride-done .ride-p-splits { columns: 2; column-gap: 24px; font-size: 12px; } .ride-p-splits div { break-inside: avoid; } }
-      @media (max-height: 560px) { .ride-p-splits { display: none; } .ride-p-time { font-size: 48px; } }
+      @media (max-height: 560px) { .ride-p-splits:not(.is-race) { display: none; } .ride-p-time { font-size: 48px; } }
       /* the smallest phones. On its side the tip lies between the clock and
          the strip, over the pads; the splits have the empty half of the results.
          Upright, everything on the results is a size smaller and the buttons

@@ -32,13 +32,16 @@
  */
 
 /* Made up, every one. How good they are, 0 to 1, and how they ride: over 0
- * is quick at the top and tired at the bottom, under 0 the other way. */
+ * is quick at the top and tired at the bottom, under 0 the other way. The
+ * first STARS are the five who are there to be filmed
+ * (src/maps/downhill/riders.js WHO): they are at every one, and the two still
+ * to come are two of them, because they can be seen to come. */
 const RIDERS = [
-  ['J. Falk', 0.96, 0.7], ['M. Ferrer', 0.94, -0.8], ['R. Kato', 0.92, 0.1], ['L. Brandt', 0.86, -0.4],
-  ['T. Okafor', 0.84, 0.9], ['S. Lindqvist', 0.8, 0], ['D. Moreau', 0.74, -1], ['P. Novak', 0.66, 0.5],
-  ['A. Conti', 0.6, 1], ['C. Walsh', 0.54, -0.6], ['N. Petrov', 0.46, 0.3], ['E. Dubois', 0.4, -0.2],
-  ['H. Tanabe', 0.34, 0.6], ['B. Keller', 0.28, -0.9],
+  ['Kaito', 0.94, 0.7], ['Rin', 0.92, -0.8], ['Sora', 0.9, 0.1], ['Haru', 0.86, -0.4], ['Mei', 0.88, 0.9],
+  ['Lindqvist', 0.84, 0], ['Moreau', 0.8, -1], ['Okafor', 0.76, 0.9], ['Novak', 0.66, 0.5], ['Conti', 0.6, 1],
+  ['Walsh', 0.54, -0.6], ['Petrov', 0.46, 0.3], ['Dubois', 0.4, -0.2], ['Tanabe', 0.34, 0.6], ['Keller', 0.28, -0.9],
 ];
+const STARS = 5;
 const FIELD = 11;
 const COMING = 2;
 /* the last of them is this share behind the first, and the gaps open up
@@ -77,9 +80,9 @@ export function quickest({ gold, bronze, best }, u) {
 export function fieldOf(pace, { gold, bronze, best = 0, seed = 1 }) {
   const rnd = dice(seed);
   /* who came, and in what order they will end */
-  const all = RIDERS.map(([name, good, manner]) => ({ name, manner, good: good + (rnd() - 0.5) * 0.42 }));
+  const all = RIDERS.map(([name, good, manner], i) => ({ name, manner, star: i < STARS, good: good + (rnd() - 0.5) * 0.42 }));
   while (all.length > FIELD) {
-    all.splice(Math.floor(rnd() * all.length), 1);
+    all.splice(STARS + Math.floor(rnd() * (all.length - STARS)), 1);
   }
   all.sort((a, b) => b.good - a.good);
   const first = quickest({ gold, bronze, best }, rnd());
@@ -98,14 +101,15 @@ export function fieldOf(pace, { gold, bronze, best = 0, seed = 1 }) {
     for (let i = 1; i < splits.length; i += 1) {
       splits[i] = Math.max(splits[i], splits[i - 1] + 200);
     }
-    return { name: r.name, ms, splits: splits.map(Math.round) };
+    return { name: r.name, star: r.star, ms, splits: splits.map(Math.round) };
   });
-  /* the last two of a race day are the two who qualified best: two of the
-   * first five, and mostly one of the first two */
+  /* the last two of a race day are the two who qualified best: one of the
+   * first two of the five and another of them, the better one last */
+  const stars = list.filter((r) => r.star);
   const a = Math.floor(rnd() * 2);
-  let b = Math.floor(rnd() * 5);
-  b = b === a ? (b + 2) % 5 : b;
-  const coming = [list[Math.max(a, b)], list[Math.min(a, b)]].slice(0, COMING);
+  let b = Math.floor(rnd() * STARS);
+  b = b === a ? (b + 2) % STARS : b;
+  const coming = [stars[Math.max(a, b)], stars[Math.min(a, b)]].slice(0, COMING);
   return { down: list.filter((r) => !coming.includes(r)), coming, size: FIELD + 1 };
 }
 

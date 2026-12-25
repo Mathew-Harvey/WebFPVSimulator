@@ -39,6 +39,7 @@ import { Turns } from '../src/game/rideturns.js';
 import { KEEPS, Shocks, beneath, primed } from '../src/maps/downhill/shocks.js';
 import { ANKLE, BONES, FORE, REST, SHIN, THIGH, UPPER, WRIST, jointNow, jointsNow, pose } from '../src/maps/downhill/rig.js';
 import { ANKR, BODY_N, ELBR, HANR, HIPR, KNER, SHOR, Tumble } from '../src/maps/downhill/tumble.js';
+import { WHO } from '../src/maps/downhill/riders.js';
 import { fieldOf, leadOf, placeAt, quickest, rowsOf, tableOf } from '../src/game/raceday.js';
 import { coach, medalTimes, medalsOf, mostToFind, nextMedal } from '../src/game/ridegoals.js';
 import { ghostAt, ghostOn, tapeOfTake } from '../src/share/rideghosts.js';
@@ -880,6 +881,10 @@ for (const id of HILLS_ASKED) {
   check(`${id}: one is made once, and there is no fourth medal`, paceOf(c, 'assist', 1, marks) === all[1] && paceOf(c, 'assist', 3, marks) === null);
   /* A RACE DAY (src/game/raceday.js): two hundred of them on every track, for
    * somebody new, somebody in the middle and somebody past gold. */
+  const { default: film } = await import(`../src/maps/downhill/film/${id}.js`);
+  const field = fieldOf(paceOf(c, 'assist', 2, marks), { gold: 1, bronze: 2, seed: 3 });
+  check(`${id}: all five who are filmed are at a race day, and each has a run down it with no fall, to be seen in`, [...field.down, ...field.coming].filter((r) => r.star).map((r) => r.name).sort().join() === WHO.map((w) => w[0]).sort().join()
+    && WHO.every((w, n) => film.some((r) => r.who === n && !r.falls.length)));
   for (const mode of ['assist', 'manual']) {
     const pace = paceOf(c, mode, 2, marks);
     const [bronze, , gold] = medalTimes(id, mode);

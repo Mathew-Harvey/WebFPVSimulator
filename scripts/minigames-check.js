@@ -1479,6 +1479,17 @@ async function sceneRideDay() {
     await until("return Boolean(document.querySelector('.ride-done .ride-b-tabs'));", 3000);
     await sleep(300);
     const tall = await ev("return Math.round(document.querySelector('.ride-done').getBoundingClientRect().height);");
+    /* and are seen to: over the line, in their own kit, nobody else on the hill */
+    const seen = [];
+    await until(`${R} return Boolean(r.calling);`, 15000);
+    for (let i = 0; i < 40 && await ev(`${R} return Boolean(r.calling);`); i += 1) {
+      seen.push(await ev(`${R} const c = r.calling; const b = r.bikes.bikes.filter((q) => q.mesh.visible); const p = b[0]; if (!c || !p) return null;
+        const f = [r.cam[3] - r.cam[0], r.cam[5] - r.cam[2]]; const over = (p.x - c.eye[0]) * f[0] + (p.z - c.eye[2]) * f[1] > 0; return [b.length, p.label, p !== r.bikes.bikes[r.k], over, Math.round(c.t - c.at)];`));
+      await sleep(120);
+    }
+    const got = seen.filter(Boolean);
+    const next = await ev(`${R} return r.result.day.F.coming[0].name;`);
+    check('the first of them is seen coming over the line, alone on the hill', got.length > 2 && got.every((q) => q[0] === 1 && q[2] && q[3] && q[1] === next) && got[0][4] < -300 && got[got.length - 1][4] > 0, JSON.stringify([next, got.length, got[0], got[got.length - 1]]));
     check('then both of them come down', await until(`${R} return Boolean(r.result.day.kept);`, 30000));
     const last = await ev(`${R} const D = r.result.day; const all = [...D.F.down, ...D.F.coming]; const own = 1 + all.filter((q) => q.ms < r.result.ms).length; return [own, D.kept.best, document.querySelector('.ride-done .gs-badge').textContent, document.querySelector('.ride-done .is-day').textContent, Math.round(document.querySelector('.ride-done').getBoundingClientRect().height)];`);
     check('and the page says how it ended', last[0] === last[1] && last[2] === `Place ${last[0]}` && /wins race day\. You were \d+\.\d\d s behind\./.test(last[3]), JSON.stringify(last));

@@ -85813,3 +85813,71 @@ A barrel that has shut keeps the view it had, for from in front it was as white.
 **Latency.** Nothing while riding: no draw, no program, no work. In a fall, nine to twenty looks at the wave a picture, on the script's side, while nobody has a hand on anything; the slow motion is only then too, so no stick is ever read later. By reading and counting, no GPU here.
 
 **Checks.** check:surf 152 of 152, with a new one: for 86% of 48 s of falls they are in the picture with no water between, and on the tree before it was 63%, which fails. minigames-check surf and surffilm, ride-monkey surf, lints. Pictures at all nine spots, and two clips. Not flown.
+
+## 2026-12-25 07:15Z, drift, Christmas round 10: the first ten seconds
+
+GT's thread found its first race three times dearer than its second. Drift's first battle was the same, in two parts.
+
+- One late picture on the word GO itself. The dial's numbers were `toLocaleString`, and the first of those on a page wakes
+  all the browser knows of every language's numbers: 14 ms here, at the one moment nobody forgives. The commas are put in
+  by hand (`hud.js`, `big`).
+- `src/game/drift/tryout.js`: once the set up page has everything made, two cars of nobody's drive twenty five seconds of
+  the road about to be driven, 3 ms of it with each picture of the page. Bots, help, judge, walls and tyres are all quick
+  by the time Drive is pressed. Once for as long as the page is open.
+- Measured in one page with nothing drawn, no graphics card here, so ratios: a frame's work in the first battle, worst
+  picture 37 ms before both, 11 to 15 with the first, 7 to 11 with both at Hoshizaka; the first ten seconds' mean a fifth
+  less, and the pictures over 4 ms after the start gone. At Kirigaoka the worst one is no better (12 to 19 either way):
+  it is the word GO, the lens and the sound each made for the first time, and was left.
+- LATENCY: lower, as above. The set up page gives 3 ms a picture for about a second or two.
+
+## 2026-12-25 07:20Z, drift, Christmas round 11: paper, and out of the ditch
+
+- `src/game/drift/paper.js`: beat your best or win a battle and two tubes of coloured paper go off at the sides of the
+  road as you cross the line, at their own pace while the time slows, and it comes down round the car. The winner's donuts
+  have it raining on them. 340 pieces in one mesh, in the paint of the marker posts, and an instanced mesh of one as the
+  posts are, so there is no program for a card to build. It is not drawn until it goes off, never while a run is timed.
+- Down the bank at Yamagiri with the back wheels spinning a car stayed there, 14 s and counting with the gas held. Two
+  metres past the edge for five seconds and no further along the road, it is put back on it, at the price of any other
+  put back, and told so ("Back on the track", GT's own words).
+- Went wrong: the first paper flew 11 m up and past the car, and nobody would have seen it from behind; and a piece right
+  before the lens was a yellow wall, so near ones are smaller. Half the colours went to the side behind the lens.
+- LATENCY: no change in a run: nothing of it is drawn or stepped before the line. After it, one draw of 1,360 corners
+  moved by hand: 0.1 to 0.2 ms of script a picture here (0.3 before the ground was only asked after near the ground).
+- Checked: check:swing 16; minigames-check drive 81, drivetouch 19, anywhere 38; together-shots drive; ride-monkey Hoshizaka
+  seed 51; lint:preload; all passed (the last cut to paper.js came after them, and was looked at). verify not run.
+
+## 2026-12-25: drift's donut lines, and the light after a film, tried and left
+
+- The five donut lines in nine languages.
+- Tried: closing a film or the manga page puts the light back on the button that opened it. Taken out again: the shipped way is the run-again button, so one press after the film is the next run, and the ride and surf checks hold it.
+
+Checked: minigames-check ride, rideedges, surf without the change: one fail, "from behind, the way out of every corner is in the picture" (rideedges), which fails on the release branch alone too. lint:i18n (7548 strings), lint:preload. Latency: none.
+
+## 2026-12-25: list twelve, a won battle's results
+
+- Walked a whole drift battle driven by the bot, English and German: the donuts behind the results, the film and the manga page all work.
+- "together" under a battle's totals was English in every language.
+- At 1280x720 the third score bar stood under the buttons by 20 to 28 pixels in German and Russian. The results pack closer under 760 high, German's "Watch your film" and Russian's and its "Take on" are shorter.
+
+Checked: the panel measured after a driven battle at 1280x720 in de, fr, ru, es and hi: nothing under the buttons. lint:i18n (7549 strings). Latency: none.
+
+## 2026-12-25 07:45Z, drift, Christmas round 12: the slide shown whole, and the results on time
+
+- The chase lenses hung behind a mix of where the car points and where it goes, so thirty degrees looked like twenty. They
+  hang behind where it is going now and look a quarter of the way to the nose, which is where the road goes next
+  (`cams.js`, `share` and `inside`).
+- The release thread timed the results at 80 to 100 ms on Mat's card at 4K, the one hitch left in the flow. Half of it was
+  ours: the whole film was cut into shots before the page opened, places to stand looked for by the hundred, 36 to 50 ms
+  here, for a film nobody had asked for. It is cut 2 ms a picture behind the results now, and at once if somebody asks to
+  see it (`take.js`, `planned`). The next run's ghost car, 27 ms, waits till the page is open. The frame that opens the
+  results: 68 ms before and 25 now the first time, 52 and 7 the second.
+- The manga page was painted at twice the size it is shown on a 4K screen, three times over. It is painted as large as it
+  is shown, and the poster when somebody saves it. The look for a black picture read a whole 4K picture back; it reads
+  thirty six dots.
+- "You win" sat on the rival's car when they crossed right ahead. Over the line there is nothing else on the picture, so
+  the word goes up into the sky.
+- Draws on High, counted at Hoshizaka: a run 78 (80 last night), a battle 76 (79).
+- LATENCY: lower at the results, no change in a run.
+- Checked: minigames-check drive 81 and drivetouch 19, together-shots drive (two failures while check:tandem and the monkey
+  had the machine, none on its own), check:tandem as it should be, ride-monkey Hoshizaka seeds 61 and 62, lint:preload.
+  verify not run.

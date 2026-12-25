@@ -97,6 +97,9 @@ export class Win {
       this.smoke(1 / 30);
     }
     this.ok = this.donut.on && this.donut.turned > 2;
+    if (this.ok) {
+      D.paper.rain(...this.mid);
+    }
     this.t = 0;
   }
 
@@ -167,6 +170,7 @@ export class Win {
     D.drawn.me.put(p, D.sway);
     D.drawn.them.put(other.pose, D.sway);
     D.posts.frame(dt);
+    D.paper.frame(dt, D.cams.cam);
     D.tell(p);
     D.inside(false, p, dt);
     const { cams } = D;
@@ -181,6 +185,7 @@ export class Win {
     cams.useQuat = false;
     cams.roll = 0;
     cams.fov = 46;
+    D.take.plan(2);
     D.take.thin(p);
     this.smoke(dt);
     D.take.hear(ms, p);

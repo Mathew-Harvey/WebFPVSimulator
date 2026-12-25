@@ -877,6 +877,16 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(!away.proud, 'and a tower across town is an office');
 }
 
+/* A TOWER shows its floors, and is made of what towers are there. */
+{
+  const many = (at) => Array.from({ length: 300 }, (_, k) => bookFor({ at })({ id: `o${k}`, p: [[0, 0], [24, 0], [24, 24], [0, 24]], area: 576, h: 120, holes: [], box: [0, 0, 24, 24] }, 576));
+  const [ny, med] = [many([40.75, -73.98]), many([6.2476, -75.5658])];
+  const storeys = ny.map((R) => R.floors.reduce((t, f) => t + Math.max(f.decks?.n ?? 1, f.rep[0].holes.length), 0));
+  say(storeys.filter((n) => n >= 26 && n <= 42).length > 240, 'a tower of 120 metres has some thirty floors to be seen on it');
+  const glass = (v) => v.filter((R) => R.frame === 'ewGrey').length;
+  say(glass(med) < glass(ny) * 0.6 && med.filter((R) => ['ewRed', 'ewClay', 'ewBrown'].includes(R.wall)).length > 100, 'and Medellin is built of brick');
+}
+
 /* HOW HIGH A CITY STANDS where nobody has written it down. */
 {
   const [x, y] = sampleOf(6.2476, -75.5658);

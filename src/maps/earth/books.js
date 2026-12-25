@@ -97,7 +97,7 @@ function tower(b, r, walls) {
   return {
     dome: old && b.p.length > 7 && b.h > 1.8 * roundOf(b).rad ? pick(walls.old, r(42)) : null,
     wall: glassy ? pick(walls.glasses ?? ['ewSlate', 'ewGrey', 'ewBlue', 'ewIvory'], r(33)) : wall, trim: glassy ? 'ewGrey' : pick(['ewIvory', 'ewWhite', 'ewGrey'], r(34)), frame: glassy ? 'ewGrey' : 'ewDark', roof: 'flat',
-    floors: stack(k, { h, rep: [shop({ bay: 5, h: h - 1.4 })], course: 0.5 }, (i) => ({ h, rep, course: glassy ? 0.18 : 0.34, pil: !glassy && i > 0 && r(35) < 0.4 ? { w: 0.4 } : null })),
+    floors: stack(k, { h, rep: [shop({ bay: 5, h: h - 1.4 })], course: 0.5 }, (i) => ({ h, rep, decks: glassy || (!old && type < 0.7) ? { n: Math.max(1, Math.round(h / 3.5)), t: glassy ? 0.5 : 1.2 } : null, course: glassy ? 0.18 : 0.34, pil: !glassy && i > 0 && r(35) < 0.4 ? { w: 0.4 } : null })),
     cornice: false, parapet: { h: 1.2 }, plain: false,
     sign: walls.signs && r(36) < 0.8 ? { m: pick(SIGNS, r(37)), rim: 'ewDark', n: 3, more: [pick(SIGNS, r(38)), pick(SIGNS, r(39))] } : null,
     boards: walls.signs && r(40) < 0.6 ? pick(SIGNS, r(41)) : null,
@@ -386,7 +386,12 @@ const WALLS = {
   nordic: Object.assign(['ewIvory', 'ewWhite', 'ewRed', 'ewGrey'], { old: ['ewSlate', 'ewGreenRoof'], glass: 0.4 }),
   britain: Object.assign(['ewStone', 'ewBuff', 'ewIvory'], { old: ['ewSlate', 'ewStone'], glass: 0.4 }),
   desert: Object.assign(['ewStone', 'ewBuff', 'ewSandWall', 'ewGrey', 'ewIvory', 'ewWhite'], { glass: 0.4, glasses: ['ewBlue', 'ewGrey', 'ewIvory', 'ewMint', 'ewSlate', 'ewSandWall'] }),
-  india: ['ewCream', 'ewWhite', 'ewBlush', 'ewYellow', 'ewGrey', 'ewClay'],
+  india: Object.assign(['ewCream', 'ewWhite', 'ewBlush', 'ewYellow', 'ewGrey', 'ewClay'], { glass: 0.16 }),
+  /* Medellin, La Paz and Sao Paulo are flats of brick and painted concrete,
+   * and glass is for a bank */
+  latin: Object.assign(['ewRed', 'ewClay', 'ewRed', 'ewBuff', 'ewWhite', 'ewStone', 'ewCream', 'ewBrown'], { glass: 0.12 }),
+  africa: Object.assign(['ewCream', 'ewWhite', 'ewBuff', 'ewGrey', 'ewClay', 'ewYellow'], { glass: 0.18 }),
+  tropic: Object.assign(['ewWhite', 'ewCream', 'ewIvory', 'ewGrey', 'ewBlush', 'ewMint'], { glass: 0.22 }),
 };
 
 /* Whose way of building, from a latitude and longitude: a country or a run

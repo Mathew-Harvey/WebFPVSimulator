@@ -106,7 +106,7 @@ export function plain(R, live = false) {
     const tall = R.plain === false;
     return {
       wall: R.sides ?? R.wall, trim: R.trim, frame: R.frame, cornice: false, parapet: R.parapet,
-      floors: R.floors.map((f, i) => ({ h: f.h, wall: tall ? null : f.wall, course: tall ? f.course : 0, rep: tall ? R.floors[Math.min(1, R.floors.length - 1)].rep : [i ? sash(1, 1.4, 0.9, { bay: 4.4, tw: 0.1 }) : sash(1, 1.2, 1.1, { bay: 6, tw: 0.1 })] })),
+      floors: R.floors.map((f, i) => ({ h: f.h, decks: tall ? f.decks : null, wall: tall ? null : f.wall, course: tall ? f.course : 0, rep: tall ? R.floors[Math.min(1, R.floors.length - 1)].rep : [i ? sash(1, 1.4, 0.9, { bay: 4.4, tw: 0.1 }) : sash(1, 1.2, 1.1, { bay: 6, tw: 0.1 })] })),
     };
   }
   return {

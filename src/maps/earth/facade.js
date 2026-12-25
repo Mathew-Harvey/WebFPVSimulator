@@ -610,6 +610,12 @@ export function front(W, R, solids) {
     const bays = baysOf(st, W.len);
     const t = st.trim ?? trim;
     let at = 0;
+    /* a tall one's windows run through two storeys or four, to spare the
+     * card, and the floors between cross them in one strip a side */
+    for (let k = 1; st.decks && k < st.decks.n; k += 1) {
+      const mid = y + (st.h * k) / st.decks.n;
+      W.S.shadeless(() => W.rect(st.decks.m ?? m, 0, W.len, mid - st.decks.t / 2, mid + st.decks.t / 2, 0.16));
+    }
     for (const b of bays) {
       const c = (b.s0 + b.s1) / 2;
       const bw = b.s1 - b.s0;

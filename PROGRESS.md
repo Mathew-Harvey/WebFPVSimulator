@@ -80421,3 +80421,14 @@ rainforest, the primids the red sea , hawaii".
 - Nobody's house is made up in a mapped square, on such a place or in a ruin: the Registan had three in the middle of it.
 - Seen right this round: Chongqing (its towers came with the survey), Havana, Valparaiso, Varanasi, Las Vegas, Dubrovnik.
 - check:live (two new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6 AM (Perth): towers with all their floors
+
+- A tower's windows were drawn seven to fourteen metres high to spare the card, so a skyscraper looked like a toy of one. They
+  still are, and the floors between cross them in one strip a side (`decks`, facade.js): two triangles a floor a side. Built
+  triangles in Midtown and Sao Paulo on Low: 1172 to 1238k and 1461 to 1494k over the same squares, both ways a front is drawn
+  counted. Flights over Midtown on Low are the same before and after: ticks at the 99th 0.9 to 1.4 ms, nothing starved.
+- South America, Africa, India and the tropics have towers of brick and painted concrete, and glass is for one in six or so.
+- Went wrong: the strips first lay at the depth of the far windows and flickered through them. They stand 16 cm off the wall.
+- Still there, before this too: in Midtown what is over 1.2 km off is plain far ground for the first two seconds in the air.
+- check:live (two new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

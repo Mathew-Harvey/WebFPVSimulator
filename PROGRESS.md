@@ -86303,3 +86303,9 @@ did. Not timed on a GPU.
 - On a phone held upright the medal on Pick your track lay over the track's name; it sits in the top corner.
 
 Checked: lint:i18n, lint:preload; minigames-check fit, menu, tracks, overpause, drive, gt, ride, surf, film all passed; practice pages read in German at 1280x720 and 844x390; held pad counted on all four set up pages. Latency: none.
+
+## 2026-12-25: the GT check follows the renamed pause row
+
+- GT's pause row "Your best" is "Beside you" since its medal cars; the gt scene still looked for the old words and failed on the joined tree. It accepts either, as the bikes' line does.
+
+Checked: minigames-check gt all passed.

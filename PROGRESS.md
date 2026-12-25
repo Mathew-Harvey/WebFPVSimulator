@@ -85512,3 +85512,10 @@ Checked: surf's pages walked on 390x844 and 844x390 in German, the track page on
 - Filming pages at 3840 by 2160: the pickers and the table grow with the window, nothing to mend.
 
 Checked: a filming round walked on a fake pad to the table and Film again; minigames-check driftbots with three new steps for the pad, menu and overpause. Latency: a D-pad read a frame while that table is up, after the round is over; nothing while flying a take.
+
+## 2026-12-25: GT's set up words and drift's four lines in nine languages
+
+- Added ahead of their code joining: GT's grid, traction control, ABS and brake balance lines and its four controls, and drift's fast bend calls.
+- GT's "4 of 9" would read "4 9" in German, as that pattern is a trick's: asked GT to write it as 4 / 9, which needs no words.
+
+Checked: lint:i18n (7508 strings); the lines looked up in German, Japanese, Russian and Chinese. Latency: none.

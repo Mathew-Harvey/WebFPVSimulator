@@ -84983,6 +84983,34 @@ effect is kept. The bikes' new lines in French, Hindi and Russian now speak to
 the player as the rest of the game does, and see through says the same in
 Spanish and Russian both times. lint:i18n ok, 7406 strings. Latency: none.
 
+## 2026-12-25, 02:53Z: a mirror, a manga page, and a rival with smoke (drift)
+
+The second round of my own list (`mini-games-evidence/improvement-list-drift.md`).
+
+- WHO IS ON YOUR DOOR. When you led a battle the other car was never seen: the camera stands between the two. The box that names it has a mirror in it now (`src/game/drift/mirror.js`). The world is not looked at a second time. The rival's own body in its own paint is drawn by hand, once, in the garage, from 27 sides onto one sheet (about 120 ms there), and in the battle the browser moves the sheet: three layers, three transforms, 1.3 to 2.1 microseconds of script a frame. By night its lamps are lit. On a phone it takes the place of the name and the bar.
+- THE RUN AS A PAGE OF MANGA (`src/ui/runpage.js`, "Manga page" on the results). Three moments of the run are put back where they were, each with a second and a half of its smoke, seen by a lens of its own, and inked into a page with the place, the angle, the marks and キキーッ. In a battle the rival says their line in it, and the balloon points at their car. It is saved as a picture; the film is still moves and no file. The module takes any game's pictures and words.
+- A RIVAL'S SMOKE. On High the car in front has as much smoke at its tyres as yours, and what it leaves behind goes sooner, so it is as much of the screen as it was (0.5 to 1.3 of it in six looks, 1.04 on average). Low and Medium are as they were.
+- The gold smoke is called Golden: Gold is the medal's word in the languages.
+
+WHAT WENT WRONG. The mirror's car was a black hole at night: the night is a number past one, and one less it was under nought. The page's button first lay over "Your first score here", then a fifth button went to a row of its own, because the shared rule for four was the stronger. A banded post stood in front of the car in one page, so the posts are left out of the pictures. A crisper line in the smoke's rolls was tried beside the old one on the same frame, could not be told from it, and was put back.
+
+CHECKS: scene `drive` 78 (two new: the mirror by place, size, side and turn; the page's three pictures, and that it goes away), `drivetouch` 19, `gtfilm` 27, `drivering` 12, `lint:preload` 2, `lint:quality` 79 of 79. Not run: verify, check:drive (no change to how a car drives).
+
+LATENCY: no draw more in flight, by count. The mirror is the figure above and is there only while you lead. The page is made on a press with nobody driving, and its code is fetched then. No GPU here.
+
+### 2026-12-25 03:07Z, release: a room's drift stopped as soon as a friend was in a car
+
+`Drive.solid` in `src/game/drift/drive.js` lost its first line (`const { car } = this.me;`) in 7e97ec9b, this morning,
+with the smoke colours. It runs only with a friend's car on the place, so every drift room with two drivers in it ended
+in "The game stopped". It was on `test` in the third and fourth versions of the day. The line is back.
+
+What went wrong with the checking, because it is the part to keep: `together-shots --only=drive` sees this and had not
+been run on that join, only on the one before it; and the undefined name pass over the tree filters on tsc's codes for
+an unknown name and had left out TS2663, "did you mean the instance member", which is the one a class gives. Both are in
+the release's list for every join that touches drift now.
+
+Latency: none. The line reads a field, in a room only.
+
 ## 2026-12-25 05:30Z: GT's six driver tips and drift's Manga page button in nine languages (menus)
 
 GT's habitOf lines (handed to the release thread from claude/project-thread-

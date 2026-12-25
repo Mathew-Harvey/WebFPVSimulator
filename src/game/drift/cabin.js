@@ -220,12 +220,12 @@ function openShell(B, f, s0, hx) {
  * turns while the tail is out (Cabin.set), as a cloud is drawn on paper. `dye`
  * is what the smoke is coloured with, as in ./drive.js SMOKES. */
 const BEHIND = 4;
-function roadBehind({ uCarSky, uCarLow, uNight }, { leaf, turf, kind }, dye) {
+export function roadBehind({ uCarSky, uCarLow, uNight }, { leaf, turf, kind }, dye, many = BEHIND) {
   const cv = document.createElement('canvas');
   const W = 768;
   const H = 192;
   cv.width = W;
-  cv.height = H * BEHIND;
+  cv.height = H * many;
   const c = cv.getContext('2d');
   const hor = H * 0.54;
   const mix = (a, hex, u) => `#${a.clone().lerp(new THREE.Color(hex), u).getHexString()}`;
@@ -357,7 +357,7 @@ function roadBehind({ uCarSky, uCarLow, uNight }, { leaf, turf, kind }, dye) {
   c.fillRect(0, hor - 1, W, 2);
   night(0x2c3c7c, 0, hor);
   night(0x6572b4, hor, H);
-  for (let n = 1; n < BEHIND; n += 1) {
+  for (let n = 1; n < many; n += 1) {
     c.save();
     c.beginPath();
     c.rect(0, H * n, W, H);

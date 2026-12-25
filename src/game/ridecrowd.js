@@ -152,6 +152,7 @@ export class Trackside {
     this.shots = new Set();
     this.wait = 0;
     this.mood = 0;
+    this.down = false;
     /* how loud a horn or a roar is, and from how near a horn is let off, by
      * what it is on a hillside */
     this.horns = 1;
@@ -222,7 +223,7 @@ export class Trackside {
   }
 
   /* One piece, once. */
-  shot(name, level, rate, to) {
+  shot(name, level, rate, to, most = 9, over = null) {
     const c = this.ctx;
     const [t, d] = PIECES[name];
     const s = c.createBufferSource();
@@ -232,12 +233,15 @@ export class Trackside {
     g.gain.value = level;
     s.connect(g);
     g.connect(to);
-    s.start(0, t, d);
+    s.start(0, t, Math.min(d, most));
     this.shots.add(s);
     s.onended = () => {
       this.shots.delete(s);
       s.disconnect();
       g.disconnect();
+      if (over) {
+        over();
+      }
     };
   }
 
@@ -253,6 +257,15 @@ export class Trackside {
     }
     this.wait -= dtMs;
     this.mood = Math.max(0, this.mood - dtMs / 2600);
+    if (Boolean(down) !== this.down) {
+      this.down = Boolean(down);
+      if (down) {
+        this.groan();
+      } else {
+        /* up again, and they let the rider know it */
+        this.mood = Math.max(this.mood, 0.75);
+      }
+    }
     if (this.wait > 0) {
       return;
     }
@@ -354,6 +367,33 @@ export class Trackside {
     }
   }
 
+  /* Somebody has come off in front of them: the roar run slow and dark, and
+   * let go of in a second and a half, which is what "oh!" is from forty people
+   * at once. The nearest say it, and only if they are near enough to see. */
+  groan() {
+    let best = null;
+    for (const L of this.live) {
+      best = L.d < 34 && (!best || L.d < best.d) ? L : best;
+    }
+    if (!best) {
+      return;
+    }
+    const c = this.ctx;
+    const dark = c.createBiquadFilter();
+    const fall = c.createGain();
+    dark.type = 'lowpass';
+    dark.frequency.setValueAtTime(1500, c.currentTime);
+    dark.frequency.setTargetAtTime(420, c.currentTime + 0.15, 0.5);
+    fall.gain.setValueAtTime(1, c.currentTime);
+    fall.gain.setTargetAtTime(0, c.currentTime + 0.45, 0.32);
+    dark.connect(fall);
+    fall.connect(best.pan);
+    this.shot('roar', (GROAN * this.horns * best.g.loud) / (1 + (best.d / 20) ** 2), 0.66, dark, 1.7, () => {
+      dark.disconnect();
+      fall.disconnect();
+    });
+  }
+
   dispose() {
     for (const L of this.live.splice(0)) {
       this.leave(L);
@@ -370,3 +410,4 @@ const CHEER = 1.5;
 const BELLS = 2.1;
 const HORN = 1.5;
 const ROAR = 2.2;
+const GROAN = 3.4;

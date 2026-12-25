@@ -869,6 +869,7 @@ console.log('\nthe springs, the body and the skeleton');
 /* from the ankle to the pedal and from the wrist to the grip */
 const SOLE = Math.hypot(...ANKLE);
 const PALM = Math.hypot(...WRIST);
+const STILL = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 for (const id of HILLS_ASKED) {
   const c = courseOf(id);
   const m = new RideModel(c, 'manual');
@@ -877,8 +878,12 @@ for (const id of HILLS_ASKED) {
   const u = {};
   const bones = new Float32Array(BONES.length * 16);
   const seen = {
-    fork: 0, shock: 0, deep: 0, body: 0, sunk: 0, limb: 0, wheel: 0, odd: 0, jump: 0,
+    fork: 0, shock: 0, deep: 0, body: 0, sunk: 0, limb: 0, wheel: 0, odd: 0, jump: 0, twitch: 0,
   };
+  const AT = new Float32Array(39);
+  const kept = [];
+  const fell = [];
+  let down = 0;
   let was = 0;
   let n = 0;
   let before = null;
@@ -891,6 +896,7 @@ for (const id of HILLS_ASKED) {
     if (m.down > 0) {
       S.reset();
       before = null;
+      kept.length = 0;
       was = m.v;
       continue;
     }
@@ -907,6 +913,29 @@ for (const id of HILLS_ASKED) {
     seen.body = Math.max(seen.body, Math.abs(S.heave), Math.abs(S.hipY), Math.abs(S.chestY));
     if (!m.air) {
       seen.sunk = Math.max(seen.sunk, Math.min(0.26, u.front) - S.front, Math.min(0.26, u.rear) - S.rear);
+    }
+    if (n % 4 === 0) {
+      /* NOTHING TWITCHES: what a knee or a foot does from one picture to the
+       * next is what it did before that, give or take. A leg let go dead
+       * straight and a foot sent home when the pedals stopped each went ten
+       * centimetres in one picture (2026-12-25). */
+      pose(bones, S, -m.bar * 0.3, 0);
+      jointsNow(AT, STILL);
+      /* (a landing is meant to be felt, and so is the foot of a wall: a leg
+       * folds as fast as it fell) */
+      fell.push(m.vy);
+      down = m.air || m.vy - fell[Math.max(0, fell.length - 10)] > 4 ? n : down;
+      if (kept.length === 2) {
+        for (let i = 27; i < 39; i += 3) {
+          const by = Math.hypot(...[0, 1, 2].map((k) => AT[i + k] - 2 * kept[1][i + k] + kept[0][i + k]));
+          if (by > seen.twitch && n - down > 45) {
+            seen.twitch = by;
+            seen.where = `${m.s.toFixed(1)} ${i / 3}${m.air ? ' air' : ''}`;
+          }
+        }
+        kept.shift();
+      }
+      kept.push(Float32Array.from(AT));
     }
     if (n % 40 === 0) {
       const p = { ...REST };
@@ -927,10 +956,11 @@ for (const id of HILLS_ASKED) {
       before = head;
     }
   }
-  const say = Object.entries(seen).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(', ');
+  const say = Object.entries(seen).filter(([, v]) => typeof v === 'number').map(([k, v]) => `${k} ${v.toFixed(3)}`).join(', ');
   check(`${id}: both ends use what travel they have, and are not on their stops`, seen.fork > 0.8 && seen.shock > 0.8 && seen.deep / n < 0.02, `${say} in ${n}`);
   check(`${id}: a wheel on the ground is never in it, and is drawn where it is`, seen.sunk < 1e-6 && seen.wheel < 0.03);
   check(`${id}: the body stays on the bike, and no arm or leg changes length`, seen.body < 0.7 && seen.limb < 0.02 && seen.jump < 6 && seen.odd === 0);
+  check(`${id}: and no knee or foot goes anywhere all at once`, seen.twitch < 0.075, `${(seen.twitch * 100).toFixed(1)} cm at ${seen.where}`);
   /* the elbows were out level with the shoulders, which is a scarecrow */
   drop.sort((a, b) => a - b);
   const hangs = [0.05, 0.5].map((q) => drop[Math.floor(q * drop.length)]);

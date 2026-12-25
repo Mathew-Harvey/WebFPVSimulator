@@ -245,6 +245,19 @@ const FREE_MOST = 9;
 export const TICK = 0.005;
 const wrap = (d, L) => (d > L / 2 ? d - L : (d < -L / 2 ? d + L : d));
 
+/* The gaps down a running order, seconds, with `me` whose they are to: none
+ * further from there is nearer than one between them, and one in front is in
+ * front by something. Changed in place. */
+export function inOrder(gaps, me) {
+  for (let i = me - 1; i >= 0; i -= 1) {
+    gaps[i] = Math.min(gaps[i], gaps[i + 1], -1e-3);
+  }
+  for (let i = me + 1; i < gaps.length; i += 1) {
+    gaps[i] = Math.max(gaps[i], gaps[i - 1]);
+  }
+  return gaps;
+}
+
 export class Race {
   /*
    * { laps, level, player: { car, slot }, bots, seed, guests: [{ id, name,
@@ -389,7 +402,7 @@ export class Race {
       /* where it is on the lap, for everybody's eyes */
       s: 0, d: 0, speed: 0, on: true, lap: 0, dist: 0, place: 0, pace: c.bot ? c.bot.pace : 1,
       lapStart: 0, sector: 0, splits: [0, 0, 0], best: Infinity, last: 0, lapOk: true, warns: 0, penalty: 0, done: false, time: 0,
-      off: 0, hits: 0, wall: 0, walls: circuit().touch ? null : wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, wrong: 0, free: 0, freeT: 0, backs: 0, told: false, slowAt: null,
+      off: 0, hits: 0, wall: 0, walls: circuit().touch ? null : wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, struck: -99, wrong: 0, free: 0, freeT: 0, backs: 0, told: false, slowAt: null,
       ...c,
     };
     /* when it went by each fifty metres of the race, the last 256 of them */
@@ -788,6 +801,12 @@ export class Race {
     if (hard < 0.6) {
       return;
     }
+    if (hard > 1) {
+      a.struck = this.clock;
+      if (b) {
+        b.struck = this.clock;
+      }
+    }
     const last = a.knockT || -9;
     if (this.t - last < 0.12 && hard < 4) {
       return;
@@ -910,9 +929,12 @@ export class Race {
       }
     } else if (c.isOff) {
       c.isOff = false;
+      /* (nobody who was knocked off, or had the wall while they were there,
+       * was cutting anything: the knock took the speed before the grass did) */
+      const shoved = this.clock - c.struck < c.offT + 1.5;
       c.offT = 0;
       /* cut it and kept the speed: that is what is being warned about */
-      if (!this.practice && c.speed > 24 && (c.speed > c.offSpeed * 0.93 || c.place < c.offPlace)) {
+      if (!this.practice && !shoved && c.speed > 24 && (c.speed > c.offSpeed * 0.93 || c.place < c.offPlace)) {
         c.warns += 1;
         this.say('warn', c, { n: c.warns });
         if (c.warns % 3 === 0) {

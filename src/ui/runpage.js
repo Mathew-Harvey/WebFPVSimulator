@@ -12,8 +12,9 @@
  *   openPage(root, { take, words, file, canvas, back })
  *     take(k)   a promise of panel k's picture, a canvas with what matters in
  *               the middle of it, or null for one there is not
- *     words     { place, big, badge, line, said, call }: the place, the marks
- *               and the grade beside them, one line under them, what somebody
+ *     words     { place, big, badge, other, against, line, said, call }: the
+ *               place, the marks and the grade beside them, or somebody else's
+ *               marks and who they are, one line under them, what somebody
  *               says in the last panel, and the number lettered in the first
  *     file      the saved picture's name, without its end
  *     back()    called when it has closed itself
@@ -80,10 +81,10 @@ function panel(ctx, P, pic, zoom = 1) {
     const y = y0 + (h - pic.height * k) / 2;
     ctx.drawImage(pic, x, y, pic.width * k, pic.height * k);
     ctx.restore();
-    return pic.mark ? [x + pic.mark[0] * pic.width * k, y + pic.mark[1] * pic.height * k] : null;
+    return (pic.marks || []).map((m) => m && [x + m[0] * pic.width * k, y + m[1] * pic.height * k]);
   }
   ctx.restore();
-  return null;
+  return [];
 }
 
 /* A few wedges of paper in from the edges, toward what matters: the way a
@@ -122,7 +123,7 @@ function fitted(ctx, text, px, room) {
 
 /* `at` is whoever says it, if they are in the picture: it stands on the side
  * they are not on, and points at them */
-function balloon(ctx, P, text, room, at) {
+function balloon(ctx, P, text, room, [at, mine]) {
   ctx.save();
   trace(ctx, P);
   ctx.clip();
@@ -143,22 +144,50 @@ function balloon(ctx, P, text, room, at) {
   const L = Math.min(...P.map((p) => p[0])) + 78;
   const R = Math.max(...P.map((p) => p[0])) - 24;
   const far = at || [L, 1300];
-  const x = far[0] < (L + R) / 2 ? R - wide : L;
-  const y1 = P[1][1] + 50;
-  ctx.beginPath();
-  ctx.roundRect(x, y1, wide, tall, 26);
-  const mid = x + wide / 2;
-  const foot = Math.max(x + 54, Math.min(x + wide - 54, mid + (far[0] - mid) * 0.5));
-  const reach = Math.min(1, 62 / Math.max(1, Math.hypot(far[0] - foot, far[1] - y1 - tall)));
-  ctx.moveTo(foot - 22, y1 + tall - 4);
-  ctx.lineTo(foot + (far[0] - foot) * reach, y1 + tall + Math.max(24, (far[1] - y1 - tall) * reach));
-  ctx.lineTo(foot + 22, y1 + tall - 4);
+  /* in the corner that hides the least of the two cars */
+  const hides = (c, x, y, w, h) => (c ? Math.max(0, Math.min(x + wide, c[0] + w) - Math.max(x, c[0] - w))
+    * Math.max(0, Math.min(y + tall, c[1] + h) - Math.max(y, c[1] - h)) : 0);
+  const top = P[1][1] + 50;
+  const low = P[2][1] - tall - 26;
+  const [x, y1] = [[R - wide, top], [L, top], [R - wide, low], [L - 44, low]]
+    .map(([u, v], i) => [u, v, hides(at, u, v, 62, 48) * 2 + hides(mine, u, v, 105, 62) + i + (i % 2 === (far[0] < (L + R) / 2 ? 0 : 1) ? 0 : 1)])
+    .sort((p, q) => p[2] - q[2])[0];
+  /* the tail leaves it on the side they are on, and goes most of the way to
+   * them: a stub under the middle of it was as near the player's own car, who
+   * then said it */
+  const cx = x + wide / 2;
+  const cy = y1 + tall / 2;
+  const dx = far[0] - cx;
+  const dy = far[1] - cy;
+  const out = 1 / Math.max(0.001, Math.abs(dx) / (wide / 2), Math.abs(dy) / (tall / 2));
+  const fx = cx + dx * out * 0.72;
+  const fy = cy + dy * out * 0.72;
+  const l = Math.hypot(dx, dy) || 1;
+  const go = Math.max(0, 1 - 46 / l);
+  const tail = () => {
+    ctx.beginPath();
+    ctx.moveTo(fx - (dy / l) * 21, fy + (dx / l) * 21);
+    ctx.lineTo(cx + dx * go, cy + dy * go);
+    ctx.lineTo(fx + (dy / l) * 21, fy - (dx / l) * 21);
+    ctx.closePath();
+  };
+  const body = () => {
+    ctx.beginPath();
+    ctx.roundRect(x, y1, wide, tall, 26);
+  };
+  const inside = Math.abs(dx) < wide / 2 && Math.abs(dy) < tall / 2;
   ctx.lineWidth = 10;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = INK;
-  ctx.stroke();
   ctx.fillStyle = '#ffffff';
-  ctx.fill();
+  for (const act of ['stroke', 'fill']) {
+    if (!inside) {
+      tail();
+      ctx[act]();
+    }
+    body();
+    ctx[act]();
+  }
   ctx.fillStyle = INK;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
@@ -218,9 +247,17 @@ export function drawPage(canvas, pics, words) {
   let x = M + 4;
   const base = 1206;
   if (words.big) {
-    const px = fitted(ctx, words.big, 168, 590);
+    const px = fitted(ctx, words.big, 168, words.other ? 370 : 590);
     drawWord(ctx, words.big, x, base, px, INKS.amber);
     x += wordWidth(ctx, words.big, px) + 26;
+  }
+  if (words.other) {
+    /* and whoever it was against, smaller */
+    ctx.fillStyle = INK;
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `italic 900 27px ${FONT}`;
+    ctx.fillText(words.against, x + 6, base - 104, 220);
+    drawWord(ctx, words.other, x, base, fitted(ctx, words.other, 88, 220), INKS.cream);
   }
   if (words.badge) {
     ctx.save();
@@ -282,6 +319,22 @@ const el = (tag, cls = '', text = '') => {
   }
   return e;
 };
+
+/* Nothing in it at all, looked for in a handful of its pixels. */
+function blank(pic) {
+  const c = document.createElement('canvas');
+  c.width = 6;
+  c.height = 6;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(pic, 0, 0, 6, 6);
+  const d = g.getImageData(0, 0, 6, 6).data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i] + d[i + 1] + d[i + 2] > 6) {
+      return false;
+    }
+  }
+  return true;
+}
 
 export function openPage(root, { take, words, file, back }) {
   if (!document.getElementById('rp-css')) {
@@ -346,7 +399,13 @@ export function openPage(root, { take, words, file, back }) {
   (async () => {
     const pics = [];
     for (let k = 0; k < PANELS.length && open; k += 1) {
-      pics.push(await take(k));
+      let pic = await take(k);
+      /* A frame cap, or a card that is behind, leaves out a frame's drawing,
+       * and a picture taken of that one is black: another, then. */
+      for (let n = 0; n < 20 && open && pic && blank(pic); n += 1) {
+        pic = await take(k);
+      }
+      pics.push(pic);
     }
     if (!open) {
       return;

@@ -59,6 +59,11 @@ const CSS = `
 .gs-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0 4px; font: 900 italic 44px/1 var(--ui-font); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .gs-title.is-big { font-size: 62px; }
 .gs-badge { padding: 7px 10px; font: 900 italic 16px/1 var(--ui-font); letter-spacing: 0; background: var(--mint); border: 3px solid var(--i); transform: rotate(2deg); }
+/* and it is stamped on, a beat after the page: the one thing on a results page
+   the player did that they had not done before */
+.gs-badge { animation: gs-stamp .3s .35s cubic-bezier(.3,1.5,.5,1) both; }
+@keyframes gs-stamp { from { transform: rotate(-9deg) scale(2.6); opacity: 0; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gs-badge { animation: none; } }
 .gs-line { margin: 0 0 10px; font: 800 14px/1.4 var(--ui-font); }
 .gs-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 8px 0 12px; font: 800 12px/1.25 var(--ui-font); }
 .gs-facts b { display: block; font: 900 italic 21px/1.1 var(--ui-font); font-variant-numeric: tabular-nums; }
@@ -194,6 +199,9 @@ const CSS = `
   /* five of them in one line, as GT's set up has: each as wide as its word, or
      Leaderboard read Leaderboar */
   .gs.is-setup:is(.is-wide, .is-two) .gs-more:has(> button:nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(max-content, 1fr)); }
+  /* and on the results Film it keeps its word on one line: five buttons beside
+     it (drift's manga page is the fifth) left it Film over it */
+  .gs .gs-foot.is-results .gs-first:not(:has(.gs-next)) { grid-template-columns: minmax(0, 2fr) minmax(max-content, 1fr); }
   .gs.is-two { width: min(600px, calc(var(--vw) - 130px)); padding-top: 7px; } .gs.is-two .gs-row { min-height: 44px; } .gs.is-two .gs-line { display: none; }
   .gs.is-low .gs-title { display: inline-flex; margin: 0 0 0 12px; font-size: 21px; vertical-align: middle; } .gs.is-low .gs-row { min-height: 44px; }
 }

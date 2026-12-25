@@ -2478,6 +2478,8 @@ export default {
 "8ht25c": "O carro freia, você vira.",
 "inxzhg": "Rivais mais rápidos",
 "ci0qrk": "Rivais mais lentos",
+"1as8djr": "Ainda conta.",
+"1nwecmi": "De novo. Mais rápido.",
 "6r77sg": "Marcha a ré",
 "177vyfg": "Volta de bronze",
 "18zwqf1": "Volta de prata",
@@ -3456,7 +3458,6 @@ export default {
 "j38fai": "Siga, ou fique aqui.",
 "18stqj0": "O anfitrião está trocando o mapa",
 "gj6ju7": "SEGUIR PARA {0}?",
-"1u3t3bz": "{0} está levando a sala para lá. Se ficar, você continua voando aqui com quem mais ficar.",
 "5ebtoe": "Seguir (Y)",
 "12h7nv4": "Seguir",
 "18jczo1": "Ficar (N)",
@@ -3928,7 +3929,6 @@ export default {
 "1bwehe": "{0} ESTÁ INDO",
 "1ym8o1a": "Essa está no webFPV na Steam.",
 "xyq7kg": "Sua cópia não tem essa.",
-"14c88kp": "Você continua voando aqui com quem ficar.",
 "21pmuo": "{0} dá a próxima largada.",
 "1u5zkcb": "{0} voltas mais rápidas",
 "1mxk1dw": "volta mais rápida",
@@ -7459,5 +7459,10 @@ export default {
 "1ahzsu5": "Você não saía do meu retrovisor",
 "tesy56": "Você voou. Eu voei mais",
 "16jw3sz": "Volte com os pneus quentes",
-"16ufhjm": "Pé na tábua"
+"16ufhjm": "Pé na tábua",
+"1g7pxdb": "{0} está levando a sala para lá. Se ficar, você continua aqui com quem mais ficar.",
+"z6hgfd": "Você continua aqui com quem ficar.",
+"3x6lyt": "De um lado pro outro!",
+"mtyv0b": "Uma reta longa!",
+"3z1qrx": "Freio de mão, depois esquerda, direita, esquerda"
 };

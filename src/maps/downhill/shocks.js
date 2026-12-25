@@ -72,6 +72,8 @@ const ARM_C = 330;
 const FOLD = -0.34;
 const REACH = 0.24;
 const BOW = -0.16;
+/* and from how much of the way there it gets hard. */
+const SOFT = 0.35;
 /* The fastest the frame comes back up: past this it would be a hop. */
 const FLY = 0.9;
 /* How quickly a wheel that has lost the ground drops back to it, m/s2. */
@@ -161,6 +163,7 @@ export class Shocks {
     this.vRear = 0;
     this.vHip = 0;
     this.vChest = 0;
+    this.vCrank = 0;
     this.sHipX = 0;
     this.sHipZ = 0;
     this.sChestX = 0;
@@ -240,6 +243,9 @@ export class Shocks {
     const float = air ? smooth(this.aloft / 0.34) * (1 - meet) * (this.inside ? 0.35 : 1) : 0;
     const off = air ? (1 - smooth(this.aloft / 0.26)) * (1 - meet) : 0;
     const turned = o.flip ? 1 : 0;
+    /* and the bike is brought level with the ground it comes down to: whoever
+     * lands on the front wheel has the bars knocked back out of their hands */
+    const match = turned ? 0 : meet * clamp((o.front - o.rear) / (FRONT_X - REAR_X), -0.28, 0.3);
     const steep = clamp(o.pitch, -0.75, 0.5);
     const hipX = -0.05 * low - 0.13 * brake + 0.05 * this.sway + steep * (air ? 0.2 : 0.36) - 0.17 * float + 0.02 * meet + 0.03 * off;
     const hipY = -0.15 * low - 0.05 * brake + 0.07 * this.sway - 0.27 * float + 0.12 * meet + 0.15 * off - 0.1 * turned;
@@ -262,7 +268,7 @@ export class Shocks {
     while (this.left >= STEP) {
       this.left -= STEP;
       n += 1;
-      const give = this.owed * 0.075;
+      const give = this.owed * 0.2;
       this.owed -= give;
       this.vHeave -= give;
       this.vHip -= give;
@@ -275,7 +281,11 @@ export class Shocks {
         this.vFront -= DROP * STEP;
         this.front += this.vFront * STEP;
       }
-      if (!air && this.front <= front) {
+      /* (either wheel is on the ground when it is, also while the other is
+       * still coming down to it) */
+      const onF = !air || (o.down <= 0 && o.vy < 0 && this.front <= front);
+      const onR = !air || (o.down <= 0 && o.vy < 0 && this.rear <= rear);
+      if (onF && this.front <= front) {
         this.front = front;
         this.vFront = clamp((front - f0) / STEP, -4, 4);
       }
@@ -283,7 +293,7 @@ export class Shocks {
         this.vRear -= DROP * STEP;
         this.rear += this.vRear * STEP;
       }
-      if (!air && this.rear <= rear) {
+      if (onR && this.rear <= rear) {
         this.rear = rear;
         this.vRear = clamp((rear - r0) / STEP, -4, 4);
       }
@@ -305,20 +315,22 @@ export class Shocks {
       f0 = this.vFront - this.vHeave - this.vTilt * FRONT_X;
       r0 = this.vRear - this.vHeave - this.vTilt * REAR_X;
       const end = (c, t) => (c > t * 0.78 ? 60000 * (c - t * 0.78) * ((c - t * 0.78) / (t * 0.22)) : 0);
-      const onF = air ? 0 : 1;
       let Ff = cf > 0 || onF ? FORK_K * (cf - SAG_F) + end(cf, TRAVEL_F) + damped(f0) : -FORK_K * SAG_F;
-      let Fr = cr > 0 || onF ? SHOCK_K * (cr - SAG_R) + end(cr, TRAVEL_R) + damped(r0) : -SHOCK_K * SAG_R;
-      if (air) {
-        /* nothing under the wheels: a spring pushes a wheel and not a hill */
-        Ff *= 0.12;
-        Fr *= 0.12;
-      }
+      let Fr = cr > 0 || onR ? SHOCK_K * (cr - SAG_R) + end(cr, TRAVEL_R) + damped(r0) : -SHOCK_K * SAG_R;
+      /* nothing under a wheel: its spring pushes a wheel and not a hill */
+      Ff *= onF ? 1 : 0.12;
+      Fr *= onR ? 1 : 0.12;
       /* THE LEGS, THE BACK, THE ARMS */
       const dh = this.hipY - this.heave - hipY;
       const vh = this.vHip - this.vHeave;
-      const L = -LEG_K * dh - LEG_C * (air ? 0.55 : (vh > 0 ? 1.7 : 1)) * vh;
+      /* nobody's knees go shut like a door: past half way every further bit of
+       * the bend is dearer, and so is every further bit of a back */
+      const knee = clamp((FOLD * SOFT - this.hipY + this.heave) / (-FOLD * (1 - SOFT)), 0, 1);
+      const L = -LEG_K * dh - LEG_C * ((air ? 0.55 : (vh > 0 ? 1.7 : 1)) + (vh < 0 && !air ? 5 * knee : 0)) * vh;
       const ds = this.chestY - this.hipY - (chestY - hipY);
-      const S = -BACK_K * ds - BACK_C * (this.vChest - this.vHip);
+      const vs = this.vChest - this.vHip;
+      const curl = clamp((BOW * SOFT - this.chestY + this.hipY) / (-BOW * (1 - SOFT)), 0, 1);
+      const S = -BACK_K * ds - BACK_C * (1 + (vs < 0 && !air ? 6 * curl : 0)) * vs;
       const bar = this.heave + this.tilt * 0.45;
       const vBar = this.vHeave + this.vTilt * 0.45;
       const A = -ARM_K * (this.chestY - bar - chestY) - ARM_C * (this.vChest - vBar);
@@ -334,7 +346,7 @@ export class Shocks {
         aP += back;
         aC += back;
       }
-      const aT = (Ff * FRONT_X + Fr * REAR_X - A * 0.45 + (air ? 0 : push)) / INERTIA - this.vTilt * 5 - (air ? this.tilt * 90 : 0);
+      const aT = (Ff * FRONT_X + Fr * REAR_X - A * 0.45 + (air ? 0 : push)) / INERTIA - this.vTilt * 5 - (air ? (this.tilt - match) * (90 + 110 * meet) + this.vTilt * 9 * meet : 0);
       this.vHeave += aH * STEP;
       this.vHip += aP * STEP;
       this.vChest += aC * STEP;
@@ -422,11 +434,19 @@ export class Shocks {
     this.spins = Boolean(pedals) && this.calm > 0.4 && went > 0 && went < 3;
     if (this.spins) {
       /* up through the gears, and no legs go round faster than that */
-      this.crank += Math.min(went * 1.15, dt * 11.5);
+      const on = Math.min(went * 1.15, dt * 11.5);
+      /* a leg gets going, and does not have a speed all at once */
+      this.vCrank += clamp(on / Math.max(dt, 1e-4) - this.vCrank, -60 * dt, 60 * dt);
+      this.crank += this.vCrank * dt;
     } else {
+      /* they roll on to level from the speed they had, or back if it is
+       * nearer: a foot that was sent straight there went eight centimetres
+       * in one frame */
       const drop = clamp(-roll * 1.3, -0.62, 0.62);
-      const k = Math.round((this.crank - drop) / TAU) * TAU + drop;
-      this.crank += (k - this.crank) * (1 - Math.exp(-8 * dt));
+      const k = Math.round((this.crank + this.vCrank * 0.12 - drop) / TAU) * TAU + drop;
+      const h = Math.min(dt, 0.05);
+      this.vCrank = clamp(this.vCrank + ((k - this.crank) * 110 - this.vCrank * 19) * h, -11, 11);
+      this.crank += this.vCrank * h;
     }
   }
 }

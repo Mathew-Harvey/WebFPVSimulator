@@ -2478,6 +2478,8 @@ export default {
 "8ht25c": "Elle freine, tu tournes.",
 "inxzhg": "Rivaux plus rapides",
 "ci0qrk": "Rivaux plus lents",
+"1as8djr": "Ça compte quand même.",
+"1nwecmi": "Encore. Plus vite.",
 "6r77sg": "Marche arrière",
 "177vyfg": "Tour de bronze",
 "18zwqf1": "Tour d'argent",
@@ -3456,7 +3458,6 @@ export default {
 "j38fai": "Suis, ou reste ici.",
 "18stqj0": "L'hôte change de carte",
 "gj6ju7": "SUIVRE VERS {0} ?",
-"1u3t3bz": "{0} emmène le salon là-bas. Reste et tu continues de voler ici avec ceux qui restent aussi.",
 "5ebtoe": "Suivre (Y)",
 "12h7nv4": "Suivre",
 "18jczo1": "Rester (N)",
@@ -3928,7 +3929,6 @@ export default {
 "1bwehe": "{0} S'EN VA",
 "1ym8o1a": "C'est dans webFPV sur Steam.",
 "xyq7kg": "Ta copie ne l'a pas.",
-"14c88kp": "Tu continues à voler ici avec ceux qui restent.",
 "21pmuo": "{0} lance le prochain départ.",
 "1u5zkcb": "{0} tours les plus rapides",
 "1mxk1dw": "tour le plus rapide",
@@ -7459,5 +7459,10 @@ export default {
 "1ahzsu5": "Tu remplissais mes rétros",
 "tesy56": "Tu allais vite. Moi, encore plus",
 "16jw3sz": "Reviens avec des pneus chauds",
-"16ufhjm": "À fond"
+"16ufhjm": "À fond",
+"1g7pxdb": "{0} emmène le salon là-bas. Reste et tu continues ici avec ceux qui restent aussi.",
+"z6hgfd": "Tu continues ici avec ceux qui restent.",
+"3x6lyt": "D'un côté à l'autre !",
+"mtyv0b": "Une longue ligne droite !",
+"3z1qrx": "Frein à main, puis gauche, droite, gauche"
 };

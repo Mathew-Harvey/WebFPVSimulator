@@ -210,6 +210,14 @@ const hipJ = [0, 0, 0];
 const shoJ = [0, 0, 0];
 const J = [0, 0, 0];
 
+/*
+ * HOW FAR A LIMB GOES towards straight, of a length asked: all of it till it is
+ * `soft` out and then less and less, up to `most`. A knee that is let go dead
+ * straight comes out of it like a jackknife: the last two centimetres of a leg
+ * are ten of its knee, and that was a twitch at every landing.
+ */
+const outTo = (d, soft, most) => (d <= soft ? d : most - (most - soft) * Math.exp((soft - d) / (most - soft)));
+
 /* A joint too far from what its limb has hold of, brought towards it: a
  * shoulder comes forward out of a turned back, and a hip out of a pelvis. */
 function within(j, w, most) {
@@ -351,9 +359,9 @@ export function stand(M, p, steer = 0, roll = 0) {
       const dy = hy - a[1];
       const dz = hz + (i ? -HIP_Z : HIP_Z) - a[2];
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      const most = (THIGH + SHIN) * 0.985;
-      if (d > most) {
-        const k = 1 - most / d;
+      const soft = (THIGH + SHIN) * 0.86;
+      if (d > soft) {
+        const k = 1 - outTo(d, soft, (THIGH + SHIN) * 0.985) / d;
         hx -= dx * k;
         hy -= dy * k;
       }
@@ -371,9 +379,9 @@ export function stand(M, p, steer = 0, roll = 0) {
       const dy = w[1] - cy;
       const dz = w[2] - cz - (i ? -SHOULDER_Z : SHOULDER_Z);
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      const most = (UPPER + FORE) * 0.975;
-      if (d > most) {
-        const k = 1 - most / d;
+      const soft = (UPPER + FORE) * 0.86;
+      if (d > soft) {
+        const k = 1 - outTo(d, soft, (UPPER + FORE) * 0.975) / d;
         cx += dx * k;
         cy += dy * k;
       } else if (d < 0.25) {

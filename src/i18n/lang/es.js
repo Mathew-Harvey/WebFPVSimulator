@@ -2478,6 +2478,8 @@ export default {
 "8ht25c": "El coche frena, tú giras.",
 "inxzhg": "Rivales más rápidos",
 "ci0qrk": "Rivales más lentos",
+"1as8djr": "Cuenta igual.",
+"1nwecmi": "Otra vez. Más rápido.",
 "6r77sg": "Marcha atrás",
 "177vyfg": "Vuelta de bronce",
 "18zwqf1": "Vuelta de plata",
@@ -3456,7 +3458,6 @@ export default {
 "j38fai": "Sigue, o quédate aquí.",
 "18stqj0": "El anfitrión está cambiando el mapa",
 "gj6ju7": "¿SEGUIR A {0}?",
-"1u3t3bz": "{0} se lleva la sala allí. Si te quedas, sigues volando aquí con quien más se quede.",
 "5ebtoe": "Seguir (Y)",
 "12h7nv4": "Seguir",
 "18jczo1": "Quedarme (N)",
@@ -3928,7 +3929,6 @@ export default {
 "1bwehe": "{0} SE VA",
 "1ym8o1a": "Esa está en webFPV en Steam.",
 "xyq7kg": "Tu copia no la tiene.",
-"14c88kp": "Sigues volando aquí con quien se quede.",
 "21pmuo": "{0} da la próxima salida.",
 "1u5zkcb": "{0} vueltas rápidas",
 "1mxk1dw": "vuelta rápida",
@@ -7459,5 +7459,10 @@ export default {
 "1ahzsu5": "No salías de mis espejos",
 "tesy56": "Corres mucho. Yo, más",
 "16jw3sz": "Vuelve con las gomas calientes",
-"16ufhjm": "A fondo"
+"16ufhjm": "A fondo",
+"1g7pxdb": "{0} se lleva la sala allí. Si te quedas, sigues aquí con quien más se quede.",
+"z6hgfd": "Sigues aquí con quien se quede.",
+"3x6lyt": "¡De lado a lado!",
+"mtyv0b": "¡Una recta larga!",
+"3z1qrx": "Freno de mano: izquierda, derecha, izquierda"
 };

@@ -172,6 +172,7 @@ function run(seed, laps, known = null) {
   let passes = 0;
   let backs = 0;
   let off = 0;
+  let over = 0;
   let wide = 0;
   const ahead = new Map();
   const per = Math.round(1 / HZ / STEP);
@@ -248,6 +249,8 @@ function run(seed, laps, known = null) {
       /* (each metre's share of a lap, by everybody) */
       took[c.at.i] += STEP;
       off += Math.abs(c.d) > R.half[c.at.i] + 0.6 ? STEP : 0;
+      /* (and how far the outer side of it was over the edge, gt-check's own) */
+      over = Math.max(over, Math.abs(c.d) + 1 - R.half[c.at.i]);
     }
     for (const e of race.events) {
       if (e.kind === 'hit') {
@@ -305,7 +308,7 @@ function run(seed, laps, known = null) {
     clock[i + 1] = clock[i] + Math.max(took[i], took[(i + 1) % R.n] * 0.5) / (laps * race.cars.length);
   }
   return {
-    clock, seed, laps, T, log, hits, passes, backs, off, short, wide, top: hits.reduce((m, h) => Math.max(m, h.hard), 0),
+    clock, seed, laps, T, log, hits, passes, backs, off, over, short, wide, top: hits.reduce((m, h) => Math.max(m, h.hard), 0),
   };
 }
 
@@ -353,8 +356,8 @@ export async function choose(id, seeds, from = 1) {
     const lapsRun = laps * FIELD.length * (ring().length / 1000);
     const touch = r.hits.filter((h) => h.b >= 0).length;
     r.bump = r.hits.reduce((m, h) => (h.b >= 0 ? Math.max(m, h.hard) : m), 0);
-    r.worth = r.passes / lapsRun * 10 + Math.min(2.4, touch * 0.4) + Math.min(1, r.bump * 0.25) - (r.backs + (r.off > 4 ? 1 : 0)) * 20 - Math.max(0, r.short - 7) * 0.4 - Math.max(0, r.top - 6.5) * 2 - r.share * 200 - Math.max(0, r.deep - 0.12) * 20 - Math.max(0, r.wide - 110) * 0.03;
-    console.log(`${id} seed ${seed}: ${laps} laps, ${two(r.T)} s, ${r.passes} passes, ${touch} touches, ${r.hits.length - touch} on a wall, hardest ${two(r.top)} m/s, put back ${r.backs}, off ${two(r.off)} s, widest pack ${Math.round(r.wide)} m, short of the join by ${two(r.short)} m, in one another ${two(r.share * 100)}% ${two(r.deep)} m, ${Math.round(r.text.length / 1024)} KB, worth ${two(r.worth)}`);
+    r.worth = r.passes / lapsRun * 10 + Math.min(2.4, touch * 0.4) + Math.min(1, r.bump * 0.25) - (r.backs + (r.off > 4 || r.over > 1.9 ? 1 : 0)) * 20 - Math.max(0, r.short - 7) * 0.4 - Math.max(0, r.top - 6.5) * 2 - r.share * 200 - Math.max(0, r.deep - 0.12) * 20 - Math.max(0, r.wide - 110) * 0.03;
+    console.log(`${id} seed ${seed}: ${laps} laps, ${two(r.T)} s, ${r.passes} passes, ${touch} touches, ${r.hits.length - touch} on a wall, hardest ${two(r.top)} m/s, put back ${r.backs}, off ${two(r.off)} s and ${two(r.over)} m over the edge at most, widest pack ${Math.round(r.wide)} m, short of the join by ${two(r.short)} m, in one another ${two(r.share * 100)}% ${two(r.deep)} m, ${Math.round(r.text.length / 1024)} KB, worth ${two(r.worth)}`);
     if (!best || r.worth > best.worth) {
       best = r;
     }

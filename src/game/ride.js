@@ -1266,7 +1266,7 @@ export class Ride {
    * their stick on is the pedal. In the film the brake comes back out.
    */
   choose(st, paused, dtMs = 0) {
-    if (paused || this.busy() || !this.radio()) {
+    if (paused || this.paged || this.busy() || !this.radio()) {
       return;
     }
     if (this.screen) {
@@ -1332,6 +1332,10 @@ export class Ride {
   }
 
   restart() {
+    if (this.paged && this.paged.close) {
+      this.paged.close();
+    }
+    this.paged = null;
     if (this.screen) {
       this.screen.dispose();
       this.screen = null;
@@ -2359,12 +2363,14 @@ export class Ride {
       return this.look.swing || 0;
     }
     const a = Math.atan2(p.hx * dz - p.hz * dx, p.hx * dx + p.hz * dz);
-    /* ALL OF A HAIRPIN AND LITTLE OF A BEND: seventeen degrees of it in an
+    /* SOME OF A HAIRPIN AND LITTLE OF A BEND: seventeen degrees of it in an
      * open one that hides nothing had the front wheel out to the left of the
      * picture in a right hander, which is a bike steering out of the corner
-     * that it leans into. */
+     * that it leans into. And of a hairpin a third as much as it was: at
+     * fifty degrees round, a bike hard over to the right had its front wheel
+     * at the wall on the left. The way out is in the picture without it. */
     const t = Math.max(0, Math.min(1, (Math.abs(a) - 0.3) / 0.95));
-    return Math.sign(a) * 0.85 * t * t * (3 - 2 * t);
+    return Math.sign(a) * 0.3 * t * t * (3 - 2 * t);
   }
 
   /* How far right of the middle the middle of what a page leaves is, of half
@@ -2448,6 +2454,9 @@ export class Ride {
     const gone = Math.max(0, Math.abs(left - to) - FALL_BESIDE);
     const w = [A[0] - p.hx * 2.4 - p.hz * s, A[1] + 1.75 + Math.min(1, gone) * 0.8, A[2] - p.hz * 2.4 + p.hx * s];
     const a = 1 - Math.exp(-dt * 9);
+    /* a cut to somebody who is already down: a film whose own shot was blind
+     * comes here with no lens to ease from */
+    this.camPos = this.camPos || w.slice();
     for (let k = 0; k < 3; k += 1) {
       this.camPos[k] += (w[k] - this.camPos[k]) * a;
     }
@@ -2491,7 +2500,7 @@ export class Ride {
     } else if (this.tip && this.camMode === 'chase' && !this.edit) {
       camera.rotateZ(this.tip);
     }
-    if (this.hud && (this.sheet || (this.edit && !this.hud.panel.hidden)) && camera.aspect > 1.2) {
+    if (this.hud && (this.sheet || (this.edit && !this.paged && !this.hud.panel.hidden)) && camera.aspect > 1.2) {
       /* the results are on the left: the rider goes in the right of the
        * frame while they are up */
       camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * this.besides()));
@@ -2639,6 +2648,17 @@ export class Ride {
       extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
       quad: this.env.onFilm ? ['Film it', () => this.env.onFilm()] : null,
     });
+    if (this.edit && this.env.canvas) {
+      const b = sheetNode('button', 'ride-page', 'Manga page');
+      b.type = 'button';
+      b.addEventListener('click', () => this.page(() => {
+        if (this.edit && !H.panel.hidden) {
+          acts.open();
+        }
+      }));
+      const more = acts.foot.querySelector('.gs-more');
+      more.insertBefore(b, more.lastChild);
+    }
     const lists = el('div', 'ride-done-list');
     lists.append(list, slot);
     P.append(lists, acts.foot);
@@ -2915,6 +2935,109 @@ export class Ride {
   }
 
   playEdit(dtMs) {
+    if (this.paged) {
+      /* its page is over everything: the film stands but for its pictures */
+      if (this.snap) {
+        this.snapped();
+      }
+      return;
+    }
+    this.playCut(dtMs);
+  }
+
+  /*
+   * YOUR RUN AS A PAGE OF MANGA, off its results: three moments of it, taken
+   * one a frame by lenses of their own (./ridepage.js), and drawn into a page
+   * to keep (../ui/runpage.js).
+   */
+  page(back) {
+    if (this.paged || this.screen || !this.edit) {
+      return;
+    }
+    this.paged = true;
+    const over = () => {
+      this.paged = null;
+      this.snap = null;
+      if (this.edit) {
+        Object.assign(this.edit, { t: 0, i: 0, shot: -1 });
+        this.camPos = null;
+      }
+      if (!this.gone) {
+        back();
+      }
+    };
+    Promise.all([import('../ui/runpage.js'), import('./ridepage.js'), import('../ui/lettering.js')]).then(([m, P, L]) => {
+      if (this.paged !== true || !this.edit) {
+        return;
+      }
+      const r = this.result;
+      const { got, deg, ms } = P.momentsOf(this.take);
+      const won = medalsOf(this.course.id, r.mode, r.ms);
+      const fell = got.some((g) => g.kind === 'fall');
+      this.lensOf = P.lensOf;
+      this.paged = m.openPage(this.env.root || this.hud.box.parentNode, {
+        take: (k) => (got[k] ? new Promise((done) => {
+          this.snap = { k, ...got[k], done };
+        }) : Promise.resolve(null)),
+        words: {
+          place: tr(this.course.name),
+          big: fmt(r.ms),
+          badge: '',
+          line: [tr(MODE_NAMES[r.mode]), won ? tr(MEDALS[won - 1]) : '', this.styled(r.style, 1)].filter(Boolean).join(' \u00b7 '),
+          call: deg >= 20 ? `${deg}\u00b0` : (ms > 300 ? `${(ms / 1000).toFixed(1)} s` : ''),
+          said: fell ? tr('Still counts.') : (r.pb ? tr('Again. Faster.') : ''),
+          sound: L.SFX.gap,
+        },
+        file: `webfpv-${this.course.id}-${fmt(r.ms).replace(/[:.]/g, '-')}`,
+        back: over,
+      });
+    }).catch((e) => {
+      console.warn('ride: the page did not load', e);
+      over();
+    });
+  }
+
+  /* One of its pictures: the run played up to that moment, so that the
+   * springs, the body and a fall are where they were, a lens for it, and the
+   * frame that is drawn next. */
+  snapped() {
+    const { snap, sound } = this;
+    this.snap = null;
+    const e = this.edit;
+    const to = this.take[snap.i].t;
+    Object.assign(e, { t: Math.max(0, to - 1100), i: 0, rate: 1, view: 0, shot: -1 });
+    this.sound = null;
+    while (e.t < to) {
+      this.playCut(Math.min(33, to - e.t));
+    }
+    this.sound = sound;
+    const p = this.pose;
+    const near = (q, r) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < r * r;
+    const by = (this.dh.heads || []).filter((q) => near(q, 12));
+    const banners = (this.dh.banners || []).filter((pts) => pts.some((q) => near(q, 40)));
+    const sees = (eye, at) => (!this.env.clear || this.env.clear(eye, at, true)) && !by.some((q) => inWay(eye, at, q)) && !behindBanner(eye, at, banners);
+    const { canvas } = this.env;
+    const [eye, at, fov] = this.lensOf(snap.kind, snap.k, p, (x, z) => this.dh.ground.floor(x, z), sees, canvas.width / canvas.height);
+    [this.cam[0], this.cam[1], this.cam[2]] = eye;
+    [this.cam[3], this.cam[4], this.cam[5]] = at;
+    this.useQuat = false;
+    this.fov = fov;
+    this.bikes.inside(false);
+    /* it is drawn when this frame's work is done, and still there after it */
+    queueMicrotask(() => {
+      const c = document.createElement('canvas');
+      const h = canvas.height;
+      const w = Math.min(canvas.width, Math.round(h * 2));
+      const u = Math.min(1, 1300 / w);
+      c.width = Math.round(w * u);
+      c.height = Math.round(h * u);
+      c.getContext('2d').drawImage(canvas, (canvas.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
+      c.mark = [0.5, 0.45];
+      snap.done(c);
+    });
+  }
+
+  playCut(dtMs) {
     const e = this.edit;
     this.flashMs -= dtMs;
     dtMs *= e.rate;
@@ -3198,6 +3321,10 @@ export class Ride {
   dispose() {
     this.gone = true;
     this.hands.dispose();
+    if (this.paged && this.paged.close) {
+      this.paged.close();
+    }
+    this.paged = null;
     if (this.screen) {
       this.screen.dispose();
       this.screen = null;

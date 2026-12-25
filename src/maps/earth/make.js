@@ -33,6 +33,7 @@ import { bookFor, regionOf } from './books.js';
 import { climateOf, landOf } from './climate.js';
 import { treesOf } from './trees.js';
 import { wilds } from './wilds.js';
+import { docks } from './docks.js';
 import { inRing, ribbon } from './live.js';
 import { seeded } from './styles.js';
 import { CELL, Patch } from './land.js';
@@ -325,6 +326,8 @@ function groundOf(world, level, x0, y0) {
   const by = [0, 3, 12, 30][level];
   const layers = [];
   const of = { sand: 'ewSand', farm: 'ewMeadow', wood: wild === 'ewSnow' ? 'ewSnow' : 'ewGrass', ice: 'ewSnow', rock, park: wild === 'ewSnow' ? 'ewSnow' : climateOf(at) === 'red' || climateOf(at) === 'desert' ? wild : 'ewGrass' };
+  /* a yard is hard ground, under whatever grows on it */
+  layers.push(['ewPave', world.find('works', box).flatMap((f) => pieces(f, box, by))]);
   const top = (f) => ({ park: 0, farm: 1, sand: 3, ice: 3, rock: 3 }[f.kind] ?? 2);
   for (const f of world.find('green', box).sort((a, b) => top(a) - top(b))) {
     layers.push([of[f.kind] || 'ewGrass', pieces(f, box, by)]);
@@ -686,6 +689,9 @@ function stand(world, S, I, inside, level, box) {
   }
   const M = new Mason(S, I, inside, level);
   spans(M, world, box);
+  if (level < 3) {
+    docks(M, world, box);
+  }
   if (level < 3) {
     /* the spires a town is known by, and where it fills up */
     const books = bookFor({ at: world.where((box[0] + box[2]) / 2, (box[1] + box[3]) / 2) });

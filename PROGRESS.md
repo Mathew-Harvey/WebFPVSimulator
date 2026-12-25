@@ -80069,3 +80069,16 @@ rainforest, the primids the red sea , hawaii".
   0.8 on the code before.
 - The globe's new words are in the Steam edition's nine languages.
 - Checks run: check:live (two new lines), check:earth, check:world-globe, lint:preload, lint:i18n, lint:boot, all pass.
+
+### 25 December, night: yards and ports
+
+- Fremantle's North Quay and the Kwinana strip, both of which the owner named, were grass with sheds on it. The map says
+  which ground is industrial, so it is hard ground now, and new `docks.js` stands containers on it: a few anywhere, and
+  many deep behind a straight quay. Where industrial ground meets the water along 120 m or more of straight edge it has
+  ship to shore cranes, boom down or folded up. Sand or wood at the water's edge is no quay. Every beam and box is solid
+  and every gap is open.
+- What went wrong: a hair of a gap between one container and the next let light through and striped their shadows, so
+  they touch.
+- Cost on Medium over North Quay: 100 thousand triangles and 26 calls. Flown at 25 m/s on Low there and on High in
+  Rotterdam: nothing late, nothing starved, ticks 0.4 and 0.7 ms at the 99th.
+- Checks run: check:live (three new lines), check:earth, lint:preload, all pass.

@@ -41,6 +41,7 @@ import { earsOf, lieOf, topside, within } from '../src/maps/earth/plan.js';
 import { plain } from '../src/maps/earth/styles.js';
 import { Mason } from '../src/maps/earth/landmarks.js';
 import { crown, forecourt } from '../src/maps/earth/uses.js';
+import { docks, quays } from '../src/maps/earth/docks.js';
 import { bookFor, regionOf } from '../src/maps/earth/books.js';
 import { directory, entry, number, opened, traced } from '../src/maps/earth/traced.js';
 import { SIDE, canopy, crownsOf, layoutOf } from '../src/maps/earth/canopy.js';
@@ -583,6 +584,27 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   const n = on.length;
   topside(S, null, { ...store, id: 'house', area: 200 }, {}, lieOf(store.p, 200), 9);
   say(on.length === n, 'and a house has none');
+}
+
+/* A YARD BY A STRAIGHT QUAY has its cranes and its containers, off the road
+ * and out of the water; the same shore with sand on it has neither. */
+{
+  const field = (kind, x0, y0, x1, y1) => ({ kind, rings: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]], box: [x0, y0, x1, y1] });
+  const harbour = (green) => ({
+    find: (k) => ({ works: [field('work', 0, -300, 500, 0)], shores: [{ line: [[0, 0], [250, 2], [500, 0]] }], green, ways: [{ line: [[0, -150], [500, -150]], w: 8 }] }[k] || []),
+    open: () => ({ green, wet: (x, y) => y > 0, taken: (x, y, more) => Math.abs(y + 150) < 6 + more }),
+    buildings: () => [], ground: () => 3, off: () => true,
+  });
+  const build = (green) => {
+    const boxes = [];
+    const beams = [];
+    docks({ level: 0, prism: (m, q, h0, h1) => boxes.push([q, h0, h1]), beam: (m, a, b) => beams.push(a, b) }, harbour(green), [0, -300, 500, 100]);
+    return { boxes: boxes.filter(([, h]) => h < 20), beams };
+  };
+  const { boxes, beams } = build([]);
+  say(quays(harbour([]), [0, -300, 500, 100]).length === 1 && beams.length >= 80 && beams.some(([, y]) => y > 30), 'a straight quay with a yard has cranes, out over the water', `${beams.length / 2} beams`);
+  say(boxes.length > 60 && boxes.every(([q]) => q.every(([x, y]) => y < -20 && Math.abs(y + 150) > 6)), 'and containers, off the quay and the road', `${boxes.length} containers`);
+  say(build([field('sand', 0, -40, 500, 0)]).beams.length === 0, 'and a beach has no crane');
 }
 
 console.log(failed ? `${failed} failed` : 'all pass');

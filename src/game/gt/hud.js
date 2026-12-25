@@ -128,6 +128,8 @@ body.is-gt .df-hud { display: none !important; }
 .gt-where { position: absolute; left: 26px; bottom: 184px; font: 900 italic 24px/1 var(--ui-font); -webkit-text-stroke: 7px var(--k); paint-order: stroke fill; opacity: 0; transition: opacity .3s; }
 .gt-where.on { opacity: 1; transition: none; }
 .gt-res .ride-medals { --ri: var(--k); }
+.gt-res .gt-page:not(.is-pick) { background: var(--mint); }
+.gs.gt-res .gs-foot.is-results .gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; } @media (max-width: 520px) { .gs.gt-res .gs-foot.is-results .gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .gt-find { margin-top: 14px; padding: 8px 12px 9px; border: 3px solid var(--k); background: #fff; box-shadow: 4px 4px 0 var(--k); }
 .gt-find > b { display: block; font: 800 12px/1.3 var(--ui-font); }
 .gt-find p { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; margin: 4px 0 0; }

@@ -841,6 +841,11 @@ export class GtGame {
 
   /* The page away, and the pad's hold on it. */
   shut() {
+    const page = this.paged;
+    this.paged = null;
+    if (page && page.close) {
+      page.close();
+    }
     if (this.sheet) {
       this.sheet.close();
       this.sheet = null;
@@ -1329,7 +1334,11 @@ export class GtGame {
         this.menu(ch);
       }
       if (this.reel) {
-        this.playReel(paused ? 0 : dt);
+        if (this.still) {
+          this.still.snapped();
+        } else {
+          this.playReel(paused ? 0 : dt);
+        }
         if (H) {
           H.tick(dtMs);
         }
@@ -2238,6 +2247,11 @@ export class GtGame {
       quad: this.env.onFilm ? [this.here ? 'Fly the quad' : 'Film it', () => this.env.onFilm()] : null,
     });
     row.foot.classList.add('gt-acts');
+    this.acts = row;
+    if (this.reel && this.env.canvas) {
+      const more = row.foot.querySelector('.gs-more');
+      more.insertBefore(this.pageButton(), more.lastChild);
+    }
     N.append(row.foot);
     H.race.hidden = true;
     H.hurry(0);
@@ -2280,6 +2294,33 @@ export class GtGame {
     right.prepend(tabs);
     right.append(cup);
     show(this.cupOver ? 1 : 0);
+  }
+
+  /* The race as a page of manga, to keep, beside the film of it. */
+  pageButton() {
+    const b = press('Manga page', () => {
+      if (this.paged || !this.reel) {
+        return;
+      }
+      this.paged = true;
+      const over = () => {
+        const on = Boolean(this.paged);
+        this.paged = null;
+        if (on && this.state === 'done' && this.acts) {
+          this.acts.open();
+        }
+      };
+      import('./page.js').then((m) => {
+        if (this.paged === true && this.reel) {
+          this.paged = m.racePage(this, over);
+        }
+      }).catch((e) => {
+        console.warn('gt: the page did not load', e);
+        over();
+      });
+    });
+    b.classList.add('gt-page');
+    return b;
   }
 
   /* The film, from the results: in a room, over the rest of the race. */
@@ -3037,7 +3078,7 @@ export class GtGame {
     }
     /* a page is on the left: what it is about goes to the right of it */
     through(camera, this.peek);
-    if (!this.peek && (this.state === 'garage' || this.table || (this.reel && !this.screen)) && camera.aspect > 1.2) {
+    if (!this.peek && (this.state === 'garage' || this.table || (this.reel && !this.screen && !this.paged)) && camera.aspect > 1.2) {
       camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * (this.shift || 0.36)));
     }
     if (Math.abs(camera.fov - this.fov) > 0.02) {
@@ -3151,7 +3192,7 @@ export class GtGame {
     this.director.key = '';
   }
 
-  playReel(dt) {
+  playReel(dt, quiet = false) {
     const r = this.reel;
     const T = this.log;
     const D = T.data;
@@ -3228,7 +3269,9 @@ export class GtGame {
     }
     this.fx.eye = this.cam;
     this.fx.frame(this.cars.bikes, null, dt * r.rate);
-    this.hearReel(dt * 1000, r.rate === 0 || dt === 0);
+    if (!quiet) {
+      this.hearReel(dt * 1000, r.rate === 0 || dt === 0);
+    }
     if (this.screen) {
       this.screen.frame(r.t, by);
     }

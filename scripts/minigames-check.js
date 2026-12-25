@@ -4447,6 +4447,22 @@ async function sceneGt() {
     check('a slower lap than the best is not called a new one', !/New best/.test(res.title) || res.best < kept.best, res.title);
     check('everybody is in it, in the order of their times', res.rows >= grid.cars && res.sorted);
 
+    /* the film behind them opens on the best pass, and goes on to all of it */
+    const film = JSON.parse(await ev(`${GR} const c = r.player; const q = r.race.cars.find((e) => e !== c); const T = r.log; const at = T.ms * 0.6;
+      r.passes = [{ at: at - 9000, k: q.k, to: 4 }, { at, k: q.k, to: 2 }, { at: at + 5000, k: q.k, to: 3 }]; r.startReel();
+      const from = at - r.reel.t; const slow = r.reel.rate; const go = (n) => { for (let i = 0; i < n; i += 1) r.playReel(1 / 30, true); };
+      go(2); const p = r.cars.bikes[r.me].pose; const front = (r.cam[0] - p[0]) * p[3] + (r.cam[2] - p[2]) * p[4]; const back = (r.cam[3] - r.cam[0]) * p[3] + (r.cam[5] - r.cam[2]) * p[4];
+      const best = r.finestPass().to; go(400); return JSON.stringify({ from, slow, front, back, best, then: r.reel.pass, t: r.reel.t, at });`));
+    check('the film behind the results opens on the best pass, slowed, from the road in front of it', film.best === 2 && film.from > 1500 && film.from < 4000 && film.slow < 0.8 && film.front > 8 && film.back < 0, JSON.stringify(film));
+    check('and then it is the film of the race', film.then === null && film.t < film.at, JSON.stringify(film));
+    /* the race as a page of manga */
+    await ev("document.querySelector('.gt-res .gt-page').click(); return 1;");
+    check('the race is a page of manga when it is asked for', await until(`${GR} return Boolean(r.paged && r.paged.ready);`, 20000));
+    const page1 = JSON.parse(await ev(`${GR} const c = r.paged.canvas; const x = c.getContext('2d'); const seen = [[80, 120, 900, 440], [60, 720, 300, 280], [500, 700, 480, 300]].map(([a, b, w, h]) => { const d = x.getImageData(a, b, w, h).data; const has = new Set(); for (let i = 0; i < d.length; i += 4 * 97) has.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return has.size; }); return JSON.stringify({ seen, says: c.getAttribute('aria-label') });`));
+    check('three pictures of it, with the place on them', page1.seen.every((n) => n > 60) && page1.says.includes(`P${res.place}`), JSON.stringify(page1));
+    await snap(page, 'gt-manga');
+    await ev("[...document.querySelectorAll('.rp button')].at(-1).click(); return 1;");
+    check('and Back is the results, with their film going on', await until(`${GR} return !r.paged && !document.querySelector('.rp') && Boolean(document.querySelector('.gt-res')) && r.reel.rate > 0;`, 5000));
     /* the times online */
     const text = (q) => ev(`const e = document.querySelector('${q}'); return e ? e.textContent : '';`);
     await until("return document.querySelectorAll('.ride-b-rows div').length === 3", 10000);

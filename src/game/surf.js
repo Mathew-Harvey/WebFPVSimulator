@@ -294,6 +294,8 @@ const CATCH_UP = 0.5;
  * game, and at four a second a surfer was left behind for good, half a second
  * out from everybody else on that wave. */
 const SLOW_PAGE = 0.07;
+/* How much wider the lens is on a phone held upright. */
+const TALL = 1.18;
 /* A rival's best wave, between two of the player's: how long, s. */
 const RIVAL_S = 5;
 /* And one they came off: what there is before it and after it, s of the sea's
@@ -320,6 +322,8 @@ const SHUTS = 2.35;
 /* Where the wave only crumbles: from where being chased is paid for, and where
  * the white water has them. */
 const RUN_FROM = -0.1;
+/* Out past this is the shoulder: the meter says so, and so does a turn on it. */
+const SHOULDER = -1.2;
 const CATCHES = 0.5;
 /* A key held since before the wave is a key pressed after this long, s. */
 const MEANT_S = 1.5;
@@ -327,6 +331,9 @@ const MEANT_S = 1.5;
  * what one on the rope or after a wave gives to the next of the other three. */
 const DEMO_MS = 5;
 const HEAT_MS = 1;
+/* and more of a longer frame: by the frame alone, a computer at twenty a second
+ * had done a third of it by the time it was wanted, and the rest was one stop. */
+const HEAT_SHARE = 0.06;
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -547,9 +554,9 @@ export class Surf {
      * in front of the white water they are. Said to be a barrel, it was where
      * they were caught. */
     for (const [w, from, to, cls] of [
-      ['Shoulder', METER_FROM, -1.2, 'is-a'],
-      ['Pocket', -1.2, 0.35, 'is-b is-pit'], ['Barrel', 0.35, SHUTS, 'is-c is-pit'], ['Shut', SHUTS, METER_TO, 'is-d is-pit'],
-      ['Pocket', -1.2, RUN_FROM, 'is-b is-soft'], ['', RUN_FROM, CATCHES, 'is-c is-soft'], ['White water', CATCHES, METER_TO, 'is-d is-soft'],
+      ['Shoulder', METER_FROM, SHOULDER, 'is-a'],
+      ['Pocket', SHOULDER, 0.35, 'is-b is-pit'], ['Barrel', 0.35, SHUTS, 'is-c is-pit'], ['Shut', SHUTS, METER_TO, 'is-d is-pit'],
+      ['Pocket', SHOULDER, RUN_FROM, 'is-b is-soft'], ['', RUN_FROM, CATCHES, 'is-c is-soft'], ['White water', CATCHES, METER_TO, 'is-d is-soft'],
     ]) {
       const part = el('span', cls, w);
       part.style.width = share(from, to);
@@ -799,6 +806,7 @@ export class Surf {
     this.flash = text;
     this.flashMs = ms;
     this.gain = gain;
+    this.pit = false;
   }
 
   /* ---------------------------------------------------------------- */
@@ -919,7 +927,10 @@ export class Surf {
       this.t = this.startAt;
     }
     this.people.keep(this.k);
-    this.people.with(this.shared || !this.field ? null : this.field.all.map((R) => R.kit));
+    /* the dolphins are on the second wave of a heat, or the third if nobody was
+     * up long enough on that one for them to have come */
+    this.podDue = this.wave === 0 || (this.podDue && !this.people.met);
+    this.people.with(this.shared || !this.field ? null : this.field.all.map((R) => R.kit), this.wave > 0 && this.podDue);
     if (this.rival) {
       this.rival = null;
       this.wear(this.prefs.kit);
@@ -2300,7 +2311,7 @@ export class Surf {
     /* THE OTHERS' NEXT WAVE, a little of it a frame while nobody is surfing:
      * once a wave is well over, and till this player lets go of the rope. */
     if (!this.shared && (this.state === 'tow' || this.state === 'rival' || (this.state === 'over' && this.overMs > 900))) {
-      this.field.learn(Math.min(WAVES, this.marks.length + 1), this.marks, HEAT_MS);
+      this.field.learn(Math.min(WAVES, this.marks.length + 1), this.marks, clamp(dtMs * HEAT_SHARE, HEAT_MS, 4));
     }
     if (this.state === 'rival') {
       if (!paused) {
@@ -2652,6 +2663,7 @@ export class Surf {
   scored(list) {
     let top = null;
     let plus = 0;
+    let out = false;
     for (const q of list) {
       const row = this.card.add(q);
       if (row.kind === 'turn' || row.kind === 'air') {
@@ -2671,6 +2683,7 @@ export class Surf {
       plus += row.plus;
       if (!top || row.plus > top.plus) {
         top = row;
+        out = q.ph < SHOULDER;
       }
     }
     if (!this.filled && this.card.full >= 1) {
@@ -2679,6 +2692,21 @@ export class Surf {
       if (this.state === 'ride' && this.model.state !== 'out') {
         this.say(tr('In the flow!'), 1100, tr('Every move is worth more'));
         this.cheers(true);
+        return;
+      }
+    }
+    /*
+     * A good turn that was worth next to nothing, and why: a whole wave can be
+     * carved out on the shoulder, turn after turn, for a mark and a half, and
+     * all it said was the name of them, or not even that. The place is one of
+     * those on the meter, which shows it for as long as this is up.
+     */
+    if (top && top.kind === 'turn' && plus < 0.15 && !(Math.abs(this.t - this.whyAt) < 8)) {
+      const why = out ? tr('Worth more in the pocket') : (top.whole > 2.5 * top.plus ? tr('Something new is worth more') : '');
+      if (why) {
+        this.whyAt = this.t;
+        this.say(trf('{0}!', moveOf(top.name)), 1600, why);
+        this.pit = out;
         return;
       }
     }
@@ -3351,9 +3379,39 @@ export class Surf {
     if (this.aside > 0.002) {
       camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * this.aside));
     }
-    if (Math.abs(camera.fov - this.fov) > 0.02) {
-      camera.fov = this.fov;
+    const tall = camera.aspect < 0.9 && !this.eyes && !this.setup && !this.edit;
+    const fov = this.fov * (tall ? TALL : 1);
+    if (Math.abs(camera.fov - fov) > 0.02) {
+      camera.fov = fov;
       camera.updateProjectionMatrix();
+    }
+    if (tall) {
+      this.middle(camera);
+    }
+  }
+
+  /*
+   * A PHONE HELD UPRIGHT is a third as wide as the picture the lens was set for,
+   * and whoever stood a third of the way over in that was half out of this one:
+   * it is turned to them by as much as they are too far over, and is a little
+   * wider, for the marks are over their head there and not beside them.
+   */
+  middle(camera) {
+    const S = this.people.self;
+    const e = camera.matrixWorld.elements;
+    if (!S.on) {
+      return;
+    }
+    const x = S.x + S.nx * 0.9 - camera.position.x;
+    const y = S.y + S.ny * 0.9 - camera.position.y;
+    const z = S.z + S.nz * 0.9 - camera.position.z;
+    camera.updateMatrixWorld();
+    const over = x * e[0] + y * e[1] + z * e[2];
+    const deep = -(x * e[8] + y * e[9] + z * e[10]);
+    if (deep > 1) {
+      const most = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * 0.3;
+      const by = over / deep;
+      camera.rotateY(Math.atan(clamp(by, -most, most)) - Math.atan(by));
     }
   }
 
@@ -3734,6 +3792,7 @@ export class Surf {
       this.soft = m.tube > 0 ? false : (this.soft ? pit < 0.55 : pit < 0.35);
     }
     flag('soft', H.meter, 'is-soft', Boolean(this.soft));
+    flag('told', H.meter, 'is-told', Boolean(this.pit) && this.flashMs > 0);
     flag('now', H.meter, 'is-now', m.tube > 0 ? m.ph >= SHUTS - 0.5 || m.due > 0.3 : m.ph >= (this.soft ? 0.4 : 0.25));
     /* the white water that wipes one wave off and the next one on */
     /* sitting out the back in a room, the wave is still to come: the sea is
@@ -3769,6 +3828,7 @@ export class Surf {
       const hand = this.mode === 'manual' && all && all.hand;
       const w = all && wet && all.first ? all.first : (all && all.far && Q.far ? all.far : all);
       H.learn.hidden = !w;
+      H.box.classList.toggle('is-taught', Boolean(w));
       if (w) {
         H.cap.textContent = this.said(w.key) + (w.then ? ` + ${this.said(w.then)}` : '');
         H.words.textContent = tr(hand || w.says);

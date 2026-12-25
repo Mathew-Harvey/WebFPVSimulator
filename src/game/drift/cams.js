@@ -77,6 +77,7 @@ export class Cams {
     this.hills = hills;
     this.hill = 0;
     this.cam = [0, 0, 0, 0, 0, 1];
+    this.orbit = { on: false, from: 0, turn: 0, far: 6, up: 2, pull: 1 };
     this.quat = new THREE.Quaternion();
     this.useQuat = false;
     this.fov = 60;
@@ -119,6 +120,7 @@ export class Cams {
   }
 
   cut() {
+    this.orbit.on = false;
     this.yaw = null;
     this.q = null;
     this.pull = 1;
@@ -363,6 +365,81 @@ export class Cams {
     this.useQuat = false;
     this.fov = R.fov + R.wide * fast;
     this.roll = clamp(p[6] * 0.35, -0.03, 0.03);
+  }
+
+  /* THE LINE IS CROSSED: from wherever it was, the lens goes round the car as
+   * time is slowed (`slowed` in ./drive.js), down to the road and in front of
+   * it, on the side it is sliding towards. `u` is how much of that is done, 0
+   * to 1, and `other` a second car that is not to be stood in. */
+  round(p, dt, u, other = null) {
+    const go = Math.atan2(p[4], p[3]);
+    const O = this.orbit;
+    if (!O.on) {
+      const x = this.cam[0] - p[0];
+      const z = this.cam[2] - p[2];
+      O.on = true;
+      /* out of the car's own seat it begins right behind */
+      const far = Math.hypot(x, z);
+      O.from = far > 3 ? Math.atan2(z, x) : go + Math.PI;
+      O.far = clamp(far, 5, 7);
+      O.up = clamp(this.cam[1] - p[1], 1, 2.6);
+      O.pull = 1;
+      /* round the side there is more to see from: away from the other car,
+       * and else the flank that leads */
+      let side = p[20] < 0 ? 1 : -1;
+      if (other) {
+        const across = -(other[0] - p[0]) * p[4] + (other[2] - p[2]) * p[3];
+        side = across > 0 ? -1 : 1;
+      }
+      const free = (k) => {
+        const a = go + k * 0.62;
+        this.a[0] = p[0] + Math.cos(a) * 5;
+        this.a[1] = p[1] + 0.9;
+        this.a[2] = p[2] + Math.sin(a) * 5;
+        this.b[0] = p[0];
+        this.b[1] = p[1] + 1;
+        this.b[2] = p[2];
+        return !this.clear || this.clear(this.b, this.a);
+      };
+      side = !free(side) && free(-side) ? -side : side;
+      const all = Math.PI * 2;
+      O.turn = side > 0 ? -((((O.from - go - 0.62) % all) + all) % all) : (((go - 0.62 - O.from) % all) + all) % all;
+    }
+    const w = u * u * (3 - 2 * u);
+    const a = O.from + O.turn * w;
+    let far = O.far + (5.9 - O.far) * w;
+    const up = O.up + (0.62 - O.up) * w;
+    const cx = Math.cos(a);
+    const cz = Math.sin(a);
+    if (this.clear) {
+      const eye = this.eye;
+      eye[0] = p[0];
+      eye[1] = p[1] + 1;
+      eye[2] = p[2];
+      let k = 1;
+      for (; k > 0.55; k -= 0.15) {
+        this.top[0] = p[0] + cx * (far * k + 0.4);
+        this.top[1] = p[1] + up;
+        this.top[2] = p[2] + cz * (far * k + 0.4);
+        if (this.clear(eye, this.top)) {
+          break;
+        }
+      }
+      O.pull = k < O.pull ? k : O.pull + (k - O.pull) * (1 - Math.exp(-dt * 3));
+      far *= O.pull;
+    }
+    const C = this.cam;
+    C[0] = p[0] + cx * far;
+    C[2] = p[2] + cz * far;
+    /* over a car that is in the way of it, and never in one */
+    const by = other ? Math.hypot(C[0] - other[0], C[2] - other[2]) : 9;
+    C[1] = Math.max(this.floor(C[0], C[2]) + 0.4, p[1] + up + 1.9 * clamp((4 - by) / 1.4, 0, 1));
+    C[3] = p[0];
+    C[4] = p[1] + 0.72;
+    C[5] = p[2];
+    this.useQuat = false;
+    this.roll = 0;
+    this.fov += (50 - this.fov) * (1 - Math.exp(-dt * 5));
   }
 
   /* How far in the lens has come, m, for the car that is on their bumper. */

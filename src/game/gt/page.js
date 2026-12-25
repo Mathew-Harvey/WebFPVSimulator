@@ -220,7 +220,7 @@ export function racePage(G, back) {
    * unseen, a lens for it, and the frame that is drawn next */
   G.shooting = null;
   const snapped = () => {
-    const { k, done } = G.shooting;
+    const { k, done, grab } = G.shooting;
     const { k: them } = looks[k];
     const t = Math.min(looks[k].t, G.log.ms - 60);
     const r = G.reel;
@@ -244,24 +244,17 @@ export function racePage(G, back) {
     G.shooting = null;
     /* it is drawn when this frame's work is done, and still there after it */
     queueMicrotask(() => {
-      const from = G.env.canvas;
-      const h = from.height;
-      const w = Math.min(from.width, Math.round(h * 2));
-      const u = Math.min(1, 1300 / w);
-      const c = document.createElement('canvas');
-      c.width = Math.round(w * u);
-      c.height = Math.round(h * u);
-      c.getContext('2d').drawImage(from, (from.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
+      const c = grab(G.env.canvas);
       if (k === 2 && q) {
         /* who says it, then the player: the balloon keeps off both */
-        c.marks = [placeOf(eye, at, fov, q, w, h), placeOf(eye, at, fov, p, w, h)];
+        c.marks = [q, p].map((o) => placeOf(eye, at, fov, o, c.width, c.height));
       }
       done(c);
     });
   };
   return openPage(G.env.root || G.hud.root, {
-    take: (k) => new Promise((done) => {
-      G.shooting = { k, done, snapped };
+    take: (k, grab) => new Promise((done) => {
+      G.shooting = { k, done, grab, snapped };
     }),
     words,
     file: `webfpv-${G.R.id}-p${place}`,

@@ -4644,6 +4644,10 @@ async function sceneGt() {
     if (!up) {
       return;
     }
+    /* the pause can be opened over the garage, where there is no lap to ask
+     * about: with the next medal's car picked it threw */
+    const parked = await ev(`${GR} const was = r.prefs.ghost; try { r.prefs.ghost = 2; const v = r.pauseValues()['ride-ghost']; r.toggleGhost(); return v; } catch (e) { return String(e); } finally { r.prefs.ghost = was; r.save(); }`);
+    check('the pause has its words in the garage too, whoever was picked to drive beside you', parked === 'Your best', parked);
     /* what the card refuses to draw it says in the console and nowhere else:
      * a shadow map read before there was one was two hundred shapes unsent */
     check('and nothing the card was asked to draw on the way was refused', [...page.errors, ...page.warnings].filter((e) => /GL_INVALID/.test(e)).length === 0, [...page.errors, ...page.warnings].filter((e) => /GL_INVALID/.test(e)).slice(0, 1).join(''));

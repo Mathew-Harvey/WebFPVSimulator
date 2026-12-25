@@ -86973,3 +86973,7 @@ it is the uneven sizes and the patches of light that make it a wood. A hill seen
 
 Latency: none in the flight loop. By proxy, the far hills read the paint two times fewer a pixel and do some thirty plain
 sums more, and the trail reads it once less a corner. No graphics card here to time it.
+
+## 2026-12-25, the random tester's find: the pause over the GT garage
+
+A tester that presses random things went round all 36 tracks to the end of a run (`scripts/ride-monkey.js`, seed 41, 30 s each). 35 came through. On `gtreiho` the pause was opened over the garage, where there is no lap and no race, and changing "Beside you" there threw (`goal()` read `this.race.practice` of nothing). With the next medal's car picked already, opening that page threw by itself. `goal()` answers nothing when there is no race. The gt scene of `scripts/minigames-check.js` asks for the pause's words from the garage with that picked, and turns the row. Latency: none, one comparison on a lap, nothing in a quad's flight.

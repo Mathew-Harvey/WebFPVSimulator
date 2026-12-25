@@ -1101,6 +1101,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     fallen,
     ghostReady,
     dress,
+    wear: (number) => kit.wear(number),
     kits: KITS,
     kitColours,
     ghostPut,

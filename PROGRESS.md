@@ -87133,3 +87133,29 @@ first version of the new shapes cost up to 3.2 thousand triangles a frame more o
 
 Latency: none, by proxy. On Medium, frames that draw a shadow, before and now: Steinbock 449.7 to 447.5, 363.2 to 361.5,
 410.9 to 409.6 thousand triangles, Timber Hollow 495.6 to 492.6, 439.2 to 434.7, 482.8 to 479.0. Low has no such map.
+
+## 2026-12-25, bikes: Christmas Day round 20, Race day
+
+**The bikes had nothing at stake but the clock.** The cars have cups, the surf has judges, and a downhill rider had three
+medal times. A real race day is one rider at a time, so it breaks no rule of this game (Mat, 2026-12-23: "one rider at a
+time only, its a time trial"). Race day is on the set up page beside Film it: twelve riders, nine of them down already, and
+the quickest of those in the hot seat. The clock and the splits are against that rider, with the place so far under them.
+At the line it is not over: the two who qualified best come down while the results are up, a split at a time, and the table
+moves. Win one and that track is ridden with number 1 on the plate, the helmet and the jersey from then on.
+`src/game/raceday.js` makes the whole field at the press of the button and never looks at the run. The best of the day is
+0.2 to 1.4 in a hundred under what this rider has done there (bronze for somebody who has done nothing), so a good run wins
+it. Each rider has a manner, quick at the top or quick at the bottom, so who leads half way does not always win.
+Not in a room, where the others are people. Nothing is sent anywhere: the places are kept in this browser.
+
+**An arm stayed up.** After a best time, the rider stood on the set up page with an arm in the air until they rode again
+(round 16's doing). Found by the new check.
+
+What went wrong: the first rule held the day's best to bronze at the slowest, so somebody four in a hundred slower than
+bronze could not have won; the check over two hundred fields a track said so before anybody rode one. The results grew by a
+line as the splits came in, under the button a thumb was on its way to: the line has its room from the start.
+Looked at and left: the hill in fewer, larger pieces on Low. A fifth fewer draws and up to a tenth more triangles, and
+nothing here can say which counts for more on a slow card.
+
+Latency: none in a run. The field and its times are worked out at a press on the set up page or the results, the number is
+painted there too, and in the run a split does one count of eleven numbers. No draw, no pass, no shader.
+New check: `minigames-check --only=rideday`, and two lines a track in `check:ride`.

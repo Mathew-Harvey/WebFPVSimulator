@@ -70,6 +70,7 @@ import { rehearse } from '../ui/rehearse.js';
 import { speedLines } from '../ui/speedlines.js';
 import { paceOf } from './ridepace.js';
 import { Turns } from './rideturns.js';
+import { dayOf, fieldOf, keepDay, leadOf, placeAt, rowsOf, tableOf } from './raceday.js';
 import { MEDALS, coach, medalTimes, medalsOf, mostToFind, nextMedal } from './ridegoals.js';
 import { closePadRow, litNow, padFaces, padRowKey } from '../ui/padkeys.js';
 import { tr, trf } from '../i18n/i18n.js';
@@ -281,6 +282,13 @@ const RIVAL_TINT = 0xff8fc7;
 const unread = () => ({ rows: [], read: false, reading: false, why: '' });
 /* The splits written out on the results. */
 const SPLIT_LINES = 6;
+/* A race day's results: how long after the page the next rider's first split
+ * is in, and between one and another, ms; and how many of them are told. */
+const DAY_FIRST = 1100;
+const DAY_NEXT = 620;
+const DAY_SPLITS = 4;
+/* the track whose race day was asked for while another one was up */
+let dayAt = '';
 /* How long a radio's stick is held forward to press what is picked, ms. */
 const PRESS_MS = 450;
 /* one asking of the pad to shake with the ground */
@@ -416,6 +424,8 @@ export class Ride {
     this.bestGhost = this.ownBest();
     this.rivals = unread();
     this.rival = null;
+    /* a race day, { F, lead, place } (./raceday.js), or null */
+    this.day = null;
     this.armGhost();
     this.gp = {};
     this.dress(this.prefs.kit);
@@ -432,6 +442,10 @@ export class Ride {
     /* on the ramp from the first, so nobody is told of a bike at nowhere */
     this.model.pose(this.pose);
     this.place(0);
+    if (dayAt === this.course.id) {
+      this.makeDay();
+    }
+    dayAt = '';
     this.showTip();
     this.paint();
   }
@@ -562,7 +576,8 @@ export class Ride {
       ? 'Right trigger to drop in, left trigger to brake, left stick to steer.\nHold A and let go at a lip to pop. In the air the left trigger is a backflip.\nTurn hard just before a lip to whip.'
       : `W or stick forward to drop in. Hold Space and let go at a lip to pop.\nTurn hard just before a lip to whip.\n${this.mode === 'assist' ? 'In the air S is a backflip. Q and E whip: let go before you land.' : 'Brake before the corners, with S or stick back, and steer through them.'}${this.env.room && this.env.room() ? '\nV: your friends\' cameras. B: film instead.' : ''}`;
     const view = this.rig.pauseKeys() ? this.rig.word('view', 'keys') : 'V';
-    this.hud.tip.textContent = this.turnSaid ? `${this.turnSaid}\n${tr('V: watch them. B: film them from a quad.').replace(/\bV\b/, view || '-')}` : own || lines(words);
+    const day = this.day && `${trf('Race day. {0} down, {1} to come after you.', this.day.F.down.length, this.day.F.coming.length)}\n${trf('In the hot seat: {0}, {1}', this.day.lead.name, fmt(this.day.lead.ms))}`;
+    this.hud.tip.textContent = day || this.turnSaid ? day || `${this.turnSaid}\n${tr('V: watch them. B: film them from a quad.').replace(/\bV\b/, view || '-')}` : own || lines(words);
     this.hud.box.classList.toggle('is-room', Boolean(this.env.room && this.env.room()));
     this.hud.last.wait = null;
   }
@@ -889,6 +904,55 @@ export class Ride {
       this.bikes.ghostTint(this.rival ? RIVAL_TINT : OWN_TINT);
     }
     this.versus = P ? P.splits : (this.best ? this.best.splits : null);
+    if (this.day) {
+      this.versus = this.day.lead.splits;
+    }
+  }
+
+  /*
+   * RACE DAY (./raceday.js): twelve riders one at a time, this one tenth. The
+   * clock and the splits are against whoever sits in the hot seat, and it is
+   * not over at the line: two more come down while the results are up. The
+   * field is made at the press and never looks at the run. Starting again from
+   * the gate is the same day over again; Race again is another one.
+   */
+  canRace() {
+    return this.marks.length > 1 && !(this.env.room && this.env.room());
+  }
+
+  makeDay() {
+    const id = this.course.id;
+    const pace = this.canRace() ? paceOf(this.course, this.mode, 2, this.marks) : null;
+    if (!pace) {
+      return;
+    }
+    const [bronze, , gold] = medalTimes(id, this.mode);
+    const F = fieldOf(pace, { gold, bronze, best: this.best ? this.best.ms : 0, seed: (Math.floor(performance.now() * 7) % 1000000) + 1 });
+    this.day = { F, lead: leadOf(F.down), place: 0 };
+    this.aimMs = -1;
+    this.armGhost();
+  }
+
+  raceDay() {
+    this.makeDay();
+    if (this.sheet) {
+      this.setDown();
+    } else {
+      this.restart();
+    }
+  }
+
+  /* Off the results before the last of them was down: it counts as it ended. */
+  settleDay() {
+    const r = this.result;
+    if (r && r.day && !r.day.kept) {
+      r.day.kept = keepDay(this.course.id, r.mode, tableOf(r.day.F, r.ms, r.day.F.coming.length).find((q) => q.you).place);
+    }
+  }
+
+  noDay() {
+    this.day = null;
+    this.aimMs = -1;
   }
 
   /*
@@ -1020,6 +1084,7 @@ export class Ride {
     this.prefs.mode = this.mode;
     writePrefs(this.prefs);
     this.model.mode = this.mode;
+    this.noDay();
     this.best = readBest(this.course.id, this.mode, this.marks.length);
     this.bestGhost = this.ownBest();
     this.next = null;
@@ -1043,6 +1108,13 @@ export class Ride {
     this.prefs.kit = this.bikes.dress(kit);
   }
 
+  /* Whoever has won a race day on a track rides it with number 1 from then on.
+   * Put on at the gate and on the set up page, never under way. */
+  numbered() {
+    const room = this.env.room && this.env.room();
+    this.bikes.wear(!room && dayOf(this.course.id, this.mode).won > 0 ? '1' : '27');
+  }
+
   /*
    * THE PAGE BEFORE THE RIDE (src/ui/gamesheet.js, docs/mini-games-pattern.md):
    * on the way in and when it is asked for, never between one run and the
@@ -1052,6 +1124,7 @@ export class Ride {
     if (!this.hud || this.sheet) {
       return;
     }
+    this.noDay();
     this.restart();
     this.camPos = null;
     this.sheetMs = 0;
@@ -1131,7 +1204,9 @@ export class Ride {
     const ms = this.best ? this.best.ms : 0;
     const next = nextMedal(this.course.id, this.mode, ms);
     const n = medalsOf(this.course.id, this.mode, ms);
-    const after = next ? ` ${trf('{0} is {1}.', tr(next.name), fmt(next.ms, 1))}` : '';
+    const D = dayOf(this.course.id, this.mode);
+    const day = D.won ? ` ${trf('Race days won: {0}.', D.won)}` : (D.best ? ` ${trf('Best place on a race day: {0}.', D.best)}` : '');
+    const after = (next ? ` ${trf('{0} is {1}.', tr(next.name), fmt(next.ms, 1))}` : '') + day;
     if (!ms) {
       return tr('No time yet.') + after;
     }
@@ -1252,7 +1327,20 @@ export class Ride {
       ],
       go: { label: 'Ride', act: () => (away ? this.env.toTrack(this.track) : this.setDown()) },
       lists: { list: this.track, way: this.mode },
-      more: this.env.onFilm ? [{ label: 'Film it', act: () => this.env.onFilm() }] : [],
+      more: [
+        ...(this.canRace() ? [{
+          label: 'Race day',
+          act: () => {
+            if (away) {
+              dayAt = this.track;
+              this.env.toTrack(this.track);
+            } else {
+              this.raceDay();
+            }
+          },
+        }] : []),
+        ...(this.env.onFilm ? [{ label: 'Film it', act: () => this.env.onFilm() }] : []),
+      ],
       howto: this.howTo(away),
       keys: this.hasTouch
         ? 'Drag on the left to steer. Pedal, Brake and Hop are on the right.'
@@ -1382,10 +1470,14 @@ export class Ride {
       this.hud.credit.textContent = '';
       this.hud.last.credit = '';
     }
+    this.settleDay();
+    this.numbered();
     this.model.fresh();
     if (this.lesson) {
       this.lesson.again();
     }
+    /* the film's last picture may have had an arm up in it */
+    this.pose.cheer = 0;
     this.state = 'wait';
     this.clockMs = 0;
     this.crashes = 0;
@@ -1812,6 +1904,15 @@ export class Ride {
       H.split.classList.toggle('is-down', Boolean(was) && this.clockMs >= was);
       H.split.classList.toggle('is-odd', Boolean(was) && i % 2 === 1);
       H.split.classList.toggle('is-even', Boolean(was) && i % 2 === 0);
+    }
+    if (this.day) {
+      const { place } = this.day;
+      this.day.place = placeAt(this.day.F.down, i, this.clockMs);
+      this.aimMs = -1;
+      /* in front of the best of them, and was not at the last split: heard */
+      if (this.day.place === 1 && place !== 1 && this.sound) {
+        this.sound.cheer(true, 0.7);
+      }
     }
     if (this.sound) {
       this.sound.event('split', !was || this.clockMs < was ? 1 : 0);
@@ -2704,8 +2805,15 @@ export class Ride {
     };
     /* a medal not had before is the news, and then a best */
     const won = medals > medalsOf(this.course.id, this.mode, was ? was.ms : 0);
-    this.result.glad = won || pb;
-    this.say(won ? trf('{0}!', tr(MEDALS[medals - 1])) : (pb && was ? 'New best!' : 'Finish!'), 1700);
+    const D = this.day;
+    if (D) {
+      D.place = placeAt(D.F.down, this.marks.length, ms);
+      this.aimMs = -1;
+      this.result.day = { F: D.F, n: 0, kept: null };
+    }
+    const seat = Boolean(D && D.place === 1);
+    this.result.glad = won || pb || seat;
+    this.say(D ? (seat ? 'In the hot seat!' : trf('Place {0} of {1}', D.place, D.F.down.length + 1)) : (won ? trf('{0}!', tr(MEDALS[medals - 1])) : (pb && was ? 'New best!' : 'Finish!')), 1700);
     this.gain = `${fmt(ms, 2)}${was ? `  ${delta(ms - was.ms)}` : ''}`;
     if (this.sound) {
       if (won) {
@@ -2759,15 +2867,17 @@ export class Ride {
     this.pedalUp = false;
     this.pressMs = 0;
     P.replaceChildren();
-    P.append(sheetNode('span', 'gs-tag', `${this.course.name}, ${tr(MODE_NAMES[r.mode])}`));
+    P.append(sheetNode('span', 'gs-tag', `${this.course.name}, ${tr(r.day ? 'Race day' : MODE_NAMES[r.mode])}`));
     const big = sheetNode('h2', 'gs-title is-big', fmt(r.ms));
-    if (r.pb) {
+    if (r.day) {
+      big.append(sheetNode('span', 'gs-badge'));
+    } else if (r.pb) {
       big.append(sheetNode('span', 'gs-badge', r.was ? trf('New best, {0}', delta(r.ms - r.was)) : 'First time down'));
     }
     P.append(big);
     if (this.edit && this.edit.by.size) {
       const names = [...this.edit.by];
-      P.append(sheetNode('p', 'gs-line', trf('Filmed by {0}', names.length > 2 ? trf('{0} and {1} more', names.slice(0, 2).map(tr).join(', '), names.length - 2) : both(names))));
+      P.append(sheetNode('p', 'gs-line is-by', trf('Filmed by {0}', names.length > 2 ? trf('{0} and {1} more', names.slice(0, 2).map(tr).join(', '), names.length - 2) : both(names))));
     }
     const facts = sheetNode('div', 'gs-facts');
     const cell = (k, v) => {
@@ -2778,7 +2888,7 @@ export class Ride {
     cell('Top speed', `${Math.round(r.top * 3.6)} km/h`);
     cell(r.styled ? 'Style points, your most' : 'Style points', many(r.style));
     cell('Crashes', String(r.crashes));
-    if (!r.pb && r.was) {
+    if ((!r.pb || r.day) && r.was) {
       cell('To your best', delta(r.ms - r.was));
     }
     if (r.possible) {
@@ -2791,7 +2901,7 @@ export class Ride {
     const list = el('div', 'ride-p-splits');
     const n = this.marks.length;
     const rows = Math.min(n, SPLIT_LINES);
-    for (let j = 1; j <= rows; j += 1) {
+    for (let j = 1; !r.day && j <= rows; j += 1) {
       let i = Math.round((j * n) / rows) - 1;
       /* and the stretch with the most to find is one of them */
       const here = find && find.i > Math.round(((j - 1) * n) / rows) - 1 && find.i <= i;
@@ -2804,7 +2914,7 @@ export class Ride {
     }
     const slot = el('div', 'ride-p-board', '');
     const acts = resultActs(P, {
-      go: ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch(), pedal: true,
+      go: r.day ? ['Race again', () => this.raceDay()] : ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch(), pedal: true,
       extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
       quad: this.env.onFilm ? ['Film it', () => this.env.onFilm()] : null,
     });
@@ -2832,9 +2942,104 @@ export class Ride {
     }
     if (this.env.board) {
       this.env.board({
-        host: slot, splits: list, course: this.course.id, mode: r.mode, best: this.best, run: r.ms, fmt,
+        host: slot, splits: list, course: this.course.id, mode: r.mode, best: this.best, run: r.ms, fmt, ...(r.day ? { own: 'Race day' } : {}),
       });
     }
+    if (r.day) {
+      this.dayGoes(r, big.lastChild, P.querySelector('.gs-line:not(.is-by)'), list);
+    }
+  }
+
+  /*
+   * THE LAST TWO DOWN, on the results: a rider at a time, the gap to whoever is
+   * in the hot seat at split after split, and then where that leaves everybody.
+   * Nothing waits for it: every button is there from the first, and coming back
+   * to the page from the film goes on from where it was.
+   */
+  dayGoes(r, badge, line, list) {
+    const D = r.day;
+    line.classList.add('is-day');
+    const here = () => this.result === r && !this.gone && line.isConnected && !this.hud.panel.hidden;
+    const table = () => {
+      const all = tableOf(D.F, r.ms, D.n);
+      const own = all.find((q) => q.you).place;
+      const over = D.n === D.F.coming.length;
+      badge.textContent = over && own === 1 ? tr('You win!') : (own === 1 ? tr('In the hot seat') : trf('Place {0}', own));
+      list.replaceChildren(...rowsOf(all, SPLIT_LINES).map((q) => {
+        const row = el('div', q.you ? 'is-find' : '');
+        const name = el('span', '', q.you ? 'You' : '');
+        if (!q.you) {
+          name.textContent = q.name;
+        }
+        name.prepend(`${q.place}. `);
+        row.append(name, el('b', '', fmt(q.ms)));
+        return row;
+      }));
+      return { own, all };
+    };
+    const end = () => {
+      const { own, all } = table();
+      if (!D.kept) {
+        D.kept = keepDay(this.course.id, r.mode, own);
+        if (this.sound && own <= 3) {
+          this.sound.event('medal', 4 - own);
+          this.sound.cheer(true, own === 1 ? 1 : 0.6);
+        }
+        /* and the film behind it goes back to the line for a winner: the arm
+         * up, the paper and the crowd */
+        const e = this.edit;
+        if (own === 1 && e && e.glory && !this.screen && !this.paged) {
+          e.t = e.glory.t0;
+          e.i = 0;
+          e.shot = -1;
+          this.camPos = null;
+          this.look.ready = false;
+        }
+      }
+      line.textContent = own === 1
+        ? trf('You win race day, {0} s clear of {1}. Number 1 is yours.', ((all[1].ms - r.ms) / 1000).toFixed(2), all[1].name)
+        : trf('{0} wins race day. You were {1} s behind.', all[0].name, ((r.ms - all[0].ms) / 1000).toFixed(2));
+    };
+    const next = () => {
+      if (!here()) {
+        return;
+      }
+      const q = D.F.coming[D.n];
+      if (!q) {
+        end();
+        return;
+      }
+      /* against whoever sits there now, who may be the player */
+      const best = tableOf(D.F, r.ms, D.n)[0];
+      const seat = best.you ? { ms: r.ms, splits: r.splits } : [...D.F.down, ...D.F.coming].find((o) => o.name === best.name);
+      line.replaceChildren(trf('Still to come: {0}', q.name));
+      const n = q.splits.length;
+      const told = Math.min(DAY_SPLITS, n);
+      const tell = (k) => {
+        if (!here()) {
+          return;
+        }
+        if (k > told) {
+          D.n += 1;
+          table();
+          if (this.sound) {
+            this.sound.event('split', q.ms < seat.ms ? 0 : 1);
+          }
+          setTimeout(next, DAY_FIRST);
+          return;
+        }
+        const i = Math.round((k * n) / (told + 1));
+        const gap = q.splits[i] - seat.splits[i];
+        if (k === 1) {
+          line.replaceChildren(trf('{0} on the track:', q.name));
+        }
+        line.append(' ', el('i', gap < 0 ? 'is-under' : 'is-over', delta(gap)));
+        setTimeout(() => tell(k + 1), DAY_NEXT);
+      };
+      setTimeout(() => tell(1), DAY_FIRST);
+    };
+    table();
+    next();
   }
 
   /*
@@ -3507,6 +3712,11 @@ export class Ride {
       this.aimMs = ms;
       this.aimMode = this.mode;
       const next = nextMedal(this.course.id, this.mode, ms);
+      const D = this.day;
+      if (D) {
+        this.aim1 = `${trf('Hot seat {0}', fmt(D.lead.ms, 1))}\n${D.place ? trf('Place {0} of {1}', D.place, D.F.down.length + 1) : D.lead.name}`;
+        return this.aim1;
+      }
       const mine = ms ? trf('Best {0}', fmt(ms)) : tr(MODE_NAMES[this.mode]);
       this.aim1 = `${mine}\n${next ? `${tr(next.name)} ${fmt(next.ms, 1)}` : tr('Gold')}`;
     }
@@ -3613,6 +3823,7 @@ export class Ride {
     this.dh.time.pace = 1;
     this.dh.self.on = false;
     this.bikes.solo(-1);
+    this.bikes.wear('27');
     this.bikes.ghostHide();
     this.bikes.hide(this.k);
     if (this.sound) {

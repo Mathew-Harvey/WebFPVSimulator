@@ -1465,7 +1465,7 @@ console.log('the other three');
   const spot = (id) => (id === 'surf' ? RYUJIN : SPOTS[id]);
   const of = [];
   const three = (each, seed, mine, id = 'surf', slow = false) => {
-    const f = new Field(makeBreak('heavy', spot(id)), [seed % 6, (seed + 2) % 6, (seed + 3) % 6], each, [0.78, 0.94, 1.08], seed);
+    const f = new Field(makeBreak('heavy', spot(id)), [seed % 6, (seed + 2) % 6, (seed + 3) % 6], each, [0.77, 0.91, 1.04], seed);
     for (let n = 1; n <= 3; n += 1) {
       while (!f.learn(n, mine.slice(0, n - 1), slow ? 0 : Infinity));
     }
@@ -1480,7 +1480,12 @@ console.log('the other three');
   const best = (R) => heatOf(R.marks).total / 2;
   const by = [3, 5, 7].map((e) => all.filter((R) => R.each === e));
   const got = by.map((l) => mean(l.map(best)));
-  check('they are about as good as whoever they are up against, the less and the more', got.every((v, i) => Math.abs(v - 0.93 * [3, 5, 7][i]) < 0.8) && got[0] < got[1] - 1 && got[1] < got[2] - 1, got.map((v, i) => `${v.toFixed(1)} beside ${[3, 5, 7][i]}`).join(', '));
+  check('they are about as good as whoever they are up against, the less and the more', got.every((v, i) => Math.abs(v - 0.91 * [3, 5, 7][i]) < 0.8) && got[0] < got[1] - 1 && got[1] < got[2] - 1, got.map((v, i) => `${v.toFixed(1)} beside ${[3, 5, 7][i]}`).join(', '));
+  /* AND THEIR WAVES ARE WAVES. A third of those beside somebody new came to
+   * nothing much, six of nine in one heat that was watched (2026-12-25): one
+   * in six stands as it fell, and the rest have had another go. */
+  const poor = by.map((l) => l.flatMap((R) => R.marks).filter((v) => v < 1.5).length / (l.length * 3));
+  check('and a wave of theirs that comes to nothing is one in a few beside the least of them, and hardly ever beside the rest', poor[0] < 0.25 && poor[1] < 0.1 && poor[2] < 0.06, poor.map((v) => `${Math.round(100 * v)}%`).join(', '));
   const lets = all.flatMap((R) => R.let);
   check('they come in on the waves they came for, and let the others go by', lets.every((v) => v >= 0) && lets.filter((v) => v > 0).length > 0.25 * lets.length && all.every((R) => R.at < R.brk.set.length), `${lets.filter((v) => v > 0).length} of ${lets.length} waited for`);
   const eyed = all.filter((R) => R.skill > 0.3);
@@ -1818,6 +1823,7 @@ console.log('how it is drawn');
   let shows = 0;
   let longest = 0;
   const lost = [];
+  let [over, sunk, gazes, finds] = [0, 0, 0, 0];
   for (const id of ['surf', ...Object.keys(SPOTS)]) {
     const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
     for (let k = 0; k < 6; k += 1) {
@@ -1829,9 +1835,23 @@ console.log('how it is drawn');
       let down = false;
       drawn(B, k, stop, (e, s, cam, m, t, G) => {
         down = down || m.state === 'down';
+        /* (for who has asked for less movement they do not look about) */
+        G.still = G.lensLevel === null;
         if (G.lensLevel !== null) {
           dark += 1 / 60;
           longest = Math.max(longest, dark);
+          const Q = m.fall && m.fall.board;
+          if (dark > 0.7 && Q && !m.fall.snapped) {
+            /* the middle of their board, from where their eyes are */
+            const o = [Q.x - cam[0], Q.y - cam[1], Q.z - cam[2]];
+            const l = [0, 1, 2].map((i) => cam[3 + i] - cam[i]);
+            gazes += 1;
+            finds += o.reduce((n, v, i) => n + v * l[i], 0) / (Math.hypot(...o) * Math.hypot(...l)) > Math.cos(0.75) ? 1 : 0;
+          }
+        } else if (m.state === 'down' && !G.behind) {
+          const D = B.depth(cam[0], cam[1], cam[2], t);
+          over += 1;
+          sunk += D.wet && D.top - cam[1] < 2 ? 1 : 0;
         }
         out = out || Boolean(G.behind);
         /* (it is wiped off over the last six tenths) */
@@ -1859,6 +1879,10 @@ console.log('how it is drawn');
       }
     }
   }
+  /* the sea from under it is nothing at all, and for a third of a second as they
+   * went down that was the lower half of the picture (2026-12-25) */
+  check('till then the lens stays on top of the water they go down through', over > 300 && sunk < 0.06 * over, `${sunk} of ${over} pictures`);
+  check('and down there they look for their board, at the other end of the leash', gazes > 60 && finds > 0.75 * gazes, `${finds} of ${gazes}`);
   check('a wipeout is gone down into, for a second and no more, and then seen from outside', dives > 20 && shows === dives && longest < 1.3, `${dives} times under, ${longest.toFixed(1)} s at the most, ${shows} from outside`);
   check('whoever comes off is seen to come up, for most of half a second at the least', fell > 20 && shown > 0.9 * fell, `${shown} of ${fell}${lost.length ? `, not ${lost.join(', ')}` : ''}`);
   /*

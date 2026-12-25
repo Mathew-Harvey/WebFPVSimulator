@@ -2488,6 +2488,8 @@ export default {
 "j4dpzi": "au-dessus de l’eau",
 "15petx9": "Il fallait {0}, alors à fond",
 "jds4qw": "Tu as vu celle-là ?",
+"m12f26": "{0} est en tête. Il te faut {1}",
+"1ayjucs": "Décolle pour lancer ta prise.",
 "fnvpjy": "Ça vaut plus dans le Pocket",
 "shc81g": "Quelque chose de nouveau vaut plus",
 "1a2w6oh": "C'est la vague qui a commencé",

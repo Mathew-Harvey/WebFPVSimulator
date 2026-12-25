@@ -2488,6 +2488,8 @@ export default {
 "j4dpzi": "sobre el agua",
 "15petx9": "Necesitaba {0} y fue a por todas",
 "jds4qw": "¿Viste esa?",
+"m12f26": "{0} va en cabeza. Necesitas {1}",
+"1ayjucs": "Despega para empezar tu toma.",
 "fnvpjy": "Vale más en el Pocket",
 "shc81g": "Algo nuevo vale más",
 "1a2w6oh": "Empezó la ola",

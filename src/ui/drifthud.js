@@ -230,7 +230,14 @@ export class DriftHud extends DogfightHud {
     const d = Math.sqrt(best);
     const p = this.project(near.x, near.y + 2.4, near.z, camera, this.onP);
     if (p.behind || p.x < 8 || p.x > this.w - 8 || p.y < 8 || p.y > this.h - 8) {
-      this.edgeArrow(ctx, p, MINT, tr('SURFER'), true);
+      /* and how far, which is what says it is the right way that they are
+       * going: by fives, for a number that never stands still is not read */
+      const far = Math.round(d / 5) * 5;
+      if (this.farAt !== far) {
+        this.farAt = far;
+        this.farSays = `${tr('SURFER')} ${far} m`;
+      }
+      this.edgeArrow(ctx, p, MINT, this.farSays, true);
       return;
     }
     if (d < 26) {
@@ -346,10 +353,17 @@ export class DriftHud extends DogfightHud {
       this.scoreBest.classList.toggle('is-off', !best);
     }
     let place = 1;
+    let others = false;
     for (let i = 1; i < slots; i += 1) {
+      others = others || Boolean(g.inFight[i]);
       if (g.inFight[i] && g.pops[i] > g.pops[ME]) {
         place += 1;
       }
+    }
+    /* first of one is no place */
+    if (L.others !== others) {
+      L.others = others;
+      this.me.classList.toggle('is-off', !others);
     }
     const mine = g.startedMs < 0 ? '-' : String(place);
     if (L.mine !== mine) {
@@ -368,11 +382,12 @@ export class DriftHud extends DogfightHud {
       const n = g.driftRules ? g.driftRules.bots : 0;
       banner = n
         ? `Take off to start your take. ${n === 1 ? 'One bot is' : `${n} bots are`} filming too. The best reel wins.`
-        : 'Take off to start your take. Film the battles close, smooth and in the zones.';
+        : (g.pen && g.pen.words ? 'Take off to start your take.' : 'Take off to start your take. Film the battles close, smooth and in the zones.');
     }
     if (L.banner !== banner) {
       L.banner = banner;
-      this.banner.textContent = tr(banner);
+      /* a sea and a hillside have no battles and no zones: their own words */
+      this.banner.textContent = tr(banner) + (banner === 'Take off to start your take.' ? tr(g.pen.words.tip) : '');
       this.banner.classList.toggle('is-off', !banner);
     }
 

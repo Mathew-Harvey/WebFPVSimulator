@@ -2488,6 +2488,8 @@ export default {
 "j4dpzi": "über dem Wasser",
 "15petx9": "Brauchte {0} und ging aufs Ganze",
 "jds4qw": "Hast du die gesehen?",
+"m12f26": "{0} führt. Du brauchst {1}",
+"1ayjucs": "Heb ab, um deinen Take zu starten.",
 "fnvpjy": "In der Pocket zählt es mehr",
 "shc81g": "Etwas Neues zählt mehr",
 "1a2w6oh": "Die Welle hat angefangen",

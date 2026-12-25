@@ -238,6 +238,14 @@ const CSS = `
   .gs.is-two { width: min(600px, calc(var(--vw) - 130px)); padding-top: 7px; } .gs.is-two .gs-row { min-height: 44px; } .gs.is-two .gs-line { display: none; }
   .gs.is-low .gs-title { display: inline-flex; margin: 0 0 0 12px; font-size: 21px; vertical-align: middle; } .gs.is-low .gs-row { min-height: 44px; }
 }
+/* A phone of the usual size on its side has the height for another go and
+   Film it over the rest, the same in all four games (GT and the bikes had it,
+   drift and the surf had seven buttons in one line) */
+@media (max-height: 480px) and (min-height: 381px) {
+  .gs .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(4)) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .gs .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(4)) .gs-first { grid-template-columns: minmax(0, 2fr) minmax(max-content, 1fr); }
+  .gs .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(4)) .gs-more button { font-size: 12px; padding-inline: 2px; letter-spacing: 0; }
+}
 /* and where that is still too much, a phone smaller again or one held
    upright, the rows scroll and the buttons do not */
 .gs.is-low { scroll-padding: 8px 0 calc(var(--foot, 120px) + 8px); }

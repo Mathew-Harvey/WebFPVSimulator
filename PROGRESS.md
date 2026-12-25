@@ -88009,6 +88009,23 @@ The hand brake ends it now, on its own edge: the car is held on the line with th
 a shared edge would have stopped the gas from ending it. Checks: minigames-check drivecircuit all passed, with a line for
 it; Space pressed on the real card. Latency: none, before the start.
 
+## 2026-12-25, GT: Christmas Day, the nineteenth list: faults only
+
+Mat, 15:25Z: "And ensure the new mini games are bug free, production ready". No new features from here. A robot drove whole races in the page itself, every frame of them looked at by a program: is any number not one, is a car in a car, does a rival stand still for seven seconds, is the lens in something solid or in a car, is a word cut or off the window, do the laps add up. All nine tracks, each with a race on keys on Full help, practice by touch, a lap to qualify and the race after it on a pad, a rolling start by touch, and Race car only on a wheel; and four whole cups, two of them with a lap to qualify before each race. Then the film of each race, three cameras, three laps' worth.
+
+Found and mended, each with a check that fails without the mend:
+
+- THE PICTURE BEFORE LAST. A manga page or a magazine cover is made of the frame drawn next. A frame cap, or a card that is behind, leaves out a frame's drawing, and what was on the canvas then was the film behind the page: the cover for a cup had a rival in the middle and its winner small at the edge, about one time in six here. The shell says on the canvas whether this frame was drawn (`canvas.missed`, main.js, one boolean a frame) and `grab` in `src/ui/runpage.js` hands back an empty picture when it was not, which the page already knew to ask for again. All four games use it. gtcup's cover is taken with the frames capped at 8 a second now: 19 and 22 yellow dots of 1020 without the mend, 73 and 76 with it.
+- A FILM UNDER THE ROAD. The low lens behind the car (`RIDES.low`, replay.js) was at the car's own height and a bit, and down a hill the road behind is the higher: 2.6 seconds from inside the hill at Mount Banksia and 4.7 at Eifelwald. It lies along the road, and never within 0.4 m of it. `film` in gt-check asks it of every lens that goes with the car, every five metres of each lap.
+- A FILM IN A WALL. With the car along a wall, the lens beside it was in the wall. The rest of that shot is the quad's, as it is for a rival going by. And the quad goes up for whoever is close behind.
+- The results stood 52 pixels past a 1280 by 585 window with all they can say, 72 in Spanish. They are 790 wide in a low one, each of the tag, the badge and the four numbers on one line, and fit. Buttons cut in Russian, German, French and Japanese on a phone hold their words (nine languages at 390, 360, 412 and 320 wide, and 667 by 375).
+- `look.over` had no value until the chase camera had been stood once. No way to it was found from the keys or the garage; it has one now.
+
+Looked at and nothing found: every race's order, laps and times, all four cups' points and trophies, a friend who leaves in the middle of a race (they are Out at the foot of the table and the race, the table and the next race go on), twelve cars never in each other, no rival stood still, no word cut.
+
+Latency: no change. One boolean a frame in the shell; the rest is the results' style sheet and a film's camera, neither of which is there while anybody drives.
+
+Not run: `npm run verify`. Nobody has driven it.
 ## 2026-12-25, surf round fifteen: sat out there, watching it come
 
 - In a room the sea is everybody's and waits for nobody, so there are up to eleven seconds between a surfer's waves. It

@@ -200,7 +200,7 @@ function pits(K, way, half) {
     }
     if (k > 3 && k < 10) {
       F.box('dhWhite', u, y + 4.95, 1.4, u + each, y + 8, 11, { name: 'pit rooms' });
-      F.box('dhWindow', u + 0.4, y + 5.6, 1.3, u + each - 0.4, y + 7.3, 1.42, { solid: false });
+      F.box('dhPane', u + 0.4, y + 5.6, 1.3, u + each - 0.4, y + 7.3, 1.42, { solid: false });
       F.box('dhRed', u - 0.1, y + 8, 0.6, u + each + 0.1, y + 8.35, 11.4, { solid: false, foot: true });
     }
     if (R.chance(0.7)) {

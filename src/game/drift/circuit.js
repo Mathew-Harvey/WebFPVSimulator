@@ -103,7 +103,7 @@ export function driftOf(dh, map) {
     }
     return true;
   };
-  const { tones = {}, behind } = VENUES[dh.id] || {};
+  const { tones = {}, behind, litter } = VENUES[dh.id] || {};
   const own = map.light || { sky: map.sky.mid, low: 0x5d5a74, sun: 0xfff0cf };
   return {
     kind: 'drift',
@@ -111,6 +111,7 @@ export function driftOf(dh, map) {
     land: { leaf: tones.leaf, turf: tones.grass && tones.grass[0], kind: behind },
     id: dh.id,
     course: { name },
+    litter,
     map,
     quality: dh.quality,
     light: { ...own, cheap: low },

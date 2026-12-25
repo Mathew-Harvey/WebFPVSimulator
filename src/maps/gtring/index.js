@@ -303,7 +303,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const props = map.scene.getObjectByName('props');
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
   const anisotropy = tier === 'high' ? 8 : (low ? 2 : 4);
-  const skin = props ? skinOf(props, { low, anisotropy: tier === 'high' ? 4 : (low ? 1 : 2) }) : null;
+  /* who has a light on in a window after dark, at a place built by its own kit */
+  const rooms = V ? { value: 0 } : null;
+  const skin = props ? skinOf(props, { low, anisotropy: tier === 'high' ? 4 : (low ? 1 : 2), night: rooms }) : null;
   const paint = V ? V.paint({ low, anisotropy, sun: sky.sun.at }) : circuitPaint({ low, anisotropy, sun: sky.sun.at });
   const earth = new THREE.Group();
   earth.name = 'land';
@@ -550,6 +552,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
         /* who has a light on in a window, and how the mountain stands */
         lit = hours.sky;
         fabric.night.value = lit.beam > 0 ? lit.night || 1 : 0;
+        if (rooms) {
+          rooms.value = fabric.night.value;
+        }
         /* the lamps' light on the ground and the stars, where there are any */
         for (const o of afterDark) {
           o.visible = lit.beam > 0;

@@ -49,6 +49,7 @@ import {
   DriftBot, LEVELS, SKILLS, levelKey, levelOf, planOf,
 } from './bot.js';
 import { Mirror } from './mirror.js';
+import { Rivalry } from './rivalry.js';
 import { MANNERS, Wits, mannered } from './wits.js';
 import { Banter } from './banter.js';
 import { Donut } from './donut.js';
@@ -97,6 +98,7 @@ const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const PREFS = 'webfpv.drive.prefs.v1';
 const BEST = 'webfpv.drive.best.v1.';
 const GHOST = 'webfpv.drive.ghost.v1.';
+const RIVALS = 'webfpv.drive.rivals.v1';
 /* The light it is driven in (./circuit.js, hoursFor), and what a track's own
  * is called: the words are the race's (src/game/gt/gt.js). */
 const HOUR_NAMES = {
@@ -453,6 +455,8 @@ export class Drive {
       ? { grip: 0.62, rough: 1.6, drag: 1.6, kind: g === 'dirt' ? 'gravel' : 'grass' }
       : { grip: 0.94, rough: 0.2, drag: 0, kind: 'tarmac' };
     this.lite = dh.quality === 'low';
+    /* what the rivals remember */
+    this.rivalry = new Rivalry(read(RIVALS, null));
     this.group = new THREE.Group();
     this.group.name = 'drive';
     (env.scene || dh.map.scene).add(this.group);
@@ -460,6 +464,7 @@ export class Drive {
     this.group.add(this.fx.group);
     this.fx.roads = dh.tyres ? () => dh.tyres().ground : null;
     this.fx.digs = true;
+    this.fx.litter = dh.litter ? { hues: dh.litter.hues.map((h) => new THREE.Color(h)), much: dh.litter.much, always: dh.quality === 'high' } : null;
     /* and the cameras in the stand */
     this.bulbs = new Bulbs(this.fx, dh.seats, this.lite ? 0.4 : 1);
     /* a rival is seen from right behind (src/car/fx.js from); it is more smoke,
@@ -925,7 +930,7 @@ export class Drive {
     }
     if (!this.bot || this.bot.manner !== (this.manner ?? 0)) {
       const { C, manner = 0 } = this;
-      const { skill } = this.prefs;
+      const { skill } = this;
       const ahead = planOf(C, mannered(levelOf(C, skill), manner));
       this.bot = new DriftBot(C, ahead, 3 + skill);
       this.bot.manner = manner;
@@ -1325,10 +1330,11 @@ export class Drive {
       });
     }
     if (f.mode === 'battle') {
+      const met = this.rivalry.of(f.skill);
       rows.push({
         name: 'Rival',
         value: SKILLS[f.skill].name,
-        small: (away ? this.bestThere(away, 'beat') ?? -1 : this.wins) >= f.skill ? 'Beaten here' : 'Not beaten here yet',
+        small: `${tr((away ? this.bestThere(away, 'beat') ?? -1 : this.wins) >= f.skill ? 'Beaten here' : 'Not beaten here yet')}${met.won + met.lost ? `. ${trf('You {0}, them {1}', met.won, met.lost)}` : ''}`,
         turn: (d) => {
           f.skill = (f.skill + d + SKILLS.length) % SKILLS.length;
         },
@@ -1543,8 +1549,9 @@ export class Drive {
     this.mode = mode === 'cup' ? 'battle' : mode;
     this.round = 0;
     this.score = [null, null];
-    /* another battle, another driver: never the one before */
-    this.manner = ((this.manner ?? Math.floor(Math.random() * MANNERS.length)) + 1 + Math.floor(Math.random() * (MANNERS.length - 1))) % MANNERS.length;
+    /* another battle, another way of driving it: never the one before, but for
+     * a rival it has just worked for (./rivalry.js) */
+    this.manner = this.rivalry.manner(this.skill, MANNERS.length, this.manner);
     this.grid(together);
   }
 
@@ -1755,6 +1762,7 @@ export class Drive {
       H.gapBar.hidden = false;
       this.banter = this.banter || new Banter();
       this.banter.start(MANNERS[this.manner].id);
+      this.greeting = this.rivalry.greets(this.skill);
     }
     H.says('');
     H.tip.textContent = duel
@@ -2058,6 +2066,10 @@ export class Drive {
     const T = this.mode === 'battle' && !this.late ? this.tally() : null;
     if (this.cup && !(T && T.last && T.tie) && (this.round % 2 === 1)) {
       this.cupped(Boolean(T) && T.won);
+    }
+    if (T && T.last && !T.tie) {
+      this.rivalry.told(this.skill, T.mine - T.theirs, this.manner);
+      write(RIVALS, this.rivalry.kept);
     }
     this.win = T && T.last && !T.tie ? new Win(this, T.won) : null;
     if (this.hud) {
@@ -3832,6 +3844,7 @@ export class Drive {
       this.loose.frame(dt);
       this.race();
       this.bulbs.frame(dt, p, this.dh.self.show, this.dh.light.night > 0.5, this.cams.cam);
+      this.fx.fall(dt, this.cams.cam, p[P.speed]);
     }
     this.fx.frame(this.clock);
     this.tell(p);
@@ -4143,6 +4156,8 @@ export class Drive {
       H.text('vsLine', H.vsLine, this.apart === undefined ? '' : (this.passed && !this.leading ? 'Drop back behind them' : `${Math.round(this.apart)} m ${this.leading ? (this.passed ? 'ahead' : 'behind you') : 'ahead'}`));
       if (this.state === 'run' && this.countSaid === 0) {
         H.says(this.banter.frame(ms, this.leading, near, this.passed ? 0 : this.apart || 0, this.bot.wits.slips));
+      } else if (this.round === 0) {
+        H.says(this.count > 900 ? this.greeting : '');
       }
     } else if (this.mate && this.state === 'run') {
       const near = clamp(1 - (this.lead.gap - 0.9) / 8, 0, 1);

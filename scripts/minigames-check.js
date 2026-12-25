@@ -686,6 +686,13 @@ async function sceneMenu() {
     await sleep(450);
     await page.tap('Enter');
     await until("return Boolean(document.querySelector('.qp-page:not(.df-page)'))", 30000);
+    /* One Back from the quad is one step: the page that set the herd. */
+    await sleep(450);
+    await page.tap('Escape');
+    check('Back from the quad is Set the herd again', await until("return Boolean(document.querySelector('.df-page')) && !document.querySelector('.qp-page:not(.df-page)')", 30000));
+    await sleep(450);
+    await page.tap('Enter');
+    await until("return Boolean(document.querySelector('.qp-page:not(.df-page)'))", 30000);
     await sleep(450);
     await page.tap('Enter');
     check('goat herding flies from the page', await until("return window.__ui.screen === 'flight'", 150000));

@@ -85395,3 +85395,9 @@ Checked: the walks again after the mends; lint:i18n (7472 strings), lint:preload
 - The Leaderboard and achievements pages on an upright phone otherwise held, and Back returns to the track page with its button lit.
 
 Checked: GT's track page walked into both pages on 390x844; achievements again in German after the mend; lint:i18n (7480 strings). Latency: none.
+
+## 2026-12-25: list six, Back from the quad is one step
+
+- Filming a mini game (and goat herding, Infected's kind, a fight) asks how the round goes, then which quad. Back from the quad left the game altogether. It is the set up page again now, with what was picked, and Back from there is the track page or the Mini games page as before.
+
+Checked: drift's Film it walked (set up, Roll, quad, Back, set up with 5 bots kept, Back to the tracks, then flown with those rules); minigames-check menu, with the new step for goat herding. Latency: none.

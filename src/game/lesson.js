@@ -674,20 +674,29 @@ const CSS = `
 .gt.is-taught .gt-lights { top: max(15%, 134px); } .gt.is-taught .gt-note { top: 132px; } .gt.is-taught .gt-flag { top: 180px; } .gt.is-taught .gt-delta { top: 228px; } .gt.is-taught .gt-call { top: max(23%, 190px); }
 .dr.is-taught .dr-slide { top: 126px; } .dr.is-taught .dr-flash { top: max(29%, 288px); }
 .ride-hud.is-bike.is-taught .ride-flash:not(.is-aside) { top: 24%; }
-@media (max-height: 480px) { .surf-learn.is-lesson { right: 302px; max-width: calc(100vw - 524px); } .surf-learn.is-lesson .surf-ring b { max-width: 84px; }
+@media (max-height: 480px) { .surf-learn.is-lesson { right: var(--lesson-right, 302px); max-width: calc(100vw - var(--lesson-right, 302px) - 222px); } .surf-learn.is-lesson .surf-ring b { max-width: 84px; }
   /* (Skip beside the dots and not beside the words: in Russian it ran out of the card and lay over Restart) */
-  .surf-learn.is-lesson .surf-skip { position: absolute; right: 7px; bottom: 2px; padding: 6px 3px; font-size: 12px; } .surf-learn.is-lesson .surf-dots { gap: 3px; } .surf-learn.is-lesson .surf-dots i { width: 13px; height: 13px; } .surf-learn.is-lesson .surf-dots i.is-done::after { width: 5px; height: 8px; border-width: 0 2px 2px 0; } .surf-learn.is-lesson .surf-learn-says { min-width: 200px; }
+  .surf-learn.is-lesson .surf-skip { position: absolute; right: 7px; bottom: 2px; padding: 6px 3px; font-size: 12px; } .surf-learn.is-lesson .surf-dots { gap: 3px; } .surf-learn.is-lesson .surf-dots i { width: 13px; height: 13px; } .surf-learn.is-lesson .surf-dots i.is-done::after { width: 5px; height: 8px; border-width: 0 2px 2px 0; } .ride-hud.is-bike .surf-learn.is-lesson .surf-learn-says { min-width: 200px; }
   /* (what a slide is worth, small between the card and the car: at its own size it lay on the car) */
   .dr.is-taught .dr-slide { top: 103px; transform: scale(.5); } .dr.is-taught .dr-flash { top: 168px; } .dr.is-taught .dr-deg { display: none; } }
 /* a small phone has less than the words need between the score and Restart: they ran out over both buttons, and Skip lay under one of them */
 @media (max-height: 480px) { .is-bike .ride-t-again:lang(fr) { padding: 9px 6px; font-size: 12px; } }
-@media (max-height: 480px) and (max-width: 780px) { .surf-learn.is-lesson { gap: 8px; max-width: calc(100vw - 432px); padding: 4px 8px 4px 5px; } .surf-learn.is-lesson .surf-learn-says { font-size: 13px; line-height: 1.12; } .surf-learn.is-lesson .surf-ring b { max-width: 60px; font-size: 13px; } .surf-learn.is-lesson .surf-dots { gap: 3px; } .surf-learn.is-lesson .surf-dots i { width: 13px; height: 13px; } .surf-learn.is-lesson .surf-dots i.is-done::after { width: 5px; height: 8px; border-width: 0 2px 2px 0; } .surf-learn.is-lesson .surf-ring { min-width: 46px; height: 46px; padding: 4px; } .surf-learn.is-lesson .surf-learn-says { min-width: 180px; }
+@media (max-height: 480px) and (max-width: 780px) { .surf-learn.is-lesson { gap: 8px; max-width: calc(100vw - 432px); padding: 4px 8px 4px 5px; } .surf-learn.is-lesson .surf-learn-says { font-size: 13px; line-height: 1.12; } .surf-learn.is-lesson .surf-ring b { max-width: 60px; font-size: 13px; } .surf-learn.is-lesson .surf-dots { gap: 3px; } .surf-learn.is-lesson .surf-dots i { width: 13px; height: 13px; } .surf-learn.is-lesson .surf-dots i.is-done::after { width: 5px; height: 8px; border-width: 0 2px 2px 0; } .surf-learn.is-lesson .surf-ring { min-width: 46px; height: 46px; padding: 4px; }
   .gt.is-taught .gt-tower { display: none; } .gt.is-taught .gt-slip { top: 92px; } .ride-hud.is-bike .surf-learn.is-lesson { max-width: calc(100vw - 324px); } .ride-hud.is-bike .surf-learn.is-lesson .surf-ring b { max-width: 84px; } .ride-hud.is-bike .surf-learn.is-lesson .surf-learn-says { min-width: 206px; } .ride-hud.is-bike.is-taught .ride-top { top: 82px; } .ride-hud.is-bike.is-taught .ride-flash.is-aside { top: 230px; } }
+/* drift and GT on a phone on its side: room for the dots and Skip side by side. Where it is crowded (a narrow phone, or a long word
+ * on Restart) the clock and the score come down under the card, which runs on to the edge (clearOfRestart) */
+@media (max-height: 480px) { :is(.gt, .dr) .surf-learn.is-lesson { max-width: calc(100vw - var(--lesson-right, 302px) - 210px); } :is(.gt, .dr) .surf-learn.is-lesson .surf-learn-says { min-width: 176px; }
+  :is(.gt, .dr) .surf-learn.is-lesson .surf-dots { gap: 2px; margin-top: 9px; } :is(.gt, .dr) .surf-learn.is-lesson .surf-dots i { width: 10px; height: 10px; } :is(.gt, .dr) .surf-learn.is-lesson .surf-dots i.is-done::after { width: 3px; height: 6px; }
+  :is(.gt, .dr).is-crowded .surf-learn.is-lesson { max-width: calc(100vw - var(--lesson-right, 302px) - 16px); } .gt.is-taught.is-crowded .gt-tower, .dr.is-taught.is-crowded .dr-map { display: none; } .gt.is-taught.is-crowded .gt-slip { top: 92px; } .dr.is-taught.is-crowded .dr-score { top: 96px; } }
+/* on a tablet the card runs on to the right edge (index.html's rule for the surf, the same class), so the Assists chip waits under it */
+@media (pointer: coarse) and (min-width: 761px) and (max-width: 1100px) and (min-height: 481px) { :is(.gt, .dr).is-taught .ac { top: 186px; } }
 @media not all and (pointer: coarse) { @media (max-width: 760px) and (min-height: 481px) { .gt.is-taught .gt-tower { display: none; } } @media (max-width: 560px) and (min-height: 700px) { .ride-hud.is-bike.is-taught .ride-strip { top: 310px; height: 32%; } } }
 @media (pointer: coarse) and (orientation: portrait) and (max-width: 700px) {
   .surf-learn.is-lesson { top: 62px; left: 12px; right: 16px; transform: none; max-width: none; }
   .surf-learn.is-lesson .surf-ring b { max-width: 80px; padding: 0 4px; font-size: 14px; } .surf-learn.is-lesson .surf-skip { padding: 5px 2px; }
   .gt.is-taught .gt-tower, .dr.is-taught .dr-map { display: none; }
+  /* (drift and GT: Skip beside the dots here too, or long German ran to four lines and lay on the clock) */
+  :is(.gt, .dr) .surf-learn.is-lesson .surf-skip { position: absolute; right: 7px; bottom: 3px; padding: 6px 3px; font-size: 12px; } :is(.gt, .dr) .surf-learn.is-lesson .surf-dots { gap: 2px; margin-top: 9px; } :is(.gt, .dr) .surf-learn.is-lesson .surf-dots i { width: 10px; height: 10px; } :is(.gt, .dr) .surf-learn.is-lesson .surf-dots i.is-done::after { width: 3px; height: 6px; } :is(.gt, .dr) .surf-learn.is-lesson .surf-learn-says { min-width: 176px; }
   @media (max-width: 380px) { .surf-learn.is-lesson .surf-skip { position: absolute; right: 7px; bottom: 3px; padding: 6px 3px; font-size: 12px; } .surf-learn.is-lesson .surf-dots { gap: 3px; } .surf-learn.is-lesson .surf-dots i { width: 13px; height: 13px; } .surf-learn.is-lesson .surf-dots i.is-done::after { width: 5px; height: 8px; border-width: 0 2px 2px 0; } .surf-learn.is-lesson .surf-learn-says { min-width: 200px; } }
   .gt.has-touch.is-taught .gt-slip { top: 166px; } .gt.has-touch.is-taught .gt-lights { top: 324px; }
   .gt.is-taught .gt-note { top: 246px; } .gt.is-taught .gt-flag { top: 290px; } .gt.is-taught .gt-delta { top: 336px; } .gt.is-taught .gt-call { top: 300px; }
@@ -767,7 +776,8 @@ export class LessonCard {
     if (!m) {
       return;
     }
-    if (this.now !== m || this.who !== L.who || this.easy !== L.easy || this.waiting !== L.waiting || this.bye !== L.bye) {
+    if (this.now !== m || this.who !== L.who || this.easy !== L.easy || this.waiting !== L.waiting || this.bye !== L.bye || this.wide !== window.innerWidth) {
+      this.wide = window.innerWidth;
       this.now = m;
       this.who = L.who;
       this.easy = L.easy;
@@ -778,6 +788,7 @@ export class LessonCard {
       this.ring.classList.toggle('is-long', tr(this.cap.textContent).length > 13);
       this.words.textContent = tr(L.bye ? m.bye : m.says(L));
       this.el.dataset.move = L.bye ? 'bye' : m.id;
+      this.clearOfRestart();
     }
     const r = Math.round(L.ring * 48);
     if (this.at !== r) {
@@ -797,6 +808,20 @@ export class LessonCard {
         d.classList.toggle('is-done', L.done.has(q.id));
       });
     }
+  }
+
+  /* Restart and Reset are long words in some languages (Zurücksetzen), and on
+   * a phone held sideways the card lay on the button and its Skip went under
+   * it: the card ends where a car's button begins. */
+  clearOfRestart() {
+    this.el.style.removeProperty('--lesson-right');
+    const b = this.box.querySelector('.gt-t-back, .dr-t-again');
+    const r = b && window.innerHeight <= 480 ? b.getBoundingClientRect() : null;
+    const need = r && r.width ? Math.ceil(window.innerWidth - r.left + 8) : 0;
+    if (need > 302) {
+      this.el.style.setProperty('--lesson-right', `${need}px`);
+    }
+    this.box.classList.toggle('is-crowded', need > 302 || window.innerWidth <= 830);
   }
 
   drop() {

@@ -175,7 +175,10 @@ const facing = () => { const c = r.cam; const q = r.quat; const v = r.useQuat ? 
       if (e.checkVisibility && !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
       const st = getComputedStyle(e); if (/, 0\\)$/.test(st.color)) continue;
       let o = 1; for (let q = e; q && q !== root; q = q.parentElement) o *= +getComputedStyle(q).opacity; if (o < 0.2) continue;
-      const g = document.createRange(); g.selectNodeContents(e); let line = g.getBoundingClientRect(); if (!line.width) continue;
+      /* (the letters, and not the row a second line of them has to itself) */
+      const g = document.createRange(); const rows = []; const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); while (walk.nextNode()) { g.selectNodeContents(walk.currentNode); for (const q of g.getClientRects()) if (q.width) rows.push(q); }
+      if (!rows.length) continue;
+      let line = { left: Math.min(...rows.map((q) => q.left)), right: Math.max(...rows.map((q) => q.right)), top: Math.min(...rows.map((q) => q.top)), bottom: Math.max(...rows.map((q) => q.bottom)) }; line.width = line.right - line.left; line.height = line.bottom - line.top;
       /* what an ellipsis leaves of it */
       if (st.overflow !== 'visible') { const q = e.getBoundingClientRect(); line = { left: Math.max(line.left, q.left), right: Math.min(line.right, q.right), top: line.top, bottom: line.bottom, height: line.height }; line.width = line.right - line.left; }
       /* a letter is less tall than its line */

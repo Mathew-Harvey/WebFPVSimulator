@@ -88248,6 +88248,21 @@ play later, as it should (`BodyHands.pulled`, with its own check), and on a slow
 stepped run, so the pause lay over the results. The check puts the pad down first now, and waits as briefly as before.
 Three at once beside the rest: all passed. No game code. Latency: none.
 
+## 2026-12-25, words that ran out of their buttons on the smallest phones
+
+Looked at with a phone in mind, 640x360, 667x375, 390x664 and 360x640: Leaderboard ran out of its button on drift's set up page
+on its side and on GT's with six buttons, a paint's and a track's name was cut between its arrows (src/ui/gamesheet.js, GT's
+own in hud.js), and the Controls page's five tiles were a fifth of an upright phone each, so the Russian for Keyboard ran
+over the next one (src/ui/controlspage.js): each is as wide as its longest word now. Styles only. minigames-check `words` has
+five new lines at those four sizes, in English and Russian; all five fail on the sheets as they were and pass now.
+drivetouch and gttouch pass on it. And on the results Add your flag read Add your ... at 667x375 while the board was away: two
+lines now, with a line in gttouch that fails without it. Latency: none.
+
+Also driven, nothing found: a whole race with a frame every 4 ms and one every 100 ms (the car and the rivals hold; the
+robot at the wheel, who sees ten times a second then, does not).
+
+Known, on main as well, and not touched: a page framed on another site without leave to use a gamepad does not start,
+because `navigator.getGamepads` throws there (listGamepads in src/input/input.js).
 ## 2026-12-25, surf round seventeen: a long sitting, full rooms and long words
 
 Faults only. Found and mended:
@@ -88351,6 +88366,39 @@ the same on the same evening, and its mend of the check is the one kept: the pad
 Shared files touched: `src/game/lesson.js` (its rules), `src/ui/gamesheet.js` (a set up page 400 wide or less, or on its side
 700 or less), `index.html` (the bikes' own rules).
 
+### The fan who runs beside you, loaded in the middle of a run (2026-12-25)
+
+Every track was put through the load check, one at a time, not only the three it rides by itself. Three failed on
+Low: Timber Hollow, Kaiserhang and Pic de l'Ours. The four strides of the fan who runs along the tape are each drawn
+once, as nothing, while a rider stands on the set up page. That counted the times they had been shown and not the
+times they had been drawn, and a page before a ride does not draw every frame, so a quick press of Ride on a slow
+machine left up to three strides to be loaded in the run, the first time that somebody ran.
+
+Now a stride counts when the card has it (`onUpload`), and nobody runs until all four are there. A rider who presses
+Ride before that has no fan running beside them in that run, which is the smaller loss. My first two tries (waiting
+for the count, then leaving the last stride up one frame longer) still failed, because both went on trusting the count.
+
+`rideloads` now rides Kaiserhang on Low as well. It failed there before this and passes with it, and so do Timber
+Hollow and Pic de l'Ours. Latency: no change in a run, and up to three loads fewer in the middle of one.
+
+### GT list 24: a window half a screen wide, on keys (2026-12-25, 18:20Z)
+
+A browser beside another window is 500 to 900 wide and has no touch, so none of the phone's rules reached it. At 500 the
+first tip was a column one word wide down the middle of the road, and at 500, 683 and 800 the start lights stood on the
+clock and the order, and a big call lay on the order. Now the lights hang beside the order, what is said goes under it,
+the first tip lies along the window over the dash, and at 560 and less the small map is left out and the gap to the car
+ahead stands on the right. On a full screen a big call lay up to 23 pixels into a note above it (1280 by 720): it starts
+lower there.
+
+The phone's check, "nothing said on the road lies on anything", is one piece of page now (`GT_LIES`) and scene `gtshots`
+asks it on keys at six sizes, 500 by 850 to 1920 by 1080, in English and Russian. With the old HUD it fails at five of
+them. **Went wrong:** the first run failed for words nobody can see: the rehearsal in the garage leaves notes drawn at
+one hundredth of their strength (`is-dry`), and the check counted them. It takes the class off before it looks.
+
+Also looked at, nothing found: seven changes of track in one sitting. One shadow map stays behind and no second one, and
+the memory holds.
+
+Latency: no change. Where words stand, in rules of the page; nothing runs in a frame that did not.
 ## 2026-12-25, surf round eighteen: what happens round a heat, and not in it
 
 Faults only. Found and mended:
@@ -88375,6 +88423,83 @@ the owner and not a fault.
 What went wrong: the odd film was found by a robot that ends a heat in a way no player does, and I nearly put it down to
 the robot. Two new checks (one in check:surf over 72 cut waves, 9 of which stopped it before; one in minigames-check).
 Latency: nothing in a frame; one look through the film so far at the start of a wave.
+
+## 2026-12-25 18:15Z, the first lesson's card on phones in drift, GT and surf
+
+The bikes' thread found its own lesson card cut and covered in long languages
+and said nobody had looked at the other three. A scan of every move in ten
+languages at five phone sizes found:
+
+- surf: in French, Recommencer lay over the card and Skip was under it (a dead
+  button on every phone held sideways). German and Russian Skip ran off the
+  card, held upright too.
+- GT: long Reset words (Zurücksetzen, Réinitialiser, Restablecer, Redefinir)
+  lay under the card on every phone held sideways. German and Russian Skip ran
+  out of the card under it.
+- drift: Skip ran out of the card in German, Russian, French, Spanish and
+  Portuguese, and in English at 640 by 360.
+
+The bikes' mend (2c1321b7), built on here, held for bikes but broke the drift
+and GT cards in English too: its least width for the words (200 and 180 px)
+reached all four games while only the bikes' card was widened, so the words ran
+out over Restart. That least width is now the bikes' alone.
+
+Mended: the card ends where a car's Restart or Reset begins (src/game/lesson.js
+clearOfRestart, src/game/surf.js clearOfRestart), Skip stands beside the dots,
+and where that leaves it crowded the score or clock moves down under the card
+and the map or tower waits for the lesson to end. Card layout only: it is read
+once when the card's words change, nothing per frame, no latency change.
+
+Check: minigames-check --only=cardwords (new): 13 failures without the mend,
+all pass with it. Also run and passing: ridewords, drivetouch, surftouch,
+lesson-gt-touch, lesson-drift-touch, lint:i18n. Not flown, and no real phone.
+
+## 2026-12-25 18:20Z, tablets: the lesson card lay on the Assists chip
+
+On a touch screen 761 to 1100 wide the surf's tablet rule in index.html also
+places the drift and GT cards (the same class) and runs them to the right edge,
+over the Assists chip, in every language, English too. The chip now waits under
+the card while the lesson is up. minigames-check --only=cardwords now looks at
+768 by 1024 and 1024 by 768 too and counts the chip: 4 failures without the
+rule, all pass with it. CSS only, no latency change. Not flown, no real tablet.
+
+## 2026-12-25 18:30Z, a track's name cut by three pixels once two mends met
+
+ridewords failed on the joined build at 667 by 375 (Momijisawa Circuit): the
+set up page rule for 661 to 700 wide (6f2cf2d4) set 11.5px over the bikes' 10.5px
+on the same button. Now 11px, a shade tighter. ridewords and words pass. CSS
+only, no latency change.
+
+### A gap fallen short of, and the helmet at a narrow alley (2026-12-25, whole runs, seeds 81 to 107)
+
+New riders over the ten tracks found two faults that the first thirty odd had not.
+
+**Lifted out of a gap.** A rider who came to the waterfall on Raijin Ridge at 6.8 m/s fell all the way into it, and
+on its floor, a metre short of the far wall, was put up on the landing seven metres above with the word for a hand
+short. That rule (2026-12-23, "Cased it", a knock and not a crash) asked how far off the edge was and never how far
+up, so on every deep gap it only ever happened on the floor: 2.3 to 12.8 metres of lift on the two drawn tracks. It
+now asks both. Wheels less than 1.3 m under the edge are knocked and ride on, which includes meeting the face that
+near the top (that used to be a crash), and anything deeper is a crash. My first go took the rule off the floor of a
+gap altogether, and the weaving rider on Assisted came off twice at Timber Hollow, whose gaps are shallow: kept there.
+`ride-check` has a new line for each track with gaps: every gap, 57 speeds, both modes, and no step up over 1.4 m. On the
+code before it Raijin Ridge fails that with 6.75 m. All ten tracks pass the riding check, and the marks and medals of the
+eight real tracks come out the same with it and without. The filmed riders are recordings and are as they were.
+
+**The helmet view into a narrow alley.** Ridden wide out of a corner into a street a metre narrower, the eye came in
+over the trail and then jumped 0.9 m back over the bike in one picture. It was held to the trail by the model's place,
+which is put inside the narrow street at once, and not by where the bike is drawn, which is paid over a fifth of a
+second. It goes by the drawn place now, and comes in at a steady 8 m/s and not a third of the way in the first
+picture. `rideedges` rides both sides into the alley: at most 0.28 m a picture.
+
+**One finding was the check's own.** "Harbour stairs +8.79" was said to lie over "Finish!". In the picture they are well
+apart: the check took the whole row that a second line has to itself for the width of the letters. It measures the
+letters now.
+
+What else went wrong: ten thousand browser profiles left in /tmp by three days of my own checks filled the disk and
+failed four rides that had nothing wrong with them. They were ridden again and passed.
+
+Latency: no change. A search of the gaps (seven at the most) on the one step that a wheel comes down, and nothing in
+the frame.
 
 ## 2026-12-25, surf round nineteen: small screens, and a room's awkward moments
 

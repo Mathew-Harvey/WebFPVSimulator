@@ -277,13 +277,19 @@ export function buildRunner(crowd, course, ground, parts, low) {
       }
       if (geos && geos.length === poses.length && shownTo < geos.length) {
         /* each drawn once, as nothing, so that the card has them all before
-         * anybody runs */
+         * anybody runs. The next one when this one is there: not every frame
+         * of a page is a picture */
         make();
-        mesh.geometry = geos[shownTo];
-        mesh.setMatrixAt(0, M.makeScale(0, 0, 0));
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.visible = true;
-        shownTo += 1;
+        const g = geos[shownTo];
+        if (mesh.geometry !== g || !mesh.visible) {
+          g.attributes.position.onUpload(() => {
+            shownTo += 1;
+          });
+          mesh.geometry = g;
+          mesh.setMatrixAt(0, M.makeScale(0, 0, 0));
+          mesh.instanceMatrix.needsUpdate = true;
+          mesh.visible = true;
+        }
         return false;
       }
       if (mesh && !run.lane) {
@@ -296,7 +302,9 @@ export function buildRunner(crowd, course, ground, parts, low) {
     frame(rider, now) {
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
-      if (!geos || geos.length < poses.length || !lanes.length) {
+      /* not before the card has had every stride: on a machine that was slow over
+       * the page before the ride it was given them in the middle of it */
+      if (!geos || shownTo < poses.length || !lanes.length) {
         return;
       }
       if (!rider || !rider.on) {
@@ -304,6 +312,9 @@ export function buildRunner(crowd, course, ground, parts, low) {
         return;
       }
       if (!run.lane) {
+        if (mesh && mesh.visible && rider.v > 1) {
+          mesh.visible = false;
+        }
         if (now < free || rider.fell || rider.v < SLOW || rider.v > FAST) {
           return;
         }

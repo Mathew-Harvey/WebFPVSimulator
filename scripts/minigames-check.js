@@ -3219,6 +3219,19 @@ async function sceneDrive() {
     check('and the pause has the way back in', /Drive it yourself/.test(back), back);
     await ev("window.__ui.act('ride-start'); return 1;");
     check('which is the car again', await until('return Boolean(window.__ride())', 10000));
+    /* what a rival says is said on their card in a low window, and how far off
+     * they are was half under it */
+    await ev(`${R} r.begin('battle'); r.nextRound(); r.__hold = r.frame; r.frame = () => {}; const H = r.hud; H.vs.hidden = false; H.says('Get off my door!'); return 1;`);
+    for (const [w, h] of [[1024, 600], [960, 500], [1280, 720]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await until(`return innerWidth === ${w} && innerHeight === ${h};`, 5000);
+      await sleep(300);
+      const card = await ev(`${R} const { vsLine, vsName, quip } = r.hud; vsName.textContent = 'Stay on Legend'; vsLine.textContent = '2 m ahead'; const q = quip.getBoundingClientRect(); const at = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+        return { over: [vsName, vsLine].filter((e) => { const t = at(e); return !t.width || (q.top < t.bottom - 2 && q.bottom > t.top); }).map((e) => e.textContent), said: q.width > 60, led: r.hud.box.classList.contains('is-led') };`);
+      check(`what a rival says is not over how far off they are, at ${w} by ${h}`, card.said && !card.led && !card.over.length, JSON.stringify(card));
+    }
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await ev(`${R} r.frame = r.__hold; return 1;`);
     await ev("window.__ui.act('pause'); window.__ui.act('title'); return 1;");
     check('Quit to title is out of the car', await until("return window.__ride() === null && window.__ui.screen === 'title'", 20000));
     const errs = pageErrors(page);

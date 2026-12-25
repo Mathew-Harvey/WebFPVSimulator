@@ -88063,7 +88063,7 @@ minigames-check words, fails before, passes after. Latency: none.
 handed the surf game's driver, so it came to their results by luck or not at all (the same seed passed and then failed).
 They are drift's now. Checked: both, and Kirigaoka and Yamagiri, all passed. Latency: none, a tool.
 
-## 2026-12-25 16:52Z, drift: the graphics changed in the middle of a Cup
+## 2026-12-25 16:29Z, drift: the graphics changed in the middle of a Cup
 
 A graphics setting changed on the pause builds the place again and puts the driver back at the start line. In a Cup it put
 them in a battle that was not the Cup's: the race they had got to was still kept, and nothing on the road said so. It is
@@ -88073,3 +88073,16 @@ Also driven, and nothing found: whole Cups and a judged run by thumb alone on a 
 assist, half of them and none. `npm run check:drive` whole after the join: 2,907 lines, 0 failed.
 
 Latency: none.
+
+## 2026-12-25 16:40Z, drift: the rival's words on a small laptop, and a correction
+
+In a window 481 to 640 px high what a rival says is said on their card, and it lay over half of "2 m ahead". It sits over
+the foot of the card now, where the bar is. A line in the drive scene at three sizes; it failed at the two low ones
+before the mend.
+
+**A correction to 16:10Z above.** The night there is called `moonlit` in src/game/drift/circuit.js, and the pretend
+players had been given `night`, which is no hour at all, so what was written down as "night" was driven by the track's
+own light (dusk was dusk). Driven again by moonlight: Cups at Kirigaoka, Port Calista, Palmera, Futamine and Kamome
+Wharf and a judged run with no help at Hoshizaka. Nothing found.
+
+Latency: none, one rule of the page.

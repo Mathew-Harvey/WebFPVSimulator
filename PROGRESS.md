@@ -85590,6 +85590,7 @@ Checked: a filming round walked on a fake pad to the table and Film again; minig
 
 Checked: lint:i18n (7508 strings); the lines looked up in German, Japanese, Russian and Chinese. Latency: none.
 
+
 ## 2026-12-25: list ten, GT's new set up rows
 
 - Walked on 844x390, 390x844 and 1280x720, assists off and on: the new rows fit, and scroll under the buttons on a phone on its side as the others do.

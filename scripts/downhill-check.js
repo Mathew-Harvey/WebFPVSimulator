@@ -309,6 +309,26 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
         }
       }
     }
+    /* what they do for the camera: a whole trick or none, and back on it
+     * before the ground is there */
+    const pic = {};
+    let [hands, feet, unready, hurt] = [0, 0, 0, 0];
+    R.runs.forEach((r, i) => {
+      for (const [t0, t1] of r.air) {
+        let most = 0;
+        for (let t = t0 + 10; t < t1; t += 40) {
+          R.ride({ on: true, run: i, t }, pic);
+          most = Math.abs(pic.stunt) > Math.abs(most) ? pic.stunt : most;
+          unready += t > t1 - 120 && pic.stunt !== 0 ? 1 : 0;
+        }
+        R.ride({ on: true, run: i, t: t1 + 30 }, pic);
+        unready += pic.stunt !== 0 ? 1 : 0;
+        hands += most > 0.9 ? 1 : 0;
+        feet += most < -0.9 ? 1 : 0;
+        hurt += most !== 0 && r.falls.some((f) => f[0] > t0 && f[0] < t1 + 500) ? 1 : 0;
+      }
+    });
+    check('a few of the jumps are for the camera, and nobody lands with a hand off', feet >= 4 && feet <= 8 && hands <= 5 && unready === 0 && hurt === 0, `${hands} with no hands, ${feet} with a foot out`);
     check('no two riders ride alike, and nobody the same run twice', near > 0.16 && own > 0.07, `${near.toFixed(2)} and ${own.toFixed(2)}`);
   }
   /* AND SOLID: the box the craft meets is where the bike is drawn */
@@ -371,6 +391,14 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
   /* the place */
   const a = first || buildCourse(id);
   const b = spec ? raise() : buildCourse(id);
+  if (spec) {
+    /* NOBODY IN THE LENS that follows the bike, which on a trail three metres
+     * wide goes by where people stood: at Plan du Loup 24 of them came nearer
+     * to it than two metres. They stand back where there is ground to */
+    const q = {};
+    const close = a.I.people.filter((p) => a.ground.find(p.x, p.z, q) && Math.abs(q.d) < 3.1).length;
+    check('and the people beside it stand back out of the picture', close < a.I.people.length * 0.1, `${close} of ${a.I.people.length} within three metres of its middle`);
+  }
   check('the place is built the same twice', JSON.stringify(a.parts) === JSON.stringify(b.parts), `${a.parts.length} parts`);
   /* a measured hill is as wide as it is just there, and a rider's shoulders
    * are a hand wider than the wheels; the made up ones are as wide as their

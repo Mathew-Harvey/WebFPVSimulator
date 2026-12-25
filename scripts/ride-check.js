@@ -83,6 +83,9 @@ function run(id, mode, hands = null, skill = 0.8) {
     if (m.event === 'crash') {
       out.crashes.push(`${m.why} at ${m.s.toFixed(0)}`);
     }
+    if (m.event === 'wobble' && m.why === 'Not back on yet') {
+      out.wobbles = (out.wobbles || 0) + 1;
+    }
     for (const q of m.tricks) {
       out.tricks.push(q.name);
     }
@@ -183,6 +186,27 @@ for (const id of HILLS_ASKED) {
     st.flip = st.brake;
   });
   check('a brake held off a lip is not a flip', !drag.crashes.some((w) => /rotated/.test(w)) && !drag.tricks.includes('Backflip'), drag.crashes.join(', '));
+
+  /* HANDS OFF, AND A FOOT: held in the air, afresh, by a person */
+  const off = (m, st) => {
+    st.trick = m.air && m.airMs > 60;
+  };
+  const free = run(id, 'assist', off);
+  const nf = free.tricks.filter((q) => q === 'No hander').length;
+  check('hands off is a trick on Assisted, and they are back on by the ground', free.crashes.length === 0 && free.m.falls === 0 && nf >= (c.open ? 1 : 3) && !free.wobbles, `${nf} of them, ${free.wobbles || 0} wobbles`);
+  const foot = run(id, 'assist', (m, st) => {
+    off(m, st);
+    st.whip = m.air && m.airMs < 500 ? 0.8 : 0;
+    st.trick = st.trick && m.airMs > 160;
+  });
+  check('and with the bike sideways it is a foot', foot.tricks.includes('One footer'), `${foot.tricks.filter((q) => q === 'One footer').length}`);
+  const never = run(id, 'manual', off);
+  check('by hand, never let go, it is a wobble and pays nothing', never.wobbles > 0 && !never.crashes.some((w) => /back on/.test(w)) && !never.tricks.includes('No hander'), `${never.wobbles} wobbles`);
+  const still = run(id, 'assist', (m, st) => {
+    st.trick = true;
+    st.hop = m.air ? st.hop : false;
+  });
+  check('and a button held since before the lip does nothing', !still.tricks.includes('No hander') && still.ms === plain.assist.ms, `${still.ms} and ${plain.assist.ms}`);
 
   /* STYLE IS SPEED */
   check('a run with flips in it is a faster one', flips.ms < plain.assist.ms, `${((plain.assist.ms - flips.ms) / 1000).toFixed(2)} s`);
@@ -1011,6 +1035,43 @@ for (const id of HILLS_ASKED) {
     }
     check(`in a whip the bike goes round to the ${side > 0 ? 'left' : 'right'}, and the chest half as far and the head hardly`, -side * (W.twist + W.hips * 0) > 0.55 && -side * W.lookYaw > 0.9 && Math.abs(1.1 + side * W.lookYaw) < 0.25, `${(W.twist * 57.3).toFixed(0)} and ${(W.lookYaw * 57.3).toFixed(0)} of ${(side * 63).toFixed(0)} degrees`);
   }
+}
+{
+  /*
+   * NOBODY HOLDS STILL. Seen from behind on the first straight of Sakamichi,
+   * a rider with level feet was a statue on wheels: over any second and a half
+   * of it the bike goes over and back under them, the hips the other way and
+   * the knees give and take, and for eyes in that helmet hardly any of it.
+   */
+  const go = (inside) => {
+    const S = new Shocks();
+    S.inside = inside;
+    const o = {
+      v: 12.5, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: -0.1, steer: 0, bend: 0, ahead: 0, brake: 0, pedal: 0, load: 0, flip: 0, stunt: 0,
+    };
+    const rows = [];
+    for (let i = 0; i < 720; i += 1) {
+      S.go(1 / 60, o);
+      if (i >= 120) {
+        rows.push([S.rock, S.hipZ, S.chestZ, S.hipY - S.heave]);
+      }
+    }
+    const least = [9, 9, 9, 9];
+    const most = [0, 0, 0, 0];
+    for (let a = 0; a + 90 <= rows.length; a += 15) {
+      for (let k = 0; k < 4; k += 1) {
+        const q = rows.slice(a, a + 90).map((r) => r[k]);
+        const w = Math.max(...q) - Math.min(...q);
+        least[k] = Math.min(least[k], w);
+        most[k] = Math.max(most[k], w);
+      }
+    }
+    return { least, most };
+  };
+  const out = go(false);
+  const eyes = go(true);
+  check('on a straight with level feet they never hold still: the bike works under them, and the hips, the shoulders and the knees with it', out.least[0] > 0.08 && out.least[1] > 0.04 && out.least[2] > 0.02 && out.least[3] > 0.015 && out.most[0] < 0.4 && out.most[1] < 0.3, `${out.least.map((q) => q.toFixed(3)).join(', ')} at the least, ${out.most.map((q) => q.toFixed(3)).join(', ')} at the most`);
+  check('and hardly any of it for eyes that are in that helmet', eyes.most[0] < 0.1, eyes.most[0].toFixed(3));
 }
 {
   /*

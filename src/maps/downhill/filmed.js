@@ -57,6 +57,24 @@ const UNITS = [...UNIT, 1];
 export const encode = (log) => packed(log, UNITS, 2);
 
 /*
+ * WHAT THEY DO FOR THE CAMERA, for every flight of a run: 1 with their hands
+ * off, -1 with a foot off, or 0. The last big jump before the line is where
+ * a rider lets go, every other run of it, and two of the five have a foot out
+ * on the two jumps they whip the furthest. A long flight only, and nothing on
+ * one that ends on the ground.
+ */
+const STUNT_V = 5.5;
+const SHOWY = new Set([0, 3]);
+function showsOf(r) {
+  const W = r.T[KEPT.indexOf('whip')];
+  const { air, over } = r;
+  const whips = air.map(([t0, t1]) => (t1 - t0 < 950 || r.falls.some((f) => f[0] > t0 - 100 && f[0] < t1 + 900) ? -1 : Math.abs(W[Math.round((t0 + t1) / 2 / SPAN)] || 0)));
+  const last = whips.findLastIndex((w, i) => w >= 0 && air[i][1] < over && over - air[i][1] < 13000);
+  const feet = SHOWY.has(r.who) ? whips.map((w, i) => i).filter((i) => whips[i] > 0.35).sort((a, b) => whips[b] - whips[a] || b - a).slice(0, 2) : [];
+  return whips.map((w, i) => (feet.includes(i) ? -1 : (i === last && w < 0.3 && r.nth % 2 === 0 ? 1 : 0)));
+}
+
+/*
  * `data` is film/ID.js's: a list of runs, { who, over, n, text, air: [[off, down, how high, how fast
  * up]], falls: [[when, v, vy, psi, ms, turn, spin over, dug]] }, times in ms from the drop
  * in. Returns
@@ -69,14 +87,17 @@ export function playedOf(course, data) {
   const ground = wheelGround(course);
   /* up a bank with the wheels on it, over a bike's length */
   const rise = course.riseAt ? (s, d) => (course.riseAt(s, d) + course.riseAt(s - 0.5, d) + course.riseAt(s + 0.5, d)) / 3 : () => 0;
-  const runs = data.map((r) => ({
-    who: r.who, over: r.over, len: (r.n - 1) * SPAN, n: r.n, text: r.text, T: null, air: r.air, falls: r.falls, fells: [], hint: 0,
+  const runs = data.map((r, nth) => ({
+    nth, shows: null, who: r.who, over: r.over, len: (r.n - 1) * SPAN, n: r.n, text: r.text, T: null, air: r.air, falls: r.falls, fells: [], hint: 0,
   }));
   const p = {};
   function at(run, t, out) {
     const r = runs[run];
     /* read when its turn comes: they are ten, and one is on the hill */
-    r.T = r.T || unpacked(r.n, r.text, UNITS, 2);
+    if (!r.T) {
+      r.T = unpacked(r.n, r.text, UNITS, 2);
+      r.shows = showsOf(r);
+    }
     const { T, n } = r;
     const f = t <= 0 ? 0 : (t >= r.len ? n - 1 : t / SPAN);
     const i = Math.min(n - 2, Math.floor(f));
@@ -128,6 +149,7 @@ export function playedOf(course, data) {
     /* OFF THE GROUND it goes by the throw, brought to meet the ground where
      * the recording has it landing */
     out.air = 0;
+    out.stunt = 0;
     out.down = 0;
     out.up = 0;
     out.fell = null;
@@ -150,6 +172,8 @@ export function playedOf(course, data) {
       const arc = y0 + vy * q - 0.5 * G * q * q + ((y1 - end) * q) / all;
       y = arc > y - 0.05 ? arc : y;
       out.air = q / all;
+      const most = Math.min(q - 0.16, all - q - 0.16) * STUNT_V;
+      out.stunt = r.shows[h] && most > 0 ? r.shows[h] * Math.min(1, most) : 0;
       out.vy = vy - G * q;
     }
     out.y = y;

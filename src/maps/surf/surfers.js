@@ -230,7 +230,7 @@ export function buildSurfers(at, low = false) {
     mesh.onAfterShadow = (r, o, camera, shadow, g) => all_(r, null, camera, g);
     group.add(loose);
     return {
-      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [{ up: 0, t: NaN }, { up: 0, t: NaN }], fall: null, from: [0, 0, 0], kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, grip: 1, wait: 0, turn: 0, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
+      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [{ up: 0, x: 0, t: NaN }, { up: 0, x: 0, t: NaN }], fall: null, from: [0, 0, 0], kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, grip: 1, wait: 0, turn: 0, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
     };
   };
   /* [0, RIDERS) the ones out there, RIDERS the pilot, then the room's. */
@@ -326,17 +326,46 @@ export function buildSurfers(at, low = false) {
    */
   const WS = new Waters();
   const WO = {};
+  /*
+   * AND ON THE FACE OF IT, where that is a wall coming down: whoever goes over
+   * with the lip was drawn in the middle of it, or behind the two metres of
+   * foam that stand out from the front of it, and there was nobody in the
+   * picture of a fall. On anything that faces out they are out on it, a hand
+   * proud of the foam, if they are within a body's length or two of that.
+   * `H.x` and `H.up` are how much, out and up. With `H.far` it is all the way
+   * through to the outside of whatever is in front of them (`outside`).
+   */
   const heaped = (H, x, y, z, t) => {
-    if (!at.heap) {
-      return 0;
-    }
     WS.k = NaN;
     WS.at(at.brk.raw, x, y, z * dir, t, WO);
     const off = WO.top - y;
     const near = off > 0 ? 1 - off / 2.5 : 1 + off / 1.2;
-    const to = near > 0 ? near * at.heap(WS.P, WS.k, WS.u, z, t) : 0;
+    let to = near > 0 && at.heap ? near * at.heap(WS.P, WS.k, WS.u, z, t) : 0;
+    let out = 0;
+    const wall = clamp((WS.P.nx - 0.12) / 0.25, 0, 1);
+    if (wall > 0) {
+      const deep = (WS.P.x - x) * WS.P.nx + (WS.P.y - y) * WS.P.ny;
+      const by = clamp((5 - deep) / 2, 0, 1) * wall * Math.max(0, deep + 0.4 + (at.proud ? at.proud(WS.P, WS.k, WS.u, z, t) : 0));
+      out = by * WS.P.nx;
+      to = to * (1 - wall) + by * WS.P.ny;
+    }
+    if (H.far) {
+      let far = 0;
+      for (let i = 1; i <= 18; i += 1) {
+        /* (and what they are lying behind the edge of) */
+        far = at.brk.depth(x + i * 0.75, y, z, t).wet || at.brk.depth(x + i * 0.75, y - 0.7, z, t).wet ? i : far;
+      }
+      /* (wet all the way is somebody under the flat in front of it) */
+      if (far > 0 && far < 18) {
+        WS.k = NaN;
+        WS.at(at.brk.raw, x + far * 0.75 + 0.4, y, z * dir, t, WO);
+        out = Math.max(out, far * 0.75 + 0.9 + Math.max(0, at.proud ? at.proud(WS.P, WS.k, WS.u, z, t) : 0));
+      }
+    }
     const dt = t - H.t;
-    H.up = dt >= 0 && dt < 0.2 ? ease(H.up, to, 7, dt) : to;
+    const on = dt >= 0 && dt < 0.2;
+    H.up = on ? ease(H.up, to, 7, dt) : to;
+    H.x = on ? ease(H.x, out, 7, dt) : out;
     H.t = t;
     return H.up;
   };
@@ -356,7 +385,8 @@ export function buildSurfers(at, low = false) {
     /* (it is drawn from its deck, which is over the middle of it; and a hand's
      * breadth of help up, for the sea is drawn in flat pieces, and what floats
      * as low as a board does was under half of them) */
-    LM.setPosition(b[0] + LY.x * 0.035, b[1] + LY.y * 0.035 + 0.05 + heaped(f.heap[1], b[0], b[1], b[2], t), b[2] + LY.z * 0.035);
+    const up = heaped(f.heap[1], b[0], b[1], b[2], t);
+    LM.setPosition(b[0] + LY.x * 0.035 + f.heap[1].x, b[1] + LY.y * 0.035 + 0.05 + up, b[2] + LY.z * 0.035);
     f.loose.matrix.copy(LM);
     f.loose.matrixWorldNeedsUpdate = true;
     if (tied >= LEASHES) {
@@ -716,6 +746,7 @@ export function buildSurfers(at, low = false) {
     );
     if (down) {
       M.elements[13] += heaped(f.heap[0], q.x + Y.x * WAIST, q.y + Y.y * WAIST, q.z + Y.z * WAIST, t);
+      M.elements[12] += f.heap[0].x;
     }
     /* (what is worked out for the lens is from where they are, and they are
      * drawn swung round from there by up to a metre) */
@@ -1458,7 +1489,8 @@ export function buildSurfers(at, low = false) {
       f.y = at2(2);
       f.z = at2(3);
       f.state = D[o] - 1;
-      M.setPosition(f.x, f.y + (f.state === DOING.down ? heaped(f.heap[0], f.x + Y.x * WAIST, f.y + Y.y * WAIST, f.z + Y.z * WAIST, t) : 0), f.z);
+      const up = f.state === DOING.down ? heaped(f.heap[0], f.x + Y.x * WAIST, f.y + Y.y * WAIST, f.z + Y.z * WAIST, t) : 0;
+      M.setPosition(f.x + (f.state === DOING.down ? f.heap[0].x : 0), f.y + up, f.z);
       f.mesh.matrix.copy(M);
       f.mesh.matrixWorldNeedsUpdate = true;
       f.mesh.visible = true;
@@ -1643,6 +1675,30 @@ export function buildSurfers(at, low = false) {
      * as drawn, the ankle with the leash on it and the board's tail and nose at
      * the other end of that. The picture is the shell's (../../render/splash.js).
      */
+    /*
+     * SEEN FROM IN FRONT, whoever is going over comes down the outside of it,
+     * them and their board, however far in it the sum has them: there is a
+     * fall of white water between them and the lens for all of it, and what is
+     * seen of anybody it has is what comes to the face of it. Put there at
+     * once, and back at once, so it is only for a cut.
+     */
+    outside(on) {
+      for (const H of all[SELF].heap) {
+        if (Boolean(H.far) !== on) {
+          H.far = on;
+          H.t = NaN;
+        }
+      }
+    },
+    /* the middle of them, as they are drawn */
+    middle(out) {
+      const e = all[SELF].mesh.matrix.elements;
+      const big = WAIST / Math.hypot(e[4], e[5], e[6]);
+      for (let i = 0; i < 3; i += 1) {
+        out[i] = e[12 + i] + e[4 + i] * big;
+      }
+      return out;
+    },
     leash(out) {
       const f = all[SELF];
       const { F } = f.moves;

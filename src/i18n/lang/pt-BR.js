@@ -2504,6 +2504,12 @@ export default {
 "equ2pn": "A lista não responde.",
 "1uzkm5h": "Ninguém da lista deixou uma descida ainda.",
 "1llbwfw": "Deixou passar uma para esperar esta",
+"k0i5g0": "Sem mãos",
+"1suvqq2": "Um pé fora",
+"vyha04": "Ainda não voltou",
+"93pd4t": "Segure de novo no ar: sem mãos. Solte para pousar",
+"16i7t5a": "Segure Espaço de novo no ar: mãos fora do guidão, ou um pé fora se a bike estiver de lado. Solte antes de pousar.",
+"r8ym6p": "Segure Salto de novo no ar: mãos fora do guidão, ou um pé fora se a bike estiver de lado. Solte antes de pousar.",
 "4l3nbx": "Espuma",
 "8gid2f": "Imagem mais fluida: Mais nítida",
 "nlj6tm": "Imagem mais fluida: Tamanho padrão",
@@ -7562,5 +7568,11 @@ export default {
 "1xn426r": "Posso esperar.",
 "rlrdbn": "Lisinho.",
 "10ln7iz": "Chegando em {0}: faltam {1} s",
-"1dxyafn": "{0} está chegando: {1} s atrás"
+"1dxyafn": "{0} está chegando: {1} s atrás",
+"zb0z0q": "Zerinho!",
+"dabu0b": "Zerinho x{0}",
+"1ro1uk1": "Tente um zerinho",
+"1oeklcb": "Acelere, vire tudo e puxe o freio de mão",
+"ebkaps": "Parado: acelerar, virar tudo e puxar o freio de mão dá um zerinho.",
+"1939c8f": "no total"
 };

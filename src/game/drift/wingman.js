@@ -83,7 +83,11 @@ const PROP = 0.155;
 const MOTORS = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => [x * ARM * 0.92, z * ARM]);
 /* a prop is two swept strokes, as one that turns is drawn */
 const STROKES = 2;
-const BITS = 5;
+const BITS = 3;
+const BIT = 0.5;
+/* and it is one picture in three that finds it further round: a prop is seen in
+ * jumps anyway, and each is a message to the card */
+const EVERY = 3;
 /* a stroke's corners, inner and outer at one end and the other, and the two
  * triangles of it seen from each side */
 const CORNER = new Float64Array(8);
@@ -179,6 +183,7 @@ export class Wingman {
     const { g, from } = shape(AUTUMN.has(id) ? LIME : AMBER);
     this.from = from;
     this.lit = 1;
+    this.due = 0;
     this.floor = floor;
     this.clear = clear;
     /* one of a kind, and instanced as the posts are: ./paper.js says why */
@@ -348,11 +353,15 @@ export class Wingman {
     this.spin(dt);
   }
 
-  /* The props, turned by hand: two swept strokes each, thin at the tail. It is
-   * done every frame, so nothing is made for it: a stroke's four corners are
+  /* The props, turned by hand: two swept strokes each, thin at the tail. Nothing
+   * is made anew for it: a stroke's four corners are
    * worked out once in CORNER and laid down in ORDER, a side each. */
   spin(dt) {
     this.turn = (this.turn + dt * 47) % (PI * 2);
+    this.due = (this.due + 1) % EVERY;
+    if (this.due !== 1) {
+      return;
+    }
     const A = this.mesh.geometry.attributes.position;
     const { array } = A;
     let o = this.from * 3;
@@ -364,10 +373,10 @@ export class Wingman {
         const from = this.turn * way + m * 1.3 + (s * PI * 2) / STROKES;
         for (let i = 0; i < BITS; i += 1) {
           for (let e = 0; e < 2; e += 1) {
-            const a = from + way * (i + e) * 0.3;
+            const a = from + way * (i + e) * BIT;
             const c = cos(a);
             const n = sin(a);
-            const r = PROP * (0.96 - 0.75 * ((i + e) / BITS));
+            const r = PROP * (0.96 - 0.8 * ((i + e) / BITS));
             CORNER[e * 4] = x + c * r;
             CORNER[e * 4 + 1] = z + n * r;
             CORNER[e * 4 + 2] = x + c * PROP;

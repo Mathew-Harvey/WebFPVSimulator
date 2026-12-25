@@ -351,7 +351,7 @@ export function realGround(course) {
         const x = x0 + i * TILE + a;
         const z = z0 + j * TILE + b;
         if (find(x, z, nr) && !bridged(nr.s)) {
-          const e = nr.w - Math.abs(nr.d);
+          const e = Math.min(nr.w - Math.abs(nr.d), n - 1 - nr.s);
           let own = Infinity;
           for (let u = -1; u <= 1; u += 1) {
             own = Math.min(own, course.surf(nr.s + u) + course.riseAt(nr.s + u, nr.d));
@@ -367,7 +367,8 @@ export function realGround(course) {
    * edge, unless it is standing on something. */
   function ribbon(s, d, x, z) {
     const own = course.surf(s) + course.riseAt(s, d);
-    const e = wideAt(s, d) - (d < 0 ? -d : d);
+    /* its far end is an edge too, or it stops in a step across the way */
+    const e = Math.min(wideAt(s, d) - (d < 0 ? -d : d), n - 1 - s);
     if (e >= MEET) {
       return own;
     }

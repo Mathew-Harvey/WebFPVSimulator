@@ -43,6 +43,7 @@ import { Judge, seatMarks } from '../src/game/drift/judge.js';
 import { circuitCourse, circuitWalls } from '../src/game/drift/stretches.js';
 import { CIRCUITS } from '../src/maps/gtring/circuits.js';
 import { pick } from '../src/maps/gtring/course.js';
+import { TRACKS } from '../src/maps/tracks.js';
 import { tyreGround } from '../src/maps/gtring/ground.js';
 
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
@@ -493,6 +494,12 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
   const others = [Q.of(0).won, Q.of(1).lost, Q.of(2).won, Q.of(2).lost];
   say(first === GREETS[0] && beat[0] === 3 && beat[1] === 'It worked last time. Watch.' && twice !== 3 && after[0] !== 1 && /So close/.test(after[1]) && /practising/.test(far) && /You again/.test(often)
     && others.join() === '0,0,3,2' && new Rivalry('x').of(1).won === 0 && GREETS.every((l) => l.length < 36), `a rival remembers the battles before: ${first} ${beat[1]} ${after[1]} ${often}`);
+}
+
+/* every track to drift on can be looked at before the first run (meet.js) */
+{
+  const T = TRACKS.drift.filter((t) => t.map.startsWith('dr') && CIRCUITS[t.map]);
+  say(T.length === 8 && T.every((t) => CIRCUITS[t.map].lens && CIRCUITS[t.map].lens.eye.length === 3 && CIRCUITS[t.map].lens.at.length === 3), `there is somewhere to see all of them from: ${T.length}`);
 }
 
 /* a room is told the colour of the smoke in numbers it already passes on

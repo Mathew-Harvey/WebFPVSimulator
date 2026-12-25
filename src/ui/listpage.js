@@ -50,6 +50,9 @@ import { closePadRow, holdPadRow, openPadKeys } from './padkeys.js';
 const CSS = `
 .gl { position: fixed; inset: 0; z-index: 2147481000; display: grid; place-items: center; padding: 14px; background: rgba(20,18,31,.78); --ri: #1d1a2b; }
 .gl .gs { position: relative; left: auto; top: auto; transform: none; width: min(900px, 100%); max-height: calc(var(--vh) - 28px); max-height: calc(100dvh / var(--z) - 28px); padding: 20px 24px; }
+/* a set up sheet on an upright phone sits 90px down, under the shell's
+   buttons (gamesheet.js): this one is over them, so it does not */
+body .gl .gs { top: auto; transform: none; }
 .gl .gs.is-setup { display: grid; grid-template-columns: minmax(0, 350px) minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr); column-gap: 30px; }
 .gl .gs.is-setup > * { grid-column: 1; } .gl .gs > .gs-tag { justify-self: start; }
 .gl .gs-title { font-size: 38px; } .gl .gs-rows { display: block; }
@@ -67,6 +70,8 @@ const CSS = `
 .gl-flags { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 7px; min-height: 0; overflow: auto; padding: 6px; }
 .gl .gs.is-flags { display: flex; flex-direction: column; } .gl-flags button { min-height: 44px; padding: 5px 9px; font: 800 14px/1.2 var(--ui-font); text-align: left; color: var(--ri); background: #fff; border: 3px solid var(--ri); cursor: pointer; }
 .gl-flags button.is-on { background: var(--mint); } .gl-flags button.is-at { outline: 4px solid var(--sakura); }
+/* two to a row on an upright phone: one was 12000 px of countries to thumb */
+@media (max-width: 480px) { .gl-flags { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gl-flags button { padding: 5px 7px; font-size: 13px; overflow-wrap: anywhere; } }
 @media (max-width: 760px) and (min-height: 481px) {
   .gl { padding: 10px; } .gl .gs.is-setup { display: flex; flex-direction: column; height: calc(100vh - 20px); height: calc(100dvh - 20px); max-height: 760px; padding: 14px 16px; }
   .gl .gs.is-setup > .gl-body { order: 1; flex: 1 1 auto; padding: 10px 0 0; margin-top: 8px; border-left: 0; border-top: 4px solid var(--ri); } .gl .gs.is-setup > .gs-acts { order: 2; }
@@ -328,7 +333,8 @@ export function openLists({ list = '', way = 'assist' } = {}) {
         locked: shut1,
         rows: [
           {
-            name: 'Track', value: l.name, turn: (d) => { at.list = round(at.list, d, lists.length); },
+            /* the surf picks a wave, as its track page says */
+            name: game === 'surf' ? 'Wave' : 'Track', value: l.name, turn: (d) => { at.list = round(at.list, d, lists.length); },
           },
           {
             name: 'Assists', value: LIST_WAYS[at.way][1], turn: (d) => { at.way = round(at.way, d, LIST_WAYS.length); },

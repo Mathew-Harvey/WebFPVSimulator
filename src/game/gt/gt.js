@@ -264,7 +264,8 @@ export function bestOf(car, help = 0, id = ring().id) {
   if (!(b && b.t > (PLANS[id] ? 20 : 5) && b.t < 1800 && Array.isArray(b.splits))) {
     return null;
   }
-  if (b.t < FLOOR * idealOf(car, id)) {
+  const ideal = idealOf(car, id);
+  if (b.t < FLOOR * ideal) {
     /* no lap of it: it goes, and so does its ghost */
     try {
       localStorage.removeItem(BEST_KEY + key);
@@ -273,6 +274,13 @@ export function bestOf(car, help = 0, id = ring().id) {
       /* it is not shown, whatever is kept */
     }
     return null;
+  }
+  /* The medal it is good for, kept with it, so that the page a track is
+   * picked on can show it with the road not up (src/ui/trackpage.js). */
+  const m = ideal ? reached(b.t, ideal) : 0;
+  if (ideal && m !== (b.m || 0)) {
+    b.m = m;
+    write(BEST_KEY + key, b);
   }
   return b;
 }
@@ -2215,7 +2223,7 @@ export class GtGame {
     const medal = better && ideal ? reached(e.time, ideal) : 0;
     const fresh = medal > (was && ideal ? reached(was.t, ideal) : 0);
     if (better) {
-      this.best = { t: e.time, splits: e.splits, by: this.marks };
+      this.best = { t: e.time, splits: e.splits, by: this.marks, m: medal };
       /* the best there was before this race, for how much was taken off it */
       this.bestWas = this.newBest ? this.bestWas : (was ? was.t : 0);
       write(BEST_KEY + listOf(p.car, p.help), this.best);
@@ -2734,6 +2742,11 @@ export class GtGame {
       facts.append(d);
     };
     fact('Best lap', c.best < 1e6 ? fmt(c.best) : 'None');
+    /* slower than the best there is: by how much, as the hill's results say
+     * it. A new one has its badge over this instead */
+    if (!this.newBest && this.best && c.best < 1e6 && c.best > this.best.t) {
+      fact('To your best', `+${(c.best - this.best.t).toFixed(2)}`);
+    }
     fact('Top speed', `${Math.round(this.top * 3.6)} km/h`);
     const up = c.slot + 1 - place;
     fact(up < 0 ? 'Places lost' : 'Places made', String(Math.abs(up)));

@@ -86598,6 +86598,16 @@ Latency: none more. Proxies, counted at three places on each: Medium 679.0k and 
 604.8k and 605.3k, a tenth of one in a hundred, with the same draws; Low 171.9k and 172.0k, 207.6k and 207.6k, 137.9k and
 138.1k, the same draws. The shader is as it was. Not timed on a graphics card.
 
+## 2026-12-25 10:44Z, drift, Christmas round 22: whoever and wherever, met first
+
+What a player sees. A battle opens with the rival's car from low in front, tyres smoking, and a card across the foot of the page: their helmet, their name, what they have to say about the last time and how many each of you has won. Then your own car the same, with the stands behind you, then the lens is at your back and the count begins. The first run on a track opens on the place itself, from where its picture is taken: its name, its shape, how hard it is and a line about it. The gas or the brake ends any of it at once, a rival is met once and not at every go again, and a track once a visit.
+
+- `src/game/drift/meet.js`, new. The cars stand on the line already and the places have had a lens for their covers since they were built (`lens`, `src/maps/gtring/circuits.js`), so nothing is loaded and nothing is drawn that was not. No new words: all of them are the set up page's and the track page's, in nine languages already.
+- It hangs on the big button (`press`), not on `begin`: going back to the line, the second half, a room's round and the other checks begin as they did.
+- What the rival says is on the card, so it is not said again in the corner.
+- Latency: none in a run. It is over before the count or the gas, and the car is held till then as it was. By reading; no GPU here.
+- What went wrong. Held upright, the lens first stood in the door and then forty metres off. Names of two words ran out of the card. The Cup's own check drove with a stub that let go of nothing but the gas, so a check put before it left the hand brake on, and the rockets were blamed; the stub sets all of the pedals now, and asks for no less.
+
 ## 2026-12-25: no dead rows on the pause over a set up page
 
 - Paused on a set up page, "Start again" and "Set up" led back to the page already up, and on the surf "Start again" towed off a heat. Both rows are left out there; they are on the pause of a go as before.
@@ -86636,3 +86646,95 @@ and only the picture of it said so.
 Checked: gt-check counts, whose new part plays all twenty four ends of four cups against the table; minigames-check gt,
 gtshots, gtcup, gttouch, gtload; lint:i18n; a seeded race is unchanged, so the filmed ones stand. `npm run verify` not
 run: no change to the plant, the ABI or the build.
+## 2026-12-25 Surf, round eight: the lip at the tallest spots, foam up a face, the track in a barrel, and a ski in the wrong place
+
+Found by playing two whole heats again and looking at every picture, and one of them by the release thread.
+
+- **The ski that comes for you was under a rival in the middle of their best wave.** Round six brought it in: `takeAt`
+  (src/maps/surf/takes.js) left the last one's `pick` where it was. A check in check:surf holds it, 4662 pictures of a
+  ski without the fix and none with it.
+- **The falling lip at Forte Grande and Hundred Mile Bank was a crumpled sheet of paper.** White water stands up in
+  heaps, a lump to each corner of the cloth, and a thrown lip is let off them; but only as far as the wave pitches, and
+  three quarters of those two waves hardly do. They hang over all the same. Every lip in the air is one sheet now
+  (`heap` in src/maps/surf/sea.js, and `proud` beside it, which floats people on it). The first guess was wrong: four
+  rows for each of the table's, on a curve, made no difference that could be seen and was taken out.
+- **Foam on a tall face was ruled strips of tape from the trough to the lip.** The water is pulled out as it goes up and
+  the lace on it was pulled as far. Up a face it is drawn by the strokes now, thin and coming to a point. Tried first: a
+  finer lace (more strips), and the strokes at full strength (road markings).
+- **The board's track inside a barrel was a stiff pole with a kink, cut off square.** It had a corner to a mark, a metre
+  and a half apart, on a wall no wider round than somebody is tall. It is as long as what the wall has not taken yet,
+  thinner, comes to nothing, and all its corners are spent on that much of it, on a curve. What a turn throws is a third
+  of itself in there.
+
+Checked: check:surf 163 passed. The same rides drawn before and after at Forte Grande, Motu Mana, Cannon Reef, Hundred
+Mile Bank, Ryujin Point, Devil's Stair and Banshee Head, and a heat at Niho Nui on Medium. Not flown.
+
+Latency: nothing in the input path. In a barrel the track costs less script than it did (4.6 thousandths of a millisecond
+a picture against 6.5, timed in the page here). The sea's paint has a mix and a step more to a dot of a wave's face and
+one step less to a corner of its cloth, no reads and no draws added. Not timed on a GPU.
+
+## 2026-12-25: GT's medals on the track page, and eight drift words
+
+Menus thread. GT's cards on the track page showed only a lap time where
+Downhill's and Sideways' show a medal, though GT gives Bronze, Silver and
+Gold on its results. The medal cannot be worked out there (it needs the
+circuit's road), so GT now keeps it with the best lap (`m`), when a lap is
+set and, for laps set before, when the track's set up page is next opened.
+The track page reads it (src/ui/trackpage.js). Bronze, silver and gold are
+now in their own colours on GT and Downhill. Seen at 1280x720 (GT and
+Downhill) and 390x844: a seeded 1:06.8 reads Silver after the set up page.
+Checked: minigames-check tracks, menu, gt all passed. Not flown.
+Also the drift thread's eight new rival lines in nine languages
+(lint:i18n ok). Latency: none (menus and one saved field, written when a
+lap is set or a page is opened).
+
+## 2026-12-25, bikes: Christmas Day round 14, room in front of the rider, and where the trail ends
+
+The film of a run was watched at Raijin Ridge and Mont Renard, shot by shot. The lens beside the track kept the rider in
+the dead middle of the picture from one end of its stretch to the other, which is what a machine that points a camera
+looks like. It leaves room in front of them now (`aim()` in `src/game/ride.js`): across the picture they are on the side
+they come from, by up to three tenths of half its width, and in its middle coming at it or going away. It goes by which
+way they cross it, so it moves over by itself as they pass and nothing is kept. On the film's own screen only: beside the
+results the rider is in the half the results leave free, as before.
+
+**Past the finish the trail runs out into the gravel.** On all eight real tracks it stopped in a straight cut right across
+the finish area with a dark step along it, and every run ends with the camera looking at exactly that. `trailMeshes` in
+`real/terrain.js` tells the paint of less and less trail over the last eleven metres (never before the finish line), so
+the ragged edge it already has at its sides closes round the end, and the ribbon's far end meets the hill's height as its
+sides do (`ribbon()` in `real/ground.js`, the last 0.7 m, past where anybody is timed). Timber Hollow had a flat brown
+card laid over its cut to hide it, which looked worse than the cut: gone.
+
+What went wrong: on Plan du Loup the end kept its line worn in grass, which does not go by the trail's width; that fades
+over the same metres. And closing in evenly left a spike on the wide tracks, so it closes as the end of an oval does.
+
+Latency: none. The lens is in the film, not in a run nor in flight; the trail's end is numbers at corners that were there
+already, with no triangle, draw or line of shader more, and one mesh less at Timber Hollow.
+
+## 2026-12-25: achievements and leaderboard pages fit an upright phone
+
+Menus thread. From a track page on an upright phone, the Achievements page
+was as tall as its grid row, which was sized by all 45 cards (1332 px of a
+844 px screen), so it hung 250 px down and its last cards could not be
+scrolled to (src/ui/minipage.js: the row is now the window's own). The
+Leaderboard sheet took the set up sheet's 90 px phone drop and ran 50 px off
+the bottom with "Your best here" (src/ui/listpage.js). Also the surf's
+leaderboard says "Wave", as its track page does.
+Checked: minigames-check achievements all passed, with two new phone checks
+that fail on the old code (247 to 1117 of 844). Not flown.
+Latency: none (two menu style rules).
+
+### 2026-12-25 10:57Z, release thread: the GT results on a phone, measured where they stop
+
+gttouch failed once in a crowd: the results hung 5 px off an 844 by 390 glass, 33 37 603 395, which is the sheet on its
+way in. Alone it lies at 15 5 621 385, on the glass. The check waits for the pop in to end before it measures. Latency:
+none, a check.
+
+## 2026-12-25: GT results say how far off your best you were; two flags to a row
+
+Menus thread. A GT finish that did not beat your best lap now says by how
+much it missed, "To your best +1.63", as Downhill's results do. Seen in
+German at 1280x720, 844x390 and 390x844, all on the screen. The flag
+picker on an upright phone shows two countries to a row (it was one, about
+12000 px of thumbing).
+Checked: minigames-check gt all passed; lists-check all passed (flags).
+Latency: none (results page and a style rule).

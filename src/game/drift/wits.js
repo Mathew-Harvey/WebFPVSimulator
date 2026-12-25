@@ -16,15 +16,20 @@
  * worth anything, gives room the moment the car ahead slows or straightens,
  * and goes round one that has spun.
  *
- * IN FRONT, it leans on nobody's brakes: its speed is its plan's and only ever
- * eased off. It knows who is on its door, and what it does about it is its
- * manner.
+ * IN FRONT, it drives its own run and not the gap. Watched on a real screen
+ * the one ahead sat between six and twelve metres off however it was chased,
+ * as if on a rope: so now it is quick in one bend and careful in the next, and
+ * somebody slow is left. It knows who is on its door, and what it does about it
+ * is its manner. It throws the car away from a bend before it throws it in, its
+ * hands work at the wheel all the way round, and it runs a wheel off the edge
+ * of the road now and then.
  *
  * IT MAKES MISTAKES, as many as its level and its manner have it, more with
  * somebody on its door, and it gets out of them by driving: too far round and
  * gathered up, thrown in late and wide, the gas let go for a moment. Each is
  * something asked of the car and never something done to it. None is made where
- * there is a wall to make it into.
+ * there is a wall to make it into. And each is paid for: for a second or two
+ * after it the one in front is slower, and that is when they are caught.
  *
  * MANNER is how it is told apart from another as good as it is:
  *   bold    a long way round and close, and gets it wrong for it
@@ -68,41 +73,42 @@ const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
  * By level. late: from seeing to doing, s. copy: how much of the other car's
  * angle is taken for its own. far, close: from its nose to that tail on a
  * straight and in a slide, m. slip: the chance of a mistake in a bend. gives:
- * how much sooner than it has to it gives way, s.
+ * how much sooner than it has to it gives way, s. mood: how far one bend's pace
+ * is from the next. saw: how much the hands work in a slide, of a whole turn.
  */
 const LEVEL = [
   {
-    late: 0.34, copy: 0.6, far: 5.5, close: 3.4, slip: 0.18, gives: 0.55,
+    late: 0.34, copy: 0.6, far: 5.5, close: 3.4, slip: 0.2, gives: 0.55, mood: 0.07, saw: 0.2,
   },
   {
-    late: 0.22, copy: 0.8, far: 2.8, close: 1.2, slip: 0.16, gives: 0.4,
+    late: 0.22, copy: 0.8, far: 2.8, close: 1.2, slip: 0.17, gives: 0.4, mood: 0.05, saw: 0.17,
   },
   {
-    late: 0.12, copy: 0.95, far: 1.6, close: 0.7, slip: 0.07, gives: 0.3,
+    late: 0.12, copy: 0.95, far: 1.6, close: 0.7, slip: 0.08, gives: 0.3, mood: 0.03, saw: 0.13,
   },
 ];
 
 export const MANNERS = [
   {
-    id: 'bold', angle: 1.08, line: 0, gap: 0.75, slip: 1.6, minds: 1.3, push: 0.07, late: 0,
+    id: 'bold', angle: 1.08, line: 0, gap: 0.75, slip: 1.6, minds: 1.3, push: 0.07, late: 0, show: 1.2, flick: 0.75,
     says: 'This rival is bold: close, and a little wild.',
     hat: '#e8483f',
     end: ['I will not lift. Will you?', 'Good fight! Next time I bring more tyres.', 'Told you I would be on your door.'],
   },
   {
-    id: 'tidy', angle: 0.97, line: 0.1, gap: 1, slip: 0.35, minds: 1, push: 0, late: 0,
+    id: 'tidy', angle: 0.97, line: 0.1, gap: 1, slip: 0.35, minds: 1, push: 0, late: 0, show: 1, flick: 0.15,
     says: 'This rival is tidy: hardly ever wrong.',
     hat: '#7ff0c0',
     end: ['I counted two mistakes. One was mine.', 'Not a wheel wrong. I have to give you that.', 'Tidy beats loud. Every time.'],
   },
   {
-    id: 'late', angle: 1.03, line: 0, gap: 0.95, slip: 1.1, minds: 1.2, push: 0.03, late: 0.16,
+    id: 'late', angle: 1.03, line: 0, gap: 0.95, slip: 1.1, minds: 1.2, push: 0.03, late: 0.16, show: 1.12, flick: 0.6,
     says: 'This rival throws it in late.',
     hat: '#ffcf5a',
     end: ['Wait until you see how late I go next time.', 'Later than me? Nobody goes in later than me!', 'You blinked first.'],
   },
   {
-    id: 'cool', angle: 1, line: 0, gap: 1.25, slip: 0.7, minds: 0.4, push: 0, late: 0,
+    id: 'cool', angle: 1, line: 0, gap: 1.25, slip: 0.7, minds: 0.4, push: 0, late: 0, show: 1.06, flick: 0.4,
     says: 'This rival hangs back, then pounces.',
     hat: '#7f86e0',
     end: ['No hurry. I am right behind you.', 'I waited for your mistake. It never came.', 'I only needed one mistake. Thank you.'],
@@ -126,7 +132,15 @@ const MOST = 0.94;
  * second after them. */
 const THROW = 1.7;
 /* what a mistake lasts, s */
-const HOW_LONG = { late: 0.4, deep: 0.36, lift: 0.4 };
+const HOW_LONG = {
+  late: 0.4, deep: 0.36, lift: 0.4, edge: 1.1,
+};
+/* what it costs the one in front: this much of their pace, for this long, s */
+const COSTS = 0.24;
+const PAID = 1.9;
+/* away from a bend before it: how long, s, and how much of a whole turn */
+const FLICK = 0.26;
+const FLUNG = 0.5;
 /* A car this far round has lost it, rad; and one this slow is in the way. */
 const GONE = 1.2;
 const CRAWL = 4.5;
@@ -171,6 +185,19 @@ export class Wits {
     this.inFor = 0;
     this.slips = 0;
     this.caught = 0;
+    /* in front: this bend's pace, as it is and as it is going to be; how long
+     * a mistake has still to be paid for; the way it is being flicked, and for
+     * how long; and how much its hands are working */
+    this.leads = false;
+    this.mood = 0;
+    this.moods = 0;
+    this.owes = 0;
+    this.flick = 0;
+    this.flickT = 0;
+    this.asked = 0;
+    this.flicks = 0;
+    this.t = 0;
+    this.work = 0;
   }
 
   roll() {
@@ -333,9 +360,38 @@ export class Wits {
     }
     const on1 = gap > 0 && gap < 9;
     this.press = clamp(this.press + (on1 ? dt / 2.5 : -dt / 1.5), 0, 1);
-    /* the bold hang it out further with somebody there to see it */
-    m.want *= 1 + M.push * this.press;
+    this.leads = true;
+    this.t += dt;
+    const { L } = this;
+    /* the bold hang it out further, and more with somebody there to see it; and
+     * nobody holds one angle all the way round */
+    m.want *= M.show * (1 + M.push * this.press + 0.09 * Math.sin(this.t * 2.3 + this.seed));
+    const was = this.bend;
     this.mistake(dt, car, on, m, plan, this.press);
+    if (this.bend !== was) {
+      this.moods = L.mood * (this.roll() * 2 - 1);
+    }
+    this.mood += (this.moods - this.mood) * Math.min(1, dt / 0.5);
+    this.owes = Math.max(0, this.owes - dt);
+    m.pace *= 1 + this.mood - COSTS * clamp(this.owes / 0.5, 0, 1) * clamp((PAID - this.owes) / 0.3, 0, 1);
+
+    /* AWAY FROM IT FIRST: a straight car, a bend on its way, and room on the
+     * side it is flung to. The weight coming back is half of the throw. */
+    const v = car.speed;
+    const w = plan.want[C.wrap(Math.round((on.s + 4 + v * 0.62) / C.ds))];
+    const next = w > 0.2 ? 1 : (w < -0.2 ? -1 : 0);
+    if (next !== this.asked) {
+      this.asked = next;
+      if (next && !this.bend && v > 11 && Math.abs(car.slip) < 0.1 && !this.kind && next * on.d > 1.6 - C.half && this.roll() < M.flick) {
+        this.flick = -next;
+        this.flickT = FLICK;
+        this.flicks += 1;
+      }
+    }
+    this.flickT -= dt;
+    /* and hands that are never still in a slide, in bursts */
+    this.work = L.saw * clamp((Math.abs(car.slip) - 0.12) / 0.2, 0, 1)
+      * Math.sin(this.t * 13 + this.seed) * (0.45 + 0.55 * Math.sin(this.t * 2.9 + this.seed * 1.7));
   }
 
   /*
@@ -346,8 +402,10 @@ export class Wits {
    *   late   thrown in after the bend has begun, and wide for it
    *   deep   too much gas in the middle, and it goes a long way round
    *   lift   the foot comes off, and it stands up and has to be thrown again
+   *   edge   let run wide, till a back wheel is off the road and throwing it up
    *
-   * The last two are made in a slide or not at all.
+   * The last three are made in a slide or not at all, and the edge is only for
+   * one with nobody ahead of them.
    */
   mistake(dt, car, on, m, plan, press) {
     const { C, L, M } = this;
@@ -364,6 +422,9 @@ export class Wits {
         if (this.roll() < L.slip * M.slip * (1 + press * M.minds) * free) {
           const r = this.roll();
           this.kind = r < 0.25 ? 'late' : (r < 0.65 ? 'deep' : 'lift');
+          if (this.leads && r > 0.5 && wide - C.half > 2) {
+            this.kind = 'edge';
+          }
           this.wait = this.kind === 'late' ? 0 : 0.3 + 0.7 * this.roll();
           this.left = HOW_LONG[this.kind];
           this.after = 0;
@@ -387,12 +448,18 @@ export class Wits {
       return;
     }
     if (this.left > 0) {
-      this.slips += this.left === HOW_LONG[this.kind] ? 1 : 0;
+      if (this.left === HOW_LONG[this.kind]) {
+        this.slips += 1;
+        this.owes = PAID;
+      }
       this.left -= dt;
       if (this.kind === 'deep') {
         m.want = clamp(m.want * 1.6, -1.15, 1.15);
       } else if (this.kind === 'late') {
         m.want = 0;
+      } else if (this.kind === 'edge') {
+        m.loose = 2;
+        m.d = -(dir || Math.sign(m.want) || 1) * (C.half + 0.1);
       }
       return;
     }
@@ -416,6 +483,15 @@ export class Wits {
       input.throttle = 0;
       input.hand = 0;
       input.brake = Math.max(input.brake, clamp(0.25 + over * 0.12, 0, 0.95));
+    }
+    if (this.leads) {
+      if (this.flickT > 0) {
+        input.steer = this.flick * FLUNG;
+        input.hand = 0;
+        input.throttle = Math.min(input.throttle, 0.3);
+      } else if (!input.hand) {
+        input.steer = clamp(input.steer + this.work, -1, 1);
+      }
     }
     if (this.wait <= 0 && this.left > 0) {
       if (this.kind === 'lift') {

@@ -1932,7 +1932,9 @@ export class Drive {
       const words = { place: tr(this.C.name).replace(' \u00b7 ', ', '), call: most ? `${most}\u00b0` : '', badge: '', said: '' };
       if (this.mode === 'battle') {
         const { last, mine, theirs, tie, won } = this.tally();
-        words.big = `${mark(mine)} : ${mark(theirs)}`;
+        words.big = mark(mine);
+        words.other = mark(theirs);
+        words.against = SKILLS[this.prefs.skill].name;
         words.line = `${tr('Tandem battle')} \u00b7 ${tr(!last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${SKILLS[this.prefs.skill].name} wins`)))} \u00b7 ${car}`;
         words.said = tie || this.late ? '' : tr(MANNERS[this.manner].end[!last ? 0 : (won ? 1 : 2)]);
       } else {

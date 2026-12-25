@@ -20,6 +20,7 @@
  *   --old           the drivers without their wits (src/game/drift/wits.js)
  *   --road=drkiri   only the roads with that in their name (and no verdict),
  *   --kind=spins, --skill=2, --manner=0 the same of the rest
+ *   --only=ahead    nothing but them in front
  *   --seeds=3       how many of each, --from=5 the first of them
  *
  * This file is part of WebFPVSimulator.
@@ -61,7 +62,7 @@ const arg = (name, or) => {
   return a ? a.slice(name.length + 3) : or;
 };
 const OLD = process.argv.includes('--old');
-const TABLE = process.argv.includes('--table') || OLD || ['road', 'kind', 'skill', 'manner'].some((k) => arg(k, ''));
+const TABLE = process.argv.includes('--table') || OLD || ['road', 'kind', 'skill', 'manner', 'only'].some((k) => arg(k, ''));
 /* the drivers were tuned on the first four and are held to others */
 const SEEDS = Number(arg('seeds', 2));
 const FROM = Number(arg('from', 5));
@@ -188,7 +189,7 @@ function half(C, W, {
   const them = make(CARS[(seed + 1) % CARS.length], leads ? 9 : 0, rivalOf(C, skill, 3 + skill + seed * 5, !leads, manner));
   const [a, b] = leads ? [you, them] : [them, you];
   const M = {
-    t: 0, near: 0, slides: 0, gap: 0, pairs: [], swaps: [], taps: 0, bangs: 0, dips: 0, dipT: 0, over: 0, cpu: 0, steps: 0, best: 99, passed: 0, door: 0, wide: 0, whips: 0,
+    t: 0, near: 0, slides: 0, gap: 0, pairs: [], swaps: [], taps: 0, bangs: 0, dips: 0, dipT: 0, over: 0, cpu: 0, steps: 0, best: 99, passed: 0, door: 0, off: 0, offT: 0, flicks: 0, saws: 0, turned: 0, wasSteer: 0, wasTurn: 0, gaps: [], hung: [], far: 0,
   };
   const tell = (e) => {
     const { car, on, said } = e;
@@ -314,6 +315,29 @@ function half(C, W, {
       }
       const acc = (them.car.speed - them.was) / dt;
       const over = them.car.speed - h.plan.speed[i];
+      /* and how it looks from behind: how far apart they are, how far it hangs
+       * out, the wheel sawn at in a slide, a wheel off the edge of the road,
+       * and thrown the other way before a bend */
+      const st = them.hands.input.steer;
+      if (n % 96 === 0) {
+        M.gaps.push(apart);
+        if (Math.abs(sa) > 0.2) {
+          M.hung.push(Math.abs(sa));
+        }
+      }
+      if (Math.abs(sa) > 0.2) {
+        const way = Math.sign(st - M.wasSteer);
+        M.turned = way === M.wasTurn ? M.turned + Math.abs(st - M.wasSteer) : Math.abs(st - M.wasSteer);
+        if (M.turned > 0.08 && M.said !== way) {
+          M.saws += 1;
+          M.said = way;
+        }
+        M.wasTurn = way;
+      }
+      M.wasSteer = st;
+      const out = Math.abs(them.on.d) > C.half - 0.75;
+      M.off += out && !M.offT ? 1 : 0;
+      M.offT = out ? 0.6 : Math.max(0, M.offT - dt);
       M.dipT = acc < -5 && asks > -1 && over < 1 && apart < 9 ? M.dipT + dt : 0;
       if (M.dipT > 0.12 && M.dipT - dt <= 0.12) {
         M.dips += 1;
@@ -375,12 +399,12 @@ async function road(id) {
         const seed = FROM + q;
         /* all four manners at every level, over the ten players and the roads */
         const manner = Number(arg('manner', (seed * 5 + skill + Object.keys(PLAYERS).indexOf(kind) + ROADS.indexOf(id)) % 4));
-        for (const leads of [true, false]) {
+        for (const leads of arg('only', '') === 'ahead' ? [false] : [true, false]) {
           const R = half(C, W, {
             kind, skill, seed, leads, manner,
           });
           out.push({
-            road: id, kind, skill, seed, manner, leads, t: R.t, slides: R.slides, gap: R.gap, door: R.door, near: R.near, pairs: R.pairs, swaps: R.swaps, taps: R.taps, bangs: R.bangs, dips: R.dips, lead: R.lead.total, chase: R.chase.total, close: R.chase.close, copy: R.chase.copy, lost: R.lost, youLost: R.youLost, spins: R.spins, passed: R.passed, cpu: R.cpu, steps: R.steps, slips: R.wits ? R.wits.slips : 0, caught: R.wits ? R.wits.caught : 0,
+            road: id, kind, skill, seed, manner, leads, t: R.t, slides: R.slides, gap: R.gap, door: R.door, near: R.near, pairs: R.pairs, swaps: R.swaps, taps: R.taps, bangs: R.bangs, dips: R.dips, lead: R.lead.total, chase: R.chase.total, close: R.chase.close, copy: R.chase.copy, lost: R.lost, youLost: R.youLost, spins: R.spins, gaps: R.gaps, hung: R.hung, saws: R.saws, off: R.off, flicks: R.wits ? R.wits.flicks || 0 : 0, passed: R.passed, cpu: R.cpu, steps: R.steps, slips: R.wits ? R.wits.slips : 0, caught: R.wits ? R.wits.caught : 0,
           });
         }
       }
@@ -435,10 +459,12 @@ function behind(l) {
     gap: total(l, 'gap') / s, door: (100 * total(l, 'door')) / s, k, r, off: deg(off), swap: middle(swaps.map(Math.abs)), late: middle(swaps), taps: total(l, 'taps') / min, bangs: total(l, 'bangs') / min, close: total(l, 'close') / l.length, copy: total(l, 'copy') / l.length, mark: total(l, 'chase') / l.length, lost: total(l, 'lost') / min, spins: total(l, 'spins') / min, passed: (100 * total(l, 'passed')) / total(l, 't'),
   };
 }
+const part = (l, q) => (l.length ? [...l].sort((x, y) => x - y)[Math.min(l.length - 1, Math.floor(l.length * q))] : 0);
 function ahead(l) {
   const min = total(l, 't') / 60;
   return {
     mark: total(l, 'lead') / l.length, dips: total(l, 'dips') / min, taps: total(l, 'taps') / min, bangs: total(l, 'bangs') / min, lost: total(l, 'lost') / min, spins: total(l, 'spins') / min, gap: total(l, 'gap') / total(l, 'slides'), door: (100 * total(l, 'door')) / total(l, 'slides'), slips: total(l, 'slips') / min, caught: (100 * total(l, 'caught')) / Math.max(1, total(l, 'slips')),
+    near: part(l.flatMap((q) => q.gaps), 0.1), far: part(l.flatMap((q) => q.gaps), 0.9), moves: total(l.map((q) => ({ m: part(q.gaps, 0.9) - part(q.gaps, 0.1) })), 'm') / l.length, hung: deg(part(l.flatMap((q) => q.hung), 0.5)), most: deg(part(l.flatMap((q) => q.hung), 0.9)), saws: total(l, 'saws') / total(l, 'slides'), off: total(l, 'off') / min, flicks: total(l, 'flicks') / min,
   };
 }
 const row = (name, o) => console.log(`${name.padEnd(24)}${Object.values(o).map((v) => f(v, 2)).join(' ')}`);
@@ -462,6 +488,10 @@ if (TABLE && all.length) {
   for (let s = 0; s < 3; s += 1) {
     row(SKILLS[s].name, ahead(A.filter((q) => q.skill === s)));
   }
+  for (const k of Object.keys(PLAYERS)) {
+    row(`  ${k}`, ahead(A.filter((q) => q.kind === k)));
+  }
+  MANNERS.forEach((M, m) => row(`  ${M.id}`, ahead(A.filter((q) => q.manner === m))));
   for (const k of ROADS) {
     row(`  ${k}`, ahead(A.filter((q) => q.road === k)));
   }

@@ -752,6 +752,7 @@ export class Surf {
     const again = el('button', 'ride-t-again', 'Restart');
     again.type = 'button';
     again.addEventListener('click', () => this.restart());
+    this.againButton = again;
     const view = el('button', 'ride-t-cam', 'Camera');
     view.type = 'button';
     view.addEventListener('click', () => this.toggleCam());
@@ -1832,6 +1833,26 @@ export class Surf {
       keys: this.controlsSaid(),
       howto: this.howTo(shut),
     };
+  }
+
+  /* Restart's word is a long one in some languages (Recommencer), and on a
+   * phone held sideways the card ran under it, its Skip with it. */
+  clearOfRestart() {
+    const c = this.hud.learn;
+    const b = this.againButton;
+    if (!b) {
+      return;
+    }
+    c.style.right = '';
+    if (c.hidden) {
+      return;
+    }
+    const card = c.getBoundingClientRect();
+    const r = b.getBoundingClientRect();
+    const over = card.right - r.left + 10;
+    if (r.width && over > 0 && card.top < r.bottom) {
+      c.style.right = `${Math.ceil(parseFloat(getComputedStyle(c).right) + over)}px`;
+    }
   }
 
   /* Every button there is, and the lesson from its first card again, a press
@@ -4586,7 +4607,8 @@ export class Surf {
     const move = this.state === 'tow' || (this.state === 'ride' && m.state !== 'down') ? Q.now : null;
     /* another pair of hands picked up mid lesson has its own key said */
     const wet = m.state !== 'air';
-    const said = move && `${move} ${wet} ${Q.far} ${this.mode} ${this.hand('go')}`;
+    /* the width too, for a phone turned over while a card is up */
+    const said = move && `${move} ${wet} ${Q.far} ${this.mode} ${this.hand('go')} ${window.innerWidth}`;
     if (L.move !== said) {
       L.move = said;
       const all = MOVES.find((x) => x.id === move);
@@ -4598,6 +4620,7 @@ export class Surf {
         H.cap.textContent = this.said(w.key) + (w.then ? ` + ${this.said(w.then)}` : '');
         H.words.textContent = tr(hand || w.says);
       }
+      this.clearOfRestart();
     }
     if (move) {
       const ring = Math.round(Q.ring * 48) / 48;

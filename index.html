@@ -3378,6 +3378,9 @@
          of it: the marks start under what there is to learn, a tip waits till
          that has gone, a shout is out over the flat, and the meter is down by
          the speed. Between waves the tip is over the one button it is about. */
+      /* a phone's card: two keys on two lines, or Skip was pushed off the screen; held sideways its words smaller, between the clock and Restart */
+      @media (pointer: coarse) { .surf-hud .surf-ring b { max-width: 96px; text-wrap: balance; } .surf-hud .surf-learn .surf-skip { font-size: 12px; padding: 5px 0; } }
+      @media (pointer: coarse) and (max-height: 480px) { .surf-hud .surf-learn .surf-ring b { max-width: 84px; font-size: 13px; } .surf-hud .surf-learn-says { font-size: 13px; line-height: 1.12; } }
       @media (pointer: coarse) and (max-height: 480px) { .surf-hud .ride-top { top: 95px; } .surf-hud.is-taught .ride-tip { display: none; } .surf-hud:not(.is-over) .ride-flash { top: 249px; left: 20px; right: auto; font-size: 26px; -webkit-text-stroke-width: 7px; text-shadow: 3px 3px 0 var(--ri); white-space: nowrap; text-align: left; transform-origin: 0 0; } .surf-hud:not(.is-over) .ride-flash small { display: inline; margin: 0 0 0 10px; font-size: 14px; -webkit-text-stroke-width: 5px; } .surf-meter { bottom: 78px; } .surf-hud .ride-gauge { bottom: 6px; } .surf-hud .ride-gauge b { font-size: 38px; } .surf-hud .ride-gauge em { position: absolute; right: calc(100% + 8px); bottom: 6px; white-space: nowrap; } }
       @media (pointer: coarse) { .surf-hud:is(.is-over, .is-rival) .ride-tip { top: auto; bottom: 146px; left: auto; right: 12px; max-width: 220px; } .surf-hud:is(.is-over, .is-rival) :is(.ride-t-hop, .ride-t-brake, .ride-steer i) { opacity: 0; } .surf-hud :is(.ride-t-again, .ride-t-cam) { box-sizing: border-box; min-height: 40px; font-size: 14px; line-height: 1; } }
       /* (on a phone the cards are over the corner that has the mark, and the shout) */
@@ -3432,6 +3435,9 @@
       @media (pointer: coarse) and (orientation: portrait) and (max-width: 520px) {
         .surf-learn { top: 62px; left: 12px; right: 16px; transform: none; max-width: none; gap: 10px; padding: 6px 10px 6px 7px; }
         .surf-ring { min-width: 56px; height: 56px; padding: 5px; } .surf-ring b { padding: 0 7px; font-size: 15px; } .surf-learn-says { font-size: 15px; } .surf-skip { margin-left: auto; }
+        /* Skip beside the dots and not in a column of its own, or five lines of German ran down over the wave's card */
+        .surf-hud .surf-learn:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); } .surf-hud .surf-learn > div { grid-area: 1 / 2; } .surf-hud .surf-learn > .surf-ring { grid-area: 1 / 1; }
+        .surf-hud .surf-learn > .surf-skip { grid-area: 1 / 2; justify-self: end; align-self: end; } .surf-hud .surf-learn-says { font-size: 14px; line-height: 1.15; } .surf-hud .surf-dots { margin-top: 9px; min-height: 12px; }
         .surf-hud .ride-top { left: 12px; top: 164px; padding: 7px 9px 6px 9px; } .surf-hud .ride-best { font-size: 11.5px; letter-spacing: 0; } .surf-hud .ride-split { font-size: 12.5px; }
         .surf-hud .ride-tip { top: 164px; left: auto; right: 14px; width: auto; max-width: calc(100vw - 246px); padding: 7px 8px; font-size: 12.5px; line-height: 1.35; }
         /* over the meter and not over their face, which is as far up as there is room for it */

@@ -869,7 +869,7 @@ export class Race {
   cross(a, b, hard) {
     const me = this.player;
     const o = a === me ? b : (b === me ? a : null);
-    if (hard < CROSS || !o || !o.bot || me.done || this.practice || this.phase !== 'race' || this.cars.some((c) => c.guest)) {
+    if (!me || hard < CROSS || !o || !o.bot || me.done || this.practice || this.phase !== 'race' || this.cars.some((c) => c.guest)) {
       return;
     }
     /* whose doing: into the back of them, or across the road at them */

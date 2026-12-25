@@ -1273,6 +1273,15 @@ async function sore() {
   bot.sore = 0.01;
   bold.race.step(1 / 20);
   check('and it is over in the end', bot.sore === 0);
+  /* the filmed races and a watched one have nobody driving: the first knock
+   * in one of those stopped it dead */
+  const none = new Race({ laps: 1, level: 3, bots: 3, seed: 2, goIn: 0.1 });
+  while (none.phase !== 'race') {
+    none.step(1 / 60);
+  }
+  none.cross(none.cars[0], none.cars[1], 9);
+  none.cross(none.cars[0], null, 9);
+  check('with nobody driving, nobody minds', !none.player && none.cars.every((c) => !c.bot.sore));
 }
 
 /* Somebody in the wrong place altogether, as anybody is who has just spun:

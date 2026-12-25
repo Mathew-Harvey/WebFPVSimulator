@@ -88255,7 +88255,11 @@ on its side and on GT's with six buttons, a paint's and a track's name was cut b
 own in hud.js), and the Controls page's five tiles were a fifth of an upright phone each, so the Russian for Keyboard ran
 over the next one (src/ui/controlspage.js): each is as wide as its longest word now. Styles only. minigames-check `words` has
 five new lines at those four sizes, in English and Russian; all five fail on the sheets as they were and pass now.
-drivetouch and gttouch pass on it. Latency: none.
+drivetouch and gttouch pass on it. And on the results Add your flag read Add your ... at 667x375 while the board was away: two
+lines now, with a line in gttouch that fails without it. Latency: none.
+
+Also driven, nothing found: a whole race with a frame every 4 ms and one every 100 ms (the car and the rivals hold; the
+robot at the wheel, who sees ten times a second then, does not).
 
 Known, on main as well, and not touched: a page framed on another site without leave to use a gamepad does not start,
 because `navigator.getGamepads` throws there (listGamepads in src/input/input.js).

@@ -2935,6 +2935,7 @@ async function film() {
   /* a lens on a pole sees over the hoardings, from both ends of its shot */
   const { rigs } = new Director(() => true);
   const q = {};
+  const near2 = {};
   const blind = rigs.filter((r) => {
     let seen = 0;
     const n = 8;
@@ -2981,6 +2982,39 @@ async function film() {
      * for a rival) */
     const at = (v) => Math.abs(v[1] - RIDES.flank[2]) < 0.05;
     check('no lens of the film ends up inside a rival', at(beside) && over[1] > 2.4 && after[1] > 2.4 && at(next), [beside, over, after, next].map((v) => v[1].toFixed(2)).join(', '));
+  }
+  /* and none that goes with the car is ever under the road, or the bank beside
+   * it: the low one behind was, for seconds, down the hill of every circuit
+   * that has one */
+  {
+    const F = new Director(null, W.G.floor);
+    const P = new Float32Array(40);
+    const R = ring();
+    const under = [];
+    P[21] = 40;
+    for (const kind of ['low', 'flank', 'back', 'quad', 'sky']) {
+      let least = 9;
+      let where = 0;
+      for (let s = 0; s < R.length; s += 5) {
+        for (const d of [-R.half[Math.round(s / R.step) % R.n] + 1, 0, R.half[Math.round(s / R.step) % R.n] - 1]) {
+          pointAt(s, d, q);
+          pointAt(s + 2, d, near2);
+          P.set([q.x, W.G.floor(q.x, q.z), q.z, q.hx, q.hz, (W.G.floor(near2.x, near2.z) - W.G.floor(q.x, q.z)) / 2]);
+          F.shot = () => ({ kind, key: `${kind}${s}${d}` });
+          F.key = '';
+          const eye = F.frame(P, s, 0, 1 / 60);
+          const up = eye[1] - W.G.floor(eye[0], eye[2]);
+          if (up < least) {
+            least = up;
+            where = s;
+          }
+        }
+      }
+      if (least < 0.25) {
+        under.push(`${kind} ${least.toFixed(2)} m at ${where}`);
+      }
+    }
+    check('and no lens that goes with the car is under the road', !under.length, under.join(', '));
   }
   const shut = [];
   for (const r of D.rigs) {

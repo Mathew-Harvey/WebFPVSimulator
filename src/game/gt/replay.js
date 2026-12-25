@@ -410,8 +410,14 @@ export class Director {
       look[1] = y + 0.75 + p[5] * 14;
       look[2] = z + hz * 14 + rz * 0.2;
     } else if (S.kind === 'low') {
+      /* (it is over the road where it is and not where the car is: down a hill
+       * the road behind is the higher, and this was under it for as long as
+       * the shot was held) */
       const [u, o, h] = RIDES.low;
-      to = [x + hx * u + rx * o, y + h, z + hz * u + rz * o];
+      to = [x + hx * u + rx * o, y + h + p[5] * u, z + hz * u + rz * o];
+      if (this.floor) {
+        to[1] = Math.max(to[1], this.floor(to[0], to[2]) + 0.4);
+      }
       fov = 58;
       rate = 60;
       /* (seven metres on, and the picture was the grass with a wing at its
@@ -420,6 +426,10 @@ export class Director {
       look[2] += hz * 2.6;
     } else {
       to = [x - hx * 7.4, y + 2.7, z - hz * 7.4];
+      /* (whoever is right behind comes by under it, up a hill or down) */
+      if (this.gap && this.gap(to[0], to[1], to[2], 1.2) < 1.2) {
+        to[1] += 1.2;
+      }
       fov = 62 + v * 0.14;
       rate = 7 + v * 0.2;
       look[0] += hx * 3;

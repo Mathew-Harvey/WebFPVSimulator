@@ -84858,3 +84858,35 @@ Sources and what each is are in NOTICE. Nobody has listened to any of this.
 
 LATENCY: nothing on the way from hand to picture. Eight buffers going round on the audio's own thread where four noises did; the script sends fewer
 levels than before. The file is decoded off the main thread.
+
+## 2026-12-25: The downhill bikes, improvement round 1
+
+The list, worst first, is the owner's ask of 01:09Z ("keep generating improvement lists and doing them").
+
+- THE BACKS OF BANNERS lay in a grid of little triangles where the sun was on them (Raijin Ridge, High). Three holds a surface off its own shadow by
+  its front normal, so a thing of two faces was pushed into itself on the other side. Towards the sun now, whichever face looks that way
+  (`light.js`, in the vertex shader of two faced materials only, no read more).
+- EVERY FILMED FALL was a whip held too long. A wild rider who comes far too fast into a corner washes the front wheel out now, or goes over the bars off
+  the brakes on something steep (`gone()` in `scripts/lib/bikerider.js`: only the filmed riders, the pilot's bike slides as it did). `bike-film.js` picks
+  two falls that are not alike nor in one place where it can. All ten tracks recorded again. Raijin Ridge and Sakamichi are the ones to look at:
+  at the first both are still whips.
+- DUST was a third darker than the earth it came off, which is smoke. It is paler than it now, and bare rock gives a wisp where a tyre digs or lands.
+- FILMING HAS SOUND: the nearest bike's tyres, hub and brakes, from the side it is on, and the people beside the track (`RidePast`, through the hook
+  the cars and the sea have). The same in a film played back, where the bike was as slow as it was far and so sounded like another bike.
+- YOUR OWN FILM has the brakes in it, and a rider who is down has no tyres.
+- FLAT OUT: 40 points for four seconds over 13 m/s off the brakes. No push, and it keeps a chain going without being a link of it: a first version was a
+  link, and check:ride found a rider who does nothing two deep.
+- THE CHASE VIEW opens 14 degrees with speed and not 9, and comes nearer and lower by as much. The rider is as big as they were.
+
+DECLINED: how fast the bike swaps from side to side, up to 5 rad/s, a little quicker than a person. Slower is a bike that answers later, and the owner
+asked for one that answers.
+
+WHAT WENT WRONG: counting draws frame by frame for the wider lens gave 85 and 102, then 110 and 78, for the same places: which shadow maps are drawn
+changes from frame to frame. Counted as what lies in the lens it is steady.
+
+LATENCY: nothing on the way from hand to picture. TWO SMALL RISES, FOR THE OWNER'S WORD BEFORE MAIN: while a bike map is flown its sounds take about
+0.009 ms a frame of script (measured without a sound card, headless, a proxy), as the filmed cars' do; and at top speed on a bike the wider lens has 1 draw in
+120 more on Low and 2 in 176 on Medium, 0.2 to 0.5 % of the triangles.
+
+CHECKS: check:ride on all ten (107 or 108 each), check:downhill 325, check:bikesound 17 (four new, heard from a quad), check:crowd, minigames-check
+film, ride, downhill, ridetrack, rideloads, lint:i18n, lint:preload, lint:quality. Verify was not run. Nobody has ridden or listened.

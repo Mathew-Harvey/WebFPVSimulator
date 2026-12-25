@@ -2516,6 +2516,7 @@ export default {
 "92k1do": "{0} vagues laissées passer pour attendre celle-ci",
 "1b72843": "Disponible dès votre prochaine meilleure descente.",
 "xxuwkv": "{0}. Transparent, sur le même chrono.",
+"16ufhjm": "Pied au plancher",
 "1s1q49f": "Cette descente n'a pas pu être chargée. Choisissez-en une autre.",
 "equ2pn": "La liste ne répond pas.",
 "1uzkm5h": "Personne dans la liste n'a encore laissé de descente.",

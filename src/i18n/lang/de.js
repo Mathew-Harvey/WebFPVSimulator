@@ -2516,6 +2516,7 @@ export default {
 "92k1do": "Ließ {0} Wellen durch und wartete auf diese",
 "1b72843": "Verfügbar ab deiner nächsten Bestfahrt.",
 "xxuwkv": "{0}. Durchsichtig, auf derselben Uhr.",
+"16ufhjm": "Vollgas",
 "1s1q49f": "Diese Fahrt ließ sich nicht laden. Wähle eine andere.",
 "equ2pn": "Die Liste antwortet nicht.",
 "1uzkm5h": "Noch niemand auf der Liste hat eine Fahrt hinterlassen.",

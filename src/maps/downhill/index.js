@@ -64,6 +64,7 @@ import { drawBarriers } from './barriers.js';
 import { liftOver, sightOf } from './sight.js';
 import { buildConfetti } from './confetti.js';
 import { buildCrowd } from './crowd.js';
+import { RidePast } from '../../game/ridesound.js';
 import { buildGrowth } from './growth.js';
 import { drawWindows } from './windows.js';
 import { forestMeshes } from './real/forest.js';
@@ -616,6 +617,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   map.carGap = (x, y, z, reach) => riders.gapAt(x, y, z, reach);
   const baseDispose = map.dispose;
   map.dispose = () => {
+    map.downhill.past.dispose();
     riders.dispose();
     if (skin) {
       skin.dispose();
@@ -762,6 +764,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     sweep: riders.guestSweep,
     id, course, ground, riders: R, bikes: riders, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(heads), heads, banners: (I.barriers || []).map((q) => q.pts), people: crowd ? crowd.list : [], clear,
   };
+  map.downhill.past = new RidePast(map.downhill);
   map.attract = {
     path: courseTour(course, ground, clear), speed: 9, lookAhead: 20, aimDrop: 4,
   };

@@ -42,6 +42,7 @@
  *     clearOf(x, y, z, hx, hz, eye, roll, pitch)  said before each frame by a lens behind a car
  *                                             somebody drives: where that car is, which way
  *                                             it points, and the lens, [x, y, z]
+ *     leans(hx, hz, roll, pitch)              and by one that only looks at a car on a bank
  *     frame(now)                              ms, the clock it is drawn at
  *     clear()
  *
@@ -72,6 +73,7 @@ const VERT = /* glsl */ `
   uniform float uNow;
   uniform float uSee;     /* how far the driver's own car is from their lens, m, or 0 */
   uniform vec3 uCar;      /* and where its middle is */
+  uniform float uLean;
   uniform vec4 uWay;      /* the way the car points, and how the road under it leans, its rise for a metre along x and along z */
   uniform vec3 uFill;
   uniform vec3 uShade;
@@ -175,6 +177,10 @@ const VERT = /* glsl */ `
       if ( aLook.w < -0.5 && aGo.y < 0.15 ) flat2 = mix( vec2( 1.0 ), vec2( 1.35, 0.6 ), smoothstep( 0.0, 0.3, u ) );
       float high = aGo.y * open + r * flat2.y * ( aLook.w > 1.5 ? 0.62 : 0.84 );
       if ( aLook.w < 0.5 ) at.xz += uWind * age * u;
+      /* and along the road, up it or down it, where nobody is driven: gone off
+       * level it hung in the air, with a line round what should be its foot */
+      float lies = uLean > 0.5 && aLook.w < 0.5 ? dot( uWay.zw, at.xz - aBorn.xz ) : 0.0;
+      at.y += lies;
       mvPosition = modelViewMatrix * vec4( at.x, at.y + high, at.z, 1.0 );
       /* what the road rises for a metre to the lens's right */
       float bank = uWay.z * modelViewMatrix[ 0 ].x + uWay.w * modelViewMatrix[ 2 ].x;
@@ -344,12 +350,14 @@ const VERT = /* glsl */ `
       /* nought where a level road is. The colour is gone by there, and the
        * depth goes on a little under it: a road that falls away is met all
        * the same, and the pen has no step to draw a line along */
-      vFoot = at.y - aBorn.y + 0.05 + out2.y * r;
-      /* on a bank too, or its low side is met in the air and ringed */
-      if ( vOwn > 0.5 ) vFoot -= bank * out2.x * r;
+      vFoot = at.y - lies - aBorn.y + 0.05 + out2.y * r;
+      /* on a bank too, or its low side is met in the air and ringed: the
+       * driver's own, and all of it where nobody is driven (leans(), below) */
+      if ( vOwn > 0.5 || uLean > 0.5 ) vFoot -= bank * out2.x * r;
       #ifndef CORE
       vFoot /= max( 0.05, r * 0.4 );
       #else
+      if ( uLean > 0.5 ) vFoot /= max( 0.05, r * 0.4 );
       /* a wisp has nothing behind it to hide, and the pen ringed it */
       if ( aLook.w < 0.5 && thick < FAINT ) r = 0.0;
       #endif
@@ -385,6 +393,7 @@ const FRAG = /* glsl */ `
   varying float vPen;
   varying float vGlow;
   uniform vec3 uGlow;
+  uniform float uLean;    /* 1 looked at from beside, close by and standing still: leans(), below */
   #include <fog_pars_fragment>
   void main() {
     vec3 col = vFill;
@@ -402,7 +411,7 @@ const FRAG = /* glsl */ `
       #ifdef CORE
       /* nor does its foot, well under the road: the pen drew the edge of what
        * could no longer be seen, a thin loop under every cloud */
-      if ( m.r < vCut + vSoft || vFoot < -0.05 ) discard;
+      if ( m.r < vCut + vSoft || vFoot < mix( -0.05, 0.75, uLean ) ) discard;
       gl_FragColor = vec4( 0.0 );
       return;
       #else
@@ -740,6 +749,7 @@ export class CarFx {
         uGlow: { value: new THREE.Color(light) },
         uCar: { value: new THREE.Vector3() },
         uWay: { value: new THREE.Vector4(1, 0, 0, 0) },
+        uLean: { value: 0 },
         uFill: { value: new THREE.Color(light) },
         uShade: { value: new THREE.Color(shade) },
         uInk: { value: new THREE.Color(ink) },
@@ -792,6 +802,7 @@ export class CarFx {
     this.group.add(this.mesh);
     this.next = 0;
     this.lo = 0;
+    this.lean = 0;
     this.n = 0;
     this.sent = 0;
     this.now = 0;
@@ -1276,7 +1287,9 @@ export class CarFx {
     this.material.uniforms.uSee.value = this.see;
     this.material.uniforms.uPall.value = this.pall;
     this.material.uniforms.uPace.value = this.pace;
+    this.material.uniforms.uLean.value = this.lean;
     this.see = 0;
+    this.lean = 0;
     this.now = now;
     this.mesh.visible = this.until > now;
     this.core.visible = this.mesh.visible;
@@ -1390,6 +1403,12 @@ export class CarFx {
     const U = this.material.uniforms;
     U.uCar.value.set(x, y + 0.6, z);
     U.uWay.value.set(hx, hz, pitch * hx + roll * hz, pitch * hz - roll * hx);
+  }
+
+  /* How the road lies under a car, for a lens that is beside it. */
+  leans(hx, hz, roll, pitch) {
+    this.material.uniforms.uWay.value.set(hx, hz, pitch * hx + roll * hz, pitch * hz - roll * hx);
+    this.lean = 1;
   }
 
   dispose() {

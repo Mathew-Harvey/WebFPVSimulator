@@ -119,6 +119,9 @@ export function driftOf(dh, map) {
     carSet: { hide: (on) => dh.bikes.race(on, -1, []) },
     guests: driftersOf(dh, map).guests,
     self: dh.self,
+    /* where the people are: in knots, to be heard, and one by one */
+    crowds: dh.crowds,
+    seats: dh.seats,
     clear: (a, b) => dh.clear(a, b) && overWalls(a, b),
     shadows: dh.shadows,
     fxFor: (most) => {

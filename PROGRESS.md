@@ -84924,3 +84924,89 @@ Sources and what each is are in NOTICE. Nobody has listened to any of this.
 
 LATENCY: nothing on the way from hand to picture. Eight buffers going round on the audio's own thread where four noises did; the script sends fewer
 levels than before. The file is decoded off the main thread.
+
+## 2026-12-25: the big wave, a round of my own list: the ski, the cheers, and four things the lens did
+
+Mat, 01:09Z: "use this time to polish and keep generating improvement lists and doing them". The list is what was wrong when whole heats at all eight real spots were watched, a picture every second and a third, worst first.
+
+- THE TOP OF A WAVE THAT SHUTS. Somebody riding over the last of a wave at Forte Grande had the lens in their ribs for two seconds: the lens came in closer because the lip was coming, and went up because there was no closer, both at once, and ended a metre and a half off. It goes up over the wave now before the lip does (`crown` in `chase`), and they are seen riding over it and down the back. And it is never nearer than about 3.7 m (`ROOM` in `dry`): what is too near goes out from the wave, where there is always room.
+- THE WHOLE OF THEM IN THE PICTURE. The board slipped off the bottom for most of a second in a deep turn out of a drop, and up a steep wall their head was behind the lesson along the top, because it was looked for straight over the board and they lean a metre out from there. Both ends are held now, and the head is where their head is. 307 of 53,191 pictures had a part of them cut off before; none has.
+- A RIVAL'S FALL. Shown between two waves because it is worth seeing, and what was seen was a white wall: the lens went up as they went down. It stays near and low now, the sea runs at a third of its speed from a little before they go to where they have hit, and "wipes out" is written when they have, not five seconds earlier.
+- THE SKI made no sound. One recording of a real one, pulling harder as the wave comes and singing off when the rope is let go; from where it is.
+- NOBODY CHEERED. A barrel come out of, a big move, a full flow and a heat won are cheered by whoever is nearest, from where they are and as late as sound is from there, and the boats sound their horns for a big one. The sea stands back a third for it. In a recording of 160 kB of its own (`assets/surf/folk.mp3`, four more CC0 recordings, in NOTICE) that only somebody surfing fetches.
+
+CHECKS. New in check:surf: "the whole of them is in the picture" and "a rival who comes off is seen to" (13 of 14, asked of every picture whether there is water in the way), both of which fail on the last commit. New in check:surfsound: the ski 12 dB over the quiet sea, the cheer 4.5 dB over the wave where voices are and under 2 in all, and the ski's loop. check:surf 143, minigames surf, check:surfsound and check:loud (surf 8.0 dB) pass.
+
+LATENCY: no rise found. The lens 4.4 and 5.6 us a frame against 5.4 and 6.5 before (node, two goes each, turn about, 222,268 pictures: the difference is noise). No draw call, no shader. The audio's own thread has one more voice while a ski is near, about eight seconds a wave. A cheer is made only when there is one.
+
+WHAT WENT WRONG. The first cheer could not be heard: beside a breaking lip it added a fifth of a decibel. The first check of a rival's fall had not a number in it: the page always shows a ride behind the set up page first, and what it leaves behind was what the next one started from. A cut starts clean now.
+
+## 2026-12-25, drift's smoke colours and rival lines in nine languages (menus thread)
+
+The drift thread's new words (its branch claude/project-thread-rkda2f at
+7e97ec9b): Smoke, White, Pink, Violet, Golden and the twelve lines a rival
+says after a battle. Gold already stands for the medal (金牌 in Chinese), so
+the colour is added as Golden and drift is asked to use that word. Machine
+drafts written to avoid saying who is a man or a woman. lint:i18n ok, 7401
+strings. Not looked at on screen. Latency: none, catalogue text only.
+
+## 2026-12-25 05:00Z: six menu problems on phones and small windows (menus)
+
+From a walk of every menu of the four games at 1280x720 with keys and 844x390
+by touch (the list is mini-games-evidence/improvement-list-menus.md).
+
+1. A surf heat on a phone hid the player's own row under the flag and Post
+   buttons, which stay over the foot of the page: the marks are now the list's
+   own size there, and all four rows show.
+2. An achievement note lay over the standings and pause menu in a window under
+   1210 px or on a phone on its side: there it is now a narrow card to the
+   right, with the picture and the name.
+3. Settings from a game's pause opened on 3D mode and the camera angle. From a
+   ride it now leaves out what only a quad has (QUAD_ONLY in ui.js).
+4. GT set up on a phone cut Leaderboard to "Leaderboar": five buttons in a
+   line are now each as wide as its word.
+5. The pause when filming a game said Restart run; it says Start again.
+6. The quad pictures in the pause on a phone lay over the heading above: the
+   row is never shorter than they are.
+
+Checked: the probe pictured each at 844x390 and 960x600; minigames-check
+--only=fit,menu,quadswap,overpause passed (89); lint:preload, lint:i18n pass;
+lint:shell has the same 7 problems as the commit before. Latency: none, menu
+CSS and rows only; nothing runs in flight.
+
+## 2026-12-25 05:10Z: the join, one of each word, and the bikes' lines (menus)
+
+The release branch merged in. Its nine catalogues and source.json held 136
+words written twice (the later one winning, so nothing a player saw was wrong
+or lost): the earlier copy of each is taken out and every word that took
+effect is kept. The bikes' new lines in French, Hindi and Russian now speak to
+the player as the rest of the game does, and see through says the same in
+Spanish and Russian both times. lint:i18n ok, 7406 strings. Latency: none.
+
+## 2026-12-25, 02:53Z: a mirror, a manga page, and a rival with smoke (drift)
+
+The second round of my own list (`mini-games-evidence/improvement-list-drift.md`).
+
+- WHO IS ON YOUR DOOR. When you led a battle the other car was never seen: the camera stands between the two. The box that names it has a mirror in it now (`src/game/drift/mirror.js`). The world is not looked at a second time. The rival's own body in its own paint is drawn by hand, once, in the garage, from 27 sides onto one sheet (about 120 ms there), and in the battle the browser moves the sheet: three layers, three transforms, 1.3 to 2.1 microseconds of script a frame. By night its lamps are lit. On a phone it takes the place of the name and the bar.
+- THE RUN AS A PAGE OF MANGA (`src/ui/runpage.js`, "Manga page" on the results). Three moments of the run are put back where they were, each with a second and a half of its smoke, seen by a lens of its own, and inked into a page with the place, the angle, the marks and キキーッ. In a battle the rival says their line in it, and the balloon points at their car. It is saved as a picture; the film is still moves and no file. The module takes any game's pictures and words.
+- A RIVAL'S SMOKE. On High the car in front has as much smoke at its tyres as yours, and what it leaves behind goes sooner, so it is as much of the screen as it was (0.5 to 1.3 of it in six looks, 1.04 on average). Low and Medium are as they were.
+- The gold smoke is called Golden: Gold is the medal's word in the languages.
+
+WHAT WENT WRONG. The mirror's car was a black hole at night: the night is a number past one, and one less it was under nought. The page's button first lay over "Your first score here", then a fifth button went to a row of its own, because the shared rule for four was the stronger. A banded post stood in front of the car in one page, so the posts are left out of the pictures. A crisper line in the smoke's rolls was tried beside the old one on the same frame, could not be told from it, and was put back.
+
+CHECKS: scene `drive` 78 (two new: the mirror by place, size, side and turn; the page's three pictures, and that it goes away), `drivetouch` 19, `gtfilm` 27, `drivering` 12, `lint:preload` 2, `lint:quality` 79 of 79. Not run: verify, check:drive (no change to how a car drives).
+
+LATENCY: no draw more in flight, by count. The mirror is the figure above and is there only while you lead. The page is made on a press with nobody driving, and its code is fetched then. No GPU here.
+
+### 2026-12-25 03:07Z, release: a room's drift stopped as soon as a friend was in a car
+
+`Drive.solid` in `src/game/drift/drive.js` lost its first line (`const { car } = this.me;`) in 7e97ec9b, this morning,
+with the smoke colours. It runs only with a friend's car on the place, so every drift room with two drivers in it ended
+in "The game stopped". It was on `test` in the third and fourth versions of the day. The line is back.
+
+What went wrong with the checking, because it is the part to keep: `together-shots --only=drive` sees this and had not
+been run on that join, only on the one before it; and the undefined name pass over the tree filters on tsc's codes for
+an unknown name and had left out TS2663, "did you mean the instance member", which is the one a class gives. Both are in
+the release's list for every join that touches drift now.
+
+Latency: none. The line reads a field, in a room only.

@@ -5,7 +5,8 @@
  * recordings of the real thing. That its top and its bottom are where a real
  * breaking wave has them, that it rises and falls, that it is louder near than
  * far and loudest inside it, that under the water there is only the deep of it,
- * and that what goes round goes round without a tick.
+ * and that what goes round goes round without a tick. And whoever else is out
+ * there: the ski over the quiet before a wave, a cheer over the wave.
  *
  * WHAT IT IS HELD TO, an octave at a time: the lowest and the highest that five
  * recordings of waves breaking on rock and wall have there, dB under the whole
@@ -115,13 +116,14 @@ const HEAR = `
   const SS = await import('/src/game/surfsound.js');
   const SR = ${SR};
   const B = W.makeBreak('heavy', W.RYUJIN);
-  const hear = async ({ from = 22, secs = 18, out = 10, up = 3, more = {}, none = false, stand = null }) => {
+  const hear = async ({ from = 22, secs = 18, out = 10, up = 3, more = {}, none = false, stand = null, cheer = 0 }) => {
     const ctx = new OfflineAudioContext(2, secs * SR, SR);
     Object.defineProperty(ctx, 'state', { get: () => 'running' });
     const asked = window.fetch;
     if (none) { window.fetch = () => Promise.reject(new Error('none')); }
     const s = new SS.SurfSound({ ctx, preMaster: ctx.destination, enabled: true, mix: { effects: 1, wind: 0.5 } });
     await SS.seaOf(ctx).ready;
+    if (more.folk) { s.asked = true; s.folk = await SS.folkOf(ctx).ready; }
     window.fetch = asked;
     let crashes = 0;
     const crash = s.crash.bind(s);
@@ -134,6 +136,7 @@ const HEAR = `
         const z = B.raw.peelZ(1, t - B.raw.fall);
         SS.whereSea(B, t, B.crestX(1, t) + out, up, stand === null ? (z + 6) * B.dir : stand, 0, -1, r);
         s.frame(1000 / 60, r, false);
+        if (cheer && i === cheer * 60) { s.cheer(true, 120, 0.5); }
         OfflineAudioContext.prototype.resume.call(ctx);
       });
     }
@@ -175,6 +178,19 @@ try {
   const u = octaves(under.x);
   const top = (l) => db(10 ** (l[2000] / 10) + 10 ** (l[4000] / 10) + 10 ** (l[8000] / 10));
   check('under the water there is the deep of it and next to nothing over that', top(u) < top(o) - 12 && loud(under.x) < loud(by.x) - 2, `${(top(o) - top(u)).toFixed(0)} dB less from 1400 Hz up, ${(loud(by.x) - loud(under.x)).toFixed(1)} dB less in all`);
+  /* whoever else is out there */
+  const folk = statSync(new URL('../assets/surf/folk.mp3', import.meta.url)).size;
+  check('the ski, the people and the boats are a small file of their own', folk < 180000, `${Math.round(folk / 1000)} kB`);
+  const rope = { from: -3, secs: 4 };
+  const on = { folk: true, skiSide: 0.2, pull: -2, v: 16, air: false };
+  const alone = await hear({ ...rope, more: { ...on, ski: 0 } });
+  const tow = await hear({ ...rope, more: { ...on, ski: 0.74 } });
+  check('on the rope the ski is what is heard', loud(tow.x) - loud(alone.x) > 6, `${(loud(tow.x) - loud(alone.x)).toFixed(1)} dB over the sea before the wave stands up`);
+  const wave = await hear({ secs: 5, more: { ...on, ski: 0 } });
+  const saw = await hear({ secs: 5, cheer: 2, more: { ...on, ski: 0 } });
+  const part = (x) => x.subarray(1.6 * SR, 3.2 * SR);
+  const voice = (x) => { const l = octaves(x); return db(10 ** (l[1000] / 10) + 10 ** (l[2000] / 10)) + loud(x); };
+  check('a big one is cheered loud enough to be heard beside the lip, and no louder than it', voice(part(saw.x)) - voice(part(wave.x)) > 2 && loud(part(saw.x)) - loud(part(wave.x)) < 3, `${(voice(part(saw.x)) - voice(part(wave.x))).toFixed(1)} dB more where voices are, ${(loud(part(saw.x)) - loud(part(wave.x))).toFixed(1)} in all`);
   const none = await hear({ none: true });
   check('and with no file there is a roar all the same', !none.sea && loud(none.x) > loud(near.x) - 12, `${(loud(near.x) - loud(none.x)).toFixed(1)} dB under it`);
   /* the end of each that goes round against the beginning of it: the step there
@@ -182,8 +198,9 @@ try {
   const seams = await ev(`
     const SS = await import('/src/game/surfsound.js');
     const c = new OfflineAudioContext(1, 44100, 44100);
-    const d = (await SS.seaOf(c).ready).getChannelData(0);
-    return Object.entries(SS.PIECES).map(([k, [at, n]]) => {
+    const sea = (await SS.seaOf(c).ready).getChannelData(0);
+    const folk = (await SS.folkOf(c).ready).getChannelData(0);
+    return [...Object.entries(SS.PIECES).map((e) => [...e, sea]), ['ski', SS.SKI, folk]].map(([k, [at, n], d]) => {
       const a = Math.round(at * 44100); const b = Math.round((at + n) * 44100);
       let s = 0; for (let i = a + 1; i < b; i += 1) { s = Math.max(s, Math.abs(d[i] - d[i - 1])); }
       return [k, Math.abs(d[a] - d[b - 1]) / s];

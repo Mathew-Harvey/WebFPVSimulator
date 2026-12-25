@@ -88234,6 +88234,10 @@ rounds had been ridden in English on one size of glass, and this is what that co
 - A fall's lens is turned on step by step and no faster than an eye can follow, and the two made up tracks have places to
   be put back at on their plain streets as well (88 m apart at the most in Sakamichi Steps, 134 m on Raijin Ridge).
 
+- From the helmet, three steps of a third of a metre or more in one picture: kept back from a wall of steps, let out where
+  one street runs into a wider one, and up off a landing's edge. Each is gone to over a tenth of a second, and the wall is
+  looked for that much ahead. A landing caught by its edge is drawn coming up no faster than a hard one throws anybody.
+
 Looked at and found nothing in: the set up page, the run, the results and the film in English on ten tracks by keys, pad
 and glass in five lights, and on phones in all nine other languages but Korean. The film's own page and its buttons fit in
 each. **Went wrong:** `rideedges` failed at Enter on Watch your film beside other browsers, and was first put down to the

@@ -5499,6 +5499,10 @@ async function sceneGtCup() {
     const inside = await ev("const a = document.querySelector('.gt-rounds').getBoundingClientRect(); const b = document.querySelector('.gt-res .gt-acts').getBoundingClientRect(); return a.bottom <= b.top + 1;");
     check('with its five circuits: your place in the one that is run, and the next by name', rounds.length === 5 && /^is-run:P\d+$/.test(rounds[0]) && /^is-next:Golden Ridge$/.test(rounds[1]) && rounds[4] === ':5' && inside, `${rounds.join(' | ')} ${inside}`);
     await snap(page, 'gt-cup');
+    /* five races: a press of a pad away from the other buttons, and it asks */
+    await button('End the cup');
+    const asked = await ev("return [...document.querySelectorAll('.gt-res button')].some((b) => b.textContent === 'Sure? End it' && b.offsetParent)");
+    check('ending the cup asks first, and keeps it', asked && (await cup()).at === 1, String(asked));
     await button('Set up');
     const garage = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((b) => b.textContent).join()");
     check('and the garage has it to go on with', /Cup, race 2 of 5/.test(garage), garage);

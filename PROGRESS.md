@@ -86038,3 +86038,10 @@ timed on a GPU.
 - One new drift line of advice in nine languages.
 
 Checked: minigames-check ride, surf, pausetrack, gt, gttrack, drive, with a new step in ride that fails before the change; a throwaway that opens the list from the results, backs out by pad and Escape and picks another, in all four games. lint:i18n, lint:preload. Latency: none.
+
+## 2026-12-25: list sixteen, ending a GT cup asks first
+
+- "End the cup" sat among the results buttons and dropped a five race cup on one press. It says "Sure? End it" first, and goes on the second; left alone for five seconds it is itself again.
+- The GT cup walked to its end in German: fits, the trophy and the cover are right.
+
+Checked: minigames-check gtcup with a new step, lint:i18n, lint:preload. Latency: none.

@@ -60,6 +60,7 @@ import { GOALS, SurfGoals } from './surfgoals.js';
 import { SHOTS, planEdit } from './surfedit.js';
 import { bodyButtons, kindName } from './lesson.js';
 import { MOVES, SurfLesson } from './surflesson.js';
+import { keepMine, myWave, unpackWave } from './surfmine.js';
 import { SurfSound, whereSea } from './surfsound.js';
 import { KITS } from '../maps/surf/surfer.js';
 import {
@@ -514,8 +515,8 @@ export class Surf {
     this.hands = new BodyHands('surf');
     /* what they were surfing with, how long it has been gone, and whether they
      * are still to be told so */
-    this.lead = '';
-    this.leadMs = 0;
+    this.withWhat = '';
+    this.withoutMs = 0;
     this.unplugged = false;
     /* the shell leaves a surfer's own keys to them by this (main.js) */
     this.rig = this.hands.rig;
@@ -672,9 +673,14 @@ export class Surf {
     panel.hidden = true;
     heat.hidden = true;
     const credit = el('div', 'ride-credit', '');
-    box.append(top, gauge, meter, heat, flash, note, credit, tip, learn, wipe, panel);
+    /* on the Set up page, whose wave that is behind it */
+    const mine = el('div', 'surf-mine');
+    mine.hidden = true;
+    const kept = el('b', '', '');
+    mine.append(el('span', '', 'Your best wave here'), kept);
+    box.append(top, gauge, meter, heat, flash, note, credit, tip, learn, wipe, panel, mine);
     const H = {
-      box, flow, fill, times, credit, time, best, split, speed, style, dot, meter, flash, note, tip, learn, ring, cap, words, dots, heat, wipe, word, panel, last: {},
+      box, flow, fill, times, credit, time, best, split, speed, style, dot, meter, flash, note, tip, learn, ring, cap, words, dots, heat, wipe, word, panel, mine, kept, last: {},
     };
     this.mountTouch(box);
     root.append(box);
@@ -1868,11 +1874,23 @@ export class Surf {
     this.people.filmCut();
     this.off = null;
     this.goAt = 0;
+    /* and first of all, their own best wave here, if there is one on these */
+    this.mine = this.shared ? null : unpackWave(myWave(this.course.id), this.at.brk);
   }
 
   /* The next of them there is, and none until one is known. */
   nextDemo() {
     const n = this.at.brk.set.length;
+    const own = this.mine;
+    this.mine = null;
+    if (own) {
+      let k = this.k + 1;
+      while (this.nth(k) !== own.k) {
+        k += 1;
+      }
+      this.showDemo(own, k);
+      return;
+    }
     const T = this.people.learnSome(DEMO_MS);
     let k = this.k + 1;
     while (k < this.k + 1 + n && !T[((k % n) + n) % n]) {
@@ -1882,6 +1900,10 @@ export class Surf {
     if (!take) {
       return;
     }
+    this.showDemo(take, k);
+  }
+
+  showDemo(take, k) {
     this.k = k;
     const from = k * this.at.brk.period;
     this.ridden = { take, end: from + take.from + (take.n - 1) / HZ - (take.made ? 1.5 : 3) };
@@ -2331,12 +2353,12 @@ export class Surf {
   leadOut(dtMs, paused) {
     const from = this.hands.from || (this.stickSeen && this.env.keyboard && !this.env.keyboard() ? 'radio' : '');
     if (this.keyHands || from) {
-      this.lead = this.keyHands ? '' : from;
-      this.leadMs = 0;
-    } else if (this.lead) {
-      this.leadMs += dtMs;
-      if (this.leadMs > LEAD_MS) {
-        this.lead = '';
+      this.withWhat = this.keyHands ? '' : from;
+      this.withoutMs = 0;
+    } else if (this.withWhat) {
+      this.withoutMs += dtMs;
+      if (this.withoutMs > LEAD_MS) {
+        this.withWhat = '';
         this.unplugged = this.state !== 'done';
         if (this.unplugged && !paused && !this.setup && !this.edit && !this.shared && (this.state === 'tow' || this.state === 'ride') && this.env.pause) {
           this.env.pause();
@@ -2770,6 +2792,7 @@ export class Surf {
         this.leaveAt = Math.max(this.overMs, this.judged ? STAMP_MS + 900 : 0) + 700;
       }
       if ((this.leaveAt > 0 && this.overMs > this.leaveAt && !(this.fell && this.noteMs > 1200)) || hurry) {
+        this.keepWave();
         this.wave += 1;
         if (this.wave >= WAVES) {
           this.finish();
@@ -2778,6 +2801,16 @@ export class Surf {
         }
       }
     }
+  }
+
+  /* Their best wave at a spot is put by, as the page is turned after it. */
+  keepWave() {
+    const w = this.marks.length - 1;
+    if (w < 0 || this.edit || !this.model.made || this.keptK === this.model.k) {
+      return;
+    }
+    this.keptK = this.model.k;
+    keepMine(this.course.id, this.take.filter((q) => q.k === this.model.k), this.at.brk, this.marks[w]);
   }
 
   /* Whether there is a gull on them that has not been seen off yet. */
@@ -3028,6 +3061,11 @@ export class Surf {
       const row = this.card.add(q);
       if (row.kind === 'turn' || row.kind === 'air') {
         this.did.push(row.kind);
+        /* nobody jumps off a lip they have not been up to: on a long low
+         * shoulder they were still being asked to, all the way down again */
+        if (row.kind === 'air') {
+          this.did.push('up');
+        }
       }
       if (row.kind === 'tube' && earns(row.secs)) {
         this.proudAt = this.t;
@@ -4301,6 +4339,14 @@ export class Surf {
     flag('rival', H.box, 'is-rival', Boolean(this.rival));
     flag('eyes', H.box, 'is-eyes', this.camMode === 'board');
     flag('over', H.box, 'is-over', !page && (this.state === 'over' || !H.heat.hidden));
+    const own = this.setup && this.ridden && this.ridden.take.mine ? this.ridden.take : null;
+    if (L.own !== own) {
+      L.own = own;
+      H.mine.hidden = !own;
+      if (own) {
+        H.kept.textContent = mark(own.mark);
+      }
+    }
     if (page) {
       H.wipe.hidden = true;
       L.wipe = -1;

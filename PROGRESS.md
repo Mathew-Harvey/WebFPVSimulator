@@ -87763,3 +87763,17 @@ through the trees before there is a bike to see, as bright as it is looked into 
 rides sees none of it. It is drawn with the flares, in the same draw: up to eight more points, and the few numbers of
 where they are sent each frame at dusk and at night. By day nothing. Two tries went wrong first: behind the number
 plate, and then half a metre ahead of the bike, a spot in the air from the side. It is brought towards the lens instead.
+
+Later in the same round:
+
+- YOUR OWN BEST WAVE. The Set up page has always had somebody surfing behind it in the player's colours. Once there is
+  a wave of theirs of 3 or better at that spot, it is that one, first, with "Your best wave here" and its mark in the
+  corner. The heat's own tape is made into a ride like the lineup's as the page is turned (`src/game/surfmine.js`):
+  thirty moments a second in whole numbers, 52 KB at the most, one a spot, on this machine only, and not shown on a
+  wave whose shape has been changed since.
+- The lesson went on asking for a turn up to the lip after an air off it, on a long low shoulder. A jump counts.
+- What went wrong: the lead of a pad and the line that says who leads the heat had one name, `this.lead`. For an hour of
+  this branch (da52a10ba to here) every second wave stopped half a second in, for nothing. My own pictures of the
+  unplugged pad were all of a first wave. A clip of a whole heat for the other thing found it; the check has the line in it now.
+
+Three new checks. Latency: nothing while anybody surfs; the wave is packed once, as the page is turned.

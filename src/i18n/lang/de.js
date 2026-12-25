@@ -2602,6 +2602,7 @@ export default {
 "9q0hqt": "Du hast {0} um {1} s geschlagen",
 "ti1zo7": "{0} hat dich um {1} s geschlagen",
 "1o1lwe0": "Mit einer Lampe am Lenker.",
+"1vgl04x": "Deine beste Welle hier",
 "sge6ip": "Controller abgezogen. Jetzt surfst du mit der Tastatur",
 "avm18j": "Sauber. Jetzt mit mir an deiner Tür.",
 "1xvqu9o": "Die anderen zwei sind geschlagen. Ich bin noch da.",

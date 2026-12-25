@@ -2602,6 +2602,7 @@ export default {
 "9q0hqt": "Você venceu {0} por {1} s",
 "ti1zo7": "{0} venceu você por {1} s",
 "1o1lwe0": "Com um farol no guidão.",
+"1vgl04x": "Sua melhor onda aqui",
 "sge6ip": "Controle desconectado. Agora você surfa com o teclado",
 "avm18j": "Caprichado. Agora comigo colado na sua porta.",
 "1xvqu9o": "Você passou os outros dois. Eu continuo aqui.",

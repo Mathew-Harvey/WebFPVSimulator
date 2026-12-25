@@ -751,6 +751,12 @@ function footing(b, land, roads) {
   b.foot = Math.min(0, Math.min(...G) - b.y);
 }
 
+/* Where along a front this long a porch over part of it is. */
+function partOf({ part = 1, left }, len) {
+  const w = Math.max(3.4, len * part);
+  return part === 1 || w > len * 0.85 ? {} : left ? { from: 0, to: w } : { from: len - w, to: len };
+}
+
 /*
  * The place. `looks` is the district's recipes by building id. Returns the
  * drawing (sheet S), the builder's list (I) and what a check wants to know.
@@ -889,7 +895,7 @@ export function layout(place, looks, only = null) {
       }
       let r = f.kind === 'street' ? { ...R, ...(R.faces?.[f.dir] ?? {}) } : R.round ? { ...R, ...R.round } : plain(R, place.live);
       if (f.kind === 'street' && R.porch) {
-        r = { ...r, verandah: f.len > 4.5 ? { ...R.porch } : null };
+        r = { ...r, verandah: f.len > 4.5 ? { ...R.porch, ...partOf(R.porch, f.len) } : null };
       }
       if (f.kind === 'street' && r.sign && f.len < 4) {
         r = { ...r, sign: null };

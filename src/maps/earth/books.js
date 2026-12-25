@@ -174,6 +174,10 @@ function minster(b, area, r, walls) {
  * three floors with a flat top are the old cities' of the American east. */
 const lofty = (b, area, n, most = 9.5) => (area < 260 && b.h > 0 && b.h < most ? Math.min(2, n) : n);
 
+/* A porch as most houses have it: a beam on posts, and for half of them over
+ * one end of the front and no further. */
+const newer = (r, share) => (r(17) < share ? { bare: true, part: r(18) < 0.55 ? 0.35 + 0.25 * r(19) : 1, left: r(20) < 0.5 } : {});
+
 const BOOKS = {
   /* Tiled houses and pencil thin blocks, signs up the corner. */
   japan(b, area, r) {
@@ -232,7 +236,7 @@ const BOOKS = {
       return {
         wall, trim: 'ewWhite', frame: 'ewWhite', roof: 'hip', pitch: 0.75, eaves: 0.45, cover: pick(['ewSlate', 'ewBrown', 'ewDark', 'ewGreenRoof'], r(3)),
         floors: stack(n, { h: 3, rep: [sash(1.2, 1.6, 0.7, { bay: 2.8, tw: 0.13 }), door(1.1, 2.2, { bay: 2.2, door: pick(['ewSignRed', 'ewGreen', 'ewTimber', 'ewSignBlue'], r(4)) })], course: 0.14 }, () => ({ h: 2.8, rep: [sash(1.1, 1.5, 0.7, { bay: 3, tw: 0.13 })], course: 0 })),
-        cornice: false, parapet: null, porch: r(5) < 0.7 ? { floors: 1, deck: 2.7, d: 2, post: 'ewWhite', iron: 'ewWhite', roof: 'ewSlate' } : null,
+        cornice: false, parapet: null, porch: r(5) < 0.7 ? { floors: 1, deck: 2.7, d: 2, post: 'ewWhite', iron: 'ewWhite', roof: 'ewSlate', ...newer(r, 0.85) } : null,
       };
     }
     const wall = pick(['ewRed', 'ewBrown', 'ewStone', 'ewClay', 'ewPlum', 'ewBuff', 'ewIvory', 'ewGrey'], r(2));
@@ -255,7 +259,7 @@ const BOOKS = {
     return {
       wall, trim: 'ewWhite', frame: 'ewWhite', roof: 'hip', pitch: 0.55, eaves: 0.5, cover: pick(['ewIronRoof', 'ewRedRoof', 'ewGreenRoof', 'ewTile', 'ewIronRoof'], r(3)),
       floors: stack(n, { h: 3, rep: [sash(1.5, 1.5, 0.8, { bay: 3.4, panes: 2, tw: 0.12 }), door(1, 2.2, { bay: 2.2 })], course: 0 }, () => ({ h: 2.8, rep: [sash(1.5, 1.3, 0.8, { bay: 3.6, panes: 2, tw: 0.12 })], course: 0.14 })),
-      cornice: false, parapet: null, porch: r(4) < 0.75 ? { floors: 1, deck: 2.55, d: 2.4, post: 'ewWhite', iron: 'ewWhite', roof: 'ewIronRoof' } : null,
+      cornice: false, parapet: null, porch: r(4) < 0.75 ? { floors: 1, deck: 2.55, d: 2.4, post: 'ewWhite', iron: 'ewWhite', roof: 'ewIronRoof', ...newer(r, 0.75) } : null,
     };
   },
   /* Mud brick and plaster: small windows, flat roofs to land on. */

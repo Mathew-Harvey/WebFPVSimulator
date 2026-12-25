@@ -80503,3 +80503,11 @@ rainforest, the primids the red sea , hawaii".
   a straight line where a town's paving does. The second would need the next block's houses, which are not there yet when a
   square is drawn; a jagged edge was judged worse than a straight one.
 - check:live (one new line), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6:55 AM (Perth): suburbs
+
+- Nine places where most people live, from the take off on High: Plano, Reading, Joondalup, a field by a Bavarian town, Saitama,
+  Campinas, Auckland, Columbus. They read as what they are. Every porch in Australia and America had iron lace the whole length of
+  the front: now one in four in Australia and one in seven in America, and the rest have a beam on posts (`bare`), half of them
+  over part of the front (`partOf`, plan.js). Fewer triangles than before for those.
+- check:live, check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

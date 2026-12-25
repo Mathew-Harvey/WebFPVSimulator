@@ -403,7 +403,7 @@ function lace(W, m, s0, s1, y0, y1, o) {
 function verandah(W, v, solids) {
   const s0 = v.from ?? 0;
   const s1 = v.to ?? W.len;
-  const { d = 3, deck = 4.2, top = 8, post = 'ewWhite', iron = 'ewWhite', roof = 'ewIronRoof', every = 3.4, floors = 2 } = v;
+  const { d = 3, deck = 4.2, top = 8, post = 'ewWhite', iron = 'ewWhite', roof = 'ewIronRoof', every = 3.4, floors = 2, bare = false } = v;
   const n = Math.max(1, Math.round((s1 - s0) / every));
   const yTop = floors === 2 ? top : deck;
   for (let i = 0; i <= n; i += 1) {
@@ -411,7 +411,7 @@ function verandah(W, v, solids) {
     W.block(post, s - 0.08, s + 0.08, 0, yTop, d - 0.2, d - 0.04);
     solids.cap(W.at(s, 0.1, d - 0.12), W.at(s, yTop - 0.1, d - 0.12), 0.09);
     /* brackets at each post head */
-    W.S.detail(() => {
+    bare || W.S.detail(() => {
       for (const y of floors === 2 ? [deck - 0.5, top - 0.02] : [deck - 0.02]) {
         for (const k of [-1, 1]) {
           const e = s + k * 0.62;
@@ -438,8 +438,14 @@ function verandah(W, v, solids) {
       }
     }
   }
-  lace(W, iron, s0, s1, yTop - 0.42, yTop, d - 0.1);
-  solids.box(W, s0, s1, yTop - 0.42, yTop, d - 0.16, d - 0.04);
+  /* iron lace is a hundred years old: a newer house has a beam */
+  const beam = bare ? 0.2 : 0.42;
+  if (bare) {
+    W.block(post, s0, s1, yTop - beam, yTop, d - 0.18, d - 0.06);
+  } else {
+    lace(W, iron, s0, s1, yTop - beam, yTop, d - 0.1);
+  }
+  solids.box(W, s0, s1, yTop - beam, yTop, d - 0.18, d - 0.04);
   /* the roof falls to the street */
   const A = (s, y, o) => W.at(s, y, o);
   const y0 = yTop + 0.04;

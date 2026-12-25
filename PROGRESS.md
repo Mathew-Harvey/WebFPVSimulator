@@ -88124,3 +88124,10 @@ own light (dusk was dusk). Driven again by moonlight: Cups at Kirigaoka, Port Ca
 Wharf and a judged run with no help at Hoshizaka. Nothing found.
 
 Latency: none, one rule of the page.
+
+## 2026-12-25, a pad's B out of Career goes back one page
+
+B out of Career closed it and the menu under it, which had not been read while Career was up, took the same press and turned
+back again, past Fly solo to the cover. Escape and the Back button did not. The shell now rearms the menu's pad while
+Career has it, as it does for the Steam offer (src/main.js). Checks: career-ui-check, a new line that fails before and passes
+after, 104 and 105 passed (desktop, phone). Latency: none, one flag while Career is up.

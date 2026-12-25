@@ -87708,3 +87708,15 @@ And from GT's note of the same day: a pad, joystick or radio that goes away in t
 a battery run down) stops it, as Esc does, and once it goes on the page says "Controller unplugged. The keys surf now"
 and the lesson asks for keys. A room waits for nobody and is only told. Half a second away counts, a blink does not.
 Played on the page with a pad taken away and put back; two new checks. Latency: a comparison of two strings a frame.
+
+## 2026-12-25, a whole invite link pasted into a code box
+
+A friend's link pasted into Friend's code (a track page) or either room code box was cut at seven letters to
+"https:/". The code out of the link goes in instead. A check in the tracks scene pastes one.
+
+Checks: minigames-check --only=tracks passed; check:rooms 238 passed, 0 failed; lint:preload ok. Latency: none.
+
+## 2026-12-25, GT's garage and achievement words
+
+"Rear wing" and its line, "Pole Position", "By a Nose" and the reworded No Aids line are in the nine languages.
+lint:i18n ok (7757). Latency: none.

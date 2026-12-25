@@ -535,6 +535,8 @@ export class Drive {
     this.sound = null;
     this.horn = new Horn();
     this.answered = false;
+    this.honkMs = 0;
+    this.honkBy = -1;
     /* a cup's next rival, and cars to be let go (sendOff) */
     this.next = null;
     this.gone = [];
@@ -767,7 +769,7 @@ export class Drive {
       const {
         best, last, part, aided,
       } = this.tonight;
-      this.env.tellMarks(saidOf(best, last, part, aided, this.toldSmoke || 0), this.toldKit);
+      this.env.tellMarks(saidOf(best, last, part, aided, this.toldSmoke || 0, this.honked || 0), this.toldKit);
     }
   }
 
@@ -4383,6 +4385,29 @@ export class Drive {
     }
     this.bulbs.pop(3);
     this.stands.roar(false);
+    if (this.friends()) {
+      this.honked = ((this.honked || 0) % 4) + 1;
+      this.tellRoom();
+      /* and once more: a room takes only so many words a second, and the one
+       * just before this may have been the last of them */
+      this.tellMs = 500;
+    }
+  }
+
+  /* A friend's horn, and for a moment who it was. */
+  tooted(ms, quiet) {
+    this.honkMs -= ms;
+    for (const g of this.dh.guests.list) {
+      if (g.honks !== g.heard) {
+        const had = g.heard !== undefined;
+        g.heard = g.honks;
+        if (had && g.on && !quiet) {
+          this.horn.friend(this.sound, g.id, Math.hypot(g.x - this.me.car.x, g.z - this.me.car.z));
+          this.honkMs = 1100;
+          this.honkBy = g.id;
+        }
+      }
+    }
   }
 
   /* The people beside the road let go: those who saw it, and at the end of a
@@ -4395,6 +4420,7 @@ export class Drive {
   }
 
   noise(ms, quiet) {
+    this.tooted(ms, quiet);
     if (!quiet) {
       this.answered = this.horn.frame(ms, this.pair ? this.apart || 0 : Infinity, this.pair ? MANNERS[this.manner].id : '');
     }
@@ -4474,6 +4500,7 @@ export class Drive {
       }
       H.gapTo(near, near > 0.62 ? '#7fd3b4' : (near > 0.3 ? '#ffb03a' : '#ff6a5c'));
       H.text('vsLine', H.vsLine, `${Math.round(this.lead.gap)} m ahead`);
+      H.says(this.honkMs > 0 && this.honkBy === this.mate.id ? HONK : '');
     } else if (this.mateMs > 0) {
       this.mateMs -= ms;
       H.vs.hidden = this.mateMs <= 0;

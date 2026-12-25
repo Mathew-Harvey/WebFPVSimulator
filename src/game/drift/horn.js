@@ -112,6 +112,15 @@ export class Horn {
     this.blow(THEIRS[manner], 0.09);
   }
 
+  /* A friend's, each their own, from as far off as they are. */
+  friend(sound, id, far) {
+    if (far < HEARD * 2) {
+      this.sound = sound;
+      const all = Object.values(THEIRS);
+      this.blow(all[Math.abs(id) % all.length], 0.16 / (1 + far / 14));
+    }
+  }
+
   /* They sound it with nobody having asked: you are past them. */
   ask(sound) {
     this.sound = sound;

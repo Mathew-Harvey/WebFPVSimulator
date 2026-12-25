@@ -87312,3 +87312,23 @@ Latency: nothing while driving. A rival's car is made on the results page when o
 
 Checked: a new check in drivecircuit (who asks, how often, one press is the battle, with the one who asked), drive,
 check:swing, names, a monkey on Hoshizaka; seen at 1280 by 720, 1920 by 1080 before the last tidy, and 390 by 844.
+
+## 2026-12-25 13:35Z, drift, rounds 33 and 34: a clear car in the cloud, and a horn friends hear
+
+33. In the rival's smoke the whole picture was one sheet of pale grey, the driver's own car the flattest thing in it.
+The sheet the lens is in (`src/car/fx.js`, the quad that was there already) is thick here and thin there now, by the
+rolls that only tinted it before, and stands off the driver's own car, so the edges close in and the car reads. As
+much is hidden ahead as was: the owner wants to be able to get lost in it. A few sums a pixel in a quad that is drawn
+only from inside a cloud; no texture read, no draw.
+
+34. A friend in a room hears your horn, and you theirs, each with a horn of their own by who they are, quieter the
+further off, and the word for it on the card when they are the one you are on. It was left yesterday because a room has
+no word for it. It needs none: what a driver says of themselves is three whole numbers the board passes on without
+reading (`src/game/drift/smokes.js`), and the best mark has nought to a hundred in a number that may be a thousand, so
+which of four horns it was goes in its two hundreds. No change to the board. It is told again half a second on, since a
+room takes only so many words a second. What was pressed before you came in is not heard.
+
+Checked: check:swing (every mark, smoke and horn there and back, all in the board's limits), together-shots drive with
+a horn each way between two players, pictures from inside the cloud at Copper Hollow. Not run: verify.
+
+Latency: none while flying. A press of the horn in a room is one short message, twice.

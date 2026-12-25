@@ -86100,3 +86100,12 @@ Checked: minigames-check gtcup, together-shots drive and drivecircuit. Latency: 
 - Checked: check:swing 19 (four of them new), together-shots drive with the colour in it, the results at 1280x720, 667x375
   and 390x844. verify not run: no quad physics here.
 - LATENCY: nothing more in a picture of driving. Fewer triangles in a wheel at speed and two masks fewer while you lead.
+
+## 2026-12-25: the four games for somebody who has played a hundred times
+
+- The Mini games shelf still said "New!" on a game after you had a time in it. It drops the word once there is a time or a score on any of that game's tracks.
+- The small cards on Pick your track show your medal or, without one, your time or score, so what has been done is read at a glance.
+- Surf's How to play had no "Skip the lesson" while the other three games had it.
+- Drift's three new rainbow smoke strings added in nine languages ahead of the join.
+
+Checked: minigames-check menu, fit, tracks, surf, gt, drive, ride all passed; lint:i18n 7556 strings; screenshots at 1280x720 and 1920x1080 with seeded times. Latency: none, menu pages only.

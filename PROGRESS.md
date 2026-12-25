@@ -80052,3 +80052,20 @@ rainforest, the primids the red sea , hawaii".
 - What went wrong: the neighbours of Albany were five parts of Albany, so a hamlet inside a town is not offered.
 - Checks run: check:world-globe (four new lines) and lint:preload, all pass. Seen in Chromium at 1100 and 390 wide.
 - Latency: none, the globe is a page of its own and shares no frame with flight.
+
+### 25 December, night: the long frame on the real cards, and roofs
+
+- 20457f05 on the owner's PC over York and Central Park, drawing as fast as it can: no frame over 25 ms in six loads on
+  either card, where the AMD had 276 and 472 and the RTX 73 and 103 before. The longest copy is 0.9 ms. Paced at sixty a
+  second, as a player's screen is, the code before it did not show the long frame either in four runs, so the fix takes
+  away a stall of a card that is behind and is not proven to be something a player saw. One paced run of three on the AMD
+  after the fix had a single frame of 57 ms with nothing of ours to the card in it; it did not come back.
+- High's room for detail was tried at 1824 pieces against 1584 over Paris, York, Central Park, Venice, Kolkata and Tokyo.
+  Five never run short, and Paris draws in to 0.85 with either, so it stays.
+- Eight places in mid flight (Kirkland, Nattraby, Dondi, Armavir, New Canaan, Wudong, Imus, Tejepe): nothing wrong, but
+  a big flat roof was a blank slab. It has cooling units with their fans, skylights and ducts now, solid, clear of the
+  edge and of courtyards (`topside`), and is not always grey. Their bodies are there one square further out too.
+- New Canaan on Low: 240 thousand triangles and 35 calls, flown at 25 m/s nothing late, ticks 0.7 ms at the 99th against
+  0.8 on the code before.
+- The globe's new words are in the Steam edition's nine languages.
+- Checks run: check:live (two new lines), check:earth, check:world-globe, lint:preload, lint:i18n, lint:boot, all pass.

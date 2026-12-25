@@ -172,6 +172,68 @@ function solidsOf(I, grain = 0.42) {
   };
 }
 
+/* What a flat roof is covered with. A big one is not always grey. */
+export const deckOf = (R, b) => R.deck ?? (b.area > 320 ? ['ewGrey', 'ewGrey', 'ewStone', 'ewIvory'][Math.floor(seeded(b.id, 44) * 4)] : 'ewGrey');
+
+/* WHAT STANDS ON A BIG FLAT ROOF: cooling units with their fans, skylights
+ * and runs of duct, in rows along the building and clear of its edge. `I`
+ * null is the view from further off, which has their bodies alone. */
+export function topside(S, I, b, R, L, lid) {
+  if (!L || b.area < 320 || L.b < 6 || R.faith || b.work === 'tank') {
+    return;
+  }
+  const step = Math.max(9, Math.sqrt(b.area / 26));
+  const [n, m] = [Math.floor((2 * L.a - 4) / step), Math.max(1, Math.floor((2 * L.b - 4) / step))];
+  const F = (x, y) => [L.c[0] + L.u[0] * x - L.u[1] * y, L.c[1] + L.u[1] * x + L.u[0] * y];
+  /* a school is lit from above, a store is cooled */
+  const glassy = seeded(b.id, 45) < 0.4;
+  for (let i = 0; i < n; i += 1) {
+    for (let j = 0; j < m; j += 1) {
+      const k = seeded(`${b.id}.${i}.${j}`, 46);
+      if (k > 0.62) {
+        continue;
+      }
+      const what = k < 0.1 ? 'duct' : glassy && j % 2 === 0 ? 'light' : 'unit';
+      const [w, d, h] = { duct: [step * 0.46, 0.4, 0.8], light: [1.9, 1, 0.45], unit: [1.2 + k, 0.95, 1.3 + k * 0.6] }[what];
+      const [x, y] = [(i + 0.5 - n / 2) * step, (j + 0.5 - m / 2) * step];
+      const q = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([s, t]) => F(x + s, y + t));
+      const free = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => F(x + s * (w + 1.4), y + t * (d + 1.4)));
+      if (free.some((c) => !within(b.p, ...c) || (b.holes || []).some((o) => within(o, ...c)))) {
+        continue;
+      }
+      const V = (c, up) => [c[0], lid + up, -c[1]];
+      const top = lid + h;
+      const body = what === 'light' ? 'ewWhite' : R.deck === 'ewIvory' ? 'ewGrey' : 'ewIvory';
+      q.forEach((a, e) => S.quad(body, V(a, 0), V(q[(e + 1) % 4], 0), V(q[(e + 1) % 4], h), V(a, h)));
+      S.quad(what === 'light' ? 'ewGlass' : body, ...q.map((c) => V(c, h)));
+      if (!I) {
+        continue;
+      }
+      if (what === 'unit') {
+        /* its fans, and the grille on its long sides */
+        for (const s of w > 1.5 ? [-0.5, 0.5] : [0]) {
+          const f = Array.from({ length: 8 }, (_, e) => F(x + s * w + Math.cos(e * 0.7854) * 0.55, y + Math.sin(e * 0.7854) * 0.55));
+          for (let e = 1; e < 7; e += 1) {
+            S.tri('ewDark', V(f[0], h + 0.02), V(f[e], h + 0.02), V(f[e + 1], h + 0.02));
+          }
+        }
+        for (const s of [-1, 1]) {
+          S.quad('ewShade', ...[[s, 0.3], [-s, 0.3], [-s, 0.85], [s, 0.85]].map(([t, up]) => V(F(x + t * w * 0.8, y + s * (d + 0.02)), h * up)));
+        }
+      } else if (what === 'duct') {
+        for (const s of [-1, 1]) {
+          const f = [[-0.6, -0.6], [0.6, -0.6], [0.6, 0.6], [-0.6, 0.6]].map(([t, u]) => F(x + s * w + t, y + u));
+          f.forEach((a, e) => S.quad(body, V(a, 0), V(f[(e + 1) % 4], 0), V(f[(e + 1) % 4], 1.2), V(a, 1.2)));
+          S.quad(body, ...f.map((c) => V(c, 1.2)));
+        }
+      }
+      for (const [x0, y0, x1, y1] of boxesOf(q, [], 1.5)) {
+        I.hidden(x0, lid, -y1, x1, what === 'duct' ? lid + 1 : top, -y0, 'wall', 'roof');
+      }
+    }
+  }
+}
+
 /* A hipped roof over a footprint that is near enough a rectangle. */
 function roof(S, I, b, R, H) {
   const boxes = boxesOf(b.p);
@@ -346,8 +408,11 @@ function anyRoof(S, I, b, R, H, step) {
     }
   }
   if (R.roof === 'flat') {
-    ring(b.p, lid, R.deck ?? 'ewGrey');
+    ring(b.p, lid, deckOf(R, b));
     const L = lieOf(b.p, b.area);
+    if (!b.far) {
+      topside(S, I, b, R, L, lid);
+    }
     /* the box the lift or the tank lives in */
     if (L && L.fill > 0.7 && L.b > 4 && H > 8 && !b.far && !holes.length) {
       const w = Math.min(2.6, L.b * 0.4);

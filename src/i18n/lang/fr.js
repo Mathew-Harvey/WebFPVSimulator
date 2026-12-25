@@ -5320,5 +5320,12 @@ export default {
 "56wihb": "Machu Picchu",
 "8trcwz": "Pérou",
 "u2f032": "Ce lieu ne s'est pas chargé. Vérifie ta connexion ou attends une minute, puis appuie encore sur Voler ici.",
-"1spy89": "La carte arrive lentement. Elle se remplit au fur et à mesure."
+"1spy89": "La carte arrive lentement. Elle se remplit au fur et à mesure.",
+"5a37kx": "Près de {0}",
+"1e6apgw": "Loin de toute ville",
+"120v567": "Villes proches",
+"13sz63n": "Le monde. Faites glisser pour le tourner, utilisez la molette pour vous approcher, cliquez sur un lieu pour le choisir. Les flèches et les touches plus et moins marchent aussi.",
+"xlv7g4": "Données de carte : Natural Earth.",
+"1erasxv": "Villes : GeoNames.",
+"1h6dxop": "Recherche : © contributeurs OpenStreetMap."
 };

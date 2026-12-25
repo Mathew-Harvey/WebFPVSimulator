@@ -27,7 +27,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { layout, earsOf, lieOf, SOLID_KINDS } from './plan.js';
+import { layout, earsOf, lieOf, deckOf, topside, SOLID_KINDS } from './plan.js';
 import { Sheet, Wall } from './facade.js';
 import { bookFor, regionOf } from './books.js';
 import { climateOf, landOf } from './climate.js';
@@ -586,8 +586,11 @@ function blocks(world, S, box, level, gfx) {
       S.tri(cover, Q(s0, t1, lid), Q(s0, t0, lid), Q(s0 + e, m, top));
       continue;
     }
+    if (R.roof === 'flat' && level === 1) {
+      topside(S, null, b, R, lieOf(b.p, b.area), lid);
+    }
     for (const [a, c, d] of earsOf(p, holes)) {
-      S.tri(R.roof === 'flat' ? R.deck ?? 'ewGrey' : R.cover ?? 'ewIronRoof', V(a, lid), V(c, lid), V(d, lid));
+      S.tri(R.roof === 'flat' ? deckOf(R, b) : R.cover ?? 'ewIronRoof', V(a, lid), V(c, lid), V(d, lid));
     }
   }
 }

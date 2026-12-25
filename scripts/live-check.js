@@ -37,7 +37,7 @@ import { seatDocument } from '../src/maps/built/place.js';
 import { normalize } from '../src/trackbuilder/model.js';
 import { World, LEAF } from '../src/maps/earth/world.js';
 import { make } from '../src/maps/earth/make.js';
-import { earsOf, lieOf } from '../src/maps/earth/plan.js';
+import { earsOf, lieOf, topside, within } from '../src/maps/earth/plan.js';
 import { plain } from '../src/maps/earth/styles.js';
 import { Mason } from '../src/maps/earth/landmarks.js';
 import { crown, forecourt } from '../src/maps/earth/uses.js';
@@ -566,6 +566,23 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(all.length === 2 && all.some((t) => t[3] === 17) && off > road.w / 2, 'a tree over the edge of a road is moved to the kerb, one in the middle or on a roof is not planted, and of two at once the tall one stands', `${all.length} trees, ${off.toFixed(1)} m off`);
   w.tiles.values().next().value.crowns = null;
   say(w.planted([-3000, -3000, 3000, 3000], 10) === null, 'and where a tile has no answer the trees are dealt as they were');
+}
+
+/* WHAT STANDS ON A BIG FLAT ROOF is on it, clear of the edge and of the
+ * courtyard, and can be flown into. */
+{
+  const spun = (q) => q.map(([x, y]) => [x * 0.94 - y * 0.34, x * 0.34 + y * 0.94]);
+  const store = { id: 'store.1', area: 80 * 50 - 400, p: spun([[-40, -25], [40, -25], [40, 25], [-40, 25]]), holes: [spun([[-10, -10], [10, -10], [10, 10], [-10, 10]])] };
+  const on = [];
+  const hit = [];
+  const S = { quad: (m, ...v) => on.push(...v), tri: (m, ...v) => on.push(...v) };
+  topside(S, { hidden: (...b) => hit.push(b) }, store, {}, lieOf(store.p, store.area), 9);
+  const good = ([x, y, z]) => y >= 9 && y < 11.5 && within(store.p, x, -z) && !within(store.holes[0], x, -z);
+  const dry = on.filter(([, y]) => y > 9.4).every(([x, , z]) => hit.some(([x0, , z0, x1, , z1]) => x > x0 - 0.7 && x < x1 + 0.7 && z > z0 - 0.7 && z < z1 + 0.7));
+  say(on.length > 100 && on.every(good) && dry && hit.length > 5, 'what stands on a big roof is on it, clear of its courtyard, and solid', `${hit.length} solids`);
+  const n = on.length;
+  topside(S, null, { ...store, id: 'house', area: 200 }, {}, lieOf(store.p, 200), 9);
+  say(on.length === n, 'and a house has none');
 }
 
 console.log(failed ? `${failed} failed` : 'all pass');

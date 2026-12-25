@@ -5320,5 +5320,12 @@ export default {
 "56wihb": "Machu Picchu",
 "8trcwz": "Perú",
 "u2f032": "Este lugar no se cargó. Revisa tu conexión o espera un minuto, y pulsa otra vez Volar aquí.",
-"1spy89": "El mapa tarda en llegar. Se completa a medida que llega."
+"1spy89": "El mapa tarda en llegar. Se completa a medida que llega.",
+"5a37kx": "Cerca de {0}",
+"1e6apgw": "Lejos de cualquier pueblo",
+"120v567": "Pueblos cercanos",
+"13sz63n": "El mundo. Arrastra para girarlo, usa la rueda para acercarte y haz clic en un lugar para elegirlo. También sirven las flechas y las teclas más y menos.",
+"xlv7g4": "Datos del mapa: Natural Earth.",
+"1erasxv": "Poblaciones: GeoNames.",
+"1h6dxop": "Búsqueda: © colaboradores de OpenStreetMap."
 };

@@ -5320,5 +5320,12 @@ export default {
 "56wihb": "Machu Picchu",
 "8trcwz": "Peru",
 "u2f032": "Este lugar não carregou. Verifique sua conexão ou espere um minuto e aperte Voar aqui de novo.",
-"1spy89": "O mapa está demorando. Ele se completa conforme chega."
+"1spy89": "O mapa está demorando. Ele se completa conforme chega.",
+"5a37kx": "Perto de {0}",
+"1e6apgw": "Longe de qualquer cidade",
+"120v567": "Cidades próximas",
+"13sz63n": "O mundo. Arraste para girar, use a roda para chegar mais perto e clique em um lugar para escolher. As setas e as teclas mais e menos também funcionam.",
+"xlv7g4": "Dados do mapa: Natural Earth.",
+"1erasxv": "Cidades: GeoNames.",
+"1h6dxop": "Busca: © colaboradores do OpenStreetMap."
 };

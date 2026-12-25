@@ -86068,3 +86068,12 @@ Checks: minigames-check surf, all passed, with the new one. Latency: none, it is
 - "Marek brakes late: cover the inside" and its five sisters, and "Lap 2 did not count", are built with a name in them and written straight to the page. The words were in all nine languages and nothing matched the line with a name in it: they are patterns now. GT's new "{0} knows your move here" added with them.
 
 Checked: lint:i18n (7552 strings, 671 patterns); each line looked up in German with a name. Latency: none.
+
+## 2026-12-25: the four games for somebody who has played a hundred times
+
+- The Mini games shelf still said "New!" on a game after you had a time in it. It drops the word once there is a time or a score on any of that game's tracks.
+- The small cards on Pick your track show your medal or, without one, your time or score, so what has been done is read at a glance.
+- Surf's How to play had no "Skip the lesson" while the other three games had it.
+- Drift's three new rainbow smoke strings added in nine languages ahead of the join.
+
+Checked: minigames-check menu, fit, tracks, surf, gt, drive, ride all passed; lint:i18n 7556 strings; screenshots at 1280x720 and 1920x1080 with seeded times. Latency: none, menu pages only.

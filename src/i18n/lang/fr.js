@@ -7577,5 +7577,9 @@ export default {
 "1939c8f": "au total",
 "f1llo7": "Braque un peu plus tôt à chaque virage, et tiens jusqu’à la ligne droite.",
 "4em7gx": "Sûr ? Arrêter",
-"9lbcbx": "{0} connaît ton coup ici : passe dehors ou croise dessous"
+"9lbcbx": "{0} connaît ton coup ici : passe dehors ou croise dessous",
+"17ssthc": "Prends le volant",
+"pjt6q1": "Arc-en-ciel",
+"81xcbj": "La fumée arc-en-ciel est à toi !",
+"tnxunp": "Bats Légende et ta fumée devient arc-en-ciel."
 };

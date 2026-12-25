@@ -7577,5 +7577,9 @@ export default {
 "1939c8f": "zusammen",
 "f1llo7": "Lenk in jede Kurve etwas früher ein und halte, bis die Straße gerade ist.",
 "4em7gx": "Sicher? Beenden",
-"9lbcbx": "{0} kennt deinen Zug hier: außen herum oder unten zurückkreuzen"
+"9lbcbx": "{0} kennt deinen Zug hier: außen herum oder unten zurückkreuzen",
+"17ssthc": "Selbst fahren",
+"pjt6q1": "Regenbogen",
+"81xcbj": "Regenbogenrauch ist deiner!",
+"tnxunp": "Schlag die Legende, und dein Rauch wird bunt."
 };

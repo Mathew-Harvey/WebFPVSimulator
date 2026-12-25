@@ -1731,7 +1731,11 @@ export class Surf {
         this.teach();
         this.surf();
       },
-      skip: null,
+      /* as the other three games offer it, while there is a card to come */
+      skip: this.shared || !this.lesson || this.lesson.over ? null : () => {
+        this.lesson.skip();
+        this.learnt();
+      },
       change: this.hasTouch && !pad ? null : () => this.controls(),
     };
   }

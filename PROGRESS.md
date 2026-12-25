@@ -85527,7 +85527,8 @@ circuits on High and raced from the seat at 1920 by 1080, picture by picture.
 Latency: no change on the road. Nothing is drawn, uploaded or asked for in a frame that was not; the brake balance is one field read
 for another; the player's aids are two numbers more written a frame. Checked by what is in the change and by the race that is the same
 race; no GPU here.
-Checks: `check:gt` on all nine circuits (its record below), `check:rig`, `lint:i18n`, `lint:preload`, minigames-check gt, gtshots,
+Checks: `check:gt` whole on all nine circuits, 2,642 of 2,642 (at 8fecd27e; what came after is the page's lens and words),
+the random presses to the end of a race with two seeds, `check:rig`, `lint:i18n`, `lint:preload`, minigames-check gt, gtshots,
 controls, fit. `npm run verify` not run: no physics of the quad, ABI or build is touched.
 
 ### 2026-12-25 05:27Z, release: the same lens, one place earlier

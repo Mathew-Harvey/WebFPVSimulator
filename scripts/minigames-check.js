@@ -38,7 +38,7 @@ import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { answerQuadPicker, openPage as openOne } from '../tests/lib/page.js';
 import { RUN_OUT } from './lib/runout.js';
-import { ALL_MAPS } from '../src/maps/registry.js';
+import { ALL_MAPS, HILL_IDS } from '../src/maps/registry.js';
 import { SETTINGS_KEY } from '../src/ui/ui.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -1273,6 +1273,66 @@ async function sceneRide() {
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
     await page.close();
+  }
+}
+
+/*
+ * WHAT SEES A FALL. Somebody comes off at forty places down a hill, and until
+ * they are up again the lens has them: whole in the middle of the picture, and
+ * no wall, banner, gate's leg or spectator between. The two hills built here,
+ * or any with --map=dhkaiser,dhloup.
+ */
+async function sceneRideFall() {
+  const some = process.argv.some((a) => a.startsWith('--map='));
+  for (const map of HILL_IDS.filter((id) => (some ? onMap(id) : ['dhsteps', 'dhridge'].includes(id)))) {
+    console.log(`ridefall: forty falls at ${map}`);
+    const page = await openPage({
+      root: ROOT, width: 640, height: 360, url: `/index.html?map=${map}&fly=1&unlock=1`, seed: [...(map === 'dhsteps' ? [] : [STEAM_SEED]), "localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false }));"],
+    });
+    const { ev, until } = asks(page);
+    try {
+      await until(`const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === '${map}');`, 150000);
+      await answerQuadPicker(page, 60000).catch(() => {});
+      await until("return window.__ui.screen === 'flight'", 20000);
+      await ev("window.__ui.onRide('start'); return 1;");
+      await until('return Boolean(window.__ride())', 20000);
+      /* the page's own frames stand still, and these go by a clock of their own */
+      await ev(`const r = window.__ride(); const { riderSticks } = await import('/src/game/ridemodel.js'); r.setDown(); r.restart(); r.held = false; r.state = 'run';
+        r.read = () => { riderSticks(r.model, 0.9, r.sticks); return r.sticks; }; const f = r.frame.bind(r); r.frame = () => f(0, null, false); const place = r.bikes.place; let at = 1000; r.bikes.place = (a, b, c, now, e) => place(a, b, c, at, e);
+        window.__step = () => { at += 16.667; place([], [], 0, at, null); f(16.667, null, false); }; return 1;`);
+      const sum = { n: 0, out: 0, wall: 0, banner: 0, folk: 0 };
+      const worst = [];
+      for (let i = 0; i < 40; i += 1) {
+        const q = await ev(`const r = window.__ride(); const { behindBanner, inWay } = await import('/src/game/ride.js'); const m = r.model; const s = 30 + (r.course.finishS - 60) * ${(i + 0.5) / 40}; m.reset(Math.max(1, s - 14)); m.v = 9; r.state = 'run'; r.camPos = null;
+          for (let k = 0; k < 400 && m.s < s; k += 1) window.__step(); if (!(m.down > 0)) m.crash(['Washed out', 'Landed sideways', 'Off the line', 'Went over the bars'][${i % 4}]);
+          const g = { n: 0, out: 0, wall: 0, banner: 0, folk: 0 };
+          for (let t = 0; t < 160; t += 1) { window.__step(); const T = r.bikes.fallen(r.k); if (!T) break; if (t < 15) continue; g.n += 1; const [x, y, z] = T.middle(); const eye = r.cam.slice(0, 3); const on = [x, y + 0.4, z];
+            const d = [x - eye[0], y - eye[1], z - eye[2]]; const D = Math.hypot(...d); const Q = r.quat; const w = [-2 * (Q.x * Q.z + Q.w * Q.y), -2 * (Q.y * Q.z - Q.w * Q.x), 2 * (Q.x * Q.x + Q.y * Q.y) - 1];
+            if (Math.acos(Math.min(1, (w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) / D)) * 57.3 > r.fov * 0.45) g.out += 1;
+            const near = (o, far) => (o.x - x) ** 2 + (o.z - z) ** 2 < far * far;
+            if (!r.env.clear(eye, on)) g.wall += 1;
+            if (!r.env.clear.small(eye, on) || behindBanner(eye, [x, y + 0.6, z], r.dh.banners.filter((p) => p.some((o) => near(o, 40))))) g.banner += 1;
+            if (r.dh.heads.some((o) => near(o, 6) && inWay(eye, on, o))) g.folk += 1; }
+          return g;`);
+        Object.keys(sum).forEach((k) => { sum[k] += q[k]; });
+        worst.push([q.out + q.wall + q.banner, i]);
+      }
+      const at = `${JSON.stringify(sum)}, worst at ${worst.sort((a, b) => b[0] - a[0]).slice(0, 3).map((q) => q[1]).join(' ')}`;
+      check('there were falls to see', sum.n > 2500, at);
+      check('they are in the picture, and not out at its edge', sum.out < sum.n * 0.01, at);
+      check('and not behind a wall', sum.wall < sum.n * 0.01, at);
+      /* the moment it takes to go over one is let have */
+      check('nor behind a banner or the leg of a gate', sum.banner < sum.n * 0.03, at);
+      check('nor behind somebody watching', sum.folk < sum.n * 0.05, at);
+      /* A FILM'S OWN SHOT GOES BLIND while they are down, which leaves the lens
+       * nowhere: it starts again from where it would like to be. It stopped the
+       * game (the monkey's find) */
+      const cut = await ev(`const r = window.__ride(); const m = r.model; let far = 0; for (const s of [60, 200, 340]) { m.reset(s); m.v = 9; r.state = 'run'; for (let k = 0; k < 30; k += 1) window.__step(); if (!(m.down > 0)) m.crash('Washed out'); window.__step();
+          for (let k = 0; k < 60 && r.bikes.fallen(r.k); k += 1) { if (k % 7 === 3) r.camPos = null; window.__step(); const T = r.bikes.fallen(r.k); if (T && k > 3) { const [x, y, z] = T.middle(); far = Math.max(far, Math.hypot(r.cam[0] - x, r.cam[1] - y, r.cam[2] - z)); } } } return far;`).catch((e) => String(e).slice(0, 200));
+      check('and a cut to them while they are down finds them', cut > 1 && cut < 9, String(cut));
+    } finally {
+      await page.close();
+    }
   }
 }
 
@@ -6659,6 +6719,7 @@ try {
   }
   if (wanted('ride')) await sceneRide();
   if (wanted('rideedges')) await sceneRideEdges();
+  if (wanted('ridefall')) await sceneRideFall();
   if (wanted('rideloads')) await sceneRideLoads();
   if (wanted('ridebreaks')) await sceneRideBreaks();
   if (wanted('overpause') || ['gtring', 'drift'].map((id) => picked(`overpause-${id}`)).some(Boolean)) await sceneOverPause();

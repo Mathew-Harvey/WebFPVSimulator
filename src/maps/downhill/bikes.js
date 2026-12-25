@@ -205,9 +205,12 @@ export function buildRiders(look, R, low = false, light = {}) {
     const air = rd.air > 0;
     const rolled = rd.roll < 0 ? -rd.roll : rd.roll;
     const brake = rd.brake === undefined ? Math.max(0, Math.min(1, (-bike.ax - 1.5) / 6)) : rd.brake;
-    /* past a dozen metres a second the hill does it: level feet, and the hub */
+    /* past ten metres a second it goes by turns: half a dozen hard strokes,
+     * and down over the bars with level feet and the hub singing until they
+     * are worth making again. Past fifteen the hill does it. */
+    const turns = v < 10 || (v < 15 && S.idle % 3.3 < 1.7);
     const ready = air || !(rd.s >= 0) ? -1 : primed(course.flights, rd.s, v);
-    const pedal = !air && ready < 0 && rolled < 0.25 && brake < 0.1 && (rd.pedal === undefined ? v > 0.5 && v < 11.5 && bike.ax > -0.8 : rd.pedal && v < 13);
+    const pedal = !air && ready < 0 && rolled < 0.25 && brake < 0.1 && (rd.pedal === undefined ? v > 0.5 && v < 11.5 && bike.ax > -0.8 : rd.pedal && turns);
     OF.v = v;
     OF.vy = bike.vy;
     OF.ax = bike.ax;
@@ -286,7 +289,8 @@ export function buildRiders(look, R, low = false, light = {}) {
     /* a flip turns about the middle of rider and bike, and the wheels with
      * it, not about where the tyres touch */
     const flip = rd.flip || 0;
-    E.set(-rd.roll, yaw, rd.pitch + flip, 'YZX');
+    /* (a friend's own roll comes with it in) */
+    E.set(-rd.roll + (rd.rocked ? 0 : bike.springs.rock), yaw, rd.pitch + flip, 'YZX');
     Q.setFromEuler(E);
     const on = flip ? FLIP_AXIS * Math.sin(flip) : 0;
     /* and laid over in the air it goes under the rider, who goes straight on */
@@ -779,6 +783,7 @@ export function buildRiders(look, R, low = false, light = {}) {
   const GQ = new THREE.Quaternion();
   const GN = {};
   const grd = {
+    rocked: true,
     y: 0, pitch: 0, roll: 0, yaw: 0, air: 0, s: -1, d: 0,
   };
   /* Whether somebody in the room is on a bike: the hill is theirs, and the

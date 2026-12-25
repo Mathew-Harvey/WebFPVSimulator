@@ -259,7 +259,16 @@ function person(pose, lite, low = false) {
  * others are painted by: made of boxes, as they were, they were the first
  * thing a rider saw past the finish. `far` is for the stand across the square.
  */
-function onlooker(up, far) {
+/* how they cheer, [the left elbow and hand, the right]: both up, one fist and
+ * the other arm bent, and wide open. A row of them all with both arms straight
+ * up was one person ten times */
+const UP = [
+  [[[0.03, 1.55, 0.28], [0.05, 1.82, 0.23]], [[0.03, 1.55, 0.28], [0.05, 1.82, 0.23]]],
+  [[[0.1, 1.2, 0.3], [0.2, 1.42, 0.25]], [[0.05, 1.56, 0.24], [0.1, 1.86, 0.2]]],
+  [[[0.04, 1.46, 0.36], [0.07, 1.7, 0.47]], [[0.05, 1.5, 0.34], [0.12, 1.76, 0.4]]],
+];
+const CALM = [[0.05, 1.12, 0.22], [0.17, 1.08, 0.04]];
+function onlooker(beat, far) {
   const P = new Parts();
   const k = far ? 5 : 7;
   for (const s of [-1, 1]) {
@@ -269,7 +278,7 @@ function onlooker(up, far) {
   P.tube(SKIN, [[0.005, 1.42, 0], [0.018, 1.55, 0], [0.012, 1.68, 0]], [0.052, 0.074, 0.092], { round: k, along: 2, caps: 0 });
   P.tube(HAIR, [[-0.024, 1.58, 0], [-0.014, 1.68, 0], [-0.008, 1.76, 0]], [0.082, 0.107, 0.03], { round: k, along: 2, caps: 1 });
   for (const s of [-1, 1]) {
-    const [e, h] = up ? [[0.03, 1.55, s * 0.28], [0.05, 1.82, s * 0.23]] : [[0.05, 1.12, s * 0.22], [0.17, 1.08, s * 0.04]];
+    const [e, h] = (beat ? UP[beat - 1][s > 0 ? 1 : 0] : CALM).map(([x, y, z]) => [x, y, s * z]);
     P.tube(SHIRT, [[0, 1.36, s * 0.13], e], [0.068, 0.056], { round: far ? 3 : 5, along: 1, caps: 0 });
     P.tube(SKIN, [e, h], [0.044, 0.046], { round: far ? 3 : 5, along: 1, caps: far ? 0 : 1 });
   }
@@ -280,10 +289,10 @@ function onlooker(up, far) {
 const NEAR_BY = 70;
 function throngOf(lots, own, mat, group, low) {
   const shapes = new Map();
-  const shape = (up, far) => {
-    const k = `${up}${far}`;
+  const shape = (beat, far) => {
+    const k = `${beat}${far}`;
     if (!shapes.has(k)) {
-      shapes.set(k, onlooker(up, far));
+      shapes.set(k, onlooker(beat, far));
     }
     return shapes.get(k);
   };
@@ -298,7 +307,7 @@ function throngOf(lots, own, mat, group, low) {
       if (!at.length) {
         return;
       }
-      const m = new THREE.InstancedMesh(shape(beat > 0, Boolean(lot.far || low)), mat, at.length);
+      const m = new THREE.InstancedMesh(shape(beat, Boolean(lot.far || low)), mat, at.length);
       m.name = 'crowd:throng';
       let [x, z] = [0, 0];
       at.forEach((p, i) => {
@@ -339,7 +348,8 @@ const down = { e: [-0.03, 1.12, 0.225], h: [0.05, 0.9, 0.225] };
 const aghast = { e: [0.17, 1.55, 0.29], h: [0.11, 1.745, 0.125] };
 const POSES = [
   { arms: [down, { e: [0.04, 1.12, 0.21], h: [0.16, 1.02, 0.1] }] },
-  { shout: true, cap: true, arms: [{ e: [0.02, 1.52, 0.29], h: [0.03, 1.78, 0.25] }, { e: [0.02, 1.52, 0.29], h: [0.03, 1.79, 0.25] }] },
+  /* a fist up, and the other arm bent beside it */
+  { shout: true, cap: true, arms: [{ e: [0.11, 1.21, 0.31], h: [0.2, 1.45, 0.26] }, { e: [0.04, 1.53, 0.26], h: [0.09, 1.81, 0.21] }], lean: 0.04 },
   { arms: [down, { e: [0.12, 1.36, 0.23], h: [0.27, 1.55, 0.14], hold: 'phone' }] },
   { shout: true, arms: [{ e: [0.13, 1.17, 0.2], h: [0.27, 1.27, 0.05] }, { e: [0.13, 1.17, 0.2], h: [0.27, 1.27, 0.05] }], lean: 0.06 },
   { shout: true, cap: true, arms: [{ e: [0.1, 1.12, 0.24], h: [0.24, 1.0, 0.2] }, { e: [0.05, 1.5, 0.27], h: [0.1, 1.74, 0.22], hold: 'bell' }], lean: 0.12 },
@@ -678,7 +688,9 @@ vec3 dhScarf( float own, vec3 l ) {
         /* a pose changes with the beat: arms up on the jump */
         let pose = p.pose;
         if (heat > 0.4 && pose !== 2) {
-          pose = beat > -0.2 ? (p.pose === 0 ? 1 : p.pose) : (p.pose === 1 ? 3 : p.pose);
+          /* some have a fist up nearly all the time, some clap and punch the
+           * air now and then, some only clap */
+          pose = p.pose > 1 ? p.pose : (beat > (p.h < 0.4 ? -0.6 : (p.h < 0.75 ? 0.35 : 2)) ? 1 : 3);
         } else if (heat <= 0.4 && (pose === 1 || (pose === 5 && !rain)) && p.h > 0.35) {
           pose = 0;
         }

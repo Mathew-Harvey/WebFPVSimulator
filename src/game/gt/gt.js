@@ -3645,19 +3645,20 @@ export class GtGame {
     }
     /* An arrow is for whoever is there and not to be seen: in the picture
      * already, it was one more thing in front of them. From the seat that is
-     * until its tail is by the driver's shoulder, and from behind the car,
-     * where it is all in the picture alongside, until it is well back. */
+     * until its tail is by the driver's shoulder, or on their own side, where
+     * it fills the window, its nose; and from behind the car, where it is all
+     * in the picture alongside, until it is well back. */
     let l = false;
     let r = false;
     const L = this.R.length;
-    const seen = this.prefs.cam === 'chase' || this.prefs.cam === 'far' ? -3 : 2.6;
+    const back = this.prefs.cam === 'chase' || this.prefs.cam === 'far';
     R.cars.forEach((q, i) => {
       H.spot(i, q.x, q.z);
       if (q !== c) {
         let g = q.s - c.s;
         g -= Math.round(g / L) * L;
         const d = q.d - c.d;
-        if (g < seen && g > -5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 1.5 && c.speed > 4) {
+        if (g < (back ? -3 : (d < 0 ? 0.2 : 1)) && g > -5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 1.5 && c.speed > 4) {
           l = l || d < 0;
           r = r || d > 0;
         }

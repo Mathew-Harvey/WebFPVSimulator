@@ -33,6 +33,7 @@ import { bookFor, regionOf } from './books.js';
 import { climateOf, landOf } from './climate.js';
 import { treesOf } from './trees.js';
 import { wilds } from './wilds.js';
+import { farm } from './farm.js';
 import { beach } from './beach.js';
 import { bands, terraces } from './terrace.js';
 import { boats } from './boats.js';
@@ -875,6 +876,7 @@ function part(world, box, gfx, flat = Infinity) {
   });
   stand(world, S, I, inside, 0, box);
   wilds(world, S, I, box, gfx.spare);
+  farm(world, S, I, box, gfx.spare);
   const bins = [...S.bins.values()];
   const laid = bins.reduce((t, b) => t + (b.fine || b.far ? 0 : b.pos.length), 0) / 9;
   if (flat === Infinity && laid > gfx.crowd) {

@@ -51,6 +51,7 @@ import { tankers, berths, docks, quays } from '../src/maps/earth/docks.js';
 import { bookFor, regionOf, reach } from '../src/maps/earth/books.js';
 import { directory, entry, number, opened, traced } from '../src/maps/earth/traced.js';
 import { SIDE, canopy, crownsOf, layoutOf } from '../src/maps/earth/canopy.js';
+import { bale, bank, farm } from '../src/maps/earth/farm.js';
 import { deflateSync, gzipSync } from 'node:zlib';
 import { CELL, Relief, fetched } from '../src/maps/earth/land.js';
 
@@ -811,6 +812,41 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   const ditch = [[-17, 855], [-17, 851], [46, 828], [52, 823], [50, 814], [-253, -10], [-262, -31], [-262, -35], [-259, -37], [-214, 90], [28, 746], [58, 824], [97, 809], [191, 775], [227, 761], [214, 723], [97, 408], [-10, 115], [-76, -64], [-73, -64], [-50, -2], [193, 660], [221, 731], [230, 757], [233, 763]];
   const wet = pieces({ rings: [ditch] }, [-160, 320, 0, 480], 0).reduce((t, r) => t + Math.abs(area(r)), 0);
   say(wet < 1500, 'a ditch cut by the edge of a square is a ditch, and not a lake on the farm beside it', `${wet.toFixed(0)} square metres`);
+}
+
+/* WHAT STANDS ON A FIELD: drawn right way out, solid, and off the road. */
+{
+  const tris = [];
+  const caps = [];
+  const S = { quad: (m, a, b, c, d) => tris.push([a, b, c], [a, c, d]), tri: (m, a, b, c) => tris.push([a, b, c]) };
+  const cap = (m, a, b, r, o) => caps.push([a, b, r, o]);
+  const I = { P: { cap }, cap, cyl() {} };
+  const land0 = { ground: () => 0 };
+  const inward = ([x, y, z]) => tris.filter(([a, b, c]) => {
+    const [u, v] = [b, c].map((p) => p.map((q, i) => q - a[i]));
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    return n.reduce((t, q, i) => t + q * ((a[i] + b[i] + c[i]) / 3 - [x, y, z][i]), 0) <= 0;
+  }).length;
+  bale(land0, S, I, 5, 7, 'b');
+  const first = inward([5, 0.82, -7]);
+  tris.length = 0;
+  bank(land0, S, I, [0, 0], [9, 4], { h: 1.5, w: 1, mat: 'ewCrop', stem: 0.3 }, 'vines');
+  say(first === 0 && inward([4.5, 0.9, -2]) === 0, 'a bale and a row of vines have their faces outward');
+  tris.length = 0;
+  caps.length = 0;
+  const ring = [[-100, -100], [100, -100], [100, 100], [-100, 100]];
+  const field = (crop, at, spare = 1) => {
+    tris.length = 0;
+    caps.length = 0;
+    farm({ ...land0, spawn: { x: 500, y: 500 }, fields: () => [{ crop, rings: [ring], box: [-100, -100, 100, 100] }], where: () => at, open: () => ({ wet: () => false, homes: () => false, taken: (x) => Math.abs(x) < 6 }) }, S, I, [-60, -60, 60, 60], spare);
+    return caps.map(([a, b, , o]) => [o.name, a, b]);
+  };
+  const vines = field('ewCropDeep', [43.06, 11.62]);
+  const road = vines.filter(([, a, b]) => Math.min(Math.abs(a[0]), Math.abs(b[0])) < 6 || a[0] * b[0] < 0).length;
+  say(vines.length > 40 && vines.every(([n]) => n === 'vines') && !road, 'a dry country has its vines in rows, and none across the road', `${vines.length} lengths`);
+  say(field('ewCropDeep', [43.06, 11.62], 0.5).length < vines.length * 0.8, 'and fewer on a slow computer');
+  const bales = field('ewStubble', [51, -1]).filter(([n]) => n === 'bale').length;
+  say(bales > 3 && !field('ewStubble', [10, 105]).length && !field('ewSoil', [48, 5]).length, 'a cut field has bales, and there is nothing on a paddy or on bare soil', `${bales} bales`);
 }
 
 /* AN OLD TOWN: its square, its bell tower part by part, and the palace that

@@ -80350,3 +80350,18 @@ rainforest, the primids the red sea , hawaii".
   same, up to three more calls. The budget is 300 and more. Six flights over Devon: 99th tick 0.8 to 0.9 ms against 0.7 to
   0.9 before. One of the first ones had 1.3 in a hundred of its frames with a gap somewhere in sight, not seen again in six.
 - check:live (seven new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 4 AM (Perth): what stands on a field
+
+- `farm.js`: vines in rows where it is dry, maize where it is not, bales on what has been cut, a hedge round the fields of
+  Britain, Ireland, Scandinavia, the west of France and New Zealand, and a rail fence in America and Australia. Rows run the
+  way of a field's longest side and stop for roads, water, houses and steep ground. A hedge is grown once for the two fields
+  it parts, with a gate left open at every corner. Everything drawn is solid; leaves are the soft kind trees have.
+- Made up: which field has what. The picture says deep green, not maize. Nothing stands on paddies, bare soil or wheat.
+- The wilds leave the fields alone now: there were boulders and cactus in the wheat.
+- What went wrong: the rows and then the bales were drawn inside out, seen only in a picture. live-check now looks at which
+  way their faces point.
+- Rows are half as far again apart on Low. Cost on Low against before there were fields at all: Iowa over maize 53 to 76
+  thousand triangles a frame, Ireland 83 to 105, among Tuscany's vines 116 to 146 and 147 to 164. The budget is 300 and more.
+  Flights over Tuscany and Iowa: no holes, nothing starved, 99th tick 0.7 and 0.4 ms.
+- check:live (four new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

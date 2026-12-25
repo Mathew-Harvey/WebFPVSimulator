@@ -1194,6 +1194,10 @@ export class World {
           continue;
         }
         const on = green.filter((f) => holds(f.box, x, y) && inRing(f.rings[0], x, y)).map((f) => f.kind);
+        /* nobody leaves a boulder in a field */
+        if (this.fields(box).some((f) => holds(f.box, x, y) && inRing(f.rings[0], x, y) && !f.rings.slice(1).some((r) => inRing(r, x, y)))) {
+          continue;
+        }
         if (!on.some((o) => o === 'farm' || o === 'ice') && Math.hypot(x - this.spawn.x, y - this.spawn.y) > 12) {
           out.push([x, y, k, name]);
         }

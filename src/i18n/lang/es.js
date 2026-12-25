@@ -2513,7 +2513,7 @@ export default {
 "vyha04": "Aún sin agarrarte",
 "93pd4t": "Mantenlo otra vez en el aire: sin manos. Suelta para aterrizar",
 "16i7t5a": "Mantén Espacio otra vez en el aire: fuera las manos del manillar, o un pie si la bici va de lado. Suelta antes de aterrizar.",
-"r8ym6p": "Mantén Salto otra vez en el aire: fuera las manos del manillar, o un pie si la bici va de lado. Suelta antes de aterrizar.",
+"r8ym6p": "Mantén «Salto» otra vez en el aire: fuera las manos del manillar, o un pie si la bici va de lado. Suelta antes de aterrizar.",
 "4l3nbx": "Espuma",
 "8gid2f": "Imagen más fluida: Más nítida",
 "nlj6tm": "Imagen más fluida: Tamaño estándar",

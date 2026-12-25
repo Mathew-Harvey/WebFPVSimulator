@@ -2513,7 +2513,7 @@ export default {
 "vyha04": "Ainda não voltou",
 "93pd4t": "Segure de novo no ar: sem mãos. Solte para pousar",
 "16i7t5a": "Segure Espaço de novo no ar: mãos fora do guidão, ou um pé fora se a bike estiver de lado. Solte antes de pousar.",
-"r8ym6p": "Segure Salto de novo no ar: mãos fora do guidão, ou um pé fora se a bike estiver de lado. Solte antes de pousar.",
+"r8ym6p": "Segure “Salto” de novo no ar: mãos fora do guidão, ou um pé fora se a bike estiver de lado. Solte antes de pousar.",
 "4l3nbx": "Espuma",
 "8gid2f": "Imagem mais fluida: Mais nítida",
 "nlj6tm": "Imagem mais fluida: Tamanho padrão",

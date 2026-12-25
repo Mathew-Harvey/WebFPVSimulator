@@ -87923,3 +87923,30 @@ Checked: a line in the drive scene (still, more than 8 m up, then the film from 
 the film is opened in the middle of it), the hands scene, and pictures at Hoshizaka, Copper Hollow and Port Calista.
 
 Latency: nothing in a drive. The results only.
+
+## 2026-12-25 16:10Z, drift: looking for faults, and the one that was found
+
+The owner, 15:25Z: "ensure the new mini games are bug free, production ready". A pretend player drove whole Cups, judged
+runs and free drives on every drift track while the page was watched on each step: who stands still, what is not a
+number, a car under or over the road, two cars in one place, a camera behind something solid or in the ground, a state
+that never ends. Keys, controller and wheel; Assisted, Halfway and Manual; day, dusk and night; all five views.
+
+**Found:** a free drive down Yamagiri Pass ended at its foot with nowhere to go. The road ends there, R put the car back
+where it stood, and the top is only reached by leaving. There R is the top of the road again, and so is standing there for
+six seconds with nobody else about (`spent()`, `FOOT_MS` in src/game/drift/drive.js). Line in the circuit scene, and it
+fails without it.
+
+**Looked at, and nothing found:** Cups at Hoshizaka, Kirigaoka, Yamagiri, Palmera, Futamine, Momijisawa, Port Calista,
+Copper Hollow, Drift Matsuri, Kamome Wharf and Ekimae; on four maps and a track of pilots' own (town, levels, main road,
+the 2023 GQ). Judged runs with no help at Hoshizaka, Futamine, Copper Hollow, Momijisawa, Matsuri and on the figure of
+eight. Free drives with somebody along at Hoshizaka, Port Calista, Palmera and the wharf. The scores' lists. A friend who
+is gone from one second to the next in the middle of a tandem: card, car and camera go too and the driving goes on, which
+is a line in together-shots now.
+
+**Left:** a car driven a hundred metres off the road at the wharf with no help on can be wedged in the stores there, and R
+is the way out. At one spot in Hoshizaka's infield, behind a building, the view from behind has the building in it.
+
+What went wrong: two of the first things "found" were the tool's own, a pretend player who could not back up on Assisted
+and one who was made to do a judged run in a hall that offers only a free drive.
+
+Latency: one comparison a step on a free drive.

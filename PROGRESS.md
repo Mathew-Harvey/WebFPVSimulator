@@ -86604,3 +86604,18 @@ Mile Bank, Ryujin Point, Devil's Stair and Banshee Head, and a heat at Niho Nui 
 Latency: nothing in the input path. In a barrel the track costs less script than it did (4.6 thousandths of a millisecond
 a picture against 6.5, timed in the page here). The sea's paint has a mix and a step more to a dot of a wave's face and
 one step less to a corner of its cloth, no reads and no draws added. Not timed on a GPU.
+
+## 2026-12-25: GT's medals on the track page, and eight drift words
+
+Menus thread. GT's cards on the track page showed only a lap time where
+Downhill's and Sideways' show a medal, though GT gives Bronze, Silver and
+Gold on its results. The medal cannot be worked out there (it needs the
+circuit's road), so GT now keeps it with the best lap (`m`), when a lap is
+set and, for laps set before, when the track's set up page is next opened.
+The track page reads it (src/ui/trackpage.js). Bronze, silver and gold are
+now in their own colours on GT and Downhill. Seen at 1280x720 (GT and
+Downhill) and 390x844: a seeded 1:06.8 reads Silver after the set up page.
+Checked: minigames-check tracks, menu, gt all passed. Not flown.
+Also the drift thread's eight new rival lines in nine languages
+(lint:i18n ok). Latency: none (menus and one saved field, written when a
+lap is set or a page is opened).

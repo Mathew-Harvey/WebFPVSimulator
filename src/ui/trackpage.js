@@ -85,16 +85,23 @@ const clock = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0
 /* The fastest lap round a circuit in any of the cars, with help or without
  * (src/game/gt/gt.js keeps them apart, and the first circuit has no name). */
 const GT_BEST = 'webfpv.gt.best.v1.';
+/* The medal is the one gt.js kept with the lap, the best of any car's: a
+ * lap from before it was kept shows its time until its set up page is next
+ * opened. */
 function gtBest(t) {
   let least = Infinity;
+  let medals = 0;
   for (const k of keysWith(GT_BEST)) {
     const [a, b] = k.slice(GT_BEST.length).split('.');
     if ((b && b !== 'raw' ? a : FREE.car) === t.id) {
       const v = read(k);
-      least = Math.min(least, v && v.t > 20 && v.t < 900 ? v.t : Infinity);
+      if (v && v.t > 20 && v.t < 900) {
+        least = Math.min(least, v.t);
+        medals = Math.max(medals, Math.min(MEDALS.length, v.m | 0));
+      }
     }
   }
-  return least < Infinity ? { text: trf('Best lap {0}', clock(least)), short: clock(least) } : null;
+  return least < Infinity ? { medal: medals ? tr(MEDALS[medals - 1]) : '', tier: medals, text: trf('Best lap {0}', clock(least)), short: clock(least) } : null;
 }
 
 /* The better of a road's two, with the help and without it, and the hardest
@@ -139,7 +146,7 @@ function bikeBest(t) {
       medals = Math.max(medals, medalsOf(t.id, mode, v.ms));
     }
   }
-  return least ? { medal: medals ? tr(MEDALS[medals - 1]) : '', short: clock(least / 1000), text: trf('Best run {0}', clock(least / 1000)) } : null;
+  return least ? { medal: medals ? tr(MEDALS[medals - 1]) : '', tier: medals, short: clock(least / 1000), text: trf('Best run {0}', clock(least / 1000)) } : null;
 }
 
 /* A wave's heats, by its size and its help. The first wave's have no name of
@@ -162,8 +169,9 @@ function surfBest(t) {
  *   last()    the track last played, if the game keeps that itself
  *   plan(t)   its outline: { d, w, h, km or m, turns, drop, from }, a wave's
  *             { d, w, h, wave, land, reef, boats }, or null
- *   best(t, i) { text, medal, short } of this player's, or null; `i` the
- *             stretch, `short` the figure for a small card
+ *   best(t, i) { text, medal, tier, short } of this player's, or null; `i`
+ *             the stretch, `short` the figure for a small card, `tier` 1 to 3
+ *             for bronze, silver and gold
  *   stretches(t)  a promise of [{ id, name, from, to }], `id` what its best is
  *             kept by and the rest metres round the lap, or
  *             null where a road is driven whole
@@ -274,6 +282,10 @@ const CSS = `
 .tp-card .sl-slip { position: absolute; z-index: 1; right: -7px; top: -8px; padding: 4px 7px; font-size: 11px; border-width: 3px; }
 .tp-card .tp-medal { right: -7px; top: -8px; bottom: auto; min-width: 16px; padding: 4px 7px; font-size: 13px; border-width: 3px; box-shadow: none; }
 .tp-card .tp-medal.is-time { background: var(--mint, #7fd3b4); }
+/* bronze, silver and gold in their own colours, read across a row of cards */
+.tp-medal.is-t1 { background: #d89a62; }
+.tp-medal.is-t2 { background: #dde3ee; }
+.tp-medal.is-t3 { background: #ffc83d; }
 .tp-card.is-at { border-color: var(--amber, #ffb03a); box-shadow: 0 0 0 4px var(--i), 6px 6px 0 4px var(--i); }
 .tp-page :is(.tp-card, .tp-row, .qp-btn, .tp-row button, .tp-code):focus { outline: 5px solid var(--sakura, #f39ab8); outline-offset: 2px; }
 .tp-card.is-at:focus { outline-offset: 4px; }
@@ -584,7 +596,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         /* the medal where there is one, else the figure to beat: which
          * tracks have been done is read off the cards at a glance */
         if (b && (b.medal || b.short)) {
-          c.append(el('span', b.medal ? 'tp-medal' : 'tp-medal is-time', b.medal || b.short));
+          c.append(el('span', b.medal ? `tp-medal is-t${b.tier || 0}` : 'tp-medal is-time', b.medal || b.short));
         }
       }
       c.addEventListener('focus', () => pick(i));
@@ -655,6 +667,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       const has = kind === 'made' || off ? null : G.best(t, Math.max(0, i), list && list.length ? list : null);
       medal.hidden = !(has && has.medal);
       medal.textContent = (has && has.medal) || '';
+      medal.className = `tp-medal is-t${(has && has.tier) || 0}`;
       const P = kind === 'made' ? null : G.plan(t);
       drawPlan(plan, P, i >= 0 ? list[i] : null);
       facts.replaceChildren(...factsOf(t, P).map((f) => el('b', '', f)));

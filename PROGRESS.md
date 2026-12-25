@@ -85719,3 +85719,16 @@ What Mat would try within the first minute of free drive, and could not do.
 - Checked: check:swing 16 passed, lint:preload, lint:i18n, no undefined names. The browser scenes are in the next entry.
 - LATENCY: no change in a run. In free drive one branch a step. Behind the results the winner's three seconds of run up
   are 3 to 10 ms of steps once, 62 the very first time, measured in Node, with nobody driving.
+
+## 2026-12-25: a film closed from a pad at its end stopped the game
+
+- Walking the results with a pad: B on the "Cut!" card of the bikes' or the surf's film, or of drift's, put up "The game stopped. Something in it broke". The press is heard inside the film screen's own frame, which takes the screen down, and the line after it asked that screen whether the film had run out. All three ask whether it is still there first. GT and the reel were never in it.
+- Escape, the mouse and touch were never affected: they are not heard inside that frame.
+
+Checked: minigames-check --only=film, with a new step that lets a ride's film run out and closes it from the pad; a throwaway that does the same in all four games. Latency: none.
+
+## 2026-12-25: drift's battle lines and GT's two gap notes in nine languages
+
+- Added ahead of their code joining: the 24 short lines drift's four rivals say in a battle, each kept in its character, and GT's "Catching {0}" and "{0} is catching you".
+
+Checked: lint:i18n (7537 strings, 663 patterns); the two GT patterns and two of the battle lines looked up in German, Japanese, Russian and Chinese. Not read by a native speaker. Latency: none.

@@ -4290,6 +4290,16 @@ async function sceneFilm() {
       }
       await page.tap('Escape');
       check('Escape is back on the results, not the pause', await until(`${R} return !r.screen && !document.querySelector('.fs') && !r.hud.panel.hidden && window.__ui.screen === 'flight' && !document.body.classList.contains('is-film');`, 5000));
+      /* THE END CARD PUT AWAY FROM THE PAD: the press is heard inside the
+       * film's own frame, which then asked the screen it had just taken down
+       * whether the film had run out, and the game stopped */
+      await ev(press('Watch your film'));
+      await until("return Boolean(document.querySelector('.fs'))", 5000);
+      await ev(`${R} r.screen.seek(r.edit.end - 200); r.screen.setPlaying(true); return 1;`);
+      check('the film runs out again', await until("const e = document.querySelector('.fs-end'); return Boolean(e) && !e.hidden;", 20000));
+      await sleep(500);
+      await hit(1);
+      check('and B on its end card is the results, with the game still up', await until(`${R} return Boolean(r) && !r.screen && !r.hud.panel.hidden && !document.querySelector('.fs');`, 5000) && pageErrors(page).length === 0, pageErrors(page).slice(0, 2).join(' | '));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {
@@ -4667,6 +4677,16 @@ async function sceneGt() {
       r.prefs.help = 1; look(); r.does('Digit4'); look(); r.prefs.help = was[0]; r.prefs.sets = JSON.parse(was[1]); r.save(); r.garage(); return out;`);
     check('traction control and brake balance are set from the wheel, on the car itself', set[0][0] === 0 && set[0][1] === 55 && set[1][0] === -2 && /^Brake balance: \d\d% front$/.test(set[1][2]) && set[2][1] === 66 && set[3][1] === 0 && /Off$/.test(set[3][2]), JSON.stringify(set));
     check('and with help on the car is its own again, and says why', set[4][0] === 0 && set[4][1] === 100 && set[5][0] === 0 && /Race car only/.test(set[5][2]), JSON.stringify(set.slice(4)));
+    /* what was turned is on the dash as well, and a gap that is closing is told of */
+    const dashed = await ev(`${GR} const was = r.prefs.help; const cam = r.prefs.cam; r.prefs.help = 3; r.prefs.cam = 'cockpit'; r.start(false); const out = [];
+      for (let i = 0; i < 900 && !r.cockpit.says; i += 1) { r.cockpit.drawn = 0; r.frame(1000 / 60, null, false); }
+      out.push(r.dashSet); r.does('Digit2'); out.push(r.dashSet); r.cockpit.drawn = 0; r.frame(1000 / 60, null, false); out.push(r.cockpit.says); r.does('Digit4'); out.push(r.dashSet); r.setTill = 0; out.push(r.dashSet);
+      const R = r.race; const gaps = R.gapOf; const c = r.player; const [a, b] = R.cars.filter((q) => q !== c); const g = new Map([[a, -4], [b, 3]]); R.gapOf = (x, y) => g.get(y);
+      const line = (n, ga, gb) => { c.sector = n; g.set(a, ga); g.set(b, gb); r.trends(c, a, b, 0); return r.news; };
+      const sector = c.sector; const news = [line(0, -4, 3), line(1, -3.9, 2.9), line(2, -3.1, 2.9), line(0, -3.1, 1.6), line(1, -3.4, 1.9), line(1, -1, 0.9)];
+      delete R.gapOf; c.sector = sector; r.prefs.help = was; r.prefs.cam = cam; r.prefs.sets = {}; r.save(); r.garage(); return { out, news, names: [a.name, b.name], same: R.gapOf === gaps };`);
+    check('what is turned comes up on the dash, and goes again', dashed.out[0] === null && dashed.out[1][0] === 'TC' && /TC,\d/.test(dashed.out[2]) && dashed.out[3][0] === 'BB' && /^\d\d$/.test(dashed.out[3][1]) && dashed.out[4] === null, JSON.stringify(dashed.out));
+    check('a gap that is closing is told of, and one that is not is let be', dashed.news.join('|') === ['', '', `Catching ${dashed.names[0]}: 3.1 s to go`, `${dashed.names[1]} is catching you: 1.6 s behind`, '', ''].join('|'), JSON.stringify(dashed.news));
     /* A race called before it was over, as a room's is when everybody else is
      * home: with the car stood still, which once stopped the game on every
      * frame of the film, and with next to nothing driven. The film goes, the
@@ -5162,6 +5182,13 @@ async function sceneGtLoad() {
       r.start(false); go(120); await new Promise((ok) => setTimeout(ok, 1500)); const b = window.__gpuMemory(); return { left, more, same: seat === r.cockpit, programs: [a.programs, b.programs], pictures: [a.textures, b.textures] };`);
     check('looked at for two seconds, a car is all made', made.left === 0 && !made.more, JSON.stringify(made));
     check('and Race then makes no program and no picture', made.same && made.programs[0] === made.programs[1] && made.pictures[0] === made.pictures[1]);
+    /* and then a race that nobody sees is run, so that the first one that is
+     * seen is not the browser's first: its worst frame was twelve times the
+     * second's */
+    const tried = await ev(`${GR} const { rehearse } = await import('/src/game/gt/gt.js'); r.garage(); for (let i = 0; i < 40; i += 1) r.frame(1000 / 60, null, false); const more = rehearse(0);
+      const was = [r.state, r.race && r.race.t, r.cars.bikes.length].join(); let n = 0; const t = performance.now(); while (performance.now() - t < 9000 && rehearse(0)) { r.frame(1000 / 60, null, false); n += 1; }
+      return { more, done: !rehearse(0), n, same: was === [r.state, r.race && r.race.t, r.cars.bikes.length].join() };`);
+    check('a race nobody sees is run in the garage and ends, and shows nowhere', tried.done && tried.same, JSON.stringify(tried));
     /* Race pressed before the card has made what draws the seat waits for it
      * in the garage, and never for long; and another car's seat is drawn by
      * the programs this one's was. */

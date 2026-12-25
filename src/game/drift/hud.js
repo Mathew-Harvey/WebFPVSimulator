@@ -28,8 +28,9 @@
 import { tr } from '../../i18n/i18n.js';
 import { rehearse } from '../../ui/rehearse.js';
 import { uiScale } from '../../ui/uiscale.js';
+import { MIRROR_CSS } from './mirror.js';
 
-const CSS = `
+const CSS = `${MIRROR_CSS}
 .dr { --i: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); color: var(--i); z-index: 6; overflow: hidden; }
 .dr [hidden], .dr.is-paused > *, .dr.is-film > * { display: none !important; }
 .dr b, .dr i { font-style: normal; }
@@ -129,7 +130,7 @@ const CSS = `
 /* (what the slide is worth goes on the left of it here: on the right it stood
    under Restart) */
 @media (max-height: 480px) and (pointer: coarse) { .dr-tip { left: calc(50% - 37px); max-width: calc(100vw - 340px); box-sizing: border-box; } .dr-x { left: 0; margin-left: 24px; } .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } /* (over the score, where nothing is touched: under the assists it had the handbrake on it) */
-  .dr-vs, .dr.is-room .dr-vs { top: 5px; right: auto; left: max(24px, env(safe-area-inset-left)); padding: 1px 9px 3px; line-height: 1.25; box-shadow: 4px 4px 0 var(--i); transform: none; } .dr-vs b { font-size: 14px; } .dr-gap { height: 9px; margin-top: 2px; border-width: 2px; } .dr-score { top: 58px; } .dr-map { top: 122px; } .dr-flash { top: 37%; }
+  .dr-vs, .dr.is-room .dr-vs { top: 5px; right: auto; left: max(24px, env(safe-area-inset-left)); padding: 1px 9px 3px; line-height: 1.25; box-shadow: 4px 4px 0 var(--i); transform: none; } .dr-vs b { font-size: 14px; } .dr-gap { height: 9px; margin-top: 2px; border-width: 2px; } .dr-score { top: 58px; } .dr-map { top: 122px; } .dr.is-led .dr-score { top: 86px; } .dr.is-led .dr-map { top: 150px; } .dr-flash { top: 37%; }
   /* (and clear of the notch at either end: Pause steps in from it, on to Camera) */
   .dr-touch { left: env(safe-area-inset-left); right: env(safe-area-inset-right); } .dr-score { left: max(24px, env(safe-area-inset-left)); } .dr-map { left: max(22px, env(safe-area-inset-left)); } }
 /* and upright: three round buttons and a dial do not go side by side in the width
@@ -140,7 +141,7 @@ const CSS = `
   .dr-tip { top: 268px; max-width: calc(100vw - 44px); box-sizing: border-box; }
   .dr-vs, .dr.is-room .dr-vs { top: 180px; right: 14px; }
   .dr-map { transform: scale(.68); transform-origin: 0 0; } .dr-score { min-width: 96px; }
-  .dr-slide { width: 100%; margin-left: 0; left: 0; top: 30%; transform: scale(.8); } .dr-x { left: 50%; margin-left: 74px; }
+  .dr-slide { width: 100%; margin-left: 0; left: 0; top: 30%; transform: scale(.8); } .dr.is-led .dr-slide { top: 36%; } .dr-x { left: 50%; margin-left: 74px; }
   .dr-flash { top: 44%; }
 }
 /* taller than 1080 it grows with the window (src/ui/uiscale.js); the sheets
@@ -224,7 +225,9 @@ export class DriveHud {
     const gap = el('div', 'dr-gap');
     this.gapFill = el('i');
     gap.append(this.gapFill);
-    this.vs.append(this.vsName, this.vsLine, gap);
+    this.mir = el('div', 'dr-mir');
+    this.mir.hidden = true;
+    this.vs.append(this.vsName, this.vsLine, this.mir, gap);
     this.gapBar = gap;
     this.vs.hidden = true;
 

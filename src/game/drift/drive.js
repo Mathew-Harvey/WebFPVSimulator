@@ -48,6 +48,7 @@ import { Crashes } from './crashes.js';
 import {
   DriftBot, LEVELS, SKILLS, levelKey, levelOf, planOf,
 } from './bot.js';
+import { Mirror } from './mirror.js';
 import { MANNERS, Wits, mannered } from './wits.js';
 import {
   CABINET, Help, cabinetPull, eased, rimAsks, stopAt,
@@ -253,7 +254,7 @@ function spoken(manner, k) {
 export const SMOKES = [
   ['White', '#fff6e0', null],
   ['Pink', '#ff9dc0', { r: 1, g: 0.56, b: 0.72 }],
-  ['Gold', '#ffcf5a', { r: 1, g: 0.78, b: 0.34 }],
+  ['Golden', '#ffcf5a', { r: 1, g: 0.78, b: 0.34 }],
   ['Mint', '#7ff0c0', { r: 0.5, g: 0.98, b: 0.8 }],
   ['Violet', '#a99cf0', { r: 0.68, g: 0.62, b: 1 }],
 ];
@@ -401,6 +402,9 @@ export class Drive {
     this.group.add(this.fx.group);
     this.fx.roads = dh.tyres ? () => dh.tyres().ground : null;
     this.fx.digs = true;
+    /* a rival is seen from right behind (src/car/fx.js from); it is more smoke,
+     * so Low and Medium have what they had */
+    this.fx.pairs = dh.quality === 'high';
     this.cams = new Cams((a, b) => dh.clear(a, b), this.floor, Boolean(dh.floor));
     this.cam = this.cams.cam;
     this.take = new Take(this);
@@ -786,6 +790,10 @@ export class Drive {
       this.bot = null;
       this.lead = {};
       this.voice('sound2', id);
+      if (this.mirror) {
+        this.mirror.dispose();
+      }
+      this.mirror = this.hud ? new Mirror(this.hud.mir, this.drawn.them, this.dh.land) : null;
     }
     if (!this.bot || this.bot.manner !== (this.manner ?? 0)) {
       const { C, manner = 0 } = this;
@@ -1472,6 +1480,8 @@ export class Drive {
     H.last.on = null;
     H.slide.classList.remove('is-on');
     H.vs.hidden = !duel;
+    H.mir.hidden = !duel || !this.leading;
+    H.box.classList.toggle('is-led', !H.mir.hidden);
     H.box.classList.toggle('is-room', this.friends());
     H.score.hidden = false;
     this.underMs = 0;
@@ -3592,6 +3602,9 @@ export class Drive {
       L.push({ x: them.car.x, z: them.car.z, kind: 'them' });
       const lead = this.leading ? them : me;
       const near = lead.judge.near || 0;
+      if (this.leading && this.mirror) {
+        this.mirror.frame(me.car, them.car);
+      }
       H.gapTo(near, near > 0.62 ? '#7fd3b4' : (near > 0.3 ? '#ffb03a' : '#ff6a5c'));
       H.text('vsLine', H.vsLine, this.apart === undefined ? '' : (this.passed && !this.leading ? 'Drop back behind them' : `${Math.round(this.apart)} m ${this.leading ? (this.passed ? 'ahead' : 'behind you') : 'ahead'}`));
     } else if (this.mate && this.state === 'run') {

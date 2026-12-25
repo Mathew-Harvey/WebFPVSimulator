@@ -199,6 +199,7 @@
     'src/game/drift/hud.js',
     'src/game/drift/judge.js',
     'src/game/drift/levels.js',
+    'src/game/drift/mirror.js',
     'src/game/drift/posts.js',
     'src/game/drift/splits.js',
     'src/game/drift/stands.js',

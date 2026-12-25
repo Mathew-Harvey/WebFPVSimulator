@@ -183,8 +183,10 @@ export function lensOf(G, k, p, q) {
   }
   const walls = circuit().touch ? null : wallsOf();
   const free = (e) => (!walls || within(walls, e, x, z)) && G.dh.clear(e, [x, y + 0.9, z]) && G.cars.gapAt(e[0], e[1], e[2], 0.7) >= 0.7 && e[1] > G.dh.ground.floor(e[0], e[2]) + 0.35;
-  const eyes = tries.map(([u, o, h]) => put(u, o, h));
-  return [eyes.find(free) || eyes[eyes.length - 1], at, fov];
+  /* (round a tight bend what is far enough ahead of a car is off the road) */
+  const eyes = [1, 0.75, 0.55].flatMap((near) => tries.map(([u, o, h]) => put(u * near, o * near, h)));
+  const eye = eyes.find(free) || eyes.find((e) => !walls || within(walls, e, x, z)) || put(-5.5, 0, 2.2);
+  return [eye, at, fov];
 }
 
 /* Where `q` is in the picture, 0 to 1 across and down, or null. */

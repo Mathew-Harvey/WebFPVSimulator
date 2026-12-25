@@ -2947,7 +2947,7 @@ export default {
 "16nin4k": "Du jagst. Übernimm den Winkel und bleib an der Tür, ohne sie zu treffen.",
 "l163wa": "Halt Gas, um loszufahren. Halt Hand vor der Kurve, damit das Heck kommt, und lenk dann in die Richtung, in die du rutschst.",
 "76dcxb": "Gas, um loszufahren. Zieh vor der Kurve die Handbremse, damit das Heck kommt, lenk dann in die Richtung, in die du rutschst, und halt es dort mit dem Gas.",
-"1b7k0wp": "{0} bis {1}",
+"1b7k0wp": "{0} zu {1}",
 "nxuinh": "{0}, gewerteter Lauf",
 "1alfcp2": "Neuer Bestwert, plus {0}",
 "18bdurw": "Deine erste Wertung hier",

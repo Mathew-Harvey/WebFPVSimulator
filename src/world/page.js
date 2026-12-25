@@ -27,10 +27,11 @@ import { Globe } from './globe.js';
 import { homesOf, ISLAND } from './homes.js';
 import { CLUBS, ISLES, coastOf, pilotHomes } from './pilots.js';
 import { FAMOUS } from './famous.js';
+import { Towns } from './towns.js';
 import { boardOrigin } from '../share/board.js';
 import { MAPS } from '../maps/registry.js';
 import { paintTitle, letterCanvas } from '../ui/lettering.js';
-import { initLanguage, tr, watchPage } from '../i18n/i18n.js';
+import { initLanguage, tr, trf, watchPage } from '../i18n/i18n.js';
 
 const $ = (q, from = document) => from.querySelector(q);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -160,8 +161,155 @@ async function start() {
     }
   }
 
+  /* THE TOWNS, lettered on the ground from near: the largest in view that do
+   * not touch each other or a map's picture. The words take no pointer, so a
+   * drag goes through them, and a click on one is found by `townAt`. */
+  const towns = new Towns();
+  const signs = Array.from({ length: 28 }, () => {
+    const b = document.createElement('b');
+    b.dataset.i18n = 'off';
+    b.hidden = true;
+    $('#towns').append(b);
+    return { b, town: null, at: {}, wide: 0 };
+  });
+  let townsFor = '';
+  let chose = { at: 0, view: '' };
+  function askTowns() {
+    const { lat, lon, far } = globe.want;
+    const key = far > 1.4 ? 'big' : `${Math.round(lat / 3)},${Math.round(lon / 3)}`;
+    if (key !== townsFor) {
+      townsFor = key;
+      (far > 1.4 ? towns.world() : towns.around(lat, lon, 3)).then((ok) => {
+        chose.view = '';
+        dirty = true;
+        $('#credit').textContent = creditOf();
+        if (!ok) {
+          townsFor = '';
+        }
+      });
+    }
+  }
+  function choose() {
+    const taken = pins.filter((p) => !p.b.hidden).map((p) => (p.small ? [p.at.x - 9, p.at.y - 9, p.at.x + 9, p.at.y + 9] : [p.at.x - 40, p.at.y - 74, p.at.x + 40, p.at.y + 10]));
+    const pool = [[], [], [], [], [], [], [], []];
+    const reach = (globe.far - 1) * 48;
+    const cos = Math.max(0.1, Math.cos((globe.lat * Math.PI) / 180));
+    for (const t of towns.here()) {
+      if (Math.abs(t.lat - globe.lat) < reach && Math.abs((((t.lon - globe.lon) % 360) + 540) % 360 - 180) * cos < reach * 1.6) {
+        pool[t.size].push(t);
+      }
+    }
+    let n = 0;
+    const at = {};
+    const most = globe.w < 760 ? 12 : signs.length;
+    for (let size = 7; size >= 0 && n < most; size -= 1) {
+      for (const t of pool[size]) {
+        globe.onScreen(t.lat, t.lon, at, 1);
+        const wide = 14 + t.name.length * 7.4;
+        const me = [at.x - 8, at.y - 13, at.x + wide, at.y + 13];
+        if (!at.front || at.x < 8 || at.y < 14 || me[2] > globe.w || at.y > globe.h - 40 || taken.some((q) => me[0] < q[2] && me[2] > q[0] && me[1] < q[3] && me[3] > q[1])) {
+          continue;
+        }
+        taken.push([me[0] - 16, me[1] - 12, me[2] + 16, me[3] + 12]);
+        const s = signs[n];
+        n += 1;
+        if (s.town !== t) {
+          s.town = t;
+          s.wide = wide;
+          s.b.textContent = t.name;
+          s.b.className = t.size > 4 ? 'big' : '';
+        }
+        if (n === most) {
+          break;
+        }
+      }
+    }
+    for (const s of signs.slice(n)) {
+      s.town = null;
+    }
+  }
+  function letterTowns(now) {
+    const near = globe.far < 2.3 && !diving;
+    if (near) {
+      if (!globe.coast) {
+        globe.coast = {};
+        fetch(new URL('./coast.json', import.meta.url)).then((r) => r.json()).then((c) => {
+          c.land.push(...data.land.slice(-1 - ISLES.length));
+          globe.coast = c;
+          globe.drew = null;
+          dirty = true;
+        }).catch(() => {});
+      }
+      askTowns();
+      const view = `${globe.lat.toFixed(2)},${globe.lon.toFixed(2)},${globe.far.toFixed(3)}`;
+      if (view !== chose.view && now - chose.at > 220) {
+        chose = { at: now, view };
+        choose();
+      }
+    }
+    for (const s of signs) {
+      const seen = near && s.town && globe.onScreen(s.town.lat, s.town.lon, s.at, 1).front;
+      if (s.b.hidden === Boolean(seen)) {
+        s.b.hidden = !seen;
+      }
+      if (seen) {
+        s.b.style.transform = `translate(${s.at.x.toFixed(1)}px, ${s.at.y.toFixed(1)}px)`;
+      }
+    }
+  }
+  const townAt = (x, y) => (signs.find((s) => !s.b.hidden && x > s.at.x - 12 && x < s.at.x + s.wide && Math.abs(y - s.at.y) < 14) || {}).town;
+  const asPlace = (t) => ({ lat: t.lat, lon: t.lon, name: t.name, where: t.where, town: true });
+
+  /* A CLICK ON THE GROUND picks that very spot, called after the town it is
+   * near. From far out it comes down first: a finger covers a country. */
+  async function drop(x, y) {
+    const t = townAt(x, y);
+    const p = t || globe.under(x, y);
+    if (!p) {
+      return;
+    }
+    touched = performance.now();
+    if (t) {
+      stick(asPlace(t));
+      return;
+    }
+    if (globe.far > 2.3) {
+      globe.go(p.lat, p.lon, 1.6);
+      return;
+    }
+    await towns.around(p.lat, p.lon, 1.5);
+    const [first] = towns.nearest(p.lat, p.lon, 1);
+    const close = first && first.away < 150;
+    stick({ ...p, name: close ? (first.away < 4 ? first.name : trf('Near {0}', first.name)) : tr('Somewhere on Earth'), where: close ? first.where : tr('Far from any town') });
+  }
+
+  /* The card's other towns: the nearest few, so a finger can walk from one
+   * to the next. */
+  async function neighbours(home) {
+    const row = $('.near', card);
+    row.replaceChildren();
+    if (!home.found || home.look) {
+      return;
+    }
+    await towns.around(home.lat, home.lon, 1.5);
+    if (!chosen || chosen.home !== home) {
+      return;
+    }
+    row.replaceChildren(...towns.nearest(home.lat, home.lon, 60).filter((t) => t.away < 150 && t.name !== home.name && (t.away > 3 || t.size > 2))
+      .sort((a, b) => a.away / (1 + a.size) - b.away / (1 + b.size)).slice(0, 5).map((t) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.i18n = 'off';
+      b.textContent = t.name;
+      b.addEventListener('click', () => stick(asPlace(t)));
+      return b;
+    }));
+  }
+
   /* THE CARD. */
   const card = $('#card');
+  let searched = false;
+  const creditOf = () => ['Map data: Natural Earth.', towns.known ? 'Towns: GeoNames.' : '', searched ? 'Search: © OpenStreetMap contributors.' : ''].filter(Boolean).join(' ');
   function pick(pin) {
     if (chosen) {
       chosen.b.classList.remove('on');
@@ -185,6 +333,7 @@ async function start() {
     $('.fly', card).hidden = !home.id && !home.found;
     touched = performance.now();
     globe.go(home.lat, home.lon, Math.min(globe.want.far, 1.85));
+    neighbours(home);
   }
   $('.shut', card).addEventListener('click', () => {
     const was = chosen;
@@ -260,12 +409,14 @@ async function start() {
   /* TURNING IT: a drag moves the ground with the finger, at any height. */
   const held = new Map();
   let pinch = 0;
+  let pressed = null;
   const reach = (far) => Math.max(1.18, Math.min(5.5, far));
   sky.addEventListener('pointerdown', (e) => {
     sky.setPointerCapture(e.pointerId);
     held.set(e.pointerId, [e.clientX, e.clientY]);
     sky.classList.add('held');
     pinch = 0;
+    pressed = held.size === 1 ? { x: e.clientX, y: e.clientY } : null;
   });
   sky.addEventListener('pointermove', (e) => {
     const was = held.get(e.pointerId);
@@ -273,6 +424,9 @@ async function start() {
       return;
     }
     touched = performance.now();
+    if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 6) {
+      pressed = null;
+    }
     if (held.size === 1) {
       const deg = ((globe.far - 1) * Math.tan((globe.camera.fov * Math.PI) / 360) * 2 / globe.h) * (180 / Math.PI);
       globe.go(globe.want.lat + (e.clientY - was[1]) * deg, globe.want.lon - ((e.clientX - was[0]) * deg) / Math.max(0.25, Math.cos((globe.want.lat * Math.PI) / 180)));
@@ -293,6 +447,10 @@ async function start() {
       held.delete(e.pointerId);
       pinch = 0;
       sky.classList.toggle('held', held.size > 0);
+      if (pressed && n === 'pointerup' && !diving) {
+        drop(pressed.x, pressed.y);
+      }
+      pressed = null;
     });
   }
   window.addEventListener('wheel', (e) => {
@@ -368,9 +526,16 @@ async function start() {
         stick({ lat, lon, look, name: tr(name), where: tr(where) });
       }));
   };
-  const offer = () => found.replaceChildren(...rowsOf(ours()), ...famous());
+  const named = () => towns.find(ask.value, 6).map((t) => row(t.name, t.where, () => {
+    found.replaceChildren();
+    stick(asPlace(t));
+  }));
+  const offer = () => found.replaceChildren(...rowsOf(ours()), ...famous(), ...named());
   ask.addEventListener('input', () => {
     offer();
+    if (!towns.known && ask.value.trim().length > 1) {
+      towns.world().then((ok) => ok && ask.value && !diving && !chosen && offer());
+    }
     if (!asked && ask.value.trim().length > 2) {
       askPilots().then(() => ask.value && !diving && !chosen && offer());
     }
@@ -391,7 +556,7 @@ async function start() {
       return;
     }
     asking = Date.now();
-    const mine = [...rowsOf(ours()), ...famous()];
+    const mine = [...rowsOf(ours()), ...famous(), ...named()];
     found.replaceChildren(...mine, say('Looking...'));
     try {
       const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`);
@@ -404,7 +569,8 @@ async function start() {
         });
       });
       found.replaceChildren(...mine, ...rows, ...(mine.length + rows.length ? [] : [say('Nothing by that name. Try the town as well.')]));
-      $('#credit').textContent = 'Map data: Natural Earth. Search: © OpenStreetMap contributors';
+      searched = true;
+      $('#credit').textContent = creditOf();
     } catch (err) {
       found.replaceChildren(...mine, say('The search did not answer. Try again in a moment.'));
     }
@@ -450,8 +616,10 @@ async function start() {
       return;
     }
     drawn = now;
-    dirty = globe.draw(now, calm ? 1 : diving ? 0.02 : 0.0045);
+    const fresh = !diving && globe.closer();
+    dirty = globe.draw(now, calm ? 1 : diving ? 0.02 : 0.0045) || fresh;
     lay();
+    letterTowns(now);
   }
   requestAnimationFrame(frame);
   setInterval(() => globe.light(), 60000);
@@ -464,7 +632,7 @@ async function start() {
     window.history.replaceState(null, '', './world.html');
     stick({ lat, lon, look: back.get('look') ? back.get('look').split(',') : undefined, name: (back.get('place') || 'Somewhere on Earth').slice(0, 60), where: 'Somewhere on Earth', note: 'This place did not load. Check your connection, or give it a minute, then press Fly here again.' });
   }
-  window.__world = { globe, pins, askPilots, pick, dive, stick };
+  window.__world = { globe, pins, towns, signs, askPilots, pick, dive, stick };
 }
 
 start();

@@ -56,15 +56,19 @@ function seeded(n) {
   return x - Math.floor(x);
 }
 
-/* The sheet: x is longitude, y latitude, as an atlas has it. */
-function paintSheet(data, w) {
-  const h = w / 2;
-  const c = document.createElement('canvas');
+/* The sheet: x is longitude, y latitude, as an atlas has it. With a `box`,
+ * [lon, lat, wide, tall] in degrees from its north west corner, it is that
+ * piece of the world, with a pen as much finer as `fine` says. */
+function paintSheet(data, w, h = w / 2, box = [-180, 90, 360, 180], fine = 1, c = document.createElement('canvas')) {
   c.width = w;
   c.height = h;
   const g = c.getContext('2d');
-  const X = (v) => ((v / 100 + 180) / 360) * w;
-  const Y = (v) => ((90 - v / 100) / 180) * h;
+  const X = (v) => ((v / 100 - box[0]) / box[2]) * w;
+  const Y = (v) => ((box[1] - v / 100) / box[3]) * h;
+  /* what is strewn over the sheet keeps its place on the ground */
+  const U = (v) => X((v * 360 - 180) * 100);
+  const V = (v) => Y((90 - v * 180) * 100);
+  const off = (x, y) => x < -60 || y < -60 || x > w + 60 || y > h + 60;
   const path = (rings) => {
     g.beginPath();
     for (const r of rings) {
@@ -74,7 +78,7 @@ function paintSheet(data, w) {
       g.closePath();
     }
   };
-  const k = w / 4096;
+  const k = (((w / box[2]) * 360) / 4096) * fine;
   g.lineJoin = 'round';
   g.fillStyle = SEA;
   g.fillRect(0, 0, w, h);
@@ -84,8 +88,11 @@ function paintSheet(data, w) {
   g.lineCap = 'round';
   for (let i = 0; i < 2600; i += 1) {
     const lat = Math.asin(seeded(i + 0.7) * 1.8 - 0.9) / RAD;
-    const x = seeded(i + 300) * w;
-    const y = ((90 - lat) / 180) * h;
+    const x = U(seeded(i + 300));
+    const y = Y(lat * 100);
+    if (off(x, y)) {
+      continue;
+    }
     const s = ((7 + seeded(i) * 9) * k) / Math.max(0.3, Math.cos(lat * RAD));
     g.beginPath();
     g.moveTo(x - s, y);
@@ -113,12 +120,13 @@ function paintSheet(data, w) {
   for (const [lat0, lat1, tone] of [[-14, 11, '#5f9e4c'], [47, 62, '#74a25a'], [62, 71, '#a9b48a'], [71, 84, '#dfe4da']]) {
     g.fillStyle = tone;
     g.beginPath();
+    const along = (x) => ((box[0] + 180 + (x / w) * box[2]) / 360) * 4096;
     for (let x = 0; x <= w; x += 16) {
-      const wave = Math.sin(x * 0.011 / k) * 1.6 + Math.sin(x * 0.027 / k + 2) * 0.9;
+      const wave = Math.sin(along(x) * 0.011) * 1.6 + Math.sin(along(x) * 0.027 + 2) * 0.9;
       g[x ? 'lineTo' : 'moveTo'](x, Y((lat1 + wave) * 100));
     }
     for (let x = w; x >= 0; x -= 16) {
-      const wave = Math.sin(x * 0.013 / k + 1) * 1.6 + Math.sin(x * 0.031 / k) * 0.9;
+      const wave = Math.sin(along(x) * 0.013 + 1) * 1.6 + Math.sin(along(x) * 0.031) * 0.9;
       g.lineTo(x, Y((lat0 + wave) * 100));
     }
     g.fill();
@@ -135,8 +143,11 @@ function paintSheet(data, w) {
   g.strokeStyle = '#c79a55';
   g.lineWidth = 3 * k;
   for (let i = 0; i < 900; i += 1) {
-    const x = seeded(i) * w;
-    const y = (0.28 + seeded(i + 0.5) * 0.45) * h;
+    const x = U(seeded(i));
+    const y = V(0.28 + seeded(i + 0.5) * 0.45);
+    if (off(x, y)) {
+      continue;
+    }
     g.beginPath();
     g.moveTo(x, y);
     g.quadraticCurveTo(x + 9 * k, y - 8 * k, x + 20 * k, y);
@@ -154,14 +165,14 @@ function paintSheet(data, w) {
   g.fillStyle = ICE;
   g.fill('evenodd');
   path(data.lakes);
+  g.strokeStyle = INK;
+  g.lineWidth = 8 * k;
+  g.stroke();
   g.fillStyle = SEA_NEAR;
   g.fill('evenodd');
-  g.strokeStyle = INK;
-  g.lineWidth = 5 * k;
-  g.stroke();
   /* the coast once more, thin, so the clip leaves no soft edge */
   path(data.land);
-  g.lineWidth = 2.5 * k;
+  g.lineWidth = (fine < 1 ? 1 : 2.5) * k;
   g.stroke();
   return c;
 }
@@ -290,11 +301,18 @@ export class Globe {
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
     const lights = new THREE.CanvasTexture(paintLights(data, 2048));
+    /* A closer sheet for the ground under a near eye, drawn when it comes to
+     * rest (`closer`), so a coast is a pen's line and not a blown up one. */
+    this.data = data;
+    this.near = new THREE.CanvasTexture(paintSheet({ land: [], desert: [], ice: [], lakes: [] }, 2048, 2048, [0, 90, 20, 20]));
+    this.near.colorSpace = THREE.SRGBColorSpace;
+    this.near.anisotropy = map.anisotropy;
+    this.uBox = { value: new THREE.Vector4(0, 0, 0, 0) };
     const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 64), new THREE.ShaderMaterial({
-      uniforms: { uSun: this.uSun, uMap: { value: map }, uLights: { value: lights } },
+      uniforms: { uSun: this.uSun, uMap: { value: map }, uLights: { value: lights }, uNear: { value: this.near }, uBox: this.uBox },
       vertexShader: 'varying vec3 vN; void main() { vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: /* glsl */`
-        varying vec3 vN; uniform sampler2D uMap; uniform sampler2D uLights;
+        varying vec3 vN; uniform sampler2D uMap; uniform sampler2D uLights; uniform sampler2D uNear; uniform vec4 uBox;
         ${BANDS}
         void main() {
           vec3 n = normalize(vN);
@@ -303,7 +321,12 @@ export class Globe {
           vec2 dx = dFdx(uv), dy = dFdy(uv);
           dx.x -= floor(dx.x + 0.5); dy.x -= floor(dy.x + 0.5);
           float d = day(n);
-          vec3 c = lit(textureGrad(uMap, uv, dx, dy).rgb, d);
+          vec3 ground = textureGrad(uMap, uv, dx, dy).rgb;
+          vec2 at = vec2(fract(uv.x - uBox.x + 1.0) / max(uBox.z, 1e-6), (uv.y - uBox.y) / max(uBox.w, 1e-6));
+          vec3 fine = textureGrad(uNear, at, dx / max(uBox.z, 1e-6), dy / max(uBox.w, 1e-6)).rgb;
+          vec2 rim = min(at, 1.0 - at);
+          ground = mix(ground, fine, step(1e-6, uBox.z) * smoothstep(0.0, 0.03, min(rim.x, rim.y)));
+          vec3 c = lit(ground, d);
           float l = textureGrad(uLights, uv, dx, dy).r;
           c = mix(c, vec3(1.0, 0.72, 0.25), smoothstep(0.25, 0.4, l) * step(d, -0.1));
           gl_FragColor = vec4(c, 1.);
@@ -463,6 +486,65 @@ export class Globe {
     out.x = (p.x * 0.5 + 0.5) * this.w;
     out.y = (0.5 - p.y * 0.5) * this.h;
     return out;
+  }
+
+  /* The closer sheet, when the eye is near and has all but stopped somewhere
+   * the last one does not cover. True when it drew one. */
+  closer() {
+    const span = this.far - 1;
+    if (span > 0.75) {
+      this.uBox.value.z = 0;
+      this.drew = null;
+      return false;
+    }
+    const still = Math.abs(this.want.lat - this.lat) < 0.2 && Math.abs(this.want.far - this.far) < 0.01;
+    const was = this.drew;
+    if (!still || (was && Math.abs(was.lat - this.lat) < span * 14 && Math.abs(was.lon - this.lon) < was.wide * 0.2 && Math.abs(Math.log(was.span / span)) < 0.25)) {
+      return false;
+    }
+    const tall = Math.min(100, span * 95);
+    const wide = Math.min(170, (tall * Math.max(1, this.w / this.h)) / Math.max(0.2, Math.cos(this.lat * RAD)));
+    const lon = ((((this.lon + 180) % 360) + 360) % 360) - 180;
+    const box = [lon - wide / 2, Math.min(90, this.lat + tall / 2), wide, tall];
+    /* land the far side of the date line is drawn a turn along */
+    const turn = box[0] < -180 ? -36000 : box[0] + wide > 180 ? 36000 : 0;
+    const all = { ...this.data, ...this.coast };
+    const by = (rings) => {
+      const out = [];
+      for (const r of rings) {
+        for (const t of turn ? [0, turn] : [0]) {
+          let [x0, x1, y0, y1] = [1e9, -1e9, 1e9, -1e9];
+          for (let i = 0; i < r.length; i += 2) {
+            x0 = Math.min(x0, r[i]);
+            x1 = Math.max(x1, r[i]);
+            y0 = Math.min(y0, r[i + 1]);
+            y1 = Math.max(y1, r[i + 1]);
+          }
+          if ((x1 + t) / 100 > box[0] - 2 && (x0 + t) / 100 < box[0] + wide + 2 && y1 / 100 > box[1] - tall - 2 && y0 / 100 < box[1] + 2) {
+            out.push(t ? r.map((v, i) => (i % 2 ? v : v + t)) : r);
+          }
+        }
+      }
+      return out;
+    };
+    paintSheet({ land: by(all.land), desert: by(all.desert), ice: by(all.ice), lakes: by(all.lakes) }, 2048, 2048, box, Math.max(0.3, span / 0.9), this.near.image);
+    this.near.needsUpdate = true;
+    this.uBox.value.set((box[0] + 180) / 360, (box[1] - tall + 90) / 180, wide / 360, tall / 180);
+    this.drew = { lat: this.lat, lon: this.lon, span, wide };
+    return true;
+  }
+
+  /* The place under a point of the screen, or null where it is sky. */
+  under(x, y) {
+    const o = this.camera.position;
+    const d = new THREE.Vector3((x / this.w) * 2 - 1, 1 - (y / this.h) * 2, 0.5).unproject(this.camera).sub(o).normalize();
+    const b = o.dot(d);
+    const k = b * b - o.lengthSq() + 1;
+    if (k < 0) {
+      return null;
+    }
+    const p = d.multiplyScalar(-b - Math.sqrt(k)).add(o);
+    return { lat: Math.asin(Math.max(-1, Math.min(1, p.y))) / RAD, lon: Math.atan2(p.x, p.z) / RAD };
   }
 
   dispose() {

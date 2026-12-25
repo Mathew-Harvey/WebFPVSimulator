@@ -39,6 +39,11 @@
       #sky { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
       #sky.held { cursor: grabbing; }
       #pins { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+      #towns { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+      #towns b { position: absolute; left: 0; top: 0; padding-left: 10px; line-height: 20px; margin-top: -10px; white-space: nowrap; font-size: 13px; font-weight: 800; color: var(--cream); text-shadow: 1.5px 0 var(--ink), -1.5px 0 var(--ink), 0 1.5px var(--ink), 0 -1.5px var(--ink), 1px 1px var(--ink), -1px -1px var(--ink), 1px -1px var(--ink), -1px 1px var(--ink); will-change: transform; }
+      #towns b.big { font-size: 15px; }
+      #towns b[hidden] { display: none; }
+      #towns b::before { content: ""; position: absolute; left: -4px; top: 6px; width: 8px; height: 8px; background: var(--cream); border: 2px solid var(--ink); border-radius: 50%; }
       .pin { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; font: inherit; pointer-events: auto; cursor: pointer; will-change: transform; color: var(--ink); }
       .pin[hidden] { display: none; }
       .pin i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border: 3px solid var(--ink); background: var(--amber); transform: rotate(45deg); }
@@ -78,6 +83,9 @@
       #card h2 { margin: 12px 0 2px; font-size: 26px; line-height: 1.05; }
       #card .where { margin: 0; font-weight: 800; color: #8a3550; }
       #card .note { margin: 8px 0 12px; font-size: 14.5px; line-height: 1.45; max-height: 7.3em; overflow: auto; }
+      #card .near { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+      #card .near:empty { display: none; }
+      #card .near button { border-width: 2.5px; font-size: 13px; padding: 5px 9px; }
       #card .row { display: flex; gap: 10px; }
       #card button { border: 4px solid var(--ink); font: inherit; font-weight: 900; padding: 11px 16px; cursor: pointer; background: var(--paper); color: var(--ink); }
       #card .fly { flex: 1; background: var(--mint); font-size: 18px; }
@@ -98,7 +106,8 @@
     </style>
   </head>
   <body>
-    <canvas id="sky" tabindex="0" aria-label="The world. Drag to turn it, scroll to go closer. Arrow keys and plus and minus do the same."></canvas>
+    <canvas id="sky" tabindex="0" aria-label="The world. Drag to turn it, scroll to go closer, click a place to pick it. Arrow keys and plus and minus do the same."></canvas>
+    <div id="towns" aria-hidden="true"></div>
     <div id="pins"></div>
     <header>
       <h1>The world</h1>
@@ -113,6 +122,7 @@
       <h2></h2>
       <p class="where"></p>
       <p class="note"></p>
+      <div class="near" aria-label="Towns close by"></div>
       <div class="row"><button type="button" class="fly">Fly here</button><button type="button" class="shut">Close</button></div>
     </section>
     <footer><a class="back" href="./index.html">Back to the game</a><span id="credit">Map data: Natural Earth</span></footer>

@@ -368,6 +368,12 @@ keeps the message itself.
     Changed     yes: simplified, turned, given walls, roofs and gardens, and each
                 crown in the canopy drawn as a tree
 
+The globe page (world.html) has, in files:
+
+    Coasts      Natural Earth, public domain (src/world/land.json, coast.json)
+    Towns       GeoNames, https://www.geonames.org (CC BY 4.0): the populated places,
+                with names, places and rough sizes kept, in assets/towns/
+
 The credit is on screen whenever a place on Earth is flown (`CREDIT` in
 src/maps/earth/live.js).
 

@@ -80037,3 +80037,18 @@ rainforest, the primids the red sea , hawaii".
   vertex, 104 MB on High, is gone; a card lost and given back is filled again from the squares. The far land is written
   all at once into the one of its two that is not drawn.
 - The picture is the same to 0.007% of its pixels over York. Whether the long frame is gone only a real card can say.
+
+### 25 December, night: every town on the globe
+
+- Close to the globe the towns are lettered on the ground, the largest that do not touch, and a click on one picks it.
+  A click on any other ground picks that very spot, named after the town it is near, and the card offers the towns
+  round it. Typing finds towns at once, without their accents. The names are GeoNames' 237,904 places (CC BY 4.0, in
+  NOTICE and on the page), cut by `scripts/world-towns.py` into a file of the largest (105 KB zipped) and one for each
+  ten degree square (usually a few KB; the middle of Europe is 255 zipped). Nothing is fetched until somebody is near
+  or types, and nothing outside this page loads any of it.
+- Up close the painted sheet was blown up and a coast was as thick as a county. When the eye rests, a second sheet is
+  drawn for the ground under it with a finer pen, and the coast's small bays and islands (`coast.json`, 203 KB zipped)
+  come once somebody is near. It is painted in 32 ms at most here. Arabia is a desert now.
+- What went wrong: the neighbours of Albany were five parts of Albany, so a hamlet inside a town is not offered.
+- Checks run: check:world-globe (four new lines) and lint:preload, all pass. Seen in Chromium at 1100 and 390 wide.
+- Latency: none, the globe is a page of its own and shares no frame with flight.

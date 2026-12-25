@@ -830,6 +830,7 @@
     'src/world/homes.js',
     'src/world/page.js',
     'src/world/pilots.js',
+    'src/world/towns.js',
     'tests/lib/simmod.js',
   ];
   const PRELOAD = {

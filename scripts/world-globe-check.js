@@ -27,6 +27,7 @@
 import { existsSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
 import { CLUBS, ISLES, pilotHomes } from '../src/world/pilots.js';
+import { Towns } from '../src/world/towns.js';
 import { MAPS } from '../src/maps/registry.js';
 import { HOMES, COPIES, PRIVATE, STATES, ISLAND, homesOf } from '../src/world/homes.js';
 
@@ -94,6 +95,25 @@ say('a new map moves nobody', later.slice(0, 249).filter((h, i) => h.lat !== pla
 
 const club = pilotHomes({ tracks: [...Array.from({ length: 12 }, (_, i) => ({ id: `w${i}`, name: `WCMRC Round ${i}`, publishedUtc: `2026-02-${10 + i}` })), { id: 'x', name: 'Another club', publishedUtc: '2026-01-01' }] });
 say('a club\'s courses stand round its field, on land, and nobody else\'s do', club.filter((h) => (h.id === 'x') === (h.where === CLUBS[0].where) || (h.id !== 'x' && (!dry(h.lat, h.lon) || Math.hypot(h.lat - CLUBS[0].at[0], h.lon - CLUBS[0].at[1]) > 1))).map((h) => h.id));
+
+/* the towns, read as the page reads them, from the disk */
+globalThis.fetch = async (url) => (existsSync(url) ? { ok: true, json: async () => JSON.parse(readFileSync(url, 'utf8')) } : { ok: false, status: 404 });
+const towns = new Towns();
+await towns.world();
+say('the largest towns are all large, and the squares are all on the disk', [
+  ...(towns.big.length > 4000 && towns.big.every((t) => t.size >= 4) ? [] : ['big.json']),
+  ...[...towns.known].filter((k) => !existsSync(new URL(`../assets/towns/${k}.json`, import.meta.url)))]);
+const near = async (name, lat, lon) => {
+  await towns.around(lat, lon, 1);
+  const [t] = towns.nearest(lat, lon, 1);
+  return t && t.away < 5 && t.name === name ? [] : [`${name}: ${t && t.name}`];
+};
+say('a click finds the town it is on, on every side of the world', [
+  ...await near('Mandurah', -32.529, 115.723), ...await near('Reykjavík', 64.135, -21.895),
+  ...await near('Ushuaia', -54.811, -68.316), ...await near('Quito', -0.23, -78.525)]);
+say('a town is listed once', [...towns.here()].map((t) => `${t.name} ${t.lat} ${t.lon} ${t.where}`).filter((t, i, all) => i && t === all[i - 1]).slice(0, 5));
+say('typing finds a town without its accents, by its start, with its region', [
+  ['reykjav', 'Reykjavík'], ['sao pau', 'São Paulo'], ['mandurah, west', 'Mandurah']].filter(([q, name]) => (towns.find(q, 3)[0] || {}).name !== name).map(([q]) => q));
 
 console.log(failed ? `${failed} failed` : `all pass, ${homes.length} homes`);
 process.exit(failed ? 1 : 0);

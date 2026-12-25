@@ -18,7 +18,7 @@
 # You should have received a copy of the GNU General Public License
 # along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
 import json, sys, os
-from shapely.geometry import shape, Point
+from shapely.geometry import shape, Point, Polygon
 from shapely.ops import unary_union
 import random
 
@@ -41,7 +41,9 @@ geo = lambda fs: [shape(f["geometry"]).buffer(0) for f in fs]
 land = unary_union(geo(load("ne_50m_land")))
 regions = load("ne_50m_geography_regions_polys")
 kind = lambda *k: [f for f in regions if f["properties"]["FEATURECLA"] in k]
-desert = unary_union(geo([f for f in kind("Desert") if f["properties"]["NAME"] not in ("PUNJAB", "CAATINGAS")])).intersection(land)
+desert = unary_union(geo([f for f in kind("Desert") if f["properties"]["NAME"] not in ("PUNJAB", "CAATINGAS")])
+    # Arabia between its named sands, which Natural Earth leaves blank
+    + [Polygon([(35.5, 29), (38.5, 33.5), (43, 33), (47.5, 30), (51, 25), (56, 25), (59.5, 22.5), (57, 18.7), (52, 16.5), (46, 17), (43.5, 20), (40, 23), (37, 26.5)])]).intersection(land)
 ice = unary_union(geo(load("ne_50m_glaciated_areas")) + geo(load("ne_50m_antarctic_ice_shelves_polys")))
 ranges = kind("Range/mtn")
 
@@ -88,3 +90,7 @@ out = {
 }
 json.dump(out, open("src/world/land.json", "w"), separators=(",", ":"))
 print({k: len(v) for k, v in out.items()}, os.path.getsize("src/world/land.json"))
+# The same edges with their small bays and islands, for the sheet that is drawn
+# for the ground under a near eye. Fetched only when somebody goes near.
+json.dump({"land": rings([land], 0.015, 0.0015), "lakes": rings(geo(load("ne_50m_lakes")), 0.02, 0.02)}, open("src/world/coast.json", "w"), separators=(",", ":"))
+print(os.path.getsize("src/world/coast.json"))

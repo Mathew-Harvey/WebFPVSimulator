@@ -3956,12 +3956,14 @@ async function sceneDriveCircuit() {
       const one = go(300); const two = go(2600); const words = r.hud.box.querySelector('.dr-meet').textContent; const map = r.hud.box.querySelectorAll('.dr-meet canvas').length; go(600); const p = r.me.pose; const back = [r.meet.on, Math.hypot(c[0] - p[0], c[2] - p[2]), r.state]; r.prefs.mode = was; r.toGarage();
       return JSON.stringify({ unknown, one, two, words, map, back });`));
     check('a track is seen from above before the first run on it, and then the lens is behind the car', !seen.unknown && Math.hypot(seen.one[0] - 10, seen.one[2] - 10) < 8 && Math.hypot(seen.two[0] - seen.one[0], seen.two[2] - seen.one[2]) > 8 && /Hoshizaka/.test(seen.words) && seen.map === 1 && !seen.back[0] && seen.back[1] < 12 && seen.back[2] === 'wait', JSON.stringify(seen));
-    /* COMPANY on a free drive: follow, and past them lead */
+    /* COMPANY on a free drive: follow, and past them lead. Whoever follows here
+     * lifts when they are close, and still goes by one time in six where the car
+     * in front is slow in a bend: for most of the time is what is asked */
     const pal = JSON.parse(await ev(`${R} const was = { ...r.prefs }; const hands = r.readHands; let stop = false; const set = (q) => Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 0, clutch: 0, steer: 0 }, q);
-      const { DriftBot, planOf, SKILLS } = await import('/src/game/drift/bot.js'); let B = null; r.readHands = () => { if (stop) { set({ brake: 1 }); return; } const q = B.drive(0.033, r.me.car); set({ throttle: Math.max(0.2, q.throttle * 0.8), brake: q.brake, steer: q.steer, hand: q.hand }); };
+      const { DriftBot, planOf, SKILLS } = await import('/src/game/drift/bot.js'); let B = null; r.readHands = () => { if (stop) { set({ brake: 1 }); return; } const q = B.drive(0.033, r.me.car); set({ throttle: Math.max(0.2, q.throttle * (r.apart < 8 ? 0.4 : 0.8)), brake: q.brake, steer: q.steer, hand: q.hand }); };
       const go = (ms, each = null) => { for (let t = 0; t < ms; t += 33) { r.frame(33, null, false); if (each) each(); } };
       r.prefs.mode = 'free'; r.prefs.help = false; r.prefs.pal = 0; r.toGarage(); r.relay(); r.begin('free'); B = new DriftBot(r.C, planOf(r.C, SKILLS[0]), 5); const alone = [r.pair, r.drawn.them ? r.drawn.them.visible : false, r.hud.vs.hidden];
-      const closed = r.C.closed && !r.C.none; r.prefs.pal = 2; r.toGarage(); const row = r.rows().find((q) => q.name === 'Company'); stop = true; r.begin('free'); go(1500); const still = [r.pair, r.state, r.them.car.speed, r.leading, r.count]; stop = false; let far = 0; go(25000, () => { far = Math.max(far, r.apart); }); const follow = [r.leading, far, r.them.car.speed > 1, r.runMs > 20000];
+      const closed = r.C.closed && !r.C.none; r.prefs.pal = 2; r.toGarage(); const row = r.rows().find((q) => q.name === 'Company'); stop = true; r.begin('free'); go(1500); const still = [r.pair, r.state, r.them.car.speed, r.leading, r.count]; stop = false; let far = 0; let led = 0; let n = 0; go(25000, () => { n += 1; led += r.leading ? 1 : 0; if (!r.leading) far = Math.max(far, r.apart); }); const follow = [led / n > 0.5, far, r.them.car.speed > 1, r.runMs > 20000];
       const s = r.them.on.s + 25; r.me.seat(s, 0, 9); go(1500); const lead = [r.leading, !r.hud.mir.hidden, r.hud.vsName.textContent, r.bot.plan === r.bot.behind];
       stop = true; let hit = 0; let past = false; go(16000, () => { hit = Math.max(hit, r.me.car.speed > 1.5 && r.idleMs > 2500 ? r.me.car.speed : 0); past = past || !r.leading; }); const idle = [past, hit];
       const film = r.take.ready && r.take.them.length === r.take.me.length; r.begin('run'); const run = [r.pair, r.drawn.them.visible, r.hud.vs.hidden, r.leading]; r.readHands = hands; set({}); Object.assign(r.prefs, was); r.toGarage(); r.relay();
@@ -4637,6 +4639,13 @@ async function sceneGetIn(map) {
     await sleep(600);
     check('on a quad to begin with', await ev('return !window.__ride();'));
     check('told how to take off on a card of the game, not in the shell\'s amber line', await until("const b = window.__ui.banner; return b.textContent.includes('take off') && b.classList.contains('is-card') && getComputedStyle(b).backgroundImage === 'none' && getComputedStyle(b).borderTopWidth === '4px';", 5000), await ev('return `${window.__ui.banner.className}: ${window.__ui.banner.textContent}`;'));
+    check('and who there is to chase, not that there is nothing to do', /Chase the (cars|riders|surfers)/.test(await ev('return window.__ui.banner.textContent;')), await ev('return window.__ui.banner.textContent;'));
+    /* and somebody new is told how to move on a card too, small and high */
+    await ev("window.__ui.settings.guidedFreestyle = false; window.__ui.guided = 'freestyle'; return 1;");
+    await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 }, page.sessionId);
+    const moved = await until("const b = window.__ui.banner; return b.textContent.includes('Tip forward') && b.classList.contains('is-card');", 12000);
+    await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 }, page.sessionId);
+    check('in the air a first flight is told how to move on that card', moved, await ev('return window.__ui.banner.textContent;'));
     await press(page, 'KeyB', 'b', 66);
     check('B gets in, on its first page', await until("return Boolean(window.__ride()) && document.body.classList.contains('is-riding');", 60000));
     await ev('window.__ride().setDown && window.__ride().setDown(); return 1;');
@@ -4783,9 +4792,9 @@ async function sceneGt() {
     check('and the word of it ends before a card at the right begins', /Post it/.test(lapSaid.text) && lapSaid.right < lapSaid.of * 0.675, JSON.stringify(lapSaid));
     /* seen through, and one car: cut full of holes, it was a black net under
      * the pen */
-    /* (it fades in, by the page's clock) */
-    await until(`${GHOST} return Boolean(g && g.material.opacity > 0.2);`, 4000);
-    const seen = await ev(`${GHOST} const f = g && g.children[0]; return g && { through: g.material.transparent && g.material.opacity, cut: /discard/.test(g.material.onBeforeCompile), first: Boolean(f && f.renderOrder < g.renderOrder && f.material.depthWrite && !f.material.colorWrite && f.geometry === g.geometry) };`);
+    /* (put where it is at its full strength: beside the car or in the lens
+     * it goes, and where the last frame left it is by chance) */
+    const seen = await ev(`${GHOST} if (g) r.cars.ghostPut(r.me, r.gp); const f = g && g.children[0]; return g && { through: g.material.transparent && g.material.opacity, cut: /discard/.test(g.material.onBeforeCompile), first: Boolean(f && f.renderOrder < g.renderOrder && f.material.depthWrite && !f.material.colorWrite && f.geometry === g.geometry) };`);
     check('a car seen through, with nothing cut out of it and its near side put down first', Boolean(seen && seen.through > 0.2 && seen.through < 0.8 && !seen.cut && seen.first), JSON.stringify(seen));
     /* the best goes by beside this lap from its first hundred metres, not
      * from where the ring's own metres begin */

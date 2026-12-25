@@ -849,9 +849,19 @@ const ladder = LADDER.map(() => []);
 const tops = [];
 function climb(C, W, off, built = false) {
   LADDER.forEach(([who, kind, help], k) => {
-    const n = road;
-    const R = drive(C, W, off, [{ id: CARS[n % CARS.length], skill: 0, person: { who, kind, help, seed: n + 1 } }], (C.runLength / 7) + 20);
-    ladder[k].push({ built, mark: R.list[0].v.total, hard: R.list[0].hard, done: R.list[0].went >= C.runLength });
+    /* The last step, Halfway to Manual, is held to ten marks, and one driver a
+     * road cannot say it that finely: Manual is a car that is lost now and
+     * then, so its marks go from nought to 85 and the mean of 38 of them is out
+     * by two or three. Four drivers a road, in turn in each car, and it stands
+     * still: 9.3 (four means of one a road were 10.4, 8.4, 9.6 and 8.8). */
+    const all = [];
+    for (let sd = 0; sd < (built && k > 3 ? 4 : 1); sd += 1) {
+      const n = road + sd * 37;
+      const R = drive(C, W, off, [{ id: CARS[n % CARS.length], skill: 0, person: { who, kind, help, seed: n + 1 } }], (C.runLength / 7) + 20);
+      all.push({ mark: R.list[0].v.total, hard: R.list[0].hard, done: R.list[0].went >= C.runLength });
+    }
+    const mean = (f) => Math.round((all.reduce((a, e) => a + f(e), 0) / all.length) * 10) / 10;
+    ladder[k].push({ built, mark: mean((e) => e.mark), hard: mean((e) => e.hard), done: all.every((e) => e.done) });
   });
   const said = LADDER.map(([who, kind, help], k) => `${who} ${kind} ${help === true ? 'assisted' : (help || 'manual')} ${ladder[k][ladder[k].length - 1].mark} (${ladder[k][ladder[k].length - 1].hard})`);
   const mine = ladder.slice(0, 2).map((q) => q[q.length - 1]);

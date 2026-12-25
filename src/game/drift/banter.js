@@ -38,25 +38,29 @@ const NEAR = 0.6;
 const STAYS = 900;
 /* how far back is left behind, m */
 const GONE = 24;
+/* and how far ahead they have to be to wonder where you are: from there on they
+ * stroll (waitFor in ./bot.js), m */
+const LOST = 65;
 /* how long after a mistake is the time to speak of it, ms */
 const AFTER = 700;
 
 /* By manner, as MANNERS in ./wits.js has them.
  *   close  they are behind you, on your door    door  you are on theirs
  *   gone   you have left them behind            slip  they put a wheel wrong
- *   yours  you did                              wow   you did something good */
+ *   yours  you did                              wow   you did something good
+ *   lost   they have left you behind */
 const LINES = {
   bold: {
-    close: 'Knock knock!', door: 'Get off my door!', gone: 'Hey! Come back here!', slip: 'I meant to do that.', yours: 'Was that on purpose?', wow: 'Now that was loud!',
+    close: 'Knock knock!', door: 'Get off my door!', gone: 'Hey! Come back here!', slip: 'I meant to do that.', yours: 'Was that on purpose?', wow: 'Now that was loud!', lost: 'Are you still back there?',
   },
   tidy: {
-    close: 'Mind the paint, please.', door: 'That is close enough.', gone: 'You are rushing. It shows.', slip: 'You did not see that.', yours: 'I am counting those.', wow: 'Very neat. I took notes.',
+    close: 'Mind the paint, please.', door: 'That is close enough.', gone: 'You are rushing. It shows.', slip: 'You did not see that.', yours: 'I am counting those.', wow: 'Very neat. I took notes.', lost: 'I cannot see you any more.',
   },
   late: {
-    close: 'Boo!', door: 'You are mad. I like it!', gone: 'I will get you in the next bend!', slip: 'Too late, even for me.', yours: 'And they call me late!', wow: 'Where did that come from?',
+    close: 'Boo!', door: 'You are mad. I like it!', gone: 'I will get you in the next bend!', slip: 'Too late, even for me.', yours: 'And they call me late!', wow: 'Where did that come from?', lost: 'Where did you go?',
   },
   cool: {
-    close: 'Hello again.', door: 'Nice view back there?', gone: 'No rush. I know the way.', slip: 'Nobody is perfect.', yours: 'I can wait.', wow: 'Smooth.',
+    close: 'Hello again.', door: 'Nice view back there?', gone: 'No rush. I know the way.', slip: 'Nobody is perfect.', yours: 'I can wait.', wow: 'Smooth.', lost: 'Take your time.',
   },
 };
 
@@ -105,6 +109,8 @@ export class Banter {
       what = leading ? 'close' : 'door';
     } else if (!this.due && leading && gap > GONE) {
       what = 'gone';
+    } else if (!this.due && !leading && gap > LOST) {
+      what = 'lost';
     }
     if (what && this.rest <= 0 && !this.said[what]) {
       this.said[what] = true;

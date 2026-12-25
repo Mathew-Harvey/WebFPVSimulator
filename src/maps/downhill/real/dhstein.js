@@ -37,7 +37,7 @@ export const SPEC = {
   place,
   flights,
   seed: 31,
-  finish: 1714,
+  finish: 1704,
 
   ground: [
     { s0: -1, s1: 10, kind: 'wood', rough: 0.05 },

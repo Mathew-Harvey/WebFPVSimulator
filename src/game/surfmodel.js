@@ -866,6 +866,16 @@ export class SurfModel {
       const deep = clamp(0.95 - S.ph, -0.6, 0.6);
       this.vz += tippy * deep * (deep < 0 ? 1 - LET_GO * drive : 1) * dt;
     }
+    const sheds = this.tube > 0 && ny < -0.05 && B.spot.sheds ? B.spot.sheds[B.size.id] : 0;
+    if (sheds) {
+      /* The wall of this one's barrel leans out over whoever is high in it, and
+       * there is nothing up there to hold a board. They sat under the lip for
+       * two seconds at a time all the same, and stood through the roof of it:
+       * the further it leans the harder they come down it, to where it does. */
+      const down = sheds * (-0.05 - ny);
+      this.vx -= S.tx * down * dt;
+      this.vy -= S.ty * down * dt;
+    }
     if (spring > 0 && this.high < PUMP_LOW && S.ph < 1.2) {
       /* along the nose, and most of all while the board is being turned up
        * or down the hill, when there is something to push against */

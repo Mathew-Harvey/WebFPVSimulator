@@ -155,7 +155,7 @@ export function* rideSteps(sea, k, who, skill, seed, push = 0.5, trip = false) {
   let sprung = 0;
   for (let n = 0; n < 240 * 60 && over < AFTER; n += 1) {
     const t = start + n * SURF_STEP;
-    if (n % 240 === 239) {
+    if (n % 60 === 59) {
       yield;
     }
     if (n % STEPS === 0) {

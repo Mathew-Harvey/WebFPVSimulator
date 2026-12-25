@@ -132,7 +132,7 @@ export class Field {
   learn(n, mine, ms = Infinity) {
     const until = ms === Infinity ? Infinity : performance.now() + ms;
     while (this.n < n) {
-      this.busy = this.busy || this.steps(this.n, mine);
+      this.busy = this.busy || this.steps(this.n, mine.slice(0, this.n));
       if (this.busy.next().done) {
         this.busy = null;
         this.n += 1;

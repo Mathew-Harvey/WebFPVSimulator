@@ -88065,3 +88065,26 @@ bars, so keys, pad and glass gave one time to the millisecond and found almost n
 own: letters measured by the line they stand on, a wipe not known to be over the picture, a turn of the head read as a
 compass bearing while looking straight down, and a film's cut. Latency: no draw, pass or shader; `owe` is a dozen sums a
 step of the model, too little to read here, on a machine with no graphics card.
+
+**The same on phones, in the nine languages (`ride-whole --size --lang`, and a scene of its own, `minigames-check
+--only=ridewords`: every tip in ten languages, every track's name and the speed, on five sizes of phone).** The first
+rounds had been ridden in English on one size of glass, and this is what that could not show, all of it older than today:
+
+- Skip in Russian ran out of the lesson's card and lay over Restart; in German and French other words did. On its side the
+  small phone's card had less than the words needed in English too (667 by 375). Skip stands beside the dots there now.
+- Held upright on a phone 390 wide or less, the speed and the style lay under the Hop button. They stand over it.
+- "Kaiserhang" was cut at the edge of its button on the set up page, 360 wide; six names were at 667 by 375.
+- The results on a small phone: half of each split's name, over an empty half page, and the badge over the first of them.
+- "Finish!" and the time under it, over the clock that says the same.
+- A split's name past the edge of the screen while it was large.
+- Off the ground again in the very step it touched, with a whip still in the bike: it stood straight in one picture (a
+  third of a radian, Kaiserhang). Drawn over a fifth of a second, with the rest of what is owed (`owe`).
+- A fall's lens is turned on step by step and no faster than an eye can follow, and the two made up tracks have places to
+  be put back at on their plain streets as well (88 m apart at the most in Sakamichi Steps, 134 m on Raijin Ridge).
+
+Looked at and found nothing in: the set up page, the run, the results and the film in English on ten tracks by keys, pad
+and glass in five lights, and on phones in all nine other languages but Korean. The film's own page and its buttons fit in
+each. **Went wrong:** `rideedges` failed three times at Enter on Watch your film, beside other browsers; the results do not
+answer Enter for a moment on purpose, and on a crowded machine that moment outlasted the check's 400 ms. It waits longer.
+Shared files touched: `src/game/lesson.js` (its rules), `src/ui/gamesheet.js` (a set up page 400 wide or less, or on its side
+700 or less), `index.html` (the bikes' own rules).

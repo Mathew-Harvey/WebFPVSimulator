@@ -448,8 +448,8 @@ export class Ride {
     this.outMs = 0;
     this.crashes = 0;
     this.mud = CLEAN;
-    this.owed = [0, 0, 0, 0];
-    this.wasAt = [0, 0, 0, 0, true, false];
+    this.owed = [0, 0, 0, 0, 0];
+    this.wasAt = [0, 0, 0, 0, true, false, 0];
     this.splits = [];
     this.flash = '';
     this.flashMs = 0;
@@ -1730,8 +1730,8 @@ export class Ride {
     this.clockMs = 0;
     this.crashes = 0;
     this.mud = CLEAN;
-    this.owed = [0, 0, 0, 0];
-    this.wasAt = [0, 0, 0, 0, true, false];
+    this.owed = [0, 0, 0, 0, 0];
+    this.wasAt = [0, 0, 0, 0, true, false, 0];
     this.splits = [];
     this.camPos = null;
     this.look.ready = false;
@@ -2147,6 +2147,10 @@ export class Ride {
     O[1] = fresh ? 0 : owing(O[1], m.d - W[1], 0.06 + go);
     O[2] = fresh ? 0 : owing(O[2], m.y - W[2], (W[5] ? 0.06 : 0.3) + go);
     O[3] = fresh ? 0 : owing(O[3], yaw - W[3], 0.1);
+    /* off the ground again the moment it touched: a whip begins from straight,
+     * and the last one was still in the bike */
+    O[4] = fresh ? 0 : owing(O[4], m.whip - W[6], 0.06);
+    W[6] = m.whip;
     W[0] = m.s;
     W[1] = m.d;
     W[2] = m.y;
@@ -2160,7 +2164,7 @@ export class Ride {
   shied() {
     const O = this.owed;
     const p = this.pose;
-    if (this.model.down > 0 || (!O[0] && !O[1] && !O[2] && !O[3])) {
+    if (this.model.down > 0 || (!O[0] && !O[1] && !O[2] && !O[3] && !O[4])) {
       return;
     }
     p.s -= O[0];
@@ -2169,6 +2173,9 @@ export class Ride {
     p.z -= p.hz * O[0] - p.hx * O[1];
     p.y -= O[2];
     p.yaw -= O[3];
+    p.whip -= O[4];
+    p.roll += O[4] * 0.72;
+    p.lay += this.model.air ? O[4] * 0.72 : 0;
   }
 
   /* THE MUD: out of the wash at the gate, and by the line the hill is all over
@@ -2230,7 +2237,7 @@ export class Ride {
     if (!last || this.runMs - last.t >= this.takeMs) {
       const p = m.pose(this.pose);
       T.push({
-        t: this.runMs, s: m.s - this.owed[0], d: m.d - this.owed[1], v: m.v, y: p.y - this.owed[2], pitch: p.pitch, roll: p.roll, yaw: p.yaw - this.owed[3], whip: p.whip, lay: p.lay, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, stunt: p.stunt || 0, cheer: this.glad(), slap: this.five ? this.five.value : 0, mud: this.mud, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down, fell: m.down > 0 ? m.fell1 : null, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
+        t: this.runMs, s: m.s - this.owed[0], d: m.d - this.owed[1], v: m.v, y: p.y - this.owed[2], pitch: p.pitch, roll: p.roll + this.owed[4] * 0.72, yaw: p.yaw - this.owed[3], whip: p.whip - this.owed[4], lay: p.lay + (p.air ? this.owed[4] * 0.72 : 0), air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, stunt: p.stunt || 0, cheer: this.glad(), slap: this.five ? this.five.value : 0, mud: this.mud, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down, fell: m.down > 0 ? m.fell1 : null, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
       });
     }
   }
@@ -4199,6 +4206,12 @@ export class Ride {
     if (H.last.replay !== replay) {
       H.last.replay = replay;
       H.box.classList.toggle('is-edit', replay);
+    }
+    /* over the line the time is said large, and on a phone the clock under it goes */
+    const line = this.state === 'out' || this.state === 'done';
+    if (H.last.line !== line) {
+      H.last.line = line;
+      H.box.classList.toggle('is-line', line);
     }
     /* the how to is the gate's: it goes with the first turn of the cranks,
      * and the speed, which it would lie over, comes with it */

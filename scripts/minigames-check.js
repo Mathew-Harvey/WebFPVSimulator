@@ -1754,8 +1754,9 @@ async function sceneRideEdges() {
     await run(33);
     await until(`${R} return !r.hud.panel.hidden;`, 5000);
     /* past the quiet moment a page that comes up under a hand has
-     * (QUIET_MS, src/ui/padkeys.js) */
-    await sleep(400);
+     * (QUIET_MS, src/ui/padkeys.js), which is three tenths of a second of the
+     * page's own and was longer than this waited beside two other checks */
+    await sleep(1500);
     await ev("[...document.querySelectorAll('.ride-done .gs-acts button')].find((b) => b.textContent === 'Watch your film').focus(); return 1;");
     await page.tap('Enter');
     check('Enter on Watch your film watches it, and does not ride again', await until(`${R} return Boolean(r.screen);`, 5000), await ev(`${R} return r.state;`));
@@ -2308,6 +2309,59 @@ const RIDE_WORDS = `const r = window.__ride(); const H = r.hud; const was = [H.b
       if (!b.width || b.left < 0 || b.bottom > h) bad.push('not on the screen ' + L(b));
       for (const [n, o] of on) if (o.width !== 0 && b.left < o.right && b.right > o.left && b.top + Math.max(0, b.right - o.right) * 0.035 < o.bottom - 3 && b.bottom > o.top + 3) bad.push((taught ? 'taught ' : '') + H.flash.textContent + ' ' + L(b) + ' on ' + n + ' ' + L(o)); } } }
   H.box.classList.toggle('is-taught', was[0]); H.split.textContent = was[1]; H.split.className = was[2]; r.state = was[3]; r.flashMs = 0; return bad.slice(0, 4).join(' | ');`;
+
+/* The lesson's card on a phone, every tip in every language: in Russian the
+ * word for Skip was wider than the card had left and lay over Restart, and an
+ * English page can never show that. A word's own box is measured, not its
+ * button's, since a button may be tight and its word still run out of it. */
+const CARD_WORDS = `const bad = []; const r = window.__ride(); const L = r.lesson; const I = await import('/src/i18n/i18n.js'); let seen = 0;
+  const box = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+  const over = (a, b, by) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > by && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > by;
+  L.look = () => false; const was = I.currentLanguage();
+  for (const lang of I.SHIPPED) { await I.setLanguage(lang, false); const skip = document.querySelector('.surf-learn.is-lesson .surf-skip'); skip.textContent = I.tr('Skip');
+    for (const [c, w] of [['.ride-t-again', 'Restart'], ['.ride-t-cam', 'Camera']]) { const e = document.querySelector(c); if (e) e.textContent = I.tr(w); }
+    for (const m of L.moves) { if (!L.has(m, r)) continue; L.now = m; L.who = lang + m.id; L.said = true; await new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q))); seen += 1;
+      const card = document.querySelector('.surf-learn.is-lesson'); const c = card.getBoundingClientRect(); const k = box(skip); const says = box(card.querySelector('.surf-learn-says')); const cap = box(card.querySelector('.surf-ring b')); const lip = card.querySelector('.surf-ring b').getBoundingClientRect(); const tall = parseFloat(getComputedStyle(card.querySelector('.surf-ring b')).fontSize) * 0.2;
+      const dots = [...card.querySelectorAll('.surf-dots i')].filter((e) => !e.hidden).map((e) => e.getBoundingClientRect()); const at = lang + ' ' + m.id + ': ';
+      for (const [n, b] of [['Skip', k], ['the words', says], ['the key', cap]]) if (b.left < c.left - 1 || b.right > c.right + 1 || b.top < c.top - 1 || b.bottom > c.bottom + 1) bad.push(at + n + ' out of the card');
+      if (cap.top < lip.top - tall || cap.bottom > lip.bottom + tall || cap.left < lip.left || cap.right > lip.right) bad.push(at + 'the key out of its ring'); if (over(k, says, 2)) bad.push(at + 'Skip on the words'); if (dots.some((d) => over(k, d, 1))) bad.push(at + 'Skip on the dots'); if (over(cap, says, 1)) bad.push(at + 'the key on the words');
+      for (const q of ['.ride-t-again', '.ride-t-cam', '.touch-pause', '.ride-time']) { const e = document.querySelector(q); if (e && e.getClientRects().length && over(c, e.getBoundingClientRect(), 4)) bad.push(at + 'the card on ' + q); }
+      if (c.left < 0 || c.right > innerWidth || c.top < 0) bad.push(at + 'off the screen'); } }
+  await I.setLanguage(was, false); return JSON.stringify([seen, bad.length, bad.slice(0, 5).join(' | ')]);`;
+
+async function sceneRideWords() {
+  const page = await openPage({ root: ROOT, width: 844, height: 390, touch: true, url: '/index.html?map=dhsteps&fly=1&unlock=1', seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false, realPhysicsTold: true }));`] });
+  const { ev, until } = asks(page);
+  try {
+    await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'dhsteps');", 150000);
+    await answerQuadPicker(page, 60000).catch(() => {});
+    await until("return window.__ui.screen === 'flight'", 20000);
+    await ev("window.__ui.onRide('start'); return 1;");
+    await until('return Boolean(window.__ride())', 20000);
+    await sleep(600);
+    /* the longest of the ten names was cut at the button's edge */
+    for (const [w, h] of [[390, 844], [360, 640], [844, 390], [667, 375]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+      await sleep(300);
+      const cut = await ev(`const { TRACKS } = await import('/src/maps/tracks.js'); const names = Object.entries(TRACKS).flatMap(([k, v]) => (Array.isArray(v) ? v : (v.list || [v]))).map((t) => t.name).filter(Boolean); const e = [...document.querySelectorAll('.gs.is-setup .gs-open')].find((b) => /Sakamichi/.test(b.textContent)); if (!e) return 'no button'; const was = e.textContent; const bad = names.filter((n) => { e.textContent = n; return e.scrollWidth > e.clientWidth; }); e.textContent = was; return names.length < 30 ? 'only ' + names.length : bad.join(', ');`);
+      check(`every track's name fits its button on the set up page ${w} by ${h}`, cut === '', cut);
+    }
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+    await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+    await until('return !window.__ride().sheet', 5000);
+    for (const [w, h] of [[844, 390], [740, 360], [667, 375], [390, 844], [360, 640]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+      await sleep(300);
+      const [seen, n, what] = JSON.parse(await ev(CARD_WORDS));
+      check(`every tip in ten languages keeps to its card on a phone ${w} by ${h}`, seen >= 60 && n === 0, `${seen} tips, ${n} wrong: ${what}`);
+      /* and the speed under a thumb is no speed at all */
+      const under = await ev("const H = window.__ride().hud; H.box.classList.remove('is-wait'); const was = [H.speed.textContent, H.style.textContent]; H.speed.textContent = '58'; H.style.textContent = 'Style 16,332, x5'; const bad = []; for (const e of [H.speed, H.speed.nextSibling, H.style]) { const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(); for (const p of document.querySelectorAll('.ride-touch button, .ride-top, .surf-learn')) { const o = p.getBoundingClientRect(); if (o.width && Math.min(b.right, o.right) - Math.max(b.left, o.left) > 8 && Math.min(b.bottom, o.bottom) - Math.max(b.top, o.top) > 8) bad.push(e.textContent + ' on ' + p.className); } } H.speed.textContent = was[0]; H.style.textContent = was[1]; return bad.join(', ');");
+      check('and the speed and the style are clear of the pads', under === '', under);
+    }
+  } finally {
+    await page.close();
+  }
+}
 
 /* The ride on the glass: the drag that steers and the two pads. */
 async function sceneRideTouch() {
@@ -7875,6 +7929,7 @@ try {
   if (wanted('pausetrack')) await scenePauseTrack();
   if (wanted('fit')) await sceneFit();
   if (wanted('ridetouch')) await sceneRideTouch();
+  if (wanted('ridewords')) await sceneRideWords();
   if (wanted('ridetrack')) await sceneRideTrack();
   if (wanted('drive')) await sceneDrive();
   if (wanted('drivetouch')) await sceneDriveTouch();

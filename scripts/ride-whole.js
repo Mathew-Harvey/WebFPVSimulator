@@ -5,6 +5,7 @@
  *   node scripts/ride-whole.js                       npm run check:wholerun
  *   node scripts/ride-whole.js --map=dhloup --by=pad --hour=night
  *   node scripts/ride-whole.js --shots=/tmp/look --every=6
+ *   node scripts/ride-whole.js --map=dhsteps --by=touch --size=390x844 --lang=de
  *
  * WHY THIS EXISTS. The other checks of the bikes each look at one thing, for
  * as long as that thing takes, and mostly at Sakamichi. A player rides two or
@@ -54,6 +55,9 @@ const HOURS = arg('hour', 'own,night').split(',');
 const SHOTS = arg('shots', '');
 const EVERY = Number(arg('every', 8));
 const GFX = arg('gfx', 'low');
+/* --size=390x844 and --lang=de: the glass it is read on, and in which language */
+const SIZE = arg('size', '').split('x').map(Number);
+const LANG = arg('lang', '');
 const MODE = arg('mode', 'assist,manual').split(',');
 const SEED = Number(arg('seed', 1));
 /* --trace=84500-84800: every picture between those two, ms of the run, in numbers */
@@ -135,7 +139,7 @@ const facing = () => { const c = r.cam; const q = r.quat; const v = r.useQuat ? 
     }
     const far = Math.hypot(c[0] - p.x, c[1] - p.y, c[2] - p.z);
     const shot = r.edit ? r.edit.shot + '/' + r.edit.view : r.camMode;
-    if ((r.edit ? r.edit.t : r.runMs) > TRACE0 && (r.edit ? r.edit.t : r.runMs) < TRACE1) (W.trace = W.trace || []).push([kind, r.edit ? r.edit.t.toFixed(0) + ' shot ' + r.edit.shot + ' ' + (r.take[r.edit.i] || {}).shot : r.runMs.toFixed(0), (p.s || 0).toFixed(2), 'v' + r.model.v.toFixed(1), 'y' + p.y.toFixed(2), 'air' + p.air, 'down' + r.model.down.toFixed(0), r.camMode, 'pull' + r.pull.toFixed(2), 'from the rider', ...[0, 1, 2].map((k) => (c[k] - [p.x, p.y, p.z][k]).toFixed(2)), 'floor' + (c[1] - y).toFixed(2), 'looks', r.useQuat ? 'q' : 'at', ...facing().map((k) => k.toFixed(2)), 'fallT' + (r.look.fallT || 0).toFixed(2)].join(' '));
+    if ((r.edit ? r.edit.t : r.runMs) > TRACE0 && (r.edit ? r.edit.t : r.runMs) < TRACE1) (W.trace = W.trace || []).push([kind, r.edit ? r.edit.t.toFixed(0) + ' shot ' + r.edit.shot + ' ' + (r.take[r.edit.i] || {}).shot : r.runMs.toFixed(0), (p.s || 0).toFixed(2), 'v' + r.model.v.toFixed(1), 'y' + p.y.toFixed(2), 'air' + p.air, 'down' + r.model.down.toFixed(0), r.camMode, 'pull' + r.pull.toFixed(2), 'lean ' + ['lean', 'whip', 'tipped', 'psi', 'tail'].map((k) => (r.model[k] || 0).toFixed(2)).join(' '), 'roll ' + p.roll.toFixed(2), 'from the rider', ...[0, 1, 2].map((k) => (c[k] - [p.x, p.y, p.z][k]).toFixed(2)), 'floor' + (c[1] - y).toFixed(2), 'looks', r.useQuat ? 'q' : 'at', ...facing().map((k) => k.toFixed(2)), 'fallT' + (r.look.fallT || 0).toFixed(2)].join(' '));
     const w = W.was;
     /* a fall ends behind a wipe that goes off the picture after it */
     /* (and so does being put back from where they stood and pedalled) */
@@ -186,6 +190,8 @@ const facing = () => { const c = r.cam; const q = r.quat; const v = r.useQuat ? 
     for (let i = 0; i < out.length; i += 1) for (let j = i + 1; j < out.length; j += 1) {
       const a = out[i]; const b = out[j]; if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
       const w = Math.min(a.b.right, b.b.right) - Math.max(a.b.left, b.b.left); const h = Math.min(a.b.bottom, b.b.bottom) - Math.max(a.b.top, b.b.top);
+      /* a list that is scrolled goes under the buttons at the foot of its page */
+      const foot = (e) => e.closest('.gs-acts, .gs-foot'); const rows = (e) => { const r = e.closest('.gs-rows'); return r && r.closest('.gs').scrollHeight > r.closest('.gs').clientHeight + 2; }; if ((foot(a.e) && rows(b.e)) || (foot(b.e) && rows(a.e))) continue;
       if (w > 6 && h > Math.min(a.b.height, b.b.height) * 0.4) say('words over words', t + ' "' + a.says + '" and "' + b.says + '"');
     }
   };
@@ -205,7 +211,7 @@ async function whole(map, by, hour, mode, seed) {
   console.log(`${map} by ${by}, ${mode}, ${hour === 'own' ? 'in its own light' : hour}, seed ${seed}`);
   const touch = by === 'touch';
   const page = await openPage({
-    root: ROOT, width: touch ? 844 : 1280, height: touch ? 390 : 720, touch, url: `/index.html?map=${map}&fly=1&unlock=1`,
+    root: ROOT, width: SIZE[1] ? SIZE[0] : (touch ? 844 : 1280), height: SIZE[1] || (touch ? 390 : 720), touch, url: `/index.html?map=${map}&fly=1&unlock=1${LANG ? `&edition=steam&lang=${LANG}` : ''}`,
     seed: ['window.webfpvDesktop = {};', ...(by === 'pad' ? [PAD] : []), `localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${GFX}', graphicsAuto: false, realPhysicsTold: true }));`],
   });
   const ev = (js) => page.evaluate(`(async () => { ${js} })()`);
@@ -223,7 +229,7 @@ async function whole(map, by, hour, mode, seed) {
     if (SHOTS) {
       await ev('await new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(q)))); return 1;');
       const z = await page.cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 }, page.sessionId);
-      await writeFile(join(SHOTS, `${map}-${by}-${mode}-${hour}-${String(k).padStart(2, '0')}-${what}.jpg`), Buffer.from(z.data, 'base64'));
+      await writeFile(join(SHOTS, `${map}-${by}-${mode}-${hour}${LANG ? `-${LANG}` : ''}${SIZE[1] ? `-${SIZE.join('x')}` : ''}-${String(k).padStart(2, '0')}-${what}.jpg`), Buffer.from(z.data, 'base64'));
       k += 1;
     }
   };
@@ -282,7 +288,9 @@ async function whole(map, by, hour, mode, seed) {
       check(what, false, `${b.n} times: ${b.at.join(' | ')}`);
     }
     check('nothing in it a stranger would call broken', Object.keys(bad).length === 0);
-    check('no errors on the page', page.errors.length === 0, page.errors.slice(0, 3).join(' | ').slice(0, 400));
+    /* (the desktop build's own words are not in this repository) */
+    const errors = page.errors.filter((e) => !/src\/steam\/lang\//.test(e));
+    check('no errors on the page', errors.length === 0, errors.slice(0, 3).join(' | ').slice(0, 400));
   } catch (e) {
     check('it could be looked at', false, String(e).slice(0, 400));
   } finally {

@@ -87274,6 +87274,8 @@ together-shots gt (its first run beside three others ran out of time waiting for
 
 Latency: nothing in the input path and nothing drawn. A sort of twelve numbers when a car passes a mark every kilometre and a half.
 
+
+
 ## 2026-12-25, the burst stickers and the empty Rooms shelf
 
 "NEW!" and "POW!" on the menu cards are SVG text, which the Steam translator skips, so burst() asks tr() itself and draws
@@ -87296,3 +87298,4 @@ none, one localStorage read on turning to the page.
 
 `gtquali` failed on the joined tree by 12 px: on a phone on its side the note started at 150 where the word above it, which
 leans, ends at 162. It starts at 164. Seen in a picture before and after. Latency: none.
+

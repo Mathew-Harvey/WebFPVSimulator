@@ -1758,7 +1758,7 @@ async function sceneRideLoads() {
       /* and the film of it has the rider in it: past the hill, the walls and
        * the heads, and a tenth of the picture tall at the least. A lens in the
        * middle of a hundred metres had a quarter of a run without */
-      const film = await ev(`${R} const end = r.edit.end - 300; const H = r.dh.heads; let n = 0; let good = 0;
+      const film = await ev(`${R} const end = r.edit.end - 300; r.edit.t = 0; r.edit.i = 0; r.edit.shot = -1; const H = r.dh.heads; let n = 0; let good = 0;
         while (r.edit.t < end) {
           r.frame(16.67, null, false); n += 1; const p = r.pose; const c = r.cam.slice(0, 3); const y = p.y + 0.95; const [dx, dy, dz] = [p.x - c[0], y - c[1], p.z - c[2]]; const far = Math.hypot(dx, dy, dz); const l2 = dx * dx + dz * dz || 1;
           const head = H.some((q) => { const u = ((q.x - c[0]) * dx + (q.z - c[2]) * dz) / l2; if (u < 0 || u > 0.97 || Math.hypot(c[0] + dx * u - q.x, c[2] + dz * u - q.z) > 0.3) return false; const h = c[1] + dy * u - q.y; return h > 0 && h < 1.8; });
@@ -1766,6 +1766,18 @@ async function sceneRideLoads() {
         }
         return Math.round((1000 * good) / n) / 10;`);
       check('the film of it has the rider in it, to be seen, for 95 in a hundred of it', film >= 95, `${film}`);
+      /* the big jumps are let run slowly in the middle and land at the speed
+       * they were ridden at, one lens has each, and nothing else is slow */
+      const big = await ev(`${R} const e = r.edit; const one = () => Object.getPrototypeOf(r).frame.call(r, 16.67, null, false); const out = []; const over = []; let last = 1;
+        for (const q of e.big) {
+          e.t = q.t0 - 200; e.i = 0; e.shot = -1; r.camPos = null; const lens = new Set(); let least = 1; let n = 0;
+          while (e.t < q.t1 - 1 && n < 900) { one(); n += 1; if (e.t > q.t0) lens.add(e.shot); least = Math.min(least, r.dh.time.pace); }
+          for (let i = 0; i < 4; i += 1) one();
+          last = r.dh.time.pace; out.push([lens.size, Math.round(least * 100), n * 16.67 > (q.t1 - q.t0) * 1.4 ? 1 : 0, last]);
+        }
+        for (let t = 0; t < e.end; t += 50) if (r.pace(t) < 1 && ![...e.big, e.glory || {}].some((q) => t > q.t0 && t < q.t1)) over.push(t);
+        e.t = e.end; return { out, over: over.length };`);
+      check('its big jumps run slowly, three at most, each by one lens, and it lands at full speed', big.out.length <= 3 && big.over === 0 && big.out.every(([n, least, long, last]) => n === 1 && least >= 30 && least <= 45 && long && last === 1), JSON.stringify(big));
       /* and the bike with them: a lens stood low behind a banner filmed a
        * helmet going along the top of it, a quarter of the time in the town */
       const sheet = await ev(`${R} const runs = r.dh.banners; let n = 0; let hid = 0;
@@ -1787,6 +1799,7 @@ async function sceneRideLoads() {
        * works out the styles of the whole HUD again, a millisecond a frame */
       const clock = await ev(`const t = document.querySelector('.ride-time'); let put = 0; const o = new MutationObserver((l) => { put += l.filter((x) => x.type === 'childList').length; }); o.observe(t, { childList: true, subtree: true }); const was = t.textContent; const n = t.firstChild; await new Promise((q) => setTimeout(q, 1200)); o.disconnect(); return { put, ran: t.textContent !== was, same: t.firstChild === n };`);
       check('the clock runs and no node is put into the page for it', clock.ran && clock.same && clock.put === 0, JSON.stringify(clock));
+      check('and the hill goes at its own pace again', await ev(`${R} return r.dh.time.pace === 1;`));
       const two = await ev('return window.__made;');
       check('nor for the ghost in the next run', two.length === 0 && await ev(`${R} return Boolean(r.ghost);`), `${two.length} ${two.slice(0, 6).join(', ')}`);
       const errs = pageErrors(page);

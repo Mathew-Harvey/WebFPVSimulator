@@ -105,6 +105,13 @@ const STYLES = {
   },
 };
 
+/* The rock either side of a hole in the mountain (./build.js wallOf, drawn by
+ * ./nature.js drawLedges): how far back from its face it goes, m, and */
+export const LEDGE_DEEP = 4.8;
+/* how high a piece is so far back from its face: level, or going up with the
+ * mountain behind it, but never down into the hole */
+export const ledgeTop = (q, d) => Math.max(Math.min(q.y1, q.y0 + 1.6), q.y1 - (q.climb || 0) * (LEDGE_DEEP - d));
+
 /* How far out a point is, as the place's own edge counts it: at `plot` it is
  * on the edge. */
 export function outOf(style, x, z) {

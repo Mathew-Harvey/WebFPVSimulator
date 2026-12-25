@@ -86973,3 +86973,39 @@ it is the uneven sizes and the patches of light that make it a wood. A hill seen
 
 Latency: none in the flight loop. By proxy, the far hills read the paint two times fewer a pixel and do some thirty plain
 sums more, and the trail reads it once less a corner. No graphics card here to time it.
+
+## 2026-12-25, GT: Christmas Day, the fourteenth and fifteenth lists
+
+The fourteenth, how rivals read a car that is not racing. Bad drivers were put in front of them over nine tracks, six races each:
+
+- **A car standing across the road was hit as if it were a point.** A slow car is as wide as it lies now (`lying()` in
+  src/game/gt/driver.js), and is judged by where the racing line goes past it. Hard knocks on one: 50 before, 1 after.
+- **Somebody coming the wrong way** was seen as a car in front that was slow. They ease off, take one side as a place on
+  the road and keep to it. 138 hard knocks before, 41 after: there is not always a side left.
+- **A queue at a stopped car was a row of stopped cars**, each gone round by the next. A car waiting is not stopped.
+- src/maps/gtring/film/gtardennes.js is filmed again (seed 13 as before); the other eight films come out byte for byte.
+
+The fifteenth:
+
+- **A lap to qualify**, the fourth choice of Starting grid (src/game/gt/quali.js). One flying lap against the times the rivals
+  will race with (`gridLap` in race.js), your place counted live; one that does not count gets one more go; then the race
+  from there. Begin again keeps the lap, a new race asks for a new one.
+- **Every lap on the results**, with the place over the line each time.
+- **A rival minds being driven into** (`cross()` in race.js, `sore` in driver.js), for a minute, when it was the player's
+  doing. The bold want the place back and shut every door; the others leave the inside open; and the car says which, once.
+  A player who does nothing but ram, five races on two tracks: 6.4 knocks a race, 6.8 before.
+
+What went wrong. The first rule for a car lying across the road took a crooked slow one just off the lights for one too, and a
+beginner on two keys was put against a wall by the car that braked beside them: only the full check on Mount Banksia saw
+it. `cross()` stopped a race with nobody driving at its first knock, which is every filmed race: running the films again
+found it, and a check has it now. And ride-monkey found an older one: Beside you, pressed on the pause over the garage before
+there was a race, stopped on the race there was not (list nine's). Every row of the pause was then pressed in the garage, at
+the lights, in a race, in qualifying and on the results.
+
+Checked: gt-check on all nine tracks (new parts `astray` and `sore`; the old driver fails `astray` on every one);
+minigames-check gt, gtshots, gtcup, gtquali (new), gttouch, gtload, gtwheel; together-shots gt; ride-monkey seeds 71 and
+72; the nine films run again and the same; lint:i18n, lint:preload. lint:shell has the same seven problems as before.
+`npm run verify` not run: no change to the plant, the ABI or the build. Not driven.
+
+Latency: in the drive, a rival near a car under walking pace asks which way it points, a few sums; nothing drawn more, and
+nothing in the input path. By reading and by the seeded race's own clock, not on a GPU.

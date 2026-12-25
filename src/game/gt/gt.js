@@ -2495,7 +2495,7 @@ export class GtGame {
     if (this.goalFor !== t || this.goalIn !== this.race) {
       this.goalFor = t;
       this.goalIn = this.race;
-      const ideal = this.drill ? this.drill.bend.ideal : (this.race.practice && !this.here ? idealOf(this.prefs.car) : 0);
+      const ideal = this.drill ? this.drill.bend.ideal : ((!this.race || this.race.practice) && !this.here ? idealOf(this.prefs.car) : 0);
       this.goalIs = ideal ? targetsFor(ideal)[reached(t, ideal)] || null : null;
     }
     return this.goalIs;

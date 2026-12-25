@@ -27,6 +27,7 @@
 import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
 import { buildDolphins, STAY } from './dolphins.js';
+import { buildWhale, UP_S } from './whale.js';
 import {
   KITS, ropeGeometry, skiGeometry, surferGeometry,
 } from './surfer.js';
@@ -118,6 +119,10 @@ const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 
 /* What is remembered of a figure for that: when it was, the wave it was on, its
  * place, how it was moving, its nose and deck; and what is left over of each. */
+/* How long there has to be a lip over somebody for it to breathe out after
+ * them, and for how long it does, s. */
+const SPIT_FROM = 1.1;
+const SPIT_S = 0.55;
 /* How fast somebody else is walked out to where they are seen, m/s. */
 const WALK = 24;
 /* and how far through is looked, in lots of 0.75 m: a multiple of four. */
@@ -247,7 +252,7 @@ export function buildSurfers(at, low = false) {
     mesh.onAfterShadow = (r, o, camera, shadow, g) => all_(r, null, camera, g);
     group.add(loose);
     return {
-      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [stand(), stand()], fall: null, from: [0, 0, 0], kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, grip: 1, wait: 0, turn: 0, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
+      mesh, loose, bones, moves: new Moves(), ask: asks(), hung: { m: null, v: [0, 0, 0], side: dir < 0 ? -1 : 1 }, heap: [stand(), stand()], fall: null, from: [0, 0, 0], kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, tubed: 0, tubeAt: 0, spit: -9, u: 40, at: 0, dig: 0, fan: 0, was: 1, vs: 0, roll: 0, dips: 0.42, grip: 1, wait: 0, turn: 0, free: 1, want: 0, up: 0, ext: 0, on2: 0, over: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
     };
   };
   /* [0, RIDERS) the ones out there, RIDERS the pilot, then the room's. */
@@ -298,7 +303,9 @@ export function buildSurfers(at, low = false) {
   leash.visible = false;
   /* and once a heat, in the place of whoever is out there to be passed */
   const pod = buildDolphins(at, skiMat, low);
-  group.add(skis, rope, leash, pod.mesh);
+  /* and of whoever would be there while the rope is out */
+  const whale = buildWhale(at, skiMat, low);
+  group.add(skis, rope, leash, pod.mesh, whale.mesh);
 
   const X = new THREE.Vector3();
   const Y = new THREE.Vector3();
@@ -884,6 +891,31 @@ export function buildSurfers(at, low = false) {
     f.bones.boneTexture.needsUpdate = true;
   }
 
+  /*
+   * A BARREL SPITS. The lip shuts behind somebody who has come out of it, and
+   * the air that was in there goes out of the one end there is with the spray
+   * in it: past them on every side and on down the line ahead. It leaves in a
+   * ring round the way they are going, for what went between them and the lens
+   * would be all there was to see of the best moment there is.
+   */
+  function spits(f, q, t) {
+    const r = Math.random;
+    const left = f.much * (1 - 0.85 * ((t - f.spit) / SPIT_S));
+    for (let k = 0; k < (low ? 3 : 14); k += 1) {
+      const a = 6.283 * r();
+      const wide = 1 + 2.4 * r();
+      const x = q.x + q.nx * 1.6 + Math.cos(a) * wide;
+      const y = q.y + q.ny * 1.6 + 0.9 + Math.sin(a) * wide;
+      if (y < 0.3 || (k > 0 && r() > left)) {
+        continue;
+      }
+      /* the air in front of it takes a third of how fast it goes, and it is
+       * going where the wave is */
+      at.spray.put(t, x, y, q.z - dir * (0.5 + 4.5 * r()), q.vx * 1.32 + Math.cos(a) * 3.2, Math.max(0, q.vy) + 1.5 + Math.sin(a) * 3.2, q.vz * 1.32 + dir * (10 + 16 * r()),
+        0.28 + 0.75 * r() * r(), 0.4 + 0.35 * r(), 2);
+    }
+  }
+
   /* What figure i leaves on the water and throws off it, at t. */
   function wet(i, q, t) {
     const f = all[i];
@@ -933,12 +965,27 @@ export function buildSurfers(at, low = false) {
       const on = 0.22 * (q.rel || 0) * much;
       spray.throws(i, t, rx * o + q.nx * v + q.fx * on, ry * o + q.ny * v + q.fy * on, rz * o + q.nz * v + q.fz * on, much);
     }
+    /* how long the lip has been over them, and the moment it is not */
+    const step = t - f.tubeAt;
+    f.tubeAt = t;
+    if (!(step >= 0 && step < 0.25) || q.state !== DOING.ride) {
+      f.tubed = 0;
+    } else if (q.tube) {
+      f.tubed += step;
+    } else if (f.tubed > 0) {
+      f.spit = f.tubed > SPIT_FROM ? t : -9;
+      f.much = clamp((f.tubed - SPIT_FROM) / 3, 0.35, 1);
+      f.tubed = 0;
+    }
     if (t - f.fan < (low ? 0.05 : 0.022) && t >= f.fan) {
       return;
     }
     f.fan = t;
     if (i === SELF || !self.on) {
       spray.along(q.vx * 0.9, q.vy * 0.5, q.vz * 0.9);
+    }
+    if (t - f.spit < SPIT_S && t >= f.spit && !f.far) {
+      spits(f, q, t);
     }
     if (hard > 0.04) {
       /* and the drops that come off the top of it */
@@ -1225,6 +1272,8 @@ export function buildSurfers(at, low = false) {
   /* whether the dolphins are to come on this wave */
   let treat = false;
   let met = false;
+  /* and whether something bigger is, before it */
+  let huge = false;
   function comes(t) {
     const { raw } = at.brk;
     const { k } = self;
@@ -1241,6 +1290,14 @@ export function buildSurfers(at, low = false) {
       return;
     }
     const { zOut } = raw;
+    if (huge) {
+      huge = false;
+      if (tow) {
+        whale.come(self, t);
+        turn.at = t + UP_S;
+        return;
+      }
+    }
     if (treat && !tow) {
       /* one or the other: they come when the last of the others has gone, and
        * nobody is out there till they have, so that a picture never has more
@@ -1341,6 +1398,9 @@ export function buildSurfers(at, low = false) {
     }
     if (pod.out && !(heat && self.state !== DOING.down && pod.frame(self, t))) {
       pod.gone();
+    }
+    if (whale.out && !(heat && whale.frame(t))) {
+      whale.gone();
     }
     for (let i = 0; i < RIDERS; i += 1) {
       const q = heat ? mate(i, t) : rider(i, t);
@@ -1767,8 +1827,9 @@ export function buildSurfers(at, low = false) {
       alone = on;
     },
     /* the suits of whoever sits out on the shoulder and watches, or null */
-    with(kits, dolphins = false) {
+    with(kits, dolphins = false, big = false) {
       mates = kits;
+      huge = big;
       treat = dolphins;
       met = met && dolphins;
     },
@@ -1777,6 +1838,7 @@ export function buildSurfers(at, low = false) {
       return met;
     },
     pod,
+    whale,
     /* the lens is in the pilot's own head, or it is not */
     inside(on) {
       if (low && on !== peek) {
@@ -1934,6 +1996,7 @@ export function buildSurfers(at, low = false) {
       skis.dispose();
       rope.dispose();
       pod.dispose();
+      whale.dispose();
       group.clear();
     },
   };

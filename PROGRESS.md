@@ -86263,6 +86263,34 @@ other two are numbers that were there already.
 - Went wrong: the ring was first a metre and a fifth of light at full strength, and from behind the car stood in a pool.
 - LATENCY: a draw for a draw, and only after dark; one texture of 128 by 72 for all of them.
 
+## 2026-12-25 09:20Z, drift, Christmas round 17: cameras in the stands, and the stands heard
+
+- The people beside the eight drift tracks have not made a sound since round 4 gave them voices: `src/game/drift/circuit.js`
+  hands a circuit's things on to the game one by one, and `crowds` was never one of them. The check of that round built the
+  stands itself, so it was green. They are handed on now and drivecircuit asks the run itself. Rendered round a lap of four
+  tracks at full slide: 21 to 25 dB down beside a full stand, 40 to 60 down away from one.
+- Cameras go off in the stands for a car that is sideways (`src/game/drift/bulbs.js`): four points, a tenth of a second, three
+  quads each in the smoke's own batch, more after dark and all together for a big link. In the film of the run too.
+- Went wrong: four looks at pictures with nothing in them were my own script dropping an argument, not the game.
+- LATENCY: no draw more beside smoke; with no smoke in the air the batch is drawn while a glint lasts. At the most a scan of
+  the seats 26 times a second. The crowd's file, 214 KB, is fetched as a run begins, as the bikes' is.
+
+## 2026-12-25 09:36Z, drift, Christmas round 18: a cup
+
+- Mode has a fourth: Cup, which is Rookie, Pro and Legend one after another on the road that is up. A lost battle is driven
+  again; a cup with none lost is gold and any other silver. It is kept with the best of that road (`cup` beside `beat`), and
+  one put down half way is taken up where it was (`prefs.cup`). `this.skill` is who there is to beat, a cup's next or the one
+  picked, and is what everything asks now instead of the setting.
+- The light goes down with it, on High and where no light was picked: the place's own, dusk, night.
+- The cup stands on the roof of the car (`src/game/drift/trophy.js`) through the donuts behind the last results and on that
+  road's set up page from then on. Never while anybody drives.
+- The donuts' smoke had a pen line round its foot: the depth of a puff reached the road where its colour was gone, and the pen
+  drew the corner between the two. Beside a car that is only looked at the depth stops where the colour is still thick
+  (`CarFx.leans`), and the smoke goes up and down the road with it.
+- Went wrong: three tries at that line by lifting, tilting and putting aside the smoke, before the depth was looked at.
+- LATENCY: nothing on Low and Medium. On High a cup's second and third battle cost what Dusk and Night do, unless a light was
+  picked. The smoke's depth pass has one uniform more to compare with.
+
 ## 2026-12-25 Surf, round six: the ski comes for you, a fall is seen by whoever is filming it, and rivals as good at every spot
 
 - **Nobody came for you.** After the ride of your life, or a fall, there was the sea and a card. The ski comes in now
@@ -86295,6 +86323,15 @@ falling near the lens: what was worked out every frame is every other frame, and
 a time in it, about even (a height is 1.1 thousandths of a millisecond in node); one falling far off costs less than it
 did. Not timed on a GPU.
 
+## 2026-12-25: GT's practice words, a held pad, and the results buttons on a phone
+
+- GT's new practice words in nine languages (with "Go {0}" as a pattern), and the pause's Best laps line now ends "or practise one bend."
+- A setting held right or left on a pad clicks once for each change and is silent at the end of its run, where it clicked at nothing.
+- German GT results on a phone with a quicker rival offered cut the second row's words in half (48 px a button). Those two rows are one over the other there now.
+- On a phone held upright the medal on Pick your track lay over the track's name; it sits in the top corner.
+
+Checked: lint:i18n, lint:preload; minigames-check fit, menu, tracks, overpause, drive, gt, ride, surf, film all passed; practice pages read in German at 1280x720 and 844x390; held pad counted on all four set up pages. Latency: none.
+
 ## 2026-12-25, bikes: Christmas Day rounds 10 and 11
 
 Mat, 2026-12-25 01:09Z: "use this time to polish and keep generating improvement lists and doing them".
@@ -86322,6 +86359,97 @@ its corners: the same triangles, a quarter of the points or less.
 
 Latency: nothing in the flight loop or the input path; no draw, pass or texture more, and fewer points. Proxies, counted
 here, not timed on a graphics card.
+
+### 2026-12-25 09:27Z, release thread: a check that still looked for an old word
+
+minigames-check --only=gt failed one line, the order of the pause's rows, which still asked for "Your best" where the row
+is "Beside you" since ca15c27d. The words in the check are the row's now; nothing it asks for is looser. Run again: all
+passed. Latency: none, a check.
+
+## 2026-12-25: the GT check follows the renamed pause row
+
+- GT's pause row "Your best" is "Beside you" since its medal cars; the gt scene still looked for the old words and failed on the joined tree. It accepts either, as the bikes' line does.
+
+Checked: minigames-check gt all passed.
+
+## 2026-12-25: GT's new best says by how much
+
+- "New best lap" was the only one of the four without the amount. It reads "New best, -0.42" when there was a best before, as the bikes' does; the first ever stays "New best lap".
+
+Checked: minigames-check gt all passed (its film check failed once on the first run and passed on the next two, one of them without this change); lint:i18n. Latency: none.
+
+## 2026-12-25, GT: Christmas Day, the ninth list
+
+Mat, 2026-12-25 01:09Z: "use this time to polish and keep generating improvement lists and doing them".
+
+- **A see through car on the next medal's time.** Practice had nothing to chase until there was a best lap. The pause row
+  "Beside you" picks nobody, your best, the next medal, or the next on the list (`src/game/gt/pacer.js`). The gap says whose
+  it is under it. The car fades out by the lens and by yours.
+- **A paint shop.** A fourth livery is the player's own: two of 14 colours, one of seven patterns, a number to 99
+  (`src/car/paintshop.js`, `ownpaint.js`). It is on the car, the dash, the film, the manga page and in friends' rooms. It
+  travels in the three marks a seat already carried, so the board is unchanged by it.
+- **The lap of whoever is one above you on the track's list.** A race car's lap brings its run along when it is posted, as
+  a bike's does (`src/share/ridetape.js`, a second kind; 2 to 6 KB). From the pause or from Best laps. "You beat NAME!" and
+  the one above them is next. Needs board f073ec0, and says plainly when the list has none.
+
+Latency: the see through car is the one there already was, one at a time, so no draw more. Paint is about 45 ms and is
+done only in the garage, or for a friend on the grid before the lights. The list's lap is read once, when asked for, and
+the tape is written when the list opens, never in a lap. Proxies, not timed on a graphics card.
+
+Checked on the joined tree: check:gt rules, drill, pace, tape and shop on all nine (42 each); minigames-check gt, gtcup,
+gtfilm, gtload, gtshots, gttouch, controls, fit, ride; together-shots gt; check:rides; ride-monkey 65 and 66;
+lint:preload; a seeded race without a player is the same as before, so the nine films stand. check:lists has two fails
+("moves no button", 15 pixels), the same two on the release branch without any of this. `npm run verify` not run: no
+change to the plant, the ABI or the build.
+
+What went wrong: a ghost a length behind filled the bottom of the picture as a green sheet; the paint shop's first
+name for painting a car took the place of the films' tyre wear; "Silver lap!" hid "You beat NAME!".
+
+## 2026-12-25: the locked track's Steam page clicks and pops in
+
+- The offer a locked track opens was the one page of the games still silent and still appearing with no movement. Its moves, choices and Back sound as on the other pages, and the card pops in (off for reduced motion).
+
+Checked: check:steamlock all pass; walked with keys at 1280x720 and 390x844 (sounds counted: select, move, move, back). Latency: none, the offer is a menu page.
+
+## 2026-12-25: GT's paint shop walked and put into nine languages
+
+- The new paint shop's words (rows, the 14 colours, the patterns), and the next medal ghost's two lines, are in all nine languages. German says Farbe 1 and Farbe 2: Hauptfarbe did not fit the column on a phone on its side.
+- On a phone held upright the sheet lay over the whole of the car being painted. The lens now goes back and tips, so the car stands whole under the page (gt.js, garage only).
+- The paint chips under a row's opening button were half under the button. There is room between them now.
+
+Checked: minigames-check gt, fit and menu all passed; lint:i18n; lint:preload; walked with keys at 1280x720 (de), 844x390 (de), 390x844. Latency: none (menu camera and styles only).
+
+## 2026-12-25: GT's rival words in nine languages
+
+- "Next on the list" and the lines around racing a lap off the track's list, with a pilot's name kept as typed, are in all nine languages (three patterns added).
+
+Checked: lint:i18n; lint:preload; the lines run through tr() in German and Japanese. Latency: none.
+
+## 2026-12-25 Surf, round seven: a barrel spits, a whale, and a rival who goes past you
+
+Out of "use this time to polish and keep generating improvement lists and doing them". What a player sees:
+
+- **A barrel spits.** Somebody who comes out of one they were in for over 1.1 s has the air of it blow past them in long
+  white lines for half a second, and the view shakes. Round puffs were drawn first and looked like popcorn. The lines
+  are three a go on Low and fourteen elsewhere.
+- **"Deep barrel!" is left up.** "Shutting down!" went over it a picture later: what held it back read `gain`, which is
+  cleared as soon as it is written up. `given` is kept with the words.
+- **A whale**, fourteen metres of it, leaps over the shoulder of the last wave of every other heat while the player is on
+  the rope, and is heard going back in (src/maps/surf/whale.js). The first place it was given, out in front of the wave,
+  was off the side of the picture; it was moved on what a picture showed. A check holds it in the picture at all nine spots.
+- **A phone.** On its side the big words were under the steering circle, and held upright they were over the surfer and
+  the marks were over their head. The words moved, and the lens tilts to keep the head out from under the marks. Very
+  high and very close it can still be behind them for a moment, since the board is kept over the meter first.
+- **A rival who goes past you** is the wave that is shown next, and it says so ("{0} passes you"). It was the best wave of
+  anybody not seen yet, under a table that said somebody else had just gone by.
+
+What went wrong on the way: the first whale check failed at two spots because it asked the stub scene whether the whale
+was visible, and a stub answers yes to anything; it asks the whale now. `nextRival` took a rival with no `seen` on them
+as seen, which stopped check:surf; a number is what says seen now.
+
+Latency: nothing in the input path. The spit goes into the pool of drops that is already drawn. The whale is one draw for
+three and a half seconds on the rope, in the place of the surfers who would be sat out there. The lens on a phone is a few
+sums a picture. Not timed on a GPU.
 
 ## 2026-12-25, bikes: Christmas Day round 12, the town's bare walls
 

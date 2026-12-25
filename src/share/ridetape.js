@@ -181,3 +181,92 @@ export function tapeWrong(tape, ms) {
   }
   return '';
 }
+
+/*
+ * A LAP of a race car, for the same use: 'C1.ROWS.STEP.LENGTH.TEXT', STEP the
+ * milliseconds between two rows of it and LENGTH the circuit's own in
+ * centimetres. Where the car was on the ground, m, and which way it faced, rad,
+ * unwound: a car goes where the road does not, so it is not kept by the road.
+ */
+export const LAP_KIND = 'C1';
+const LAP = [20, 20, 60];
+const LAP_STEPS = [100, 250];
+
+/* `path` is a lap as the game keeps one: x and z in centimetres and the way it
+ * faces in thousandths, four numbers every `step` ms. '' for one too long. */
+export function lapTape(path, step, length) {
+  const n = Math.floor(path.length / 4);
+  if (n < 20 || n > TAPE_ROWS || !LAP_STEPS.includes(step)) {
+    return '';
+  }
+  const rows = [];
+  let was = 0;
+  for (let i = 0; i < n; i += 1) {
+    const a = Math.atan2(path[i * 4 + 3], path[i * 4 + 2]);
+    was = i ? was + Math.atan2(Math.sin(a - was), Math.cos(a - was)) : a;
+    rows.push([path[i * 4] / 100, path[i * 4 + 1] / 100, was]);
+  }
+  try {
+    const text = `${LAP_KIND}.${n}.${step}.${Math.round(length * 100)}.${packed(rows, LAP, 2, 0)}`;
+    return text.length > TAPE_CHARS ? '' : text;
+  } catch (e) {
+    return '';
+  }
+}
+
+/* { n, step, length, T } with T the columns, or null for what is no such lap. */
+export function lapRows(tape) {
+  if (typeof tape !== 'string' || tape.length > TAPE_CHARS) {
+    return null;
+  }
+  const m = /^C1\.(\d{2,4})\.(100|250)\.(\d{5,7})\./.exec(tape);
+  const n = m ? Number(m[1]) : 0;
+  if (n < 20 || n > TAPE_ROWS) {
+    return null;
+  }
+  const T = unpacked(n, tape.slice(m[0].length), LAP, 2, 0);
+  return T && {
+    n, step: Number(m[2]), length: Number(m[3]) / 100, T,
+  };
+}
+
+/* The lap as the game keeps one again. */
+export function lapPath({ n, T }) {
+  const path = [];
+  for (let i = 0; i < n; i += 1) {
+    path.push(Math.round(T[0][i] * 100), Math.round(T[1][i] * 100), Math.round(Math.cos(T[2][i]) * 1000), Math.round(Math.sin(T[2][i]) * 1000));
+  }
+  return path;
+}
+
+/* Whether it is a lap in `ms`, or why not: from the line round to the line, as
+ * far as the circuit is long and no faster than a car goes. */
+export function lapWrong(tape, ms) {
+  const g = lapRows(tape);
+  if (!g) {
+    return 'That ghost is not one this board can read.';
+  }
+  const { n, step, length, T } = g;
+  const [X, Z, A] = T;
+  if (Math.abs(n * step - ms) > 1500) {
+    return 'That ghost is not of that time.';
+  }
+  let far = 0;
+  for (let i = 0; i < n; i += 1) {
+    const on = i ? Math.hypot(X[i] - X[i - 1], Z[i] - Z[i - 1]) : 0;
+    far += on;
+    if (on > (100 * step) / 1000 || !(Math.abs(X[i]) < 20000) || !(Math.abs(Z[i]) < 20000)) {
+      return 'That ghost goes where no car does.';
+    }
+    if (i && Math.abs(A[i] - A[i - 1]) > 3.2) {
+      return 'That ghost turns as no car does.';
+    }
+  }
+  if (!(length > 1000 && length < 30000) || Math.hypot(X[0] - X[n - 1], Z[0] - Z[n - 1]) > 160 || Math.abs(far / length - 1) > 0.12) {
+    return 'That ghost does not go from the line round to the line.';
+  }
+  return '';
+}
+
+/* Either kind, by the first two letters of it. */
+export const ghostWrong = (tape, ms) => (String(tape).startsWith(`${LAP_KIND}.`) ? lapWrong(tape, ms) : tapeWrong(tape, ms));

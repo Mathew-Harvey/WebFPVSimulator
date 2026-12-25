@@ -5324,7 +5324,7 @@ const GROUND = {
     more: [['Arrows on the road', 'ride-steady', 'The racing line, green to go and red to brake. L does the same.'], CONTROLS_ROW],
     ghost: 'Who drives beside you in practice: your best lap, or a car on a medal\'s time.',
     ghostWord: 'Beside you',
-    laps: 'Yours in every car, the times to beat, and everybody\'s. Post a lap from here.',
+    laps: 'Yours in every car, the times to beat, and everybody\'s. Post a lap from here, or practise one bend.',
     setUp: 'Another car, another paint, another race.',
     stop: 'Out of the car and back on your quad.',
     ends: 'Ends the race.',

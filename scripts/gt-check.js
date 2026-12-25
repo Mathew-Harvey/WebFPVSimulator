@@ -45,6 +45,8 @@ import { sightOf } from '../src/maps/downhill/sight.js';
 import { moversOf } from '../src/maps/gtring/movers.js';
 import { filmedOf } from '../src/maps/gtring/filmed.js';
 import { inOneAnother } from './gt-film.js';
+import { lapPath, lapRows, lapWrong, tapeWrong } from '../src/share/ridetape.js';
+import { lapOn, tapeOfLap } from '../src/share/rideghosts.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../src/car/specs-gt3.js';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { VOICES } from '../src/car/carsound.js';
@@ -63,6 +65,8 @@ import { BIAS_MOST, SET, setCar,
 import { racePath, speedsFor } from '../src/game/gt/line.js';
 import { ADVICE, Coach } from '../src/game/gt/coach.js';
 import { Drill, bendsOf } from '../src/game/gt/drill.js';
+import { pacer } from '../src/game/gt/pacer.js';
+import { COLOURS, NUMBERS, PATTERNS, heardPaint, markOf, nextNumber, saidPaint } from '../src/car/ownpaint.js';
 import { DEVICES, drive } from './gt-hands.js';
 import { fmt, signed } from '../src/game/gt/hud.js';
 import { Tyres, warmOf } from '../src/game/gt/tyres.js';
@@ -1008,6 +1012,114 @@ async function learnt() {
   check('and a bend it has been done at twice is a door that is shut', once.shut === none.shut && twice.shut >= none.shut + 12 && !once.said && /knows your move here/.test(twice.said), `${none.shut}, ${once.shut} and ${twice.shut} times in 40`);
   const all = nothingKnown();
   check('what is known goes on into the next race', new Race({ laps: 3, bots: 2, seed: 1, known: all }).cars[0].bot.known === all);
+}
+
+/* A lap written down, for whoever is one below it on the list to race. */
+async function tape() {
+  const spec = GT3_CARS.shiden;
+  const R = ring();
+  const { ideal } = new Coach(spec);
+  const step = R.length > 9000 ? 250 : 100;
+  const T = targetsFor(ideal);
+  let far = 0;
+  let turn = 0;
+  let long = 0;
+  let bad = '';
+  let same = true;
+  for (const q of T) {
+    const { path } = pacer(spec, q.share, 0, R.length, q.t, step);
+    const ms = Math.round(q.t * 1000);
+    const text = tapeOfLap(path, step, R.length, ms);
+    long = Math.max(long, text.length);
+    bad = bad || lapWrong(text, ms);
+    const back = lapOn(text, R.length);
+    same = same && back && back.ms === step && back.path.length === path.length;
+    for (let i = 0; same && i < path.length; i += 4) {
+      far = Math.max(far, Math.hypot(back.path[i] - path[i], back.path[i + 1] - path[i + 1]));
+      turn = Math.max(turn, Math.hypot(back.path[i + 2] - path[i + 2], back.path[i + 3] - path[i + 3]));
+    }
+  }
+  check('a lap is written down and read again as it was driven', same && bad === '' && far <= 5 && turn < 14, `${bad} ${far.toFixed(1)} cm, ${turn.toFixed(0)} thousandths out, ${(long / 1024).toFixed(1)} KB`);
+  const { path } = pacer(spec, T[0].share, 0, R.length, T[0].t, step);
+  const ms = Math.round(T[0].t * 1000);
+  const text = tapeOfLap(path, step, R.length, ms);
+  const half = tapeOfLap(path.slice(0, Math.floor(path.length / 8) * 4), step, R.length, ms / 2);
+  const hop = path.slice();
+  for (let i = 400; i < 800; i += 4) {
+    hop[i] += 6000;
+  }
+  check('and one that is of another time, half of one, one with a hop in it or a bike\'s is not', text !== '' && lapWrong(text, ms - 4000) !== '' && half === '' && tapeOfLap(hop, step, R.length, ms) === '' && lapWrong(`${text}!`, ms) !== '' && tapeWrong(text, ms) !== '' && lapOn(text, R.length + 30) === null && lapPath(lapRows(text)).length === path.length);
+}
+
+/* A player's own paint and number, and how a friend is told of it. */
+async function shop() {
+  let off = 0;
+  let loud = 0;
+  let count = 0;
+  for (let a = 0; a < COLOURS.length; a += 1) {
+    for (let b = 0; b < COLOURS.length; b += 1) {
+      for (let style = 0; style < PATTERNS.length; style += 1) {
+        for (const [livery, num] of [[0, 1], [1, 99], [2, 50], [3, 0], [3, NUMBERS], [3, (a * 31 + b * 7 + style) % 100]]) {
+          const own = { a, b, style, num };
+          const said = saidPaint(livery, own);
+          const got = heardPaint(said);
+          count += 1;
+          loud += said.length === 3 && said.every((q) => Number.isInteger(q) && q >= 0 && q <= 100) ? 0 : 1;
+          off += got && got.livery === livery && markOf(3, got.own, got.own.num) === markOf(3, own, num) ? 0 : 1;
+        }
+      }
+    }
+  }
+  check('any paint of a player\'s own goes over to a friend in three marks the board lets through', !off && !loud, `${off} came out another, ${loud} it would not, of ${count}`);
+  check('one of the three as it comes has nothing to say, and nonsense is no paint', saidPaint(2, { a: 1, b: 1, style: 1, num: 0 }).length === 0 && heardPaint([100, 100, 100]) === null);
+  const taken = new Set([12, 13, 99, 1]);
+  const row = [];
+  for (let i = 0, n = 97; i < 6; i += 1) {
+    n = nextNumber(n, i < 4 ? 1 : -1, taken);
+    row.push(n);
+  }
+  check('a number of your own steps over the ones the rivals have, and round the end', row.join() === '98,2,3,4,3,2', row.join());
+  const own = { a: 2, b: 13, style: 4, num: 0 };
+  const sent = [];
+  const T = new Teller((m) => sent.push(m.join()));
+  for (let t = 0; t < 14000; t += 16) {
+    T.frame(16, 3, t < 7000 ? saidPaint(3, own) : saidPaint(3, { ...own, num: 9 }));
+  }
+  check('it is said when it changes, and again for whoever has just come', sent[0] === saidPaint(3, own).join() && sent.at(-1) === saidPaint(3, { ...own, num: 9 }).join() && sent.length >= 3, `${sent.length} times`);
+}
+
+/* A car on the time of each medal, to chase. */
+async function pace() {
+  const spec = GT3_CARS.shiden;
+  const { ideal } = new Coach(spec);
+  const R = ring();
+  const seen = (P, ms) => {
+    let far = 0;
+    let top = 0;
+    let least = 1e9;
+    let out = 0;
+    const at = {};
+    for (let i = 0; i < P.path.length; i += 4) {
+      const [x, z] = [P.path[i] / 100, P.path[i + 1] / 100];
+      if (i) {
+        const v = (Math.hypot(x - P.path[i - 4] / 100, z - P.path[i - 3] / 100) * 1000) / ms;
+        top = Math.max(top, v);
+        least = Math.min(least, v);
+        far += (v * ms) / 1000;
+      }
+      out = nearest(x, z, -1, at) ? Math.max(out, Math.abs(at.d) - R.half[at.i]) : 99;
+    }
+    return { far, top, least, out };
+  };
+  const T = targetsFor(ideal);
+  const laps = T.map((q) => pacer(spec, q.share, 0, R.length, q.t, 100, 100));
+  const looks = laps.map((P) => seen(P, 100));
+  check('there is a car on the time of every medal', laps.every((P, i) => Math.abs((P.path.length / 4 - 1) / 10 - T[i].t) <= 0.11 && Math.abs(P.by[P.by.length - 1] - T[i].t) < 4), T.map((q) => q.t).join());
+  check('on the road all the way round, and home where it began', looks.every((q) => q.out < 0.6) && laps.every((P) => Math.hypot(P.path[0] - P.path[P.path.length - 4], P.path[1] - P.path[P.path.length - 3]) < 1500), looks.map((q) => q.out.toFixed(1)).join());
+  check('as quick as a car can be on the straights, and slower where it is the bends that make it so', looks.every((q, i) => q.top < 92 && q.top > speedsFor(spec, 1).v.reduce((m, v) => Math.max(m, v), 0) * (0.86 + i * 0.03) && q.least > 5) && looks[0].least < looks[2].least, looks.map((q) => `${(q.top * 3.6).toFixed(0)}/${(q.least * 3.6).toFixed(0)}`).join());
+  check('and gone by each hundred metres later than the last', laps.every((P) => P.by.every((t, i) => !i || t > P.by[i - 1])));
+  const bends = bendsOf(spec).flatMap((b) => targetsFor(b.ideal).map((q) => ({ q, P: pacer(spec, q.share, b.from, b.end, q.t, 60) })));
+  check('and one for every bend that is driven by itself', bends.every(({ q, P }) => Math.abs((P.path.length / 4 - 1) * 0.06 - q.t) <= 0.07 && seen(P, 60).out < 0.6), `${bends.length}`);
 }
 
 /* One bend, over and over: every one of them, by somebody slow and by
@@ -2908,7 +3020,7 @@ async function wear() {
 }
 
 const PARTS = {
-  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

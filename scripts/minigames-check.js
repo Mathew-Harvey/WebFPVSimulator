@@ -3860,6 +3860,25 @@ async function sceneDriveCircuit() {
       delete r.readHands; delete r.hold.step; r.held = true; T.sort((a, b) => a - b);
       return JSON.stringify({ state: r.state, n, off: +off.toFixed(2), total: r.result ? r.result.v.total : null, took: r.take.n, shots: r.take.shots.length, step: +T[T.length >> 1].toFixed(2) });`));
     check('a judged run on it reaches its verdict', run.state === 'done' && run.total > 30, JSON.stringify(run));
+    /* the people beside the road: handed on by the circuit, or nobody is heard
+     * and nobody has a camera, which is how it was for a day */
+    const folk = JSON.parse(await ev(`${R} const c = r.me.car; const S = r.bulbs.seats; const n = r.bulbs.gone; const cam = [S[0] + 30, S[1], S[2], S[0], S[1], S[2]];
+      r.bulbs.frame(1, [S[0] + 12, 0, S[2]], 1, true, cam); const all = r.bulbs.gone - n; const m = r.bulbs.gone; r.bulbs.frame(1, [S[0] + 12, 0, S[2]], 0, true, cam);
+      return JSON.stringify({ knots: r.stands.cells.length, seats: r.bulbs.n, all, idle: r.bulbs.gone - m });`));
+    check('who stands beside the road is there to be heard, and has a camera for a slide and none for a car going by', folk.knots > 3 && folk.seats > 50 && folk.all > 0 && folk.idle === 0, JSON.stringify(folk));
+    /* A CUP: the three of them one after another, one lost on the way, and
+     * put down half way through and taken up again */
+    const cup = JSON.parse(await ev(`${R} const was = { ...r.prefs }; const kept = r.cups; const V = (t) => ({ total: t, line: 20, angle: 20, style: 20, points: 9000, best: 4000, topAngle: 0.9, topSpeed: 30, door: 2, fine: 0, bends: [], worst: null, run: t / 2, close: 20, copy: 15, spins: 0, hits: 0, grade: 'B' });
+      const go = () => r.hud.panel.querySelector('.is-go, .gs-go, button').textContent; const said = [];
+      const fight = (won) => { r.score = [[V(won ? 70 : 30), V(50)], null]; r.round = 1; r.leading = false; r.state = 'run'; r.score[1] = [V(won ? 70 : 30), V(50)]; r.done(); said.push([r.skill, r.hour(), r.hud.panel.querySelector('.gs-tag').textContent, r.hud.panel.querySelector('.gs-title').textContent, go()]); };
+      r.prefs.mode = 'cup'; r.prefs.hour = 'own'; r.prefs.cup = null; r.toGarage(); const first = r.skill;
+      r.begin(); fight(true); r.begin(); fight(false); r.toGarage(); const back = [r.skill, r.rows().find((q) => q.name === 'Mode').value];
+      r.begin(); r.state = 'run'; r.restart(); const again = [r.skill, r.prefs.cup.lost]; fight(true); r.begin(); const top = r.drawn.me; const bare = !r.trophy.mesh || !r.trophy.mesh.visible; fight(true);
+      const won = [r.cupWon, r.prefs.cup]; r.toGarage(); r.frame(16.7, null, false); const roof = [r.cups, r.trophy.mesh.visible, r.trophy.mesh.parent === r.drawn.me.lean, r.trophy.mesh.position.y > 0.9];
+      r.begin(); r.frame(16.7, null, false); const off = !r.trophy.mesh.visible; Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ first, said, back, again, bare, won, roof, off, high: r.dh.quality === 'high', kept });`));
+    check('a cup is Rookie, Pro and Legend, one after another, and a lost one is driven again', cup.first === 0 && cup.said.map((q) => q[0]).join() === '0,1,1,2' && cup.back[0] === 1 && /2 of 3/.test(cup.back[1]) && cup.again.join() === '1,2', JSON.stringify(cup));
+    check('it is won in silver when one was lost, and it is on the roof of the car, but not of one that is driven', cup.won[0] === 1 && cup.won[1] === null && cup.said[3][3].startsWith('You win the Cup!') && cup.roof.join() === '1,true,true,true' && cup.bare && cup.off, JSON.stringify(cup.roof));
+    check('the light goes down with it on High and stays as it is on the rest', cup.said.map((q) => q[1]).join() === (cup.high ? 'own,dusk,dusk,moonlit' : 'own,own,own,own'), JSON.stringify(cup.said));
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
     /* laid on the plane of the car, one in six was under a road with crests in it */
@@ -4560,6 +4579,36 @@ async function sceneGt() {
     const next = await ev(`${GR} return r.prefs.car;`);
     check('the arrows pick another car, and it is the one stood there', next !== car && await ev(`${GR} return document.querySelector('.gs.is-setup h2').textContent.length > 3 && r.cars.bikes[r.me].entry.car === r.prefs.car;`), `${car} then ${next}`);
     check('and it is kept', await ev("return JSON.parse(localStorage.getItem('webfpv.gt.prefs.v1')).car") === next);
+    /* the paint shop: off its row, two colours, a pattern and a number, and
+     * the car stood there is in them */
+    const shopRow = (name) => `[...document.querySelectorAll('.gs.is-setup .gs-row')].find((r) => r.querySelector('span').textContent === '${name}')`;
+    await ev(`${shopRow('Paint')}.querySelector('.gs-open').click(); return 1;`);
+    const shop1 = await ev("return [document.querySelector('.gs-tag').textContent, ...[...document.querySelectorAll('.gs.is-setup .gs-row > span')].map((e) => e.textContent)].join(', ');");
+    check('the paint shop is a press on the paint', shop1 === 'Paint shop, Paint, Number', shop1);
+    const wearing = () => ev(`${GR} const b = r.cars.bikes[r.me]; return [b.mine || '', b.livery.num, b.car.material.map === b.car.map && b.car.rims.map === b.car.map, Boolean(b.asMade)].join();`);
+    const before = await wearing();
+    await ev(`${shopRow('Paint')}.querySelectorAll('.gs-paints i')[3].click(); return 1;`);
+    await ev(`${shopRow('Main colour')}.querySelectorAll('.gs-paints i')[10].click(); return 1;`);
+    await ev(`${shopRow('Second colour')}.querySelectorAll('.gs-paints i')[8].click(); return 1;`);
+    for (const [name, times] of [['Pattern', 5], ['Number', 1]]) {
+      for (let i = 0; i < times; i += 1) {
+        await ev(`[...${shopRow(name)}.querySelectorAll('button')].at(-1).click(); return 1;`);
+      }
+    }
+    const mixed = await wearing();
+    const num = await ev(`${GR} return r.prefs.own.num;`);
+    check('two colours pressed, a pattern and a number turned to: the car stood there is painted', before === `,${before.split(',')[1]},true,false` && mixed === `3.10.8.5.${num},${num},true,true` && num > 0, `${before} then ${mixed}`);
+    const clash = await ev(`${GR} return r.cars.bikes.filter((b) => b.livery.num === ${num}).length;`);
+    check('with a number nobody else on the grid has', clash === 1, `${clash} of ${num}`);
+    await snap(page, 'gt-shop');
+    await page.tap('Escape');
+    const out = await ev("return document.querySelector('.gs-tag').textContent + ', ' + document.querySelector('.gs-row.is-on span').textContent;");
+    check('Escape is the garage again, on that row', /^Ryusei Ring, Paint$/.test(out), out);
+    const keptPaint = await ev("const p = JSON.parse(localStorage.getItem('webfpv.gt.prefs.v1')); return [p.livery, p.own.a, p.own.b, p.own.style].join();");
+    check('and it is kept for next time', keptPaint === '3,10,8,5', keptPaint);
+    /* another car takes it over, and leaves the one before as it was made */
+    const was = await ev(`${GR} const at = r.me; const p = r.prefs; const car = p.car; p.car = car === 'okami' ? 'raiko' : 'okami'; r.changed(); const a = r.cars.bikes[at]; const b = r.cars.bikes[r.me]; const seen = [a.mine || '-', Boolean(a.asMade), a.livery.num !== ${num}, (b.mine || '').startsWith('3.10.8.5')].join(); p.car = car; r.changed(); return seen;`);
+    check('and goes on whichever car is picked, off the one before', was === '-,false,true,true', was);
 
     /* practice, by hand first: the key goes down for real */
     const quadAt = () => ev('return JSON.stringify(window.__ground());');
@@ -4579,6 +4628,12 @@ async function sceneGt() {
     check('R is the run up to the line again', await until(`${GR} const c = r.player; return c.lap === 0 && c.dist < 0 && c.dist > -200;`, 3000));
     const GHOST = `${GR} const g = r.cars.bikes[0].car.root.parent.getObjectByName('ghost');`;
     check('the ghost is made before there is a lap to chase, and out of sight', await ev(`${GHOST} return Boolean(g && !g.visible);`));
+    /* nobody has a lap of their own to chase on their first: it is a car on
+     * the time of the first medal that goes round with them */
+    await ev("window.__stopAt = (r) => r.player.lap === 1 && r.player.dist > 330; await window.__lapAt(60); return 1;");
+    await until("const d = document.querySelector('.gt-delta'); return Boolean(d && !d.hidden);", 3000);
+    const first = await ev(`${GR} const b = r.beside(); const m = r.goal(); const d = document.querySelector('.gt-delta'); return { with: b && b.on && b.tint === m.colour, last: b && b.by[b.by.length - 1] < m.t && b.by[b.by.length - 1] > m.t - 4, medal: m.name, gap: d.hidden ? '' : d.textContent, best: Boolean(r.best) };`);
+    check('on a first lap it is the car of the first medal that is beside you', first.with && first.last && first.medal === 'Bronze' && !first.best && /^[+-]\d+\.\d\d$/.test(first.gap), JSON.stringify(first));
     /* a lap, with all the help */
     await ev("window.__stopAt = (r) => r.player.lap === 2; await window.__lapAt(120); return 1;");
     const kept = await ev(`${GR} return { car: r.prefs.car, help: r.prefs.help, best: r.best && r.best.t, own: localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car), raw: localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car + '.raw'), last: r.player.last };`);
@@ -4622,6 +4677,38 @@ async function sceneGt() {
     await press(page, 'Escape', 'Escape', 27);
     check('Escape is the pause again', await until("return !document.querySelector('.gt-over') && window.__ui.screen === 'paused' && document.querySelectorAll('.gt-over').length === 0", 3000));
     await ev("window.__ui.act('resume'); return 1;");
+    /* who that is, round and round: the best, the next medal's, nobody */
+    const whos = [];
+    await ev(`${GR} r.fast = r.best.t; r.best.t = 70; return 1;`);
+    for (let i = 0; i < 7; i += 1) {
+      if (i === 4) {
+        /* and for whoever has gold there is no next */
+        await ev(`${GR} r.best.t = 60; return 1;`);
+      }
+      whos.push(await ev(`${GR} const b = r.beside(); return [r.pauseValues()['ride-ghost'], b ? (b.path === r.ghost ? 'own' : b.tint === (r.goal() || {}).colour ? 'medal' : '?') : 'none'].join(': ');`));
+      await ev(`${GR} r.toggleGhost(); return 1;`);
+    }
+    await ev(`${GR} r.best.t = r.fast; return 1;`);
+    check('who drives beside you is your best, a car on the next medal\'s time, a lap off the list, or nobody', whos.join() === 'Your best: own,Next medal: medal,Next on the list: own,Nobody: none,Your best: own,Next on the list: own,Nobody: none' && await ev(`${GR} return r.prefs.ghost === 1;`), whos.join());
+    /* and a lap off the list: the one next above, and when that is beaten the
+     * one above it */
+    await ev(`${GR} const { pacer } = await import('/src/game/gt/pacer.js'); const { setGhostSource, tapeOfLap } = await import('/src/share/rideghosts.js'); const L = r.R.length; const T = { a: 64.2, b: 68.5, c: 71.8 }; window.__keptLap = ['best', 'ghost'].map((k) => ['webfpv.gt.' + k + '.v1.' + r.prefs.car, localStorage.getItem('webfpv.gt.' + k + '.v1.' + r.prefs.car)]); const tape = (t) => tapeOfLap(pacer(r.player.spec, 1.03, 0, L, t, 100).path, 100, L, Math.round(t * 1000)); r.best.t = 68.9; localStorage.setItem(window.__keptLap[0][0], JSON.stringify(r.best)); setGhostSource({ list: async () => [['a', 'Moss Hopper'], ['b', 'Kite Runner'], ['c', 'Slow Coach']].map(([id, name]) => ({ id, name, ms: T[id] * 1000 })), read: async (id) => tape(T[id]) }); r.prefs.ghost = 2; r.toggleGhost(); return 1;`);
+    const foeOne = await until(`${GR} return Boolean(r.rival) && r.beside().path === r.rival.path;`, 5000);
+    const foeIs = await ev(`${GR} const b = r.rival.by; return [r.prefs.ghost, r.pauseValues()['ride-ghost'], b.length, Math.abs(b.at(-1) - 68.5) < 3, b.every((t, i) => !i || t > b[i - 1])].join();`);
+    check('the lap of whoever is one above you on the list is beside you when it is asked for', foeOne && foeIs === '3,Kite Runner,26,true,true', foeIs);
+    /* found from the best laps too, a press from going round with them */
+    await ev(`${GR} r.prefs.ghost = 1; r.rival = null; r.bestLaps(); return 1;`);
+    const foeAsk = await until("return Boolean(document.querySelector('.gt-over .gt-foe'));", 5000) ? await ev("return document.querySelector('.gt-over .gt-foe').textContent;") : '';
+    await snap(page, 'gt-foe');
+    await ev("document.querySelector('.gt-over .gt-foe').click(); return 1;");
+    const foeOn = await until(`${GR} return !document.querySelector('.gt-over') && r.state === 'race' && r.race.practice && r.prefs.ghost === 3 && Boolean(r.rival) && r.rival.name === 'Kite Runner';`, 5000);
+    check('and it is a press on the best laps', foeOn && foeAsk === 'Race Kite Runner, 1:08.500', foeAsk);
+    await ev("window.__stopAt = (r) => r.player.lap === 1 && r.player.dist > 330; await window.__lapAt(40, 0.9); return 1;");
+    await ev(`${GR} r.lapDone({ kind: 'lap', car: r.player, ok: true, time: 68.2, splits: [], n: 3 }); return 1;`);
+    const foeSaid = await ev("return document.querySelector('.gt-call') ? document.querySelector('.gt-call').textContent : '';");
+    const foeTwo = await until(`${GR} return r.rival && r.rival.name === 'Moss Hopper' && r.beside().path === r.rival.path;`, 5000);
+    check('beaten, it says so and the one above them is next', foeTwo && /You beat Kite Runner!/.test(foeSaid), foeSaid);
+    await ev(`${GR} const { setGhostSource } = await import('/src/share/rideghosts.js'); setGhostSource(undefined); for (const [k, v] of window.__keptLap) localStorage.setItem(k, v); r.best = JSON.parse(window.__keptLap[0][1]); r.ghost = JSON.parse(window.__keptLap[1][1]); r.prefs.ghost = 1; r.rival = null; return 1;`);
     /* what to press, for what is in the hand */
     const tips = await ev(`${GR} const was = r.hands.who; const first = r.hands.first; const o = {}; for (const k of ['keys', 'pad', 'radio', 'wheel', 'touch']) { r.hands.who = k; r.hands.first = false; o[k] = r.tips(); } r.hands.who = was; r.hands.first = first; return o;`);
     check('the tips are for the one thing in the hand', /^W to go/.test(tips.keys) && !/stick|trigger/i.test(tips.keys) && /^Right trigger/.test(tips.pad) && /^Stick forward/.test(tips.radio) && !/\bW\b/.test(tips.radio) && /^Pedals/.test(tips.wheel) && /^Drag/.test(tips.touch), JSON.stringify(tips));
@@ -4645,7 +4732,7 @@ async function sceneGt() {
     await sleep(700);
     check('the pause holds the clock', await ev(`${GR} return r.race.clock;`) === held);
     const items = await ev("return window.__ui.items().map((i) => i.label).join(', ')");
-    check('and its rows are the ones every game has', PAUSE_ROWS.test(items) && /Set up.*Assists, Arrows on the road, Controls, Your best/.test(items), items);
+    check('and its rows are the ones every game has', PAUSE_ROWS.test(items) && /Set up.*Assists, Arrows on the road, Controls, Beside you/.test(items), items);
     const cam = await ev(`${GR} return r.prefs.cam;`);
     await ev("window.__ui.act('ride-cam'); return 1;");
     check('Change the camera changes it', await ev(`${GR} return r.prefs.cam;`) !== cam);
@@ -4658,7 +4745,8 @@ async function sceneGt() {
     const went = await ev(`${GR} const D = r.drill; const k = JSON.parse(localStorage.getItem('webfpv.gt.bends.v1.' + r.prefs.car + '.raw') || '{}'); return { ok: D.ok, time: D.time, kept: k.Taki, best: D.best, of: document.querySelector('.gt-pos').parentNode.parentNode.textContent, note: document.querySelector('.gt-note').textContent, lap: r.player.last };`);
     check('it is timed, and the best of it is kept', went.ok && went.time > 4 && went.time < 9 && Math.abs(went.kept - went.time) < 0.002 && went.best === went.time && went.note.includes('Taki: 0:0'), JSON.stringify(went));
     await ev("window.__stopAt = (r) => r.drill.run === 2 && r.drill.time > 1; await window.__lapAt(20, 0.9); return 1;");
-    check('and there it is again, with the best to chase', await ev(`${GR} return r.drill.run === 2 && r.drill.path.length > 40 && /Go 2/.test(document.querySelector('.gt').textContent);`));
+    /* (the words are painted by the page's clock, and the lap is not run off it) */
+    check('and there it is again, with the best to chase', await until(`${GR} return r.drill.run === 2 && r.drill.path.length > 40 && /Go 2/.test(document.querySelector('.gt').textContent);`, 3000));
     await press(page, 'KeyR', 'r', 82);
     check('R is another go', await until(`${GR} return r.drill.run === 3 && r.drill.time < 1;`, 3000));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('ride-laps'); return 1;");
@@ -4763,6 +4851,8 @@ async function sceneGt() {
     await ev("const i = document.querySelector('.name-dialog input'); i.value = 'Ring Girl'; i.dispatchEvent(new Event('input')); return 1;");
     await page.tap('Enter');
     check('then the lap goes up', await until(`const s = window.__rideSent[0]; return Boolean(s && s.hill === 'gtring' && s.mode === 'assist' && s.ms === ${Math.round(least * 1000)} && !s.crashes);`, 8000), JSON.stringify(await ev('return window.__rideSent')));
+    const ran = await ev("const { lapOn } = await import('/src/share/rideghosts.js'); const { ghostWrong } = await import('/src/share/ridetape.js'); const { ring } = await import('/src/maps/gtring/course.js'); const s = window.__rideSent[0]; const g = lapOn(s.ghost, ring().length); return [typeof s.ghost, s.ghost ? ghostWrong(s.ghost, s.ms) : '-', g ? g.path.length / 4 : 0].join();");
+    check('with the lap itself beside it, for whoever is one below', /^string,,[5-9]\d\d$/.test(ran), ran);
 
     await press(page, 'KeyG', 'g', 71);
     check('G is the garage', await until(`${GR} return r.state === 'garage';`, 5000));

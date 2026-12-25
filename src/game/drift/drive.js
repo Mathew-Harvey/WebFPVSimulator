@@ -67,7 +67,9 @@ import { Levels, roadKey } from './levels.js';
 import {
   Judge, nextGrade, seatMarks, SLIDE, tenth,
 } from './judge.js';
+import { Bulbs } from './bulbs.js';
 import { Paper } from './paper.js';
+import { Trophy } from './trophy.js';
 import { Posts } from './posts.js';
 import { Tarmac } from './tarmac.js';
 import { Cabin } from './cabin.js';
@@ -229,8 +231,15 @@ const YOURS = ['spin', 'off', 'hit', 'bang'];
 const MODES = [
   ['run', 'Judged run', 'Line, angle and style, out of 100'],
   ['battle', 'Tandem battle', 'Lead one, chase one, against a bot'],
+  ['cup', 'Cup', 'Rookie, then Pro, then Legend'],
   ['free', 'Free drive', 'No clock, no judges'],
 ];
+
+/* THE LIGHT GOES DOWN AS A CUP GOES ON: the place's own for the first of the
+ * three, dusk for the second, night for the last, on High and where no light
+ * was picked. Lamps cost a picture something, and nobody on a machine that has
+ * to watch it asked for them. */
+const CUP_HOURS = ['own', 'dusk', 'moonlit'];
 
 /* The three amounts of help, from the most to the none. */
 const HELPS = [
@@ -316,6 +325,8 @@ function prefs() {
      * to whoever has done it */
     swung: clamp(Math.round(p.swung) || 0, 0, 2),
     donuts: clamp(Math.round(p.donuts) || 0, 0, 999),
+    /* a cup that is not over: on which road, how far, and how many were lost */
+    cup: p.cup && typeof p.cup.on === 'string' && SKILLS[p.cup.at] ? { on: p.cup.on, at: p.cup.at, lost: Math.round(p.cup.lost) || 0 } : null,
     ...lessonPrefs(p),
   };
 }
@@ -449,6 +460,8 @@ export class Drive {
     this.group.add(this.fx.group);
     this.fx.roads = dh.tyres ? () => dh.tyres().ground : null;
     this.fx.digs = true;
+    /* and the cameras in the stand */
+    this.bulbs = new Bulbs(this.fx, dh.seats, this.lite ? 0.4 : 1);
     /* a rival is seen from right behind (src/car/fx.js from); it is more smoke,
      * so Low and Medium have what they had */
     this.fx.pairs = dh.quality === 'high';
@@ -645,11 +658,13 @@ export class Drive {
     this.limitMs = 1000 * PAR * (4 + (par * C.runLength) / C.length);
     if (this.posts) {
       this.paper.dispose();
+      this.trophy.dispose();
       this.posts.dispose();
     }
     this.posts = new Posts(C, this.floor);
     this.paper = new Paper(this.posts.mat, this.floor);
     this.posts.group.add(this.paper.mesh);
+    this.trophy = new Trophy(this.posts.mat);
     this.group.add(this.posts.group);
     /* a road nobody can see the stones of is a road at no speed; a circuit's
      * own has them */
@@ -697,6 +712,7 @@ export class Drive {
     this.best = read(BEST + this.list(aided), null);
     const b = [this.best, read(BEST + this.list(!aided), null)].map((q) => (q && Number.isFinite(q.beat) ? q.beat : -1));
     this.wins = Math.max(...b);
+    this.cups = Math.max(...[this.best, read(BEST + this.list(!aided), null)].map((q) => (q && q.cup) || 0));
     /* before the first bend: another list's best is another run to beat */
     if (this.splits && !this.splits.at.length) {
       this.splits.start(this.best && this.best.at);
@@ -832,8 +848,22 @@ export class Drive {
 
   /* The light that was picked, or the place's own where there is no such one. */
   hour() {
-    const { hours } = this.dh;
-    return hours && hours.list.includes(this.prefs.hour) ? this.prefs.hour : 'own';
+    const { hours, quality } = this.dh;
+    const want = this.cup && this.prefs.hour === 'own' && quality === 'high' ? CUP_HOURS[this.cup.at] : this.prefs.hour;
+    return hours && hours.list.includes(want) ? want : 'own';
+  }
+
+  /* Who there is to beat: the one picked, or a cup's next. */
+  get skill() {
+    return this.cup ? this.cup.at : this.prefs.skill;
+  }
+
+  /* A cup, from where it was left on this road or from the first of them, for
+   * as long as that is what is picked. */
+  nextCup(on = this.prefs.mode === 'cup') {
+    const { cup } = this.prefs;
+    this.cup = on ? (cup && cup.on === this.C.id ? { ...cup } : { on: this.C.id, at: 0, lost: 0 }) : null;
+    this.setLight();
   }
 
   /* The hour picked (./circuit.js, HOURS): only this page's, so in a room
@@ -876,16 +906,16 @@ export class Drive {
   }
 
   rival() {
-    if (!this.them || this.them.skill !== this.prefs.skill || this.them.mine !== this.prefs.car || this.them.dye !== this.theirs) {
+    if (!this.them || this.them.skill !== this.skill || this.them.mine !== this.prefs.car || this.them.dye !== this.theirs) {
       if (this.drawn.them) {
         this.drawn.them.dispose();
       }
       /* the other car, in a paint of its own for each of the three */
       const id = CARS[(CARS.indexOf(this.prefs.car) + 1) % CARS.length];
-      this.drawn.them = new DrawnCar(id, [1, 3, 0][this.prefs.skill], { size: 1024, light: this.dh.light, beam: true });
+      this.drawn.them = new DrawnCar(id, [1, 3, 0][this.skill], { size: 1024, light: this.dh.light, beam: true });
       this.dress(this.drawn.them);
       this.them = new Entry(id, this);
-      this.them.skill = this.prefs.skill;
+      this.them.skill = this.skill;
       this.them.mine = this.prefs.car;
       this.them.dye = this.theirs;
       this.bot = null;
@@ -915,6 +945,8 @@ export class Drive {
     this.dropCard();
     this.state = 'garage';
     this.recall();
+    this.cupWon = 0;
+    this.nextCup();
     this.spin = this.spin ?? 0.7;
     this.paper.clear();
     this.fx.clear();
@@ -976,12 +1008,13 @@ export class Drive {
     const power = Math.max(...s.torque.map(([n, q]) => (n * q) / 9549));
     const away = this.away();
     const best = away ? read(BEST + this.list(undefined, away.best[away.parts ? this.part(away.id, away.parts.length) : 0]), null) : this.best;
-    const said = f.mode === 'battle' || (away && f.mode === 'free') ? '' : (best && best.total ? `Best here: ${mark(best.total)}, ${best.grade}` : '');
+    const cups = f.mode === 'cup' ? (away ? this.bestThere(away, 'cup') || 0 : this.cups) : 0;
+    const said = f.mode === 'cup' ? ['', 'The cup is yours here, in silver', 'The cup is yours here, in gold'][cups] : f.mode === 'battle' || (away && f.mode === 'free') ? '' : (best && best.total ? `Best here: ${mark(best.total)}, ${best.grade}` : '');
     return {
       tag: away ? away.name : this.C.name,
       title: s.name,
       /* (there is a prize for the last of the rivals, and this is where it is said) */
-      line: f.mode === 'battle' && f.skill === SKILLS.length - 1 && !f.rainbow ? 'Beat Legend and your smoke turns rainbow.' : SAID[f.car],
+      line: cups === 1 ? 'Lose to none of the three and the cup is gold.' : (f.mode === 'cup' || (f.mode === 'battle' && f.skill === SKILLS.length - 1)) && !f.rainbow ? 'Beat Legend and your smoke turns rainbow.' : SAID[f.car],
       bars: [['Power', power / 430, '#f0567f'], ['Quick to turn', 1.9 - s.inertia / 1500, '#ffb03a']],
       best: said,
       rows,
@@ -1008,7 +1041,7 @@ export class Drive {
       ],
       learn: this.friends() || this.shut() ? null : () => {
         teachAgain(f);
-        this.begin(f.mode === 'battle' ? 'run' : f.mode);
+        this.begin(f.mode === 'battle' || f.mode === 'cup' ? 'run' : f.mode);
       },
       skip: this.friends() || !lessonFor(DRIFT_MOVES, f, drove) ? null : () => {
         lessonFor(DRIFT_MOVES, f, drove).finish();
@@ -1205,9 +1238,9 @@ export class Drive {
   /* In a room the others are the rivals: there is no battle with a bot. */
   modes() {
     if (this.dh.freeOnly) {
-      return [MODES[2]];
+      return [MODES[3]];
     }
-    return this.friends() ? [MODES[2], MODES[0]] : MODES;
+    return this.friends() ? [MODES[3], MODES[0]] : MODES;
   }
 
   rows() {
@@ -1242,12 +1275,13 @@ export class Drive {
       },
       {
         name: 'Mode',
-        value: m[1],
+        value: this.cup && !this.away() && this.cup.at ? `Cup, race ${this.cup.at + 1} of ${SKILLS.length}` : m[1],
         small: m[2],
         turn: (d) => {
           const i = all.findIndex((q) => q[0] === f.mode);
           f.mode = all[(i + d + all.length) % all.length][0];
           this.relay();
+          this.nextCup();
         },
       },
     ];
@@ -1504,7 +1538,9 @@ export class Drive {
       });
       return;
     }
-    this.mode = mode;
+    this.nextCup(mode === 'cup');
+    this.cupWon = 0;
+    this.mode = mode === 'cup' ? 'battle' : mode;
     this.round = 0;
     this.score = [null, null];
     /* another battle, another driver: never the one before */
@@ -1662,6 +1698,7 @@ export class Drive {
         this.drawn.them.visible = false;
       }
     }
+    this.crown(0);
     this.crashes.start(duel ? [0, 1] : [0]);
     /* the road keeps what was laid on it by the runs before */
     this.fx.clear();
@@ -1714,14 +1751,14 @@ export class Drive {
     this.mateMs = 0;
     H.text('under', H.under, this.underLine());
     if (duel) {
-      H.text('vsName', H.vsName, this.leading ? `${SKILLS[this.prefs.skill].name} is chasing` : `Stay on ${SKILLS[this.prefs.skill].name}`);
+      H.text('vsName', H.vsName, this.leading ? `${SKILLS[this.skill].name} is chasing` : `Stay on ${SKILLS[this.skill].name}`);
       H.gapBar.hidden = false;
       this.banter = this.banter || new Banter();
       this.banter.start(MANNERS[this.manner].id);
     }
     H.says('');
     H.tip.textContent = duel
-      ? `${tr(this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')}\n${tr(MANNERS[this.manner].says)}`
+      ? `${this.cup && this.leading ? `${tr(`Cup, race ${this.cup.at + 1} of ${SKILLS.length}`)}\n` : ''}${tr(this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')}\n${tr(MANNERS[this.manner].says)}`
       : this.tip();
     H.tip.hidden = this.school();
   }
@@ -1783,8 +1820,11 @@ export class Drive {
     }
     if (this.mode === 'battle') {
       /* the pair of runs is the battle: half of one is not driven again until
-       * it comes out right */
-      this.begin();
+       * it comes out right, and a cup's is one lost */
+      if (this.cup && this.state === 'run') {
+        this.cupped(false);
+      }
+      this.begin(this.cup ? 'cup' : 'battle');
       return;
     }
     this.grid();
@@ -1938,7 +1978,7 @@ export class Drive {
       }
       /* the one that settles it says so there and then, with both runs in it */
       if (D.last && !this.late) {
-        const big = D.tie ? 'One more time' : (D.won ? 'You win' : `${SKILLS[this.prefs.skill].name} wins`);
+        const big = D.tie ? 'One more time' : (D.won ? (this.cup && this.cup.at === SKILLS.length - 1 ? 'You win the Cup!' : 'You win') : `${SKILLS[this.skill].name} wins`);
         this.say(big, `${mark(D.mine)} to ${mark(D.theirs)}`, D.won ? 'good' : '', 2000);
       } else {
         this.say(this.late ? 'Out of time' : 'Finish!', `${mark(mine.total)} to ${mark(theirs.total)}`, mine.total >= theirs.total ? 'good' : '', 1600);
@@ -2010,6 +2050,9 @@ export class Drive {
     this.paper.clear();
     this.take.start();
     const T = this.mode === 'battle' && !this.late ? this.tally() : null;
+    if (this.cup && !(T && T.last && T.tie) && (this.round % 2 === 1)) {
+      this.cupped(Boolean(T) && T.won);
+    }
     this.win = T && T.last && !T.tie ? new Win(this, T.won) : null;
     if (this.hud) {
       this.rounding = false;
@@ -2018,6 +2061,34 @@ export class Drive {
       this.hud.vs.hidden = true;
       this.panel();
     }
+  }
+
+  /* One of a cup's three is settled: on to the next, or that one again, and
+   * after the last it is kept with the best of this road. */
+  cupped(won) {
+    const { cup } = this;
+    if (won && cup.at === SKILLS.length - 1) {
+      this.cupWon = cup.lost ? 1 : 2;
+      this.prefs.cup = null;
+      this.recall(this.aided);
+      if (this.cupWon > this.cups) {
+        this.cups = this.cupWon;
+        this.best = { ...(this.best || {}), cup: this.cups };
+        write(BEST + this.list(this.aided), this.best);
+      }
+      mini({
+        game: 'drift', kind: 'cup', track: this.C.id, gold: this.cupWon === 2,
+      });
+    } else {
+      this.prefs.cup = { on: cup.on, at: cup.at + (won ? 1 : 0), lost: cup.lost + (won ? 0 : 1) };
+    }
+    write(PREFS, this.prefs);
+  }
+
+  /* The cup on the roof: on the set up page of a road it was won on, and
+   * behind the results it was won in. Nobody drives with it. */
+  crown(kind) {
+    this.trophy.on(this.drawn.me, kind);
   }
 
   panel() {
@@ -2111,24 +2182,27 @@ export class Drive {
       go = ['Drive again', () => this.restart()];
     } else {
       const [a, b] = this.score;
-      const name = SKILLS[this.prefs.skill].name;
+      const name = SKILLS[this.skill].name;
       const { last, mine, theirs, tie, won } = this.tally();
-      if (won && this.prefs.skill > this.wins) {
+      if (won && this.skill > this.wins) {
         this.recall(this.aided);
-        this.wins = this.prefs.skill;
+        this.wins = this.skill;
         this.best = { ...(this.best || {}), beat: this.wins };
         write(BEST + this.list(this.aided), this.best);
       }
       /* the best of them beaten, for the first time anywhere: it is on the
        * car at once, for the donuts behind this page (./smokes.js) */
-      const gift = last && won && !tie && this.prefs.skill === SKILLS.length - 1 && !this.prefs.rainbow;
+      const gift = last && won && !tie && this.skill === SKILLS.length - 1 && !this.prefs.rainbow;
       if (gift) {
         this.prefs.rainbow = true;
         this.prefs.smoke = RAINBOW;
         write(PREFS, this.prefs);
       }
-      tag(`${this.C.name}, against ${name}`);
-      left.append(make('h2', `gs-title${last && !tie ? (won ? ' is-won' : ' is-lost') : ''}`, !last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${name} wins`))));
+      tag(this.cup ? `Cup, race ${this.cup.at + 1} of ${SKILLS.length}` : `${this.C.name}, against ${name}`);
+      left.append(make('h2', `gs-title${last && !tie ? (won ? ' is-won' : ' is-lost') : ''}`, !last ? 'First run' : (tie ? 'One more time' : (won ? (this.cupWon ? 'You win the Cup!' : 'You win') : `${name} wins`))));
+      if (this.cupWon) {
+        left.lastChild.append(make('span', 'gs-badge', this.cupWon === 2 ? 'Gold' : 'Silver'));
+      }
       const D = el('div', 'dr-duel');
       const pair = (x, y, z, kind = 'span') => D.append(el(kind, '', x), el('em', '', y), el(kind, '', z));
       pair(tr('You'), '', name);
@@ -2164,6 +2238,8 @@ export class Drive {
       const told = b && this.passedMs > 1500;
       if (gift) {
         left.append(make('p', 'gs-line dr-gift', 'Rainbow smoke is yours!'));
+      } else if (this.cupWon) {
+        left.append(make('p', 'gs-line dr-gift', this.cupWon === 2 ? 'In gold: you lost to none of them.' : 'In silver. Lose to none of the three and the cup is gold.'));
       } else if (spare === left || tie || !last || told) {
         line(told ? 'You went past them. A chase is paid behind the car ahead, never in front of it.' : (b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v)), b ? spare : left);
       }
@@ -2171,12 +2247,14 @@ export class Drive {
         go = [last ? 'One more time' : 'Now you chase', () => this.nextRound()];
       } else {
         /* a win is the way to the next one up */
-        const up = won && this.prefs.skill < SKILLS.length - 1;
-        go = up ? [`Take on ${SKILLS[this.prefs.skill + 1].name}`, () => {
-          this.prefs.skill += 1;
-          write(PREFS, this.prefs);
+        const up = won && this.skill < SKILLS.length - 1;
+        go = up ? [`Take on ${SKILLS[this.skill + 1].name}`, () => {
+          if (!this.cup) {
+            this.prefs.skill += 1;
+            write(PREFS, this.prefs);
+          }
           this.begin();
-        }] : ['Drive again', () => this.begin()];
+        }] : [this.cupWon ? 'Another cup' : 'Drive again', () => this.begin()];
       }
       if (this.sound && last && !tie) {
         this.sound.event(won ? 'bank' : 'lose');
@@ -2227,8 +2305,8 @@ export class Drive {
         const { last, mine, theirs, tie, won } = this.tally();
         words.big = mark(mine);
         words.other = mark(theirs);
-        words.against = tr(SKILLS[this.prefs.skill].name);
-        words.line = `${tr('Tandem battle')} \u00b7 ${tr(!last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${SKILLS[this.prefs.skill].name} wins`)))} \u00b7 ${car}`;
+        words.against = tr(SKILLS[this.skill].name);
+        words.line = `${tr(this.cup ? 'Cup' : 'Tandem battle')} \u00b7 ${tr(!last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${SKILLS[this.skill].name} wins`)))} \u00b7 ${car}`;
         words.said = tie || this.late ? '' : tr(MANNERS[this.manner].end[!last ? 0 : (won ? 1 : 2)]);
       } else {
         words.big = mark(this.result.v.total);
@@ -3106,6 +3184,7 @@ export class Drive {
     p[P.steer] = 0.42;
     this.drawn.me.put(p);
     this.neon();
+    this.crown(this.friends() || this.away() ? 0 : this.cups);
     const C = this.cam;
     const a = this.spin;
     /* IT STANDS IN WHAT THE PAGE LEAVES FREE, and as far off as it takes to be
@@ -3369,7 +3448,7 @@ export class Drive {
     L.d = me.on.d;
     L.slip = me.car.slip;
     if (!this.leading && this.state === 'run') {
-      bot.waitFor(this.passed ? 0 : this.apart || 0, this.prefs.skill);
+      bot.waitFor(this.passed ? 0 : this.apart || 0, this.skill);
     }
     const q = bot.drive(dt, them.car, this.leading ? L : null, this.leading ? null : L);
     const I = them.input;
@@ -3746,6 +3825,7 @@ export class Drive {
       this.paper.frame(lens * PAPER, this.cams.cam);
       this.loose.frame(dt);
       this.race();
+      this.bulbs.frame(dt, p, this.dh.self.show, this.dh.light.night > 0.5, this.cams.cam);
     }
     this.fx.frame(this.clock);
     this.tell(p);
@@ -3875,7 +3955,7 @@ export class Drive {
     if (this.sat > PAINT_MS && this.hud) {
       this.hud.rehearse();
     }
-    const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.smoke} ${f.skill} ${f.ghost} ${this.C.id} ${f.help} ${f.hour}`;
+    const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.smoke} ${this.skill} ${f.ghost} ${this.C.id} ${f.help} ${this.hour()}`;
     if (now !== this.asked) {
       this.asked = now;
       /* (under the results it waits till they are open and being read) */
@@ -3895,7 +3975,7 @@ export class Drive {
       return;
     }
     this.isReady = true;
-    const mode = this.state === 'done' ? this.mode : f.mode;
+    const mode = this.state === 'done' ? this.mode : (f.mode === 'cup' ? 'battle' : f.mode);
     const ghost = mode === 'run' && f.ghost && !this.friends() ? this.readGhost() : null;
     if (mode === 'battle' && this.state === 'garage') {
       this.rival();
@@ -3905,7 +3985,7 @@ export class Drive {
   }
 
   warm(mode = this.mode, ghost = this.ghostRun) {
-    const key = `${this.me.id} ${this.prefs.livery} ${this.prefs.hour} ${mode === 'battle' ? this.prefs.skill : ''} ${ghost ? this.ghostOf(ghost) : ''}`;
+    const key = `${this.me.id} ${this.prefs.livery} ${this.hour()} ${mode === 'battle' ? this.skill : ''} ${ghost ? this.ghostOf(ghost) : ''}`;
     if (this.warmed === key || !this.env.warm) {
       return;
     }
@@ -3938,7 +4018,7 @@ export class Drive {
 
   /* What is in your own tyres, and nobody else's. */
   get theirs() {
-    return rivalDye(this.prefs.skill, this.prefs.smoke);
+    return rivalDye(this.skill, this.prefs.smoke);
   }
 
   get dye() {
@@ -3994,6 +4074,7 @@ export class Drive {
   /* The people beside the road let go: those who saw it, and at the end of a
    * run, `least`, somebody always did. */
   cheer(big, least = 0) {
+    this.bulbs.pop(big ? 12 : 4);
     if (!this.stands.roar(big, least)) {
       this.sound.cheer(big);
     }
@@ -4255,6 +4336,7 @@ export class Drive {
     this.fx.dispose();
     this.loose.dispose();
     this.paper.dispose();
+    this.trophy.dispose();
     this.posts.dispose();
     if (this.tarmac) {
       this.tarmac.dispose();

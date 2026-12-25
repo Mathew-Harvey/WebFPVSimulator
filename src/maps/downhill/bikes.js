@@ -158,7 +158,7 @@ export function buildRiders(look, R, low = false, light = {}) {
    */
   const G = { front: 0, rear: 0 };
   const OF = {
-    v: 0, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: 0, steer: 0, bend: 0, ahead: 0, brake: 0, pedal: 0, load: 0, flip: 0, at: 0, stunt: 0, whip: 0,
+    v: 0, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: 0, steer: 0, bend: 0, ahead: 0, brake: 0, pedal: 0, load: 0, flip: 0, at: 0, stunt: 0, cheer: 0, whip: 0,
   };
   const course = R.course;
   const FA = {};
@@ -237,6 +237,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     OF.load = Math.max(rd.load === undefined ? (rd.tuck || 0) : rd.load, ready * 0.8);
     OF.flip = rd.flip || 0;
     OF.stunt = rd.stunt || 0;
+    OF.cheer = rd.cheer || 0;
     OF.whip = rd.whip || 0;
     OF.at = rd.s >= 0 ? rd.s : 0;
     /* the ground under it, at every hand's breadth between the last picture

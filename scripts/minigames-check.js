@@ -1768,14 +1768,14 @@ async function sceneRideLoads() {
       check('the film of it has the rider in it, to be seen, for 95 in a hundred of it', film >= 95, `${film}`);
       /* the big jumps are let run slowly in the middle and land at the speed
        * they were ridden at, one lens has each, and nothing else is slow */
-      const big = await ev(`${R} const e = r.edit; const out = []; const over = []; let last = 1;
+      const big = await ev(`${R} const e = r.edit; const one = () => Object.getPrototypeOf(r).frame.call(r, 16.67, null, false); const out = []; const over = []; let last = 1;
         for (const q of e.big) {
           e.t = q.t0 - 200; e.i = 0; e.shot = -1; r.camPos = null; const lens = new Set(); let least = 1; let n = 0;
-          while (e.t < q.t1 - 1 && n < 900) { r.frame(16.67, null, false); n += 1; if (e.t > q.t0) lens.add(e.shot); least = Math.min(least, r.dh.time.pace); }
-          for (let i = 0; i < 4; i += 1) r.frame(16.67, null, false);
+          while (e.t < q.t1 - 1 && n < 900) { one(); n += 1; if (e.t > q.t0) lens.add(e.shot); least = Math.min(least, r.dh.time.pace); }
+          for (let i = 0; i < 4; i += 1) one();
           last = r.dh.time.pace; out.push([lens.size, Math.round(least * 100), n * 16.67 > (q.t1 - q.t0) * 1.4 ? 1 : 0, last]);
         }
-        for (let t = 0; t < e.end; t += 50) if (r.pace(t) < 1 && !e.big.some((q) => t > q.t0 && t < q.t1)) over.push(t);
+        for (let t = 0; t < e.end; t += 50) if (r.pace(t) < 1 && ![...e.big, e.glory || {}].some((q) => t > q.t0 && t < q.t1)) over.push(t);
         e.t = e.end; return { out, over: over.length };`);
       check('its big jumps run slowly, three at most, each by one lens, and it lands at full speed', big.out.length <= 3 && big.over === 0 && big.out.every(([n, least, long, last]) => n === 1 && least >= 30 && least <= 45 && long && last === 1), JSON.stringify(big));
       /* and the bike with them: a lens stood low behind a banner filmed a

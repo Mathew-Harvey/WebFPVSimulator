@@ -86708,3 +86708,21 @@ the highest of three places across the whole gap.
 
 Latency: none. In a run and in flight the clock is one subtraction and one addition a frame on numbers that were there;
 the slow motion is in the film alone. No triangle more to speak of, no draw, no shader line.
+
+## 2026-12-25, bikes: Christmas Day round 16, over the line
+
+**A best, or a medal not had before, puts an arm in the air.** The rider sits up and raises a hand as they cross
+(`glad()` in `src/game/ride.js`, `fist` in `shocks.js` and `rig.js`), seen from behind in the run itself and kept in its
+film. A rider you film who came down without a fall does it too.
+**The results come up over the end of the run and not the start of it.** The rider over the line from in front, with the
+arch, the stands and the paper behind them, slowly and slower, for about three seconds, and then the film from the top
+(`gloryShot()`). It is the last shot of the film too. Nothing waits for it: the results are there as soon as they were.
+**A stretch with no good place for a lens** was looked at again every frame of it, and the camera that stood in for it was
+put back to its first place every time. It is looked at once.
+
+What went wrong: the first picture beside the results was one frame of another shot, because the film began a moment
+before the shot did. And the check for the slow jumps counted two lenses where there was one: that scene runs two dozen
+steps to a frame.
+
+Latency: none. Over the line it is two numbers more for the rider's one skeleton; on the way down one test that is false.
+

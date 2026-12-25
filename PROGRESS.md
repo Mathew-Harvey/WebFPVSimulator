@@ -86924,6 +86924,33 @@ place"), and the Hop button is quoted the same way in German, French, Spanish an
 Checks: lint:i18n ok, lint:preload passed, the hint lines translated in German and Japanese by the game's own translator.
 Latency: none, words only.
 
+## 2026-12-25 12:20Z, drift, Christmas rounds 27 and 28: a rival who waits for you, and the long driving check
+
+**A rival you had lost was gone for good.** Somebody helped halfway behind a Pro was 206 m back at the worst, chasing an
+empty road. A Rookie or a Pro more than 50 m ahead now strolls down the straights, down to a bit over half pace, and drives
+every bend at the pace and the angle they always do (`stroll` and `open()` in bot.js), so nothing you are near enough to
+see is slowed for you. A Legend waits for nobody. The worst is under 125 m. They say so too: four lines for a driver who has
+left you behind (`lost` in banter.js).
+
+What went wrong: slowing them everywhere cost a rival 16 of their 37 marks, because a slow bend is not a slide. And the
+first reading of it all was the tool's fault: the pretend player in check:tandem was never told of the car they chase,
+which the game does tell the help, so they drove through the rival half the time. The tool tells it now, and a new check
+holds the gap: within 26 m of a Rookie and a Pro all the way with all the help, never past them.
+
+**check:drive was red on 3 of 2,907**, found by the release thread and here at the same time. Two were this morning's help
+for a real wheel on Halfway (d33376e1): a learner in the V8 at Owl Wood 0.4 of a mark short, and one knock at Millers Drop.
+Swept over nine settings on both roads: CATCH 0.5 to 0.45 and BRINGS 0.5 to 0.7 pass both and every other road; more
+catching than that is what put the car in the bank.
+
+The third was there before this morning (it fails the same at 5e9f0500, whose entry above says "whole, no failures": that
+run was before the join, and was not run again after it. That was wrong of me). It is the step from Halfway to Manual, a
+mean over 38 roads with one driver on each, held to ten marks. ARGUED, not loosened: a Manual run is worth nought to 85, so
+one driver a road puts the mean out by two or three, and four sets of 38 gave steps of 10.4, 8.4, 9.6 and 8.8. The check
+now asks four drivers a road, in turn in each car, and the bar is the same ten. The step is 9.3. Said plainly: that is
+close to the bar, and a pretend driver on Manual does still hit something hard two or three times a run.
+
+Latency: one test a step of a rival's own reckoning, nothing drawn. No car's physics moved.
+
 ## 2026-12-25, a radio rider's results went away half a second after they came up
 
 On the downhill a pushed pedal stick presses the lit button on the results, after 0.45 s, so a radio with no button to

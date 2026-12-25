@@ -1736,14 +1736,17 @@ async function sceneRideEdges() {
     await press1(0);
     check('and A on Ride is at the gate', await until(`${R} return !r.sheet && r.state === 'wait';`, 4000));
     await ev("navigator.getGamepads = () => []; return 1;");
-    await ev(`${R} r.setMode('assist'); return 1;`);
+    /* a pad pulled out pauses a run half a second on, as it should
+     * (BodyHands.pulled), and has its own check: put down here, not pulled,
+     * or that pause lies over the results below on a busy machine */
+    await ev(`${R} r.hands.had = false; r.setMode('assist'); return 1;`);
 
     /* THE RESULTS BY THE KEYBOARD: Enter on a button is that button. */
     await run(33);
     await until(`${R} return !r.hud.panel.hidden;`, 5000);
-    /* past the quiet moment a page that comes up under a hand has, which
-     * a busy machine counts from a frame later (QUIET_MS, src/ui/padkeys.js) */
-    await sleep(1500);
+    /* past the quiet moment a page that comes up under a hand has
+     * (QUIET_MS, src/ui/padkeys.js) */
+    await sleep(400);
     await ev("[...document.querySelectorAll('.ride-done .gs-acts button')].find((b) => b.textContent === 'Watch your film').focus(); return 1;");
     await page.tap('Enter');
     check('Enter on Watch your film watches it, and does not ride again', await until(`${R} return Boolean(r.screen);`, 5000), await ev(`${R} return r.state;`));
@@ -6475,6 +6478,34 @@ async function sceneGtTouch() {
       await snap(page, `gt-lights-${w}`);
       const dark = await over([['.gt-tip', '.gt-lights'], ['.gt-tip', '.gt-slip'], ['.gt-tip', '.gt-t-gas'], ['.gt-lights', '.gt-slip'], ['.gt-lights', '.gt-tower'], ['.gt-slip', '.gt-t-back'], ['.gt-tip', '.gt-speed b']]);
       check('the first tip leaves the start lights, the place and the pedals to be seen', dark.length === 0, dark.join(', '));
+      /* and nothing that is said on the road lies on anything else, in English
+       * or in the longest of the languages. How to steer lay on GO!, and with
+       * the phone upright a tip lay on one's place and lap, the gap was behind
+       * Camera and the chip for the help was on the gear. */
+      await ev(`${GR} r.lesson = null; r.__hold = r.frame; r.frame = () => {}; return 1;`);
+      for (const [pw, ph] of { 844: [[844, 390], [667, 375]], 390: [[390, 844], [390, 664]] }[w] || [[w, h]]) {
+        await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: pw, height: ph, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+        await until(`return innerWidth === ${pw} && innerHeight === ${ph};`, 5000);
+        await sleep(250);
+        const lies = await ev(`${GR} const H = r.hud; H.fit(); const out = [];
+          const words = [['Last lap!', 'Marlow brakes late: cover the inside', 'Drag on the left to steer. Go and Brake are on the right.', 'The car is yours at GO!'],
+            ['\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u043a\u0440\u0443\u0433!', 'Marlow \u0442\u043e\u0440\u043c\u043e\u0437\u0438\u0442 \u043f\u043e\u0437\u0434\u043d\u043e: \u043f\u0440\u0438\u043a\u0440\u043e\u0439 \u0432\u043d\u0443\u0442\u0440\u0435\u043d\u043d\u044e\u044e', '\u0412\u0435\u0434\u0438 \u043f\u0430\u043b\u044c\u0446\u0435\u043c \u0441\u043b\u0435\u0432\u0430, \u0447\u0442\u043e\u0431\u044b \u0440\u0443\u043b\u0438\u0442\u044c. \u0413\u0430\u0437 \u0438 \u0442\u043e\u0440\u043c\u043e\u0437 \u0441\u043f\u0440\u0430\u0432\u0430.', '\u041d\u0430 GO! \u043c\u0430\u0448\u0438\u043d\u0430 \u0442\u0432\u043e\u044f!']];
+          const see = ['.gt-slip', '.gt-tower', '.gt-lights', '.gt-call.on', '.gt-note', '.gt-tip', '.gt-delta', '.gt-gear', '.gt-speed b', '.ac', '.gt-t-cam', '.gt-t-back', '.gt-t-gas', '.gt-t-brake'];
+          const box = (e) => { if (e.matches('.gt-call, .gt-speed b')) { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); } return e.getBoundingClientRect(); };
+          const look = (when) => { const on = see.map((c) => document.querySelector('.gt ' + c)).filter((e) => e && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width); const at = on.map(box);
+            for (let i = 0; i < on.length; i += 1) { if (at[i].left < -2 || at[i].right > innerWidth + 2 || at[i].bottom > innerHeight + 2) out.push(when + ': off, ' + on[i].className); for (let j = i + 1; j < on.length; j += 1) { const [a, b] = [at[i], at[j]]; const x = Math.min(a.right, b.right) - Math.max(a.left, b.left); const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (x > 5 && y > 5) out.push(when + ': ' + on[i].className + ' on ' + on[j].className + ' ' + Math.round(x) + 'x' + Math.round(y)); } } };
+          for (const [call, note, tip, yours] of words) {
+            H.lights.hidden = false; H.call.className = 'gt-call'; H.delta.hidden = true; H.note.hidden = true; H.tip.hidden = false; H.tip.textContent = tip; look('lights');
+            H.lights.hidden = true; H.note.hidden = false; H.note.className = 'gt-note'; H.note.textContent = yours; look('rolling');
+            H.call.className = 'gt-call on'; H.call.style.transition = 'none'; H.call.textContent = call; H.note.hidden = true; look('go');
+            H.tip.hidden = true; H.note.hidden = false; H.note.textContent = note; H.delta.hidden = false; H.delta.textContent = '+0.61'; look('race');
+          }
+          H.call.className = 'gt-call'; H.call.style.transition = ''; H.note.hidden = true; H.delta.hidden = true; return out.join(', ');`);
+        check(`nothing said on the road lies on anything at ${pw} by ${ph}`, lies === '', lies);
+      }
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+      await until(`return innerWidth === ${w};`, 5000);
+      await ev(`${GR} r.frame = r.__hold; r.hud.fit(); return 1;`);
       await ev(`${GR} r.start(true); return 1;`);
       await sleep(300);
       const plates = await ev("return [...document.querySelectorAll('.touch-plate')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).visibility !== 'hidden'; }).length");

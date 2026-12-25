@@ -78,7 +78,14 @@ export function filmCallText(e, words = null) {
       return { word: 'Money shot!', line: `${e.zone}  +${e.points}`, fill: INKS.amber };
     case 'smoke':
       return { word: words && words.smoke ? words.smoke : 'In the smoke!', line: `+${e.points}`, fill: INKS.drift };
+    case 'fell':
+      return { word: 'What a wipeout!', line: `+${e.points}`, fill: INKS.drift };
+    case 'hail':
+      return { word: 'Hello, camera!', line: `${e.name}  +${e.points}`, fill: INKS.mint };
     case 'lost':
+      if (e.over && words && words.over) {
+        return { word: 'Got it all!', line: words.over, fill: INKS.mint };
+      }
       return { word: 'Lost the shot', line: words && words.lost ? words.lost : 'Find a car', fill: INKS.bail, lost: true };
     case 'cut':
       return { word: 'Cut!', line: "That's a take", fill: INKS.cream };

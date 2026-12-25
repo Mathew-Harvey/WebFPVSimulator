@@ -27,4 +27,8 @@ const HANDS_RUN = {
   gtring: "const m = await import('/src/game/gt/driver.js'); r.laps = 1; r.race.laps = 1; const c = r.player; const d = new m.Driver(c.spec, { ...m.DRIVERS[0], name: 'x' }, 0.9, 5); d.put(c.s, c.d, c.speed); c.model = d.car; c.bot = d;",
 };
 
-export const RUN_OUT = (map) => `const r = window.__ride(); ${HANDS_RUN[map]} let n = 0; while (r.state !== 'done' && n < 40000) { r.frame(1000 / 60, null, false); n += 1; if (n % 300 === 0) await new Promise((k) => setTimeout(k, 0)); } delete r.read; delete r.readHands; return r.state;`;
+/* any track of a game is that game's hands: surfbank is surfed as surf is */
+const OF = { dh: 'dhsteps', su: 'surf', dr: 'drhoshi', gt: 'gtring' };
+const handsOf = (map) => HANDS_RUN[map] || HANDS_RUN[OF[map.slice(0, 2)]];
+
+export const RUN_OUT = (map) => `const r = window.__ride(); ${handsOf(map)} let n = 0; while (r.state !== 'done' && n < 40000) { r.frame(1000 / 60, null, false); n += 1; if (n % 300 === 0) await new Promise((k) => setTimeout(k, 0)); } delete r.read; delete r.readHands; return r.state;`;

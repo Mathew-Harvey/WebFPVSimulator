@@ -85574,3 +85574,32 @@ Mile Bank, Ryujin Point, Devil's Stair and Banshee Head, and a heat at Niho Nui 
 Latency: nothing in the input path. In a barrel the track costs less script than it did (4.6 thousandths of a millisecond
 a picture against 6.5, timed in the page here). The sea's paint has a mix and a step more to a dot of a wave's face and
 one step less to a corner of its cloth, no reads and no draws added. Not timed on a GPU.
+
+## 2026-12-25 Surf, round nine: filming with a quad, played as somebody new
+
+- **A surfer who sees you waves.** A lens that has kept within sixteen metres of a surfer for a second is looked round at
+  and waved at, once a wave (`hello` in src/maps/surf/surfers.js, `wave` in moves.js). It is in the picture for a hundred
+  points and "Hello, camera!". Only the riders out there do it, never a pilot's body or a friend's.
+- **A wipeout caught on film pays 150** ("What a wipeout!"). Nothing was said of the best thing there is to film.
+- **"Lost the shot" was said when the surfer had finished.** One who has gone home was not lost: "Got it all! Find the next
+  one". The judge (src/game/film.js) takes `fell` and `hail` off a pose, and a map whose poses have neither is as it was.
+- **The back of a wave scored.** Held behind the wave, looking at a wall of water with a surfer on the other side of it, a
+  quad made 2060 points in twenty seconds. The judge asks the map whether there is anything in the way (`setSight`); a lip
+  is looked through, so a barrel still counts. A bot's film is not asked: they never film from behind.
+- **A sheet of white paper stood along the crest from behind**, twelve metres of it with a ruled edge. It was the wind's
+  veil off the top (spray.js, the strips), solid down to its foot. Threads now, foot and all.
+- **The focus box was round the board's tail and not the surfer.** It goes by where they are drawn.
+- **The first flight's tip was written across the surfer.** With somebody in the picture for half a second it is gone.
+- `ride-monkey --end=1` only came to the results on the four free tracks: nobody had hands for the rest
+  (scripts/lib/runout.js). A track's game says whose they are now.
+
+What went wrong: the new list in the judge was made by `setCars`, which a bot's film never calls, so a round against bots
+stopped the simulator dead. A picture of one showed it, and check:driftroom sees it. The sheet of paper took three goes: the
+wake and then the sheet a turn throws were mended first on a guess. Hiding one thing at a time found it in one.
+
+Checked: check:surf 167 passed (four new), check:drift, driftroom, downhill, minigames surf and surffilm, ride-monkey
+surfbank and surfcannon. Not flown.
+
+Latency: nothing in the input path. While a surfer is in the picture the judge asks for nine heights of the sea, about a
+hundredth of a millisecond, sixteen times a second. The veil off a crest has a few sums more to a dot and is mostly not
+there. No draw added. Not timed on a GPU.

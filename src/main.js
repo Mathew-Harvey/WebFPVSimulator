@@ -11727,6 +11727,11 @@ export async function boot({ loading, bootStart, mapId }) {
     if (step === 1 && kind === 'freestyle' && fightRoundOn()) {
       return '';
     }
+    /* And how to move is known by whoever has somebody in their picture: it
+     * was written across the one they had. */
+    if (kind === 'freestyle' && view.filmGame && fightRoundOn() && view.filmGame.film.view().onShotMs > 600) {
+      return '';
+    }
     return guideLine(kind, step);
   };
   /* The line a parked quad gets while a guide is armed, or '' for the usual

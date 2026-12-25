@@ -17366,7 +17366,9 @@ export class Ui {
      * off the keys, and only if the pilot is still where they landed with
      * nothing else open. */
     setTimeout(() => {
-      if (this.screen !== screen || !this.nameDialog.hidden || this.flying()) {
+      /* (nor on the way to another track of the same game, which goes by
+       * the title: it opened over the lights of a cup's second race) */
+      if (this.screen !== screen || !this.nameDialog.hidden || this.flying() || this.rideAsk) {
         this.rateAsked = false;
         return;
       }

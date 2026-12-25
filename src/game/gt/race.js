@@ -107,6 +107,13 @@ const WORTH = {
  * form they are in, in laps: enough that whoever is behind for one is not for
  * the whole race. */
 const FORM = 0.018;
+/* How much of it is kept for whoever is in the race, by how many places from
+ * them, and the gaps in front of them and behind, seconds, where that begins
+ * and how much further off it is all there: see company(). */
+const KEEPS = [1, 1, 0.7];
+const NEAR_AHEAD = 0.35;
+const NEAR_BEHIND = 0.35;
+const COMES = 0.5;
 /* Of where a driver stands on the grid, how much is luck. */
 const LUCK = 0.6;
 /* The pace of a lap `lap` of the best one, on the circuit `id`. */
@@ -245,6 +252,19 @@ const FREE_MOST = 9;
 export const TICK = 0.005;
 const wrap = (d, L) => (d > L / 2 ? d - L : (d < -L / 2 ? d + L : d));
 
+/* The gaps down a running order, seconds, with `me` whose they are to: none
+ * further from there is nearer than one between them, and one in front is in
+ * front by something. Changed in place. */
+export function inOrder(gaps, me) {
+  for (let i = me - 1; i >= 0; i -= 1) {
+    gaps[i] = Math.min(gaps[i], gaps[i + 1], -1e-3);
+  }
+  for (let i = me + 1; i < gaps.length; i += 1) {
+    gaps[i] = Math.max(gaps[i], gaps[i - 1]);
+  }
+  return gaps;
+}
+
 export class Race {
   /*
    * { laps, level, player: { car, slot }, bots, seed, guests: [{ id, name,
@@ -334,7 +354,11 @@ export class Race {
       const c = this.add({
         id: own && own.id ? own.id : `bot${i}`, name: own && own.name ? own.name : who.name, spec, slot, bot: new Driver(spec, who, pace, (o.seed || 1) * 77 + i, 0.15 + (0.85 * LEVELS.indexOf(level)) / (LEVELS.length - 1)), livery: i + 1, k: own ? own.k : i,
       });
-      c.bot.swing = FORM / (a + 2 * b * (1 - pace));
+      /* (in the tail of a field that has one it is more: from one to the next
+       * there is further than anybody's form went, and somebody new to it is
+       * further from the same twice than anybody) */
+      const swing = Math.max(FORM, worth[i] > 0.5 ? (2.2 * (level.last - level.mid)) / order.length : 0);
+      c.bot.swing = Math.min(0.04, swing) / (a + 2 * b * (1 - pace));
       c.model = c.bot.car;
       c.tyres = new Tyres(c.model);
       c.wear = new Wear(c.model, c.tyres);
@@ -389,7 +413,7 @@ export class Race {
       /* where it is on the lap, for everybody's eyes */
       s: 0, d: 0, speed: 0, on: true, lap: 0, dist: 0, place: 0, pace: c.bot ? c.bot.pace : 1,
       lapStart: 0, sector: 0, splits: [0, 0, 0], best: Infinity, last: 0, lapOk: true, warns: 0, penalty: 0, done: false, time: 0,
-      off: 0, hits: 0, wall: 0, walls: circuit().touch ? null : wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, wrong: 0, free: 0, freeT: 0, backs: 0, told: false, slowAt: null,
+      off: 0, hits: 0, wall: 0, walls: circuit().touch ? null : wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, struck: -99, wrong: 0, free: 0, freeT: 0, backs: 0, told: false, slowAt: null,
       ...c,
     };
     /* when it went by each fifty metres of the race, the last 256 of them */
@@ -602,6 +626,7 @@ export class Race {
     if (this.rankT <= 0) {
       this.rankT = 0.1;
       this.rank();
+      this.company();
     }
   }
 
@@ -788,6 +813,12 @@ export class Race {
     if (hard < 0.6) {
       return;
     }
+    if (hard > 1) {
+      a.struck = this.clock;
+      if (b) {
+        b.struck = this.clock;
+      }
+    }
     const last = a.knockT || -9;
     if (this.t - last < 0.12 && hard < 4) {
       return;
@@ -910,9 +941,12 @@ export class Race {
       }
     } else if (c.isOff) {
       c.isOff = false;
+      /* (nobody who was knocked off, or had the wall while they were there,
+       * was cutting anything: the knock took the speed before the grass did) */
+      const shoved = this.clock - c.struck < c.offT + 1.5;
       c.offT = 0;
       /* cut it and kept the speed: that is what is being warned about */
-      if (!this.practice && c.speed > 24 && (c.speed > c.offSpeed * 0.93 || c.place < c.offPlace)) {
+      if (!this.practice && !shoved && c.speed > 24 && (c.speed > c.offSpeed * 0.93 || c.place < c.offPlace)) {
         c.warns += 1;
         this.say('warn', c, { n: c.warns });
         if (c.warns % 3 === 0) {
@@ -1066,6 +1100,35 @@ export class Race {
       c.place = i + 1;
     }
     return list;
+  }
+
+  /*
+   * SOMEBODY TO RACE. Every rival has better minutes and worse ones, FORM
+   * either side of what they are worth, and when those come was the luck of
+   * the draw. Spread out by what each is worth, a field of beginners is a
+   * second and a half apart a lap, and whoever drove in the middle of it had
+   * an empty road: nobody within forty metres in front for more than half of
+   * the race. So the few nearest to the one person in it have their worse
+   * minutes when they are getting away from them and their better ones when
+   * they are being left. Nobody is any quicker or slower than their own best
+   * and worst, it takes them seconds to come round to it, and close up there
+   * is none of it: whoever is caught is raced.
+   */
+  company() {
+    const me = this.player;
+    if (!me || this.practice || this.phase !== 'race' || this.cars.some((c) => c.guest)) {
+      return;
+    }
+    const at = this.order.indexOf(me);
+    for (let i = 0; i < this.order.length; i += 1) {
+      const c = this.order[i];
+      if (c.bot && c !== me) {
+        const n = Math.abs(i - at) - 1;
+        const gap = Math.abs(c.dist - me.dist) / Math.max(18, me.speed);
+        const far = (gap - (i < at ? NEAR_AHEAD : NEAR_BEHIND)) / COMES;
+        c.bot.keep = n < KEEPS.length && !me.done ? KEEPS[n] * Math.max(0, Math.min(1, far)) * (i < at ? -1 : 1) : 0;
+      }
+    }
   }
 
   /* How far `b` is behind `a`, seconds; ahead is less than none. As it is

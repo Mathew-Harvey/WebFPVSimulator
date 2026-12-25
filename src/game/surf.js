@@ -320,6 +320,8 @@ const SHUTS = 2.35;
 /* Where the wave only crumbles: from where being chased is paid for, and where
  * the white water has them. */
 const RUN_FROM = -0.1;
+/* Out past this is the shoulder: the meter says so, and so does a turn on it. */
+const SHOULDER = -1.2;
 const CATCHES = 0.5;
 /* A key held since before the wave is a key pressed after this long, s. */
 const MEANT_S = 1.5;
@@ -327,6 +329,9 @@ const MEANT_S = 1.5;
  * what one on the rope or after a wave gives to the next of the other three. */
 const DEMO_MS = 5;
 const HEAT_MS = 1;
+/* and more of a longer frame: by the frame alone, a computer at twenty a second
+ * had done a third of it by the time it was wanted, and the rest was one stop. */
+const HEAT_SHARE = 0.06;
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -547,9 +552,9 @@ export class Surf {
      * in front of the white water they are. Said to be a barrel, it was where
      * they were caught. */
     for (const [w, from, to, cls] of [
-      ['Shoulder', METER_FROM, -1.2, 'is-a'],
-      ['Pocket', -1.2, 0.35, 'is-b is-pit'], ['Barrel', 0.35, SHUTS, 'is-c is-pit'], ['Shut', SHUTS, METER_TO, 'is-d is-pit'],
-      ['Pocket', -1.2, RUN_FROM, 'is-b is-soft'], ['', RUN_FROM, CATCHES, 'is-c is-soft'], ['White water', CATCHES, METER_TO, 'is-d is-soft'],
+      ['Shoulder', METER_FROM, SHOULDER, 'is-a'],
+      ['Pocket', SHOULDER, 0.35, 'is-b is-pit'], ['Barrel', 0.35, SHUTS, 'is-c is-pit'], ['Shut', SHUTS, METER_TO, 'is-d is-pit'],
+      ['Pocket', SHOULDER, RUN_FROM, 'is-b is-soft'], ['', RUN_FROM, CATCHES, 'is-c is-soft'], ['White water', CATCHES, METER_TO, 'is-d is-soft'],
     ]) {
       const part = el('span', cls, w);
       part.style.width = share(from, to);
@@ -799,6 +804,7 @@ export class Surf {
     this.flash = text;
     this.flashMs = ms;
     this.gain = gain;
+    this.pit = false;
   }
 
   /* ---------------------------------------------------------------- */
@@ -919,7 +925,10 @@ export class Surf {
       this.t = this.startAt;
     }
     this.people.keep(this.k);
-    this.people.with(this.shared || !this.field ? null : this.field.all.map((R) => R.kit));
+    /* the dolphins are on the second wave of a heat, or the third if nobody was
+     * up long enough on that one for them to have come */
+    this.podDue = this.wave === 0 || (this.podDue && !this.people.met);
+    this.people.with(this.shared || !this.field ? null : this.field.all.map((R) => R.kit), this.wave > 0 && this.podDue);
     if (this.rival) {
       this.rival = null;
       this.wear(this.prefs.kit);
@@ -1319,6 +1328,11 @@ export class Surf {
       extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
       quad: this.env.onFilm ? ['Film it', () => this.env.onFilm()] : null,
     });
+    if (this.edit && this.env.canvas) {
+      const more = acts.foot.lastChild;
+      more.insertBefore(this.pageButton(), more.lastChild);
+    }
+    this.acts = acts;
     P.replaceChildren(make('span', 'gs-tag', listOf(this.course.name, r.size, MODE_NAMES[r.mode])), big, rows, board, facts, goals, acts.foot);
     P.hidden = false;
     P.scrollTop = 0;
@@ -1333,8 +1347,50 @@ export class Surf {
     }
   }
 
+  /* The heat as a page of manga, to keep, beside the film of it. */
+  pageButton() {
+    const b = make('button', 'surf-page', 'Manga page');
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      if (this.paged || !this.edit || this.screen) {
+        return;
+      }
+      this.paged = true;
+      const over = () => {
+        const on = Boolean(this.paged);
+        this.paged = null;
+        if (on && this.state === 'done' && this.acts && this.hud && !this.hud.panel.hidden) {
+          this.acts.open();
+        }
+      };
+      import('./surfpage.js').then((m) => {
+        if (this.paged === true && this.edit) {
+          this.paged = m.heatPage(this, over);
+        }
+      }).catch((e) => {
+        console.warn('surf: the page did not load', e);
+        over();
+      });
+    });
+    return b;
+  }
+
+  modeName(mode) {
+    return MODE_NAMES[mode];
+  }
+
+  bestMove() {
+    return this.notes[this.result.counted[0]] || '';
+  }
+
   /* Whatever page is up is put away. */
   shutPages() {
+    if (this.paged && this.paged.close) {
+      const it = this.paged;
+      this.paged = null;
+      it.close();
+    }
+    this.paged = null;
     this.hands.shut();
     if (this.setup) {
       this.setup.close();
@@ -2235,7 +2291,11 @@ export class Surf {
     this.water(dtMs);
     this.padPress(dtMs, paused || Boolean(this.edit || this.setup) || this.busy());
     if (this.edit) {
-      this.playEdit(paused ? 0 : dt);
+      if (this.still) {
+        this.still.snapped();
+      } else {
+        this.playEdit(paused ? 0 : dt);
+      }
       this.hear(dtMs, paused || this.edit.rate === 0);
       this.paint();
       return;
@@ -2249,7 +2309,7 @@ export class Surf {
     /* THE OTHERS' NEXT WAVE, a little of it a frame while nobody is surfing:
      * once a wave is well over, and till this player lets go of the rope. */
     if (!this.shared && (this.state === 'tow' || this.state === 'rival' || (this.state === 'over' && this.overMs > 900))) {
-      this.field.learn(Math.min(WAVES, this.marks.length + 1), this.marks, HEAT_MS);
+      this.field.learn(Math.min(WAVES, this.marks.length + 1), this.marks, clamp(dtMs * HEAT_SHARE, HEAT_MS, 4));
     }
     if (this.state === 'rival') {
       if (!paused) {
@@ -2601,6 +2661,7 @@ export class Surf {
   scored(list) {
     let top = null;
     let plus = 0;
+    let out = false;
     for (const q of list) {
       const row = this.card.add(q);
       if (row.kind === 'turn' || row.kind === 'air') {
@@ -2620,6 +2681,7 @@ export class Surf {
       plus += row.plus;
       if (!top || row.plus > top.plus) {
         top = row;
+        out = q.ph < SHOULDER;
       }
     }
     if (!this.filled && this.card.full >= 1) {
@@ -2628,6 +2690,21 @@ export class Surf {
       if (this.state === 'ride' && this.model.state !== 'out') {
         this.say(tr('In the flow!'), 1100, tr('Every move is worth more'));
         this.cheers(true);
+        return;
+      }
+    }
+    /*
+     * A good turn that was worth next to nothing, and why: a whole wave can be
+     * carved out on the shoulder, turn after turn, for a mark and a half, and
+     * all it said was the name of them, or not even that. The place is one of
+     * those on the meter, which shows it for as long as this is up.
+     */
+    if (top && top.kind === 'turn' && plus < 0.15 && !(Math.abs(this.t - this.whyAt) < 8)) {
+      const why = out ? tr('Worth more in the pocket') : (top.whole > 2.5 * top.plus ? tr('Something new is worth more') : '');
+      if (why) {
+        this.whyAt = this.t;
+        this.say(trf('{0}!', moveOf(top.name)), 1600, why);
+        this.pit = out;
         return;
       }
     }
@@ -3292,7 +3369,7 @@ export class Surf {
     if (this.useQuat) {
       camera.quaternion.copy(this.quat);
     }
-    if (this.hud && (this.setup || (this.edit && !this.hud.panel.hidden)) && camera.aspect > 1.2) {
+    if (this.hud && (this.setup || (this.edit && !this.paged && !this.hud.panel.hidden)) && camera.aspect > 1.2) {
       /* the page is on the left: the surfer goes in the middle of what it
        * leaves, however much of a phone it takes */
       camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * this.beside()));
@@ -3683,6 +3760,7 @@ export class Surf {
       this.soft = m.tube > 0 ? false : (this.soft ? pit < 0.55 : pit < 0.35);
     }
     flag('soft', H.meter, 'is-soft', Boolean(this.soft));
+    flag('told', H.meter, 'is-told', Boolean(this.pit) && this.flashMs > 0);
     flag('now', H.meter, 'is-now', m.tube > 0 ? m.ph >= SHUTS - 0.5 || m.due > 0.3 : m.ph >= (this.soft ? 0.4 : 0.25));
     /* the white water that wipes one wave off and the next one on */
     /* sitting out the back in a room, the wave is still to come: the sea is

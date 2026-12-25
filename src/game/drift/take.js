@@ -299,7 +299,7 @@ export class Take {
 
   /* One of them, `k`, as a canvas: the cars put there, a second and a half of
    * their smoke made unseen, a lens for it, and the frame that is drawn next. */
-  still(k) {
+  still(k, grab) {
     if (!this.edit) {
       return Promise.resolve(null);
     }
@@ -307,7 +307,7 @@ export class Take {
       this.stills = this.looks();
     }
     return new Promise((done) => {
-      this.snap = { k, i: this.stills[k], done };
+      this.snap = { k, i: this.stills[k], done, grab };
     });
   }
 
@@ -353,18 +353,11 @@ export class Take {
     queueMicrotask(() => {
       mesh.visible = was;
       const from2 = D.env.canvas;
-      const c = document.createElement('canvas');
-      /* (as much of it as a panel can show, or a wide screen's is mostly not) */
-      const h = from2.height;
-      const w = Math.min(from2.width, Math.round(h * 2));
-      const u = Math.min(1, 1300 / w);
-      c.width = Math.round(w * u);
-      c.height = Math.round(h * u);
-      c.getContext('2d').drawImage(from2, (from2.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
+      const c = snap.grab(from2);
       if (mark) {
         /* where the other car is in it and where this one is, 0 to 1 across
          * and down */
-        c.marks = mark.map((m) => m && [0.5 + (m[0] * from2.height) / w, 0.5 + m[1]]);
+        c.marks = mark.map((m) => m && [0.5 + (m[0] * c.height) / c.width, 0.5 + m[1]]);
       }
       snap.done(c);
     });
@@ -935,7 +928,7 @@ export class Take {
         return;
       }
       this.paged = m.openPage(D.env.root || D.root, {
-        take: (k) => this.still(k), words, file, back: over,
+        take: (k, grab) => this.still(k, grab), words, file, back: over,
       });
     }).catch((e) => {
       console.warn('drift: the page did not load', e);

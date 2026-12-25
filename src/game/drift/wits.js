@@ -78,42 +78,43 @@ const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
  * is from the next. saw: how much the hands work in a slide, of a whole turn;
  * breathes: and how much the angle goes in and out with it. show: how much
  * further than its level it hangs out in front of somebody. flick: how often a
- * bend is flicked into, by its manner, that it does. costs: what a mistake takes
+ * bend is flicked into, by its manner, that it does, and sways: a straight
+ * driven sideways. costs: what a mistake takes
  * of its pace after it.
  */
 const LEVEL = [
   {
-    late: 0.34, copy: 0.6, far: 5.5, close: 3.4, slip: 0.18, slips: 0.34, gives: 0.55, mood: 0.08, saw: 0.2, breathes: 0.12, show: 1.16, flick: 1, costs: 0.3,
+    late: 0.34, copy: 0.6, far: 5.5, close: 3.4, slip: 0.18, slips: 0.34, gives: 0.55, mood: 0.08, saw: 0.2, breathes: 0.12, sways: 0.6, show: 1.16, flick: 1, costs: 0.3,
   },
   {
-    late: 0.22, copy: 0.8, far: 2.8, close: 1.2, slip: 0.16, slips: 0.28, gives: 0.4, mood: 0.06, saw: 0.17, breathes: 0.09, show: 1.06, flick: 0.9, costs: 0.28,
+    late: 0.22, copy: 0.8, far: 2.8, close: 1.2, slip: 0.16, slips: 0.28, gives: 0.4, mood: 0.06, saw: 0.17, breathes: 0.09, sways: 0.8, show: 1.06, flick: 0.9, costs: 0.28,
   },
   {
-    late: 0.1, copy: 0.95, far: 1.6, close: 0.7, slip: 0.07, slips: 0.08, gives: 0.3, mood: 0.01, saw: 0.11, breathes: 0.04, show: 0.78, flick: 0.35, costs: 0.16,
+    late: 0.1, copy: 0.95, far: 1.6, close: 0.7, slip: 0.07, slips: 0.08, gives: 0.3, mood: 0.01, saw: 0.11, breathes: 0.04, sways: 1, show: 0.78, flick: 0.35, costs: 0.16,
   },
 ];
 
 export const MANNERS = [
   {
-    id: 'bold', angle: 1.08, line: 0, gap: 0.75, slip: 1.6, minds: 1.3, push: 0.07, late: 0, show: 1.28, flick: 0.75,
+    id: 'bold', angle: 1.08, line: 0, gap: 0.75, slip: 1.6, minds: 1.3, push: 0.07, late: 0, show: 1.28, flick: 0.75, sways: 0.9,
     says: 'This rival is bold: close, and a little wild.',
     hat: '#e8483f',
     end: ['I will not lift. Will you?', 'Good fight! Next time I bring more tyres.', 'Told you I would be on your door.'],
   },
   {
-    id: 'tidy', angle: 0.97, line: 0.1, gap: 1, slip: 0.35, minds: 1, push: 0, late: 0, show: 1, flick: 0.15,
+    id: 'tidy', angle: 0.97, line: 0.1, gap: 1, slip: 0.35, minds: 1, push: 0, late: 0, show: 1, flick: 0.15, sways: 0,
     says: 'This rival is tidy: hardly ever wrong.',
     hat: '#7ff0c0',
     end: ['I counted two mistakes. One was mine.', 'Not a wheel wrong. I have to give you that.', 'Tidy beats loud. Every time.'],
   },
   {
-    id: 'late', angle: 1.03, line: 0, gap: 0.95, slip: 1.1, minds: 1.2, push: 0.03, late: 0.16, show: 1.12, flick: 0.6,
+    id: 'late', angle: 1.03, line: 0, gap: 0.95, slip: 1.1, minds: 1.2, push: 0.03, late: 0.16, show: 1.12, flick: 0.6, sways: 0.6,
     says: 'This rival throws it in late.',
     hat: '#ffcf5a',
     end: ['Wait until you see how late I go next time.', 'Later than me? Nobody goes in later than me!', 'You blinked first.'],
   },
   {
-    id: 'cool', angle: 1, line: 0, gap: 1.25, slip: 0.7, minds: 0.4, push: 0, late: 0, show: 1.06, flick: 0.4,
+    id: 'cool', angle: 1, line: 0, gap: 1.25, slip: 0.7, minds: 0.4, push: 0, late: 0, show: 1.06, flick: 0.4, sways: 0.3,
     says: 'This rival hangs back, then pounces.',
     hat: '#7f86e0',
     end: ['No hurry. I am right behind you.', 'I waited for your mistake. It never came.', 'I only needed one mistake. Thank you.'],
@@ -147,6 +148,15 @@ const FLICK = 0.38;
 const FLUNG = 0.58;
 /* and how long before it, s */
 const SOON = 0.95;
+/* DOWN A STRAIGHT, SIDE TO SIDE, for whoever is there to see it: how far round,
+ * rad; how fast across the road it is let get before it is thrown back, m/s,
+ * and how much sooner for each metre it is over already; how much of a straight
+ * it takes, s of it and m, and how far before the next bend it is done with */
+const SWAY = 0.72;
+const ACROSS = 2.6;
+const NEARER = 0.55;
+const TAKES = 3.4;
+const LEAVES = 1.5;
 /* A car this far round has lost it, rad; and one this slow is in the way. */
 const GONE = 1.2;
 const CRAWL = 4.5;
@@ -204,6 +214,18 @@ export class Wits {
     this.flicks = 0;
     this.t = 0;
     this.work = 0;
+    /* side to side: which side, how long on it, whether this straight is one,
+     * and when that is looked at again; what of the speed there is to have */
+    this.swing = 0;
+    this.swungT = 0;
+    this.may = false;
+    this.eyes = 0;
+    this.lots = 0;
+    this.swings = 0;
+    /* and how many there have been of them, for a script that looks for the
+     * ones to film */
+    this.sways = 0;
+    this.sways = 0;
   }
 
   roll() {
@@ -351,6 +373,7 @@ export class Wits {
       m.shy = clamp((v - follow) / 1.5, 0, 1) * near;
     }
     this.mistake(dt, car, on, m, plan, gap < 9 ? 0.5 : 0);
+    this.straight(dt, car, on, m, plan, gap > 8 && gap < 34 && size < 0.12);
     return gap;
   }
 
@@ -380,7 +403,13 @@ export class Wits {
     }
     this.mood += (this.moods - this.mood) * Math.min(1, dt / 0.5);
     this.owes = Math.max(0, this.owes - dt);
-    m.pace *= 1 + this.mood - L.costs * clamp(this.owes / 0.5, 0, 1) * clamp((PAID - this.owes) / 0.8, 0, 1);
+    m.pace *= 1 + this.mood;
+    /* (it is the gas that is missing: nobody brakes for it, with a car on
+     * their door) */
+    const less = m.pace * (1 - L.costs * clamp(this.owes / 0.5, 0, 1) * clamp((PAID - this.owes) / 0.8, 0, 1));
+    m.pace = Math.max(less, Math.min(m.pace, car.speed - 1.2));
+
+    this.straight(dt, car, on, m, plan, gap > 6);
 
     /* AWAY FROM IT FIRST: a straight car, a bend on its way, and room on the
      * side it is flung to. The weight coming back is half of the throw. */
@@ -482,8 +511,77 @@ export class Wits {
     }
   }
 
+  /* How far it is to the next bend, as far as `far`, m. */
+  clear(on, plan, far) {
+    const { C } = this;
+    const from = Math.round(on.s / C.ds);
+    const n = Math.round(far / C.ds);
+    for (let k = 0; k < n; k += 4) {
+      const i = C.wrap(from + k);
+      if (Math.abs(plan.want[i]) > 0.05 || Math.abs(C.k[i]) > 0.005 || (C.roomL && Math.min(C.roomL[i], C.roomR[i]) < C.half + 1)) {
+        return k * C.ds;
+      }
+    }
+    return far;
+  }
+
+  /* A straight, and somebody to see it: `ok` is that they are where they should
+   * be, neither on its door nor a long way off. */
+  straight(dt, car, on, m, plan, ok) {
+    const { C, L, M } = this;
+    const v = car.speed;
+    this.eyes -= dt;
+    if (this.swing) {
+      this.lots = Math.min(m.pace, 30) - v;
+      if (this.eyes <= 0) {
+        this.eyes = 0.1;
+        if (!ok || this.swings < 0 || v < 9 || v > m.pace + 4 || this.clear(on, plan, v * LEAVES + 14) < v * LEAVES + 10) {
+          this.swing = 0;
+          this.eyes = 1;
+        }
+      }
+      return;
+    }
+    if (this.eyes > 0) {
+      return;
+    }
+    this.eyes = 0.4;
+    if (this.bend || Math.abs(car.slip) > 0.1 || this.kind) {
+      this.may = this.roll() < M.sways * L.sways;
+      return;
+    }
+    if (this.may && ok && v > 13 && v < 32 && C.half > 4 && Math.abs(on.d) < C.half - 2 && this.clear(on, plan, v * TAKES + 20) > v * TAKES + 15) {
+      this.may = false;
+      this.swing = on.d > 0 ? -1 : 1;
+      this.swungT = 0;
+      this.sways += 1;
+      this.swings = 3 + Math.floor(6 * this.roll());
+      this.lots = Math.min(m.pace, 30) - v;
+    }
+  }
+
   /* What goes past the plan and straight to the pedals. */
-  hands(input, v) {
+  hands(input, v, car, on, o) {
+    if (this.swing) {
+      this.swungT += 1 / 240;
+      const across = -car.vx * o.hz + car.vz * o.hx;
+      if ((this.swungT > 0.3 && this.swing * across > ACROSS - this.swing * on.d * NEARER) || this.swungT > 1.8) {
+        this.swing = -this.swing;
+        this.swungT = 0.0001;
+        this.flung = true;
+        this.swings -= 1;
+        this.sways += 1;
+      }
+      const dir = this.swing;
+      const out = -car.slip * dir;
+      const rate = clamp(SWAY - out, -0.6, 0.6) * 2.8;
+      input.steer = dir * clamp(0.1 + (rate - dir * car.yawRate) * 0.75 + (SWAY - out) * 0.5, -1, 1);
+      input.hand = !this.flung && this.swungT < 0.4 ? 1 : 0;
+      input.brake = 0;
+      input.throttle = Math.abs(car.slip) > 1.1 ? 0 : (this.lots > 0 ? 1 : 0.55);
+      return;
+    }
+    this.flung = false;
     /* somebody is sideways across the road: both feet */
     const over = this.side ? v - this.stop : 0;
     if (over > 0.5) {

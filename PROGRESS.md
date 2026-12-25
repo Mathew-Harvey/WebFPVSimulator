@@ -85132,7 +85132,7 @@ Four things a player sees, from a hard look at a whole heat (the release thread'
 And a slow frame: the others' next rides are worked out a little a frame, "2 ms", but it only stopped for breath every
 quarter of a second of a ride, so a frame could be six. It stops four times as often and has 1 ms.
 
-Latency: down. Fewer figures are drawn in a ride (1.22 of the others a picture on average, where it was 1.90, each a
+Latency: no rise in what is drawn and 1.5 us a frame more of script. Fewer figures are drawn in a ride (1.22 of the others a picture on average, where it was 1.90, each a
 skinned draw and its shadow); no new draw call, texture or shader; `frame()` of everybody on a board 15.7 us where it was
 14.2, in node; the longest piece of the others' working out 1.7 ms from 5.1 in the third wave's (node, no card here).
 
@@ -85162,6 +85162,23 @@ CHECKS: check:tandem 14 of 14 on 960 halves (two new: a slow one is left, and th
 
 LATENCY: none to the picture. The rival's driver is 1.3 us a step where it was 1.2, by the check's own clock, 240 steps a second. The page is made with nobody driving.
 
+## 2026-12-25 04:09Z, drift: a long straight driven sideways (round 4)
+
+Played as somebody new on keys, the long straights were seven seconds of holding the gas, for the driver and for the rival both.
+
+- `wits.js`: a rival who likes to show (bold, then late, then cool; tidy never) swings the car from side to side down a straight with room for it: the hand brake first, then the other lock as it crosses, 3 to 8 times, at about 30 m/s, and straight again before the bend. Only with 8 to 34 m between the two cars, or more than 6 m clear when they lead. After a mistake they lift for it and never brake.
+- `help.js`, Assisted only: the stick pressed the other way out of a slide the hand brake began, with the gas down, throws the car over to the other side, and again. The angle asked for shrinks as the road runs out on that side.
+- `judge.js`: a change of sides away from a bend is a link too, but lifts the multiplier only as far as x4, so no straight is worth more than the bends.
+- `drive.js`: says so on the first two long straights a driver meets ("A long straight!", "Hand brake, then steer left, right, left"), and "Side to side!" for the first change of each. Three new sets of words, English until the menus thread has them translated.
+- New check, `npm run check:swing`: 240 pairs of hands with their own timing, three cars, four roads. 2.8 changes by the mean in seven seconds, 4 in a hundred never swung over, 3 in a hundred more than 1.1 m past the edge, no spins.
+
+WHAT WENT WRONG. A rule that ended the swing for the driver when the road ran out was worse than none: it straightened the car while it was pointing at the wall. It is the angle asked for that shrinks now. `swings` in drive.js was written and never called for an hour, and nothing would have failed for it: the tip was found missing by looking for it on the screen.
+
+CHECKS: check:swing 4 of 4 (new), check:drive 2730 passed, check:tandem all as it should be, scenes `drive`, `drivering`, `drivetouch`, `gtfilm` all passed, together-shots `--only=drive` all passed with the release's board, lint:preload 2, lint:i18n ok. Looked at: the rival's and the driver's own swings and the tip at Port Calista. Not run: verify.
+
+LATENCY: none that can be measured here. One sum a step in the help while a swing is on, and nothing when it is not. A rival smokes on more of the road on High, which Low and Medium do not draw.
+
+
 ## 2026-12-25 03:45Z: drift's manga page walked; "Film it" on a short results card (menus)
 
 Drift's page at 1280x800, 844x390 and 390x844, German (?edition=steam&lang=de)
@@ -85188,6 +85205,65 @@ follow said "you keep flying here", in a car room; it says "you carry on here"
 now, in nine languages. Looked at and left: a car that left stays at the foot of
 GT's tower, as a car that stopped does. Latency: none (words).
 
+### 2026-12-25 04:15Z, release: the monkey comes to the results
+
+`scripts/ride-monkey.js --end=1` (`npm run check:monkeyend`): a bot runs each game to its results first, and again when
+the presses have been away from them for nine seconds. Forty five seconds of pressing never came to the end of a run, so
+the results, the film behind them and the manga page had never been pressed at random. The hands that run a game out
+were in `minigames-check.js` and are in `scripts/lib/runout.js` for both. Found so far: nothing in GT, drift and bikes
+(seed 1, 419 presses). It does NOT see the GT freeze mended in 3ec03b3c, which needs a race closed with the car stood
+still: scene gt has that one now. Latency: none, checks only.
+
+## 2026-12-25, the surf: a heat as a page of manga
+
+The other three games had it on their results and this one did not. "Manga page" is beside Watch your film, before Leave, as
+theirs is: the longest barrel, or the foot of the drop where there was none; the best air, or the hardest turn off the
+top; and how it ended, with something said. `src/game/surfpage.js`, which is fetched by the press, picks the three out of
+the film behind the results (`moments`), plays the 1.3 s before each unseen so that its spray is there, and has a few
+lenses for each, of which the first with no water in its way is the one. The page itself is the shared
+`src/ui/runpage.js`. Three lines in ten languages: "Did you see that one?", "The wave started it", "One more wave. Just
+one".
+
+Five buttons in that row wrapped Leave to a line of its own and put it over the goals on a phone on its side; they are five
+across, and three on a phone held upright.
+
+Latency: none. Nothing of it runs or is fetched before the press, which is on the results with nobody surfing.
+
+Looked at: a page at each of the nine spots, lefts and rights, with a win, a fall and a third place, High and Low, and an
+upright phone. minigames-check surf (four new checks) and surffilm, check:surf 146 of 146, and the preload, boot, i18n
+and frame lints pass. The same buttons check over all games (`pages`) had no place for the new button and has now; it was
+not run here. Not run: verify, surftouch, hands-surf.
+
+What went wrong: the lenses first looked a metre out along the water's own way up, and a surfer low on a steep wave stands
+nowhere near that, so one was behind their own balloon. They look between the board and the eyes as drawn. And the new
+check looked for a red suit in a heat that had drawn the purple one.
+
+## 2026-12-25, the surf: dolphins, and why a turn was worth nothing
+
+- **Three dolphins** come once a heat, on the second wave (or the third, if the second was not ridden for long enough): for
+  eight seconds they are in the face of the wave a few metres ahead and leap out of it by turns. `src/maps/surf/dolphins.js`.
+  They have the turn of whoever sits out on the shoulder: `comes()` in `surfers.js` sends for nobody else till they have
+  gone, and they are not sent for till the last of the others is over the back.
+- **A carve out on the shoulder says why it was worth so little.** Somebody who has never surfed, by hands that look and are
+  a third of a second late, carves nine times in a wave for a mark and a half, and the page said "Carve!" or nothing. It
+  says "Worth more in the pocket" now, with the pocket lit on the meter, or "Something new is worth more" for the same
+  turn again; once in eight seconds. What a turn is worth has not changed.
+- The others' next rides get a share of the time gone by, 1 ms of a frame at sixty and 3 of one at twenty, and not 1 ms
+  whatever the frame: a slow computer had a third of it done when it was wanted, and stopped once for the rest.
+
+Latency: no rise. The same ride with the dolphins and without, picture by picture, 62 pairs a tier: never more draw calls
+in any pair (30 at the most on Low and 46 on High, both ways), 23.0 a picture for 23.3 on Low and 37.6 for 38.2 on High,
+because they are one drawn thing where a watcher is a figure and a board; in the ski's paint, so no program is made. One
+geometry of a few hundred triangles more to load. The share of a long frame is only taken on the rope and between waves.
+
+`npm run check:surf` has two more (148 of 148): they are seen at all nine spots, never with anybody else out there and
+never within 5.7 m of the surfer; minigames-check surf has one for what a carve says.
+
+First timers, 12 waves each at nine spots, in node: with Assisted on, hands that look finish every wave, hands that hit keys
+at random finish 104 of 108, and nobody who presses nothing falls. In Manual everybody new falls, five to ten seconds in.
+
+What went wrong: in their own blue, at the foot of the wave, the dolphins were there and could not be seen. And end on:
+whoever is surfing goes down the line as fast as they do, so all of a leap that shows is what goes across the picture.
 ## 2026-12-25: two small faults in the manga pages, found after joining
 
 After the release branch was joined in (drift and surf rounds), walking the pages again:
@@ -85196,6 +85272,22 @@ After the release branch was joined in (drift and surf rounds), walking the page
 - Drift's page printed the rival's skill name ("Rookie") in English beside their score in every language.
 
 Checked: GT's page after a driven race against three, in German (the tail goes to the rival); drift's battle page in Russian before the second fix. lint:i18n and lint:preload passed after the join. Not flown. Latency: no change.
+
+
+## 2026-12-25 04:08Z: GT, the third list of its own
+
+PLAYED at night and by day, from the seat and from behind, thrown at walls, and 36 races driven by a pilot with a pilot's faults (gt-check's own `person`, every knock written down with who was behind).
+
+- THE BLACK SHAPE. Seen once, from the seat, on Medium: near black from the wheel to the mirror. Two hunts for it were on Low, which throws no pieces (trackfx.js, `most` 0), and so proved nothing; on High a car's own mirror came within 0.42 m of the eye and its wing within a metre. What comes off goes on at the speed the car had, and the car is what slows, so it flew through the cabin. `Loose.off` puts it over the roof or along the door of the car it came off, and `l.eye` keeps anything as near as it is long from being drawn. Shared with drift: `eye` is null there and only the first half applies. gtcrash has two checks, a dozen throws.
+- FULL HELP'S BRAKE for the car in front (`mind`, help.js) began when the two speeds were already apart. Within 0.45 s behind it brakes with 0.7 of what the one in front sheds. All of it lost a tester a place or two a race; 0.7 did not (18 races: mean place 3.8 without, 3.9 with all, 3.4 with 0.7; hard knocks 35, 26, 26). It also looks at where the two will be ACROSS the road, so pulling out to pass is not braked.
+- TRACK LIMITS: no warning for somebody knocked, or in the wall, within 1.5 s of leaving the road.
+- The arrows, the order of the gaps, the shard over a front wheel (a flare's top, 4 cm proud of the wing it is on), "Time to find" larger. gt-film.js refuses a race with a car all four wheels over the edge; Golden Ridge is seed 33 now.
+- The freeze the menus thread mended (`still` was two things): scene gt ends a race with the car stood still, and one a second old, plays the film, makes the page, saves it and goes back. With the old name put back it fails.
+
+CHECKS on this tree: check:gt rules, counts and steps at gtring 53 passed; hands, duel, first and plans on six tracks, all passed; the whole of gtridge 273 passed; scenes gt, gtshots, gttouch, gtwheel, gtfilm, gtcrash and drift all passed (each after the last change to what it reads, but for the track limits rule, which gt-check reads). gtshots failed once beside two others, a panel not yet there, and passed alone. The whole of check:gt on all nine tracks is running as this is written, and its result is told to the release thread. NOT RUN: verify.
+
+LATENCY: none measurable. `mind` is a few more sums a frame with Full help only; the loose pieces are none on Low and two at the most on Medium, for two seconds after a crash. No new draw and no new shader. By reading, not by a clock on a real machine.
+
 
 ## 2026-12-25: mini game menus, list three
 
@@ -85207,6 +85299,78 @@ Checked: the phone walk again after the fix; the badge's animation read on a bik
 ## 2026-12-25: three of drift's new lines in the nine languages
 
 Drift's long straight adds "Side to side!", "A long straight!" and "Hand brake, then steer left, right, left". The words are in ahead of the code (claude/project-thread-rkda2f, 1eb8a293). lint:i18n passed. Latency: none.
+
+## 2026-12-25 04:09Z, drift: a long straight driven sideways (round 4)
+
+Played as somebody new on keys, the long straights were seven seconds of holding the gas, for the driver and for the rival both.
+
+- `wits.js`: a rival who likes to show (bold, then late, then cool; tidy never) swings the car from side to side down a straight with room for it: the hand brake first, then the other lock as it crosses, 3 to 8 times, at about 30 m/s, and straight again before the bend. Only with 8 to 34 m between the two cars, or more than 6 m clear when they lead. After a mistake they lift for it and never brake.
+- `help.js`, Assisted only: the stick pressed the other way out of a slide the hand brake began, with the gas down, throws the car over to the other side, and again. The angle asked for shrinks as the road runs out on that side.
+- `judge.js`: a change of sides away from a bend is a link too, but lifts the multiplier only as far as x4, so no straight is worth more than the bends.
+- `drive.js`: says so on the first two long straights a driver meets ("A long straight!", "Hand brake, then steer left, right, left"), and "Side to side!" for the first change of each. Three new sets of words, English until the menus thread has them translated.
+- New check, `npm run check:swing`: 240 pairs of hands with their own timing, three cars, four roads. 2.8 changes by the mean in seven seconds, 4 in a hundred never swung over, 3 in a hundred more than 1.1 m past the edge, no spins.
+
+WHAT WENT WRONG. A rule that ended the swing for the driver when the road ran out was worse than none: it straightened the car while it was pointing at the wall. It is the angle asked for that shrinks now. `swings` in drive.js was written and never called for an hour, and nothing would have failed for it: the tip was found missing by looking for it on the screen.
+
+CHECKS: check:swing 4 of 4 (new), check:drive 2730 passed, check:tandem all as it should be, scenes `drive`, `drivering`, `drivetouch`, `gtfilm` all passed, together-shots `--only=drive` all passed with the release's board, lint:preload 2, lint:i18n ok. Looked at: the rival's and the driver's own swings and the tip at Port Calista. Not run: verify.
+
+LATENCY: none that can be measured here. One sum a step in the help while a swing is on, and nothing when it is not. A rival smokes on more of the road on High, which Low and Medium do not draw.
+
+## 2026-12-25 04:41Z, drift: the line is crossed slowly, seven films new, and the manga page on a large screen (round 5)
+
+- THE LINE. A run ended on the gas cut and the car rolling to a stop for 1.7 s under one word. Now time goes at a fifth of itself for 2.1 s (`rate`, `SLOWED` in `drive.js`) and the lens leaves from where it was and goes round the car, down to the road and before it (`round` in `cams.js`), on whichever side is clear and away from the other car, which is then in the picture behind. The car keeps doing what it was doing. The sound goes down with it (`h.slow` in `carsound.js`, which is 1 for everybody else). Not for a run out of time, nor a car that lies on its roof.
+- THE FILMED PAIRS of seven tracks are driven again with today's drivers (`drift-film.js` counts changes of sides now, and likes them). The pass keeps its film: the new ones there took 299 s and 94 KB, and had two cars 1.9 m in one another where they set off.
+- THE MANGA PAGE (`src/ui/runpage.js`, for drift, GT and surf), asked for by the release thread from a real 4K card: it stands in the middle at 86 in a hundred of the height on a sheet of the pad, with Save and Back beside it as one card, over the run's own first picture, 48 dots wide and drawn large, under a screen of dots. On a canvas of more than 720 lines it is drawn up to twice the size (2160 by 2700 from a 4K one that is not held back by a graphics setting). `take(k, grab)`: the page now cuts the picture itself, and the three games had the same nine lines of it each.
+- Surf's balloon had its speaker in `mark` and the page reads `marks`, so it pointed at nobody. It points at them.
+
+WHAT WENT WRONG. `let size` was in `drawPage` already when a parameter took the same name: the module did not load, and the page closed itself with a line in the console and nothing on the screen. The undefined name pass does not look for that. `node --check` does, and is run on what is touched from now on. A full donut for a battle won was measured in Node first: a turn takes 4.5 s and eleven metres of road, and the roads are nine wide, so it was not built. And Copper Hollow's first new film had 95 of 102 slides on rubber where the check asks for 95 in a hundred: another was filmed, and the check is as it was.
+
+CHECKS: scenes `drive` (79, one new: the slowed line and where the lens is), `gt` 74, `surf` 46, `drivesound`, `drivetouch`, `drivering`, `gtfilm` all passed, check:filmed 62 passed, together-shots `--only=drive` all passed with the release's board, lint:preload 2, lint:i18n ok. Looked at: the line alone and in a battle; the page at 1280, 1920, 3840, a phone both ways, and GT's and surf's. Not run: verify, and check:drive again (nothing it measures was touched).
+
+LATENCY: none. The lens and the slowed time are after the run is over. While driving nothing is added.
+
+## 2026-12-25: The downhill bikes, improvement rounds 2 and 3
+
+- THE LOOK INTO A TIGHT BEND: the chase view swung 85 parts in a hundred of the way to where a hairpin comes out, and the bike looked as if it steered at the
+  outside wall. 30 now (`swing()` in `ride.js`).
+- YOUR RUN AS A PAGE OF MANGA, off the results as in the other games: the best flight, the best bend, and a fall or the fastest moment
+  (`src/game/ridepage.js`, drawn by the drift's `src/ui/runpage.js`). The results' small buttons are five in a row, as the drift's are, on a phone too.
+- A BLACK PICTURE IN THAT PAGE, in any of the games: a picture is copied when its frame is done, and a frame rate cap leaves out a frame's drawing. A
+  picture with nothing in it is taken again (`blank()` in `runpage.js`). Seen by luck in one run of minigames-check, and every time with a cap of 30.
+- A FALL IN FRONT OF PEOPLE: whoever is within thirty metres turns to it, hands to their heads, nobody jumps, and they cry out; and the row goes up again when
+  the rider does (`crowd.js`, `ridecrowd.js`). One more figure to draw and never a draw more: two shapes stand there where there were six.
+- RAIJIN RIDGE has a front wheel that washes out among its films. Its banked bends forgive nearly everything: one fall in fifty is not a whip, so the
+  search goes on for longer, and the bend a wild rider gets wrong is one that has to be braked for.
+- NOTHING TWITCHES. Every joint of the rider was measured from picture to picture over whole runs, which found what no still shows: a knee let go
+  dead straight came out of it ten centimetres in one picture, and a foot went eight when the pedals stopped. A limb slows down towards straight (`outTo()` in `rig.js`),
+  the cranks have a speed that they keep (`turn()` in `shocks.js`), and knees and backs get stiffer the further they fold instead of meeting a stop.
+- THE LANDING: the bike came down nose first through the ground for two pictures and was then thrown level, bars and all. It is brought level with what it is
+  coming down to, either wheel meets the ground when it gets there, and the body goes on down when the wheels stop.
+
+WHAT WENT WRONG: the first go at the wheels had them on the ground at the lip too, and check:ride's "one jump at thirty pictures a second or a hundred and
+forty four" found it. The row of small buttons was two rows at first, which ridetouch found 40 pixels too tall for a phone.
+
+LATENCY: nothing on the way from hand to picture, and no draw more. The springs have six more multiplications a step.
+
+CHECKS: check:ride on all ten (a new one: no knee or foot goes anywhere all at once, 3 to 6 cm where it was 10 to 11), check:crowd (six new), check:downhill 325,
+minigames-check ride (two new), ridetouch, film, lint:i18n, lint:preload, lint:quality. Verify was not run. Nobody has ridden or listened.
+
+### 2026-12-25 04:40Z, release: a bike film that was blind while the rider was down stopped the game
+
+Found by the random presses once they came to the results (`npm run check:monkeyend`, seed 1, Sakamichi Steps): a shot
+of the film with something between it and the rider gives its lens up and goes over to the chase, and the chase, with the
+rider thrown, goes to `thrown()`, which moved a lens that was not there. It starts from where it wants to be now. The
+same presses pass with it. Latency: none.
+
+Also of this join: `together-shots` gt and surf each failed once with fourteen browsers on this machine (a car half
+way round after four minutes, a heat a minute late) and passed alone.
+
+### 2026-12-25 04:50Z, release: the stars over the lights
+
+Changing track inside a mini game goes by the title for a moment, and after two minutes on a place that counted as
+leaving it: "How was Ryusei Ring?" opened 0.7 s later over whatever had loaded, which between two races of a cup is the
+next grid. Found by the GT thread. Not asked on the way to another track now, and asked when they do leave.
+`check:rateask` has a line for it, which fails on the code before. Latency: none.
 
 ## 2026-12-25: filming menus on a phone (list four), and more words
 

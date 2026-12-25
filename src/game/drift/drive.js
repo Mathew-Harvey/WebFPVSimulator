@@ -146,6 +146,11 @@ const HELPED = 50;
 /* the cameras with the car, and its smoke, in front of them */
 const BEHIND = new Set(['chase', 'low', 'quad']);
 const OUT_MS = 1700;
+/* THE LINE, SLOWED: over it time goes at this much of itself, and the lens goes
+ * round the car while it does (`round` in ./cams.js). So the run ends on what
+ * the car was doing, and not on it rolling to a stop. */
+const SLOWED = 0.2;
+const SLOW_MS = 2100;
 /* where a steering wheel's set up is kept: src/input/wheel.js */
 const WHEEL = 'fpv.wheel.v1';
 const FILMER_GONE_MS = 600;
@@ -278,6 +283,9 @@ function prefs() {
      * both car games' (src/car/seatview.js) */
     glance: Number.isFinite(p.glance) ? clamp(p.glance, 0, 1) : 0.5,
     sat: p.sat === true,
+    /* how often what a straight is for has been said: twice at most, and not
+     * to whoever has done it */
+    swung: clamp(Math.round(p.swung) || 0, 0, 2),
     ...lessonPrefs(p),
   };
 }
@@ -939,6 +947,26 @@ export class Drive {
     return Boolean(this.lesson);
   }
 
+  /* A LONG STRAIGHT is not a rest: what can be done with one is said on the
+   * first two of them, once the lesson is over, to whoever has not done it. */
+  swings(dt) {
+    this.swingT = (this.swingT || 0) - dt;
+    const { me, C } = this;
+    if (this.swingT > 0 || this.prefs.swung > 1 || this.lesson || this.mode === 'battle' || me.judge.sliding || me.car.speed < 14 || C.half < 4) {
+      return;
+    }
+    this.swingT = 0.5;
+    for (let q = 0; q < 170; q += 4) {
+      if (Math.abs(C.k[C.wrap(Math.round((me.on.s + q) / C.ds))]) > 0.005) {
+        return;
+      }
+    }
+    this.swingT = 25;
+    this.prefs.swung += 1;
+    write(PREFS, this.prefs);
+    this.say('A long straight!', 'Hand brake, then steer left, right, left', '', 3200);
+  }
+
   teach(dt) {
     const L = this.lesson;
     const A = this.ask;
@@ -1450,6 +1478,7 @@ export class Drive {
     }
     this.runMs = 0;
     this.outMs = 0;
+    this.slow = false;
     this.held = true;
     this.countSaid = 0;
     this.count = duel ? COUNT_MS : 0;
@@ -1619,6 +1648,15 @@ export class Drive {
     return clamp((e.went + 25) / this.C.runLength, 0, 1);
   }
 
+  /* How fast time goes: as it does, but for the moment after the line. */
+  rate() {
+    if (this.state !== 'out' || !this.slow) {
+      return 1;
+    }
+    const u = clamp((SLOW_MS - this.outMs) / 180, 0, 1);
+    return 1 + (SLOWED - 1) * u;
+  }
+
   /* The line, crossed as often as the run asks, or the clock run out. */
   finish() {
     this.state = 'out';
@@ -1628,8 +1666,10 @@ export class Drive {
     }
     this.nosing = false;
     this.hideTip();
-    this.outMs = OUT_MS;
     const { C, me } = this;
+    /* (a run that was out of time has nothing to be looked at again) */
+    this.slow = !this.late && !me.car.tumble.on;
+    this.outMs = this.slow ? SLOW_MS : OUT_MS;
     me.judge.bank();
     const duel = this.mode === 'battle';
     if (!duel) {
@@ -2645,7 +2685,8 @@ export class Drive {
     if (!paused) {
       this.readHands(ch, dt / 1000);
       this.counting(dt);
-      this.step(dt);
+      this.outMs -= this.state === 'out' ? dt : 0;
+      this.step(dt * this.rate());
       this.feel(dt);
     } else if (this.wheel) {
       this.wheel.calm();
@@ -2653,6 +2694,8 @@ export class Drive {
     this.show(dt / 1000, paused);
     if (this.lesson && this.ask) {
       this.teach(paused ? 0 : dt / 1000);
+    } else if (!paused && this.state === 'run') {
+      this.swings(dt / 1000);
     }
     if (!paused) {
       this.urge(dt);
@@ -2887,8 +2930,7 @@ export class Drive {
     } else if (this.state === 'wait') {
       I.brake = 1;
     }
-    if (this.state === 'out') {
-      this.outMs -= dt;
+    if (this.state === 'out' && !this.slow) {
       I.throttle *= 0.25;
       if (me.car.speed > 9) {
         I.brake = Math.max(I.brake, 0.35);
@@ -2899,7 +2941,7 @@ export class Drive {
      * (./hold.js). What help there is stands behind either (./help.js).
      * Backing up is only ever steered. */
     const rim = typeof I.rim === 'number';
-    const help = this.state === 'run' && me.car.gear >= 0 ? this.prefs.help : false;
+    const help = (this.state === 'run' || this.slow) && me.car.gear >= 0 ? this.prefs.help : false;
     const own = (rim && !help) || me.car.gear < 0;
     I.most = rim || own || help === true ? 0 : MOST;
     /* A key, a trigger or a thumb cannot feel a wheel lock, and one that has
@@ -3055,7 +3097,7 @@ export class Drive {
     I.hand = q.hand;
     I.clutch = q.clutch;
     I.shift = 0;
-    if (this.state === 'out') {
+    if (this.state === 'out' && !this.slow) {
       I.throttle *= 0.3;
     }
     if (bot.lost && (!them.car.tumble.on || them.car.tumble.down)) {
@@ -3222,7 +3264,11 @@ export class Drive {
     for (const e of J.events) {
       switch (e.kind) {
         case 'link':
-          this.say(e.n > 2 ? `Link x${e.n}` : 'Linked!', '', '', 700);
+          if (e.free && this.prefs.swung < 2) {
+            this.prefs.swung = 2;
+            write(PREFS, this.prefs);
+          }
+          this.say(e.free ? 'Side to side!' : e.n > 2 ? `Link x${e.n}` : 'Linked!', '', '', 700);
           S && S.event('link');
           break;
         case 'clip':
@@ -3360,6 +3406,8 @@ export class Drive {
     const duel = this.mode === 'battle';
     const ahead = paused ? 0 : this.acc;
     const p = me.draw(ahead);
+    const lens = dt;
+    dt *= this.rate();
     this.drawn.me.put(p, this.sway);
     if (duel) {
       this.rivalPose = them.draw(ahead);
@@ -3376,10 +3424,10 @@ export class Drive {
     }
     this.fx.frame(this.clock);
     this.tell(p);
-    this.lens(p, paused ? 0 : dt);
-    this.noise(dt * 1000, paused);
+    this.lens(p, paused ? 0 : lens);
+    this.noise(lens * 1000, paused);
     if (this.hud && !paused) {
-      this.paint(dt * 1000);
+      this.paint(lens * 1000);
     }
   }
 
@@ -3410,9 +3458,14 @@ export class Drive {
       this.cams.drive('seat', this.peekPose(p), 0.016);
       return;
     }
-    this.inside(this.prefs.cam === 'seat', p, dt, this.me);
-    this.cams.drive(this.prefs.cam, p, dt, this.leading ? null : near, this.leading ? near : null);
-    const from = BEHIND.has(this.prefs.cam) ? this.cams.cam : null;
+    const round = this.state === 'out' && this.slow;
+    this.inside(this.prefs.cam === 'seat' && !round, p, dt, this.me);
+    if (round) {
+      this.cams.round(p, dt, clamp((SLOW_MS - this.outMs) / (SLOW_MS - 350), 0, 1), near);
+    } else {
+      this.cams.drive(this.prefs.cam, p, dt, this.leading ? null : near, this.leading ? near : null);
+    }
+    const from = round || BEHIND.has(this.prefs.cam) ? this.cams.cam : null;
     if (from) {
       this.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from, p[P.roll], p[P.pitch]);
       if (this.dh.guests && this.dh.guests.fx) {
@@ -3597,7 +3650,8 @@ export class Drive {
       if (this.stands.ready) {
         H.crowd = 0;
       }
-      H.inside = this.prefs.cam === 'seat' ? 1 : (this.prefs.cam === 'bonnet' ? 0.4 : 0);
+      H.slow = 0.45 + 0.55 * this.rate();
+      H.inside = this.rate() < 1 ? 0 : (this.prefs.cam === 'seat' ? 1 : (this.prefs.cam === 'bonnet' ? 0.4 : 0));
       this.sound.frame(ms, H, quiet);
     }
     const mate = this.mode !== 'battle' && this.env.audio && this.dh.guests.list.length ? this.heardFriend() : null;
@@ -3616,6 +3670,7 @@ export class Drive {
       const dx = e.car.x - C[0];
       const dz = e.car.z - C[2];
       const d = Math.sqrt(dx * dx + dz * dz) || 1;
+      h.slow = mate ? 1 : 0.45 + 0.55 * this.rate();
       h.near = on ? 1 / (1 + (d * d) / 120) : 0;
       const fx = C[3] - C[0];
       const fz = C[5] - C[2];

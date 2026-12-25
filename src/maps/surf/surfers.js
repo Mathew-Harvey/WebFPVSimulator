@@ -26,6 +26,7 @@
 
 import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
+import { buildDolphins, STAY } from './dolphins.js';
 import {
   KITS, ropeGeometry, skiGeometry, surferGeometry,
 } from './surfer.js';
@@ -278,7 +279,9 @@ export function buildSurfers(at, low = false) {
   leash.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   leash.count = 0;
   leash.visible = false;
-  group.add(skis, rope, leash);
+  /* and once a heat, in the place of whoever is out there to be passed */
+  const pod = buildDolphins(at, skiMat, low);
+  group.add(skis, rope, leash, pod.mesh);
 
   const X = new THREE.Vector3();
   const Y = new THREE.Vector3();
@@ -1067,6 +1070,9 @@ export function buildSurfers(at, low = false) {
   }));
   /* the wave they are out on, whose turn it is, when, and when it was last */
   const turn = { k: NaN, i: 0, at: 0, t: 0 };
+  /* whether the dolphins are to come on this wave */
+  let treat = false;
+  let met = false;
   function comes(t) {
     const { raw } = at.brk;
     const { k } = self;
@@ -1081,6 +1087,23 @@ export function buildSurfers(at, low = false) {
     const tow = self.state === DOING.tow;
     if (t < turn.at || !(tow || self.state === DOING.ride || self.state === DOING.air)) {
       return;
+    }
+    const { zOut } = raw;
+    if (treat && !tow) {
+      /* one or the other: they come when the last of the others has gone, and
+       * nobody is out there till they have, so that a picture never has more
+       * in it for them */
+      if (zOut - self.z * dir < 4.5 * Math.abs(self.vz)) {
+        treat = false;
+      } else {
+        if (self.since > 2.5 && !mateOf.some((m) => m.k === self.k && t < m.at + 1.4)) {
+          treat = false;
+          met = true;
+          pod.come(self, t);
+          turn.at = t + STAY;
+        }
+        return;
+      }
     }
     const q = mateOf[turn.i];
     const then = t + COMES;
@@ -1163,6 +1186,9 @@ export function buildSurfers(at, low = false) {
     const heat = mates && self.on && !alone;
     if (heat) {
       comes(t);
+    }
+    if (pod.out && !(heat && self.state !== DOING.down && pod.frame(self, t))) {
+      pod.gone();
     }
     for (let i = 0; i < RIDERS; i += 1) {
       const q = heat ? mate(i, t) : rider(i, t);
@@ -1576,9 +1602,16 @@ export function buildSurfers(at, low = false) {
       alone = on;
     },
     /* the suits of whoever sits out on the shoulder and watches, or null */
-    with(kits) {
+    with(kits, dolphins = false) {
       mates = kits;
+      treat = dolphins;
+      met = met && dolphins;
     },
+    /* whether they have been since they were first asked for */
+    get met() {
+      return met;
+    },
+    pod,
     /* the lens is in the pilot's own head, or it is not */
     inside(on) {
       if (low && on !== peek) {
@@ -1682,6 +1715,7 @@ export function buildSurfers(at, low = false) {
       skiMat.dispose();
       skis.dispose();
       rope.dispose();
+      pod.dispose();
       group.clear();
     },
   };

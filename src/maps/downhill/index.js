@@ -58,7 +58,7 @@ import { GUESTS, buildRiders } from './bikes.js';
 import { downhillDocument } from './yard.js';
 import { skinOf, wornOf } from './skin.js';
 import { cel } from '../city/vendored/core/toon.js';
-import { drawBalls, drawHill, drawRocks, paintNoise } from './nature.js';
+import { drawBalls, drawHill, drawLedges, drawRocks, paintNoise } from './nature.js';
 import { boardArt, boardPartners } from '../../art/partnerboard.js';
 import { drawBarriers } from './barriers.js';
 import { liftOver, sightOf } from './sight.js';
@@ -410,6 +410,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       } else {
         drawHill(kit, ground, paint.hill, [{ x: from.x, z: from.z, hx: -from.hx, hz: -from.hz }, to], hillBins);
         drawSlab(kit, course, ground, paint, trailBins);
+        drawLedges(I.ledges, ground, paint.hill, qid, hillBins);
       }
       drawIsle(kit, Object.assign(Object.create(I), { balls: [] }), low);
       drawBalls(kit, I.balls, low, cellOf);
@@ -560,7 +561,12 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   await step(0.78, 'Letting the crowd in');
   /* THE RIDERS, in the place of the built map's cars. */
   const R = ridersOf(id, (await FILMS[id]()).default, MOVER_SLOTS);
-  const riders = buildRiders(map.look || null, R, low, { fine: low ? 0.5 : (tier === 'medium' ? 0.72 : 1), sky: sky.hemi.sky, under: sky.hemi.ground, sun: sky.sun.color, near: ground.near });
+  /* THE HILL'S OWN TIME, ms: the page's, but for while a film of a run is let
+   * run slowly (src/game/ride.js), when the people beside the track, the
+   * leaves and the springs go as slowly as the rider does. */
+  const time = { pace: 1, behind: 0, last: performance.now() };
+  const clock = () => performance.now() - time.behind;
+  const riders = buildRiders(map.look || null, R, low, { clock, fine: low ? 0.5 : (tier === 'medium' ? 0.72 : 1), sky: sky.hemi.sky, under: sky.hemi.ground, sun: sky.sun.color, near: ground.near });
   map.scene.add(riders.group);
   map.traffic = R.traffic;
   map.restKeepOut = null;
@@ -581,7 +587,10 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   const ahead = new THREE.Vector3();
   const dome = real ? map.scene.children.filter((o) => o.material && o.material.isShaderMaterial && o.material.uniforms.uTop) : [];
   const crowdFrame = () => {
-    const now = performance.now();
+    const t = performance.now();
+    time.behind += (t - time.last) * (1 - time.pace);
+    time.last = t;
+    const now = t - time.behind;
     light.drift(now);
     const eye = shell.camera.position;
     if (woods) {
@@ -762,7 +771,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       }
     },
     sweep: riders.guestSweep,
-    id, course, ground, riders: R, bikes: riders, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(heads), heads, banners: (I.barriers || []).map((q) => q.pts), people: crowd ? crowd.list : [], clear,
+    id, course, ground, riders: R, bikes: riders, time, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(heads), heads, banners: (I.barriers || []).map((q) => q.pts), people: crowd ? crowd.list : [], clear,
   };
   map.downhill.past = new RidePast(map.downhill);
   map.attract = {

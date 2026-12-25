@@ -35,15 +35,10 @@ import { Dents, letGo, middleOf } from './dents.js';
 import { bodyFor } from './cars-drift.js';
 import { STRIP } from './flecks.js';
 import { carMaterial, paintCar } from './paint.js';
+import { P, POSE } from './pose.js';
 import { OVER } from './tumble.js';
 
-/* A pose, by place. Angles are radians, lengths metres, the rest shares. */
-export const P = {
-  x: 0, y: 1, z: 2, hx: 3, hz: 4, pitch: 5, roll: 6, steer: 7,
-  comp: 8, spin: 12, brake: 16, throttle: 17, revs: 18, gear: 19,
-  slip: 20, speed: 21, smokeL: 22, smokeR: 23, flame: 24, hot: 25, smokeF: 26, vx: 27, vz: 28,
-};
-export const POSE = 29;
+export { P, POSE };
 
 /* A pose whose car is over (./tumble.js). Its angles are then what they say:
  * which way it points, nose up, and rolled from there, in that order, and a
@@ -224,7 +219,7 @@ function shapesOf(B, cabin) {
   if (!s) {
     const a = buildShell(B, { cabin });
     const w = buildWheel(B.wheel);
-    s = { shell: a.shell, wheel: w.wheel, far: null, bits: {}, triangles: a.triangles + w.triangles * 4, use: 0 };
+    s = { shell: a.shell, wheel: w.wheel, quick: B.wheel.blur ? buildWheel(B.wheel, true).wheel : null, far: null, bits: {}, triangles: a.triangles + w.triangles * 4, use: 0 };
     SHAPES.set(key, s);
   }
   s.use += 1;
@@ -237,11 +232,18 @@ function shapesOf(B, cabin) {
  * tones with a drawn edge, like the rest of it.
  */
 const BEAM_BACK = -7;
-const BEAM_FRONT = 25;
+const BEAM_FRONT = 22;
+/* the sheet's halves at each end, m: it opens as they do, and is no more to
+ * fill than a straight one was */
+const BEAM_WIDE = [2.2, 7];
 function beams(B, night, brake) {
   const g = new THREE.PlaneGeometry(BEAM_FRONT - BEAM_BACK, 9);
   g.rotateX(-Math.PI / 2);
   g.translate((BEAM_FRONT + BEAM_BACK) / 2, 0.034, 0);
+  const q = g.attributes.position;
+  for (let i = 0; i < q.count; i += 1) {
+    q.setZ(i, Math.sign(q.getZ(i)) * BEAM_WIDE[q.getX(i) > 0 ? 1 : 0]);
+  }
   const m = new THREE.ShaderMaterial({
     uniforms: {
       uNose: { value: B.nose }, uTail: { value: B.tail }, uNight: { value: night }, uBrake: brake,
@@ -262,12 +264,14 @@ function beams(B, night, brake) {
         float d = vAt.x - uNose + 0.5;
         float lit = 0.0;
         if ( d > 0.0 ) {
-          float w = 0.55 + 0.2 * d;
+          /* it opens out ahead, and is gone before it has an end: one that was
+           * hardly wider than the car, with a round end to it, stood up behind
+           * the roof like a halo for whoever sat behind (the dock, at dusk) */
+          float w = 0.6 + 0.27 * d;
           float e = min( abs( vAt.y - 0.56 - 0.045 * d ), abs( vAt.y + 0.56 + 0.045 * d ) ) / w;
-          float far = d / 22.0;
-          float r = e * e + far * far;
-          lit = 0.55 * ( 1.0 - smoothstep( 0.86, 0.96, r ) ) + 0.45 * ( 1.0 - smoothstep( 0.3, 0.38, r ) );
-          lit *= smoothstep( 0.0, 0.9, d ) * ( 1.0 - 0.55 * far );
+          float far = d / 19.0;
+          lit = 0.6 * ( 1.0 - smoothstep( 0.88, 1.0, e ) ) + 0.4 * ( 1.0 - smoothstep( 0.5, 0.6, e ) );
+          lit *= smoothstep( 0.0, 0.9, d ) * ( 1.0 - smoothstep( 0.25, 1.0, far ) );
         }
         float b = uTail - vAt.x + 0.4;
         float q = length( vec2( b / ( 2.4 + 2.2 * uBrake ), vAt.y / 2.1 ) );
@@ -289,6 +293,46 @@ function beams(B, night, brake) {
   mesh.name = 'carBeams';
   mesh.renderOrder = 3;
   return mesh;
+}
+
+/*
+ * NEON UNDER IT, after dark: the shade a car has on the road with a ring of
+ * light round it, in the one drawn thing the shade is already. The colour is
+ * light and is added, the shade is as dark as it was, and the light goes out
+ * in two flats as everything lit does here. The picture is a hand wider each
+ * way than the shade's own, and one for every car there is.
+ */
+const NEON = [1.14, 1.28];
+const PAINT = new THREE.Color();
+let ring = null;
+function neonRing() {
+  if (!ring) {
+    const w = 128;
+    const h = 72;
+    const d = new Uint8Array(w * h * 4);
+    const step = (x, a, b) => {
+      const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const px = Math.abs((x + 0.5) / w - 0.5) * 5.6 * NEON[0] - 1.75;
+        const pz = Math.abs((y + 0.5) / h - 0.5) * 2.9 * NEON[1] - 0.5;
+        /* m out from under the sills, round at the corners */
+        const out = Math.sqrt(Math.max(0, px) ** 2 + Math.max(0, pz) ** 2) + Math.min(0, Math.max(px, pz));
+        const lit = 0.13 * (1 - step(out, 0.98, 1.16)) + 0.28 * (1 - step(out, 0.68, 0.78)) + 0.22 * (1 - step(out, 0.44, 0.52));
+        const dark = 1 - step(out, -0.1, 0.36);
+        const v = Math.round(255 * Math.sqrt(lit * (1 - 0.7 * dark)));
+        d.set([v, v, v, Math.round(190 * dark)], (y * w + x) * 4);
+      }
+    }
+    ring = new THREE.DataTexture(d, w, h, THREE.RGBAFormat);
+    ring.colorSpace = THREE.SRGBColorSpace;
+    ring.minFilter = THREE.LinearFilter;
+    ring.magFilter = THREE.LinearFilter;
+    ring.needsUpdate = true;
+  }
+  return ring;
 }
 
 const M = new THREE.Matrix4();
@@ -357,10 +401,12 @@ export class DrawnCar {
     this.pen = null;
     this.dents = null;
     this.away = false;
+    this.quick = false;
     /* a race car, and one whose own driver is looking out of it: from the seat
      * its true lean is the one to see */
     this.race = false;
     this.sat = false;
+    this.tube = null;
     this.beam = null;
     if (beam && light.night > 0.2 && !light.lamps) {
       this.beam = beams(this.body, Math.min(1, 0.45 + 0.55 * light.night), this.material.userData.car.uBrake);
@@ -379,6 +425,45 @@ export class DrawnCar {
       rear: [-1, 1].map((k) => [B.tail - 0.04, 0.75, k * 0.56]),
     };
     this.put(this.pose);
+  }
+
+  /* The same car at another hour of the day: `light` is carMaterial's. */
+  lit(light) {
+    const u = this.material.userData.car;
+    u.uNight.value = light.night || 0;
+    u.uCarSky.value.set(light.sky);
+    u.uCarLow.value.set(light.low);
+    u.uCarSun.value.set(light.sun);
+  }
+
+  /* What is lit under it by `light`: after dark { r, g, b }, or its own second
+   * paint for null, and by day the shade alone. */
+  neon(light, dye) {
+    const on = light.night > 0.5;
+    if (on || this.tube) {
+      this.underlit(on ? dye || PAINT.setHex(this.livery.accent, THREE.LinearSRGBColorSpace) : null);
+    }
+  }
+
+  underlit(dye) {
+    const { shade } = this;
+    if (dye && !this.tube) {
+      this.tube = new THREE.Mesh(new THREE.PlaneGeometry(5.6 * NEON[0], 2.9 * NEON[1]), new THREE.MeshBasicMaterial({
+        map: neonRing(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+        blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+        blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      }));
+      this.tube.name = 'neon';
+      this.tube.renderOrder = 1;
+      shade.add(this.tube);
+    }
+    if (this.tube) {
+      this.tube.visible = Boolean(dye);
+      shade.material.visible = !dye;
+      if (dye) {
+        this.tube.material.color.setRGB(dye.r * dye.r, dye.g * dye.g, dye.b * dye.b);
+      }
+    }
   }
 
   /* `lean` is how much more the body is shown to move than it does: at
@@ -434,6 +519,15 @@ export class DrawnCar {
      * like. The back ones are fatter along their own axle, the third column. */
     const R = B.wheel.r;
     const W = this.wheels.instanceMatrix.array;
+    /* and past sixty kilometres an hour, where it has a wheel for that, it is
+     * the one whose spokes have run together, its arcs going round at a pace
+     * that can be seen: a twentieth, so that a hundred turns, where the count
+     * of them starts again, are five */
+    const quick = Boolean(this.shapes.quick) && p[21] > (this.quick ? 15 : 17);
+    if (quick !== this.quick) {
+      this.quick = quick;
+      this.wheels.geometry = quick ? this.shapes.quick : this.shapes.wheel;
+    }
     const lock = Math.sin(p[7]);
     const open = Math.cos(p[7]);
     for (let i = 0; i < 4; i += 1) {
@@ -446,7 +540,7 @@ export class DrawnCar {
       const cx = Math.cos(tilt);
       const cy = front ? side * open : side;
       const sy = front ? -side * lock : 0;
-      const roll = -side * p[12 + i];
+      const roll = -side * p[12 + i] * (quick ? 0.05 : 1);
       const cz = Math.cos(roll);
       const sz = Math.sin(roll);
       const f = front ? 1 : this.fat;
@@ -476,7 +570,8 @@ export class DrawnCar {
       }
     }
     const u = this.material.userData.car;
-    u.uBrake.value = clamp(p[16] * 3, 0, 1);
+    /* (the lamp of a real one is a switch: lit by a toe on the pedal) */
+    u.uBrake.value = clamp(p[16] * 12, 0, 1);
     u.uHot.value = p[25];
   }
 
@@ -504,6 +599,10 @@ export class DrawnCar {
   thrown(p) {
     const B = this.body;
     const L = this.lean;
+    if (this.quick) {
+      this.quick = false;
+      this.wheels.geometry = this.shapes.wheel;
+    }
     L.rotation.set(p[6], 0, p[5], 'YZX');
     L.position.y = 0;
     M3.makeRotationFromEuler(L.rotation);
@@ -523,7 +622,7 @@ export class DrawnCar {
     }
     this.wheels.instanceMatrix.needsUpdate = true;
     const u = this.material.userData.car;
-    u.uBrake.value = clamp(p[16] * 3, 0, 1);
+    u.uBrake.value = clamp(p[16] * 12, 0, 1);
     u.uHot.value = p[25];
   }
 
@@ -720,6 +819,10 @@ export class DrawnCar {
     this.wheels.dispose();
     this.shade.geometry.dispose();
     this.shade.material.dispose();
+    if (this.tube) {
+      this.tube.geometry.dispose();
+      this.tube.material.dispose();
+    }
     if (this.beam) {
       this.beam.geometry.dispose();
       this.beam.material.dispose();
@@ -737,6 +840,9 @@ export class DrawnCar {
       }
       this.shapes.shell.dispose();
       this.shapes.wheel.dispose();
+      if (this.shapes.quick) {
+        this.shapes.quick.dispose();
+      }
       if (this.shapes.belly) {
         this.shapes.belly.dispose();
       }

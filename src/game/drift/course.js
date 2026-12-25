@@ -59,7 +59,19 @@ const CORNER_TURN = 0.5;
  * of the lap. Futamine's last corner is one, 200 m of it before the straight,
  * and without it the last 900 m of a run had nothing to do in them. m, m,
  * and how far from any other bend. `fast` is how far round it has to go, rad. */
-const FAST = { radius: 100, open: 125, clear: 30 };
+const FAST = { radius: 140, open: 230, clear: 25, over: 18 };
+/* BOXES DOWN A LONG STRAIGHT, one side and then the other, to swing the car
+ * through or only steer over: a street circuit has half a minute of straight in
+ * a lap, and nothing in it to do. A straight is no tighter than `bend`, 1/m, and
+ * at least `least` long, with none of them in its first `after` and last
+ * `before` metres. They are `apart`, `some` in a row, and a rest between rows.
+ * Their middles are `aside`: with all of the help a car is steered across a road
+ * at a few metres a second, and one at the very edge was gone by before it was
+ * reached. They pay points and are no part of the hundred: a rival is not made
+ * to. */
+const SWAYS = {
+  bend: 0.0052, least: 300, after: 90, before: 100, apart: 62, some: 6, rest: 90, len: 20, wide: 2.6, aside: 2.1, room: 4,
+};
 /* A run is at least this long, m, and a loop is not run more than this. */
 const RUN_MIN = 1500;
 const LAPS_MAX = 5;
@@ -166,10 +178,21 @@ export function courseOf(pts, {
   if (fast) {
     const tight = C.corners;
     C.corners = [];
-    corners(C, FAST.radius, FAST.open, fast);
-    const near = (a, b) => wrapS(C, a.s0 - b.s1) < FAST.clear || wrapS(C, b.s0 - a.s1) < FAST.clear || wrapS(C, a.s0 - b.s0) < b.length || wrapS(C, b.s0 - a.s0) < a.length;
+    /* a surveyed road wavers by the metre, and a wide bend is lost in that */
+    const over = Math.round(FAST.over / ds);
+    const even = new Float64Array(m);
+    for (let i = 0; i < m; i += 1) {
+      for (let q = -over; q <= over; q += 1) {
+        even[i] += C.k[wrap(i + q)] / (2 * over + 1);
+      }
+    }
+    corners(C, FAST.radius, FAST.open, fast, even);
+    const near = (a, b) => (closed
+      ? wrapS(C, a.s0 - b.s1) < FAST.clear || wrapS(C, b.s0 - a.s1) < FAST.clear || wrapS(C, a.s0 - b.s0) < b.length || wrapS(C, b.s0 - a.s0) < a.length
+      : a.s0 - b.s1 < FAST.clear && b.s0 - a.s1 < FAST.clear);
     for (const c of C.corners) {
-      if (!tight.some((t) => near(c, t))) {
+      /* nor one that a piece of a lap stops in the middle of */
+      if ((closed || (c.s0 > 5 && c.s1 < length - 5)) && !tight.some((t) => near(c, t))) {
         tight.push(Object.assign(c, { fast: true }));
       }
     }
@@ -180,11 +203,54 @@ export function courseOf(pts, {
   C.laps = closed ? (laps || Math.min(LAPS_MAX, Math.max(1, Math.ceil(RUN_MIN / length)))) : 1;
   C.runLength = closed ? C.laps * length : length - C.startS - 6;
   marks(C);
+  C.sways = sways(C);
   return C;
 }
 
-function corners(C, radius, open, turned) {
-  const { n, k, ds, closed, wrap } = C;
+function sways(C) {
+  const { n, ds, closed, wrap, half } = C;
+  const out = [];
+  if (half < SWAYS.room) {
+    return out;
+  }
+  /* gone round to where a bend is, so that no straight is cut in two */
+  let first = 0;
+  while (closed && first < n && Math.abs(C.k[first]) < SWAYS.bend) {
+    first += 1;
+  }
+  const wide = Math.min(SWAYS.wide, half * 0.5);
+  let from = -1;
+  for (let i = 0; i <= n; i += 1) {
+    const flat = i < n && Math.abs(C.k[wrap(first + i)]) < SWAYS.bend;
+    if (flat && from < 0) {
+      from = i;
+    } else if (!flat && from >= 0) {
+      const long = (i - from) * ds;
+      const last = long < SWAYS.least ? -1 : long - SWAYS.before - SWAYS.len;
+      for (let m = SWAYS.after; m <= last;) {
+        const many = Math.min(SWAYS.some, 1 + Math.floor((last - m) / SWAYS.apart));
+        /* one or two by themselves are not a row */
+        for (let q = 0; many > 2 && q < many; q += 1) {
+          const s0 = wrapS(C, (first + from) * ds + m + q * SWAYS.apart);
+          const side = q % 2 ? 1 : -1;
+          const past = fromStart(C, s0);
+          /* not over the line, or its squares */
+          if (past > 12 && past + SWAYS.len < C.length - 12) {
+            out.push({
+              i: out.length, s0, s: wrapS(C, s0 + SWAYS.len / 2), len: SWAYS.len, wide, side, d: side * Math.min(SWAYS.aside, half - wide / 2 - 0.3),
+            });
+          }
+        }
+        m += many * SWAYS.apart + SWAYS.rest;
+      }
+      from = -1;
+    }
+  }
+  return out;
+}
+
+function corners(C, radius, open, turned, k = C.k) {
+  const { n, ds, closed, wrap } = C;
   const inA = (i) => Math.abs(k[wrap(i)]) > 1 / open;
   /* begin where the road is straight, so no corner is cut in two */
   let first = 0;
@@ -621,7 +687,7 @@ export function room(C, W, most = 24) {
     C.roomL[i] = W.ray(C.x[i], C.z[i], C.tz[i], -C.tx[i], most);
   }
   /* a mark no car could reach is moved in to where one can */
-  for (const m of C.marks) {
+  for (const m of [...C.marks, ...C.sways]) {
     const i = C.wrap(Math.round(m.s / C.ds));
     const free = (m.side > 0 ? C.roomR[i] : C.roomL[i]) - (m.kind === 'clip' ? 0.5 : 0.3 + m.wide / 2);
     if (Math.abs(m.d) > free) {

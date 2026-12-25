@@ -284,9 +284,16 @@
         .screen.screen-paused .menu.is-game .row.row-primary { padding-top: 9px; padding-bottom: 9px; }
         .screen.screen-paused .menu.is-game .menu-section { margin-top: 8px; }
       }
+      /* a phone held upright has no room for the word and both quads side by
+       * side: the quads go under the word, which they were lying over */
+      @media (max-width: 420px) {
+        .screen.screen-paused .menu.is-game .row.row-cards { flex-wrap: wrap; row-gap: 4px; }
+      }
       /* half as wide on a sideways phone, a row gives its words the margins */
       @media (max-height: 480px) {
         .screen.screen-paused .menu.is-game .row { padding-left: 13px; padding-right: 11px; }
+        /* and a long value goes on to a second line, not to three dots */
+        .screen.screen-paused .menu.is-game .row-value { max-width: 70%; white-space: normal; line-height: 1.15; }
       }
       .screen.screen-paused .menu.is-game .row.on { background: #fff; box-shadow: inset 0 0 0 3px var(--i); }
       .screen.screen-paused .menu.is-game :is(.row-value, .row-link::after) { color: #b3221f; font-style: italic; font-weight: 900; }
@@ -1296,6 +1303,14 @@
          And filming is not a run, so RUN FREE goes too (osdFilm). */
       .osd.is-tag .osd-clock, .osd.is-filming .osd-clock { visibility: hidden; }
       .film-hud.is-off, .film-focus.is-off { display: none; }
+      /* On a window taller than 1080 what the pilot reads while filming grows
+         with it, as every page and display of the games does: the slate was
+         a stamp in the corner of a 4K screen, and the volts, the height and
+         the tips with it. At 1080 and under nothing moves. */
+      @media (min-height: 1081px) {
+        .is-camera { --banner-size: calc(30px * var(--ui-k, 1)); }
+        .is-camera :is(.osd, .music-dock, .bug-chip, .film-corner) { zoom: var(--ui-k, 1); }
+      }
       /* outside the instruments: it stood across the volts and the height */
       .film-finder { position: absolute; inset: clamp(6px, .8vw, 10px); }
       .film-corner { position: absolute; width: clamp(22px, 3vw, 40px); height: clamp(22px, 3vw, 40px); border: 0 solid rgba(243, 234, 212, 0.85); filter: drop-shadow(0 0 1px rgba(8, 12, 9, 0.9)); }
@@ -1304,45 +1319,63 @@
       .film-corner.is-bl { left: 0; bottom: 0; border-left-width: 3px; border-bottom-width: 3px; }
       .film-corner.is-br { right: 0; bottom: 0; border-right-width: 3px; border-bottom-width: 3px; }
       .film-focus {
-        position: fixed; left: 50%; top: 50%; width: clamp(54px, 7vw, 96px); height: clamp(40px, 5vw, 68px);
-        margin: calc(clamp(40px, 5vw, 68px) / -2) 0 0 calc(clamp(54px, 7vw, 96px) / -2);
-        border: 2px solid rgba(243, 234, 212, 0.7); border-radius: 3px;
+        --fw: calc(clamp(54px, 7vw, 96px) * var(--ui-k, 1)); --fh: calc(clamp(40px, 5vw, 68px) * var(--ui-k, 1));
+        position: fixed; left: 50%; top: 50%; width: var(--fw); height: var(--fh);
+        margin: calc(var(--fh) / -2) 0 0 calc(var(--fw) / -2);
+        border: calc(2px * var(--ui-k, 1)) solid rgba(243, 234, 212, 0.7); border-radius: 3px;
         box-shadow: 0 0 0 1px rgba(8, 12, 9, 0.6);
       }
       .film-focus.is-good { border-color: var(--mint); }
-      .film-rec {
-        position: absolute; left: clamp(26px, 4vw, 54px); top: clamp(22px, 3.4vw, 44px);
-        display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: 0.12em; color: var(--cream);
-        font-size: clamp(13px, 1.5vw, 17px);
+      /* THE SLATE is a paper card like the games' own (.ride-top), and REC is
+         the strip along its head. It was outlined type straight on the sky,
+         which left the two tags ink on ink, and stood under the song's name.
+         It starts below that, and grows with a tall window
+         (src/ui/uiscale.js), as those cards do. */
+      .film-slate {
+        --ri: #1d1a2b; position: absolute; left: 24px; top: 58px; zoom: var(--ui-k, 1);
+        min-width: 196px; max-width: 300px; box-sizing: border-box; padding: 0 12px 7px;
+        display: flex; flex-direction: column; align-items: stretch; line-height: 1.05;
+        color: var(--ri); background: var(--cream); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri);
+        transform: rotate(-1.5deg);
       }
-      .film-rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--slate); box-shadow: 0 0 0 2px rgba(8, 12, 9, 0.8); }
+      .film-rec {
+        display: flex; align-items: center; gap: 7px; margin: 0 -12px 7px; padding: 3px 10px 6px;
+        font-size: 15px; font-weight: 900; letter-spacing: 0.08em; color: var(--cream); background: var(--ri);
+      }
+      .film-rec-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--slate); }
       .film-rec.is-rec .film-rec-dot { background: #ff4a5c; animation: film-blink 1s steps(2, jump-none) infinite; }
-      .film-tc { font-variant-numeric: tabular-nums; color: var(--amber); margin-left: 4px; }
+      .film-tc { font-variant-numeric: tabular-nums; color: var(--amber); margin-left: auto; padding-left: 12px; }
       .film-tc.is-late { color: #ff7d96; }
       @keyframes film-blink { from { opacity: 1; } to { opacity: 0.25; } }
-      .film-slate {
-        position: absolute; left: clamp(26px, 4vw, 54px); top: calc(clamp(22px, 3.4vw, 44px) + 34px);
-        display: flex; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.05;
-        max-width: 30vw;
-      }
-      .film-take { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--sakura); font-weight: 800; }
-      .film-subject { font-size: clamp(15px, 1.7vw, 20px); font-weight: 800; font-style: italic; color: var(--cream); margin-bottom: 3px; }
-      .film-subject.is-none { color: var(--slate); }
-      .film-bars { display: flex; flex-direction: column; gap: 3px; }
+      .film-take { font-size: 12px; letter-spacing: 0.06em; font-weight: 800; color: #6a5f77; }
+      .film-subject { font-size: 18px; font-weight: 900; font-style: italic; margin: 1px 0 6px; }
+      .film-subject.is-none { color: #6a5f77; }
+      .film-bars { display: flex; flex-direction: column; gap: 4px; }
       .film-bar { display: flex; align-items: center; gap: 8px; }
-      .film-bar-label { width: 48px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream); font-weight: 700; }
-      .film-bar-track { position: relative; width: clamp(80px, 9vw, 120px); height: 7px; background: rgba(8, 12, 9, 0.55); border: 1px solid rgba(243, 234, 212, 0.55); border-radius: 2px; overflow: hidden; }
-      .film-bar-fill { position: absolute; inset: 0; background: var(--mint); transform-origin: left center; transform: scaleX(0); }
-      .film-bar-fill.is-low { background: var(--amber); }
-      .film-chips { display: flex; gap: 6px; margin-top: 4px; min-height: 18px; }
-      .film-chip { font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; color: #0b1116; }
+      .film-bar-label { flex: 1 1 auto; font-size: 12px; font-weight: 800; }
+      .film-bar-track { position: relative; flex: 0 0 108px; box-sizing: border-box; height: 11px; background: #d9cfb6; border: 2px solid var(--ri); overflow: hidden; }
+      .film-bar-fill { position: absolute; inset: 0; background: #2fbf86; transform-origin: left center; transform: scaleX(0); }
+      .film-bar-fill.is-low { background: #ff9f3d; }
+      /* over, it is the mark and no more: the pilot flies on beside it */
+      .film-slate.is-cut :is(.film-bars, .film-chips) { display: none; }
+      .film-points { font-size: 40px; font-weight: 900; font-style: italic; line-height: 1; margin-top: 7px; font-variant-numeric: tabular-nums; }
+      .film-best { font-size: 12px; font-weight: 700; }
+      .film-best:not(:empty) { margin-top: 2px; }
+      /* what the shot is worth more for, stuck on over the card's foot: it
+         comes and goes, and the card does not change its height for it */
+      .film-chips { position: absolute; left: 8px; top: calc(100% - 2px); display: flex; gap: 6px; }
+      .film-chip { font-size: 13px; font-weight: 900; font-style: italic; white-space: nowrap; padding: 3px 8px 4px; color: var(--ri); border: 3px solid var(--ri); }
       .film-chip.is-tandem { background: var(--amber); }
       .film-chip.is-zone { background: var(--sakura); }
-      .film-points { font-size: clamp(30px, 3.6vw, 44px); font-weight: 800; font-style: italic; color: var(--mint); margin-top: 2px; font-variant-numeric: tabular-nums; }
-      .film-best { font-size: 12px; letter-spacing: 0.08em; color: var(--cream); }
       @media (max-height: 560px) {
-        .film-slate { top: calc(clamp(22px, 3.4vw, 44px) + 26px); }
-        .film-bars { display: none; }
+        .film-slate { left: max(14px, env(safe-area-inset-left)); top: 54px; min-width: 150px; max-width: 200px; padding: 0 9px 4px; border-width: 3px; box-shadow: 4px 4px 0 var(--ri); }
+        /* (no song's name on glass, but the volts are up there) */
+        .touch-fly-on .film-slate { top: 38px; }
+        .film-rec { margin: 0 -9px 5px; padding: 1px 8px 4px; font-size: 12px; }
+        .film-subject { font-size: 14px; margin-bottom: 0; }
+        .film-points { font-size: 26px; margin-top: 3px; }
+        .film-take, .film-bars { display: none; }
+        .film-chip { font-size: 11px; padding: 2px 6px 3px; border-width: 2px; }
       }
       @media (prefers-reduced-motion: reduce) { .film-rec.is-rec .film-rec-dot { animation: none; } }
       /* THE YARD TRACK (src/ui/yardhud.js): near a house map's track, its
@@ -3040,7 +3073,11 @@
       /* A 720 high window too: the panels are strips there, and the chosen
          one's words covered its whole picture (2026-12-24). */
       @media (min-width: 901px) and (max-height: 760px) {
-        .gate-page-games .gate-card .gate-card-blurb, .gate-page-games .gate-card .gate-card-chips { display: none; }
+        .gate-page-games .gate-card .gate-card-blurb, .gate-page-games .gate-card .gate-chip:not(.is-best) { display: none; }
+        /* but what you have done stays: your own time was on no card at all
+           on a laptop, the one thing there worth coming back to see */
+        .gate-page-games .gate-card .gate-card-chips { display: none; }
+        .gate-page-games .gate-card .gate-card-chips:has(.is-best) { display: flex; margin-top: 3px; }
       }
       .gate-card-mg-dogfight { grid-area: dog; }
       .gate-card-mg-ribbon { grid-area: rib; }
@@ -3110,8 +3147,8 @@
       .ride-hud.is-room .ride-strip { top: 36%; height: 36%; }
       .ride-strip span { position: absolute; right: 16px; transform: translateY(-50%); white-space: nowrap; font: 800 11px/1 var(--ui-font); color: var(--cream); -webkit-text-stroke: 3px var(--ri); paint-order: stroke fill; letter-spacing: .03em; }
       .ride-strip span { color: transparent; -webkit-text-stroke: 0; }
-      .ride-strip span.is-next { color: var(--cream); -webkit-text-stroke: 4px var(--ri); font-size: 13px; }
-      .ride-strip span::after { content: ''; position: absolute; right: -16px; top: 50%; width: 12px; height: 3px; margin-top: -1px; background: var(--cream); }
+      .ride-strip span.is-next { right: 24px; color: var(--cream); -webkit-text-stroke: 4px var(--ri); font-size: 13px; }
+      .ride-strip span::after { content: ''; position: absolute; right: -16px; top: 50%; width: 12px; height: 3px; margin-top: -1px; background: var(--cream); } .ride-strip span.is-next::after { right: -24px; }
       .ride-dot { position: absolute; left: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; background: var(--amber); border: 4px solid var(--ri); transform: rotate(45deg); }
       .ride-flash { position: absolute; left: 7%; right: 7%; top: 20%; text-align: center; text-wrap: balance; font: 900 italic clamp(38px, 7vw, 92px)/1 var(--ui-font); color: var(--amber); -webkit-text-stroke: 12px var(--ri); paint-order: stroke fill; text-shadow: 7px 7px 0 var(--ri); transform: rotate(-4deg) scale(.7); opacity: 0; }
       .ride-flash.is-on { opacity: 1; transform: rotate(-4deg) scale(1); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
@@ -3119,6 +3156,14 @@
       .ride-flash.is-small { font-size: clamp(26px, 3.4vw, 44px); -webkit-text-stroke-width: 9px; text-shadow: 4px 4px 0 var(--ri); }
       /* a sentence, or a word in a language with longer ones: one line of it */
       .ride-flash.is-long { font-size: clamp(24px, 4.2vw, 56px); -webkit-text-stroke-width: 9px; text-shadow: 5px 5px 0 var(--ri); }
+      /* WHILE IT IS RIDDEN a word is under the clock and not across the next
+         bend: the middle of the picture is for the gate and the finish */
+      .is-bike .ride-flash.is-aside.is-aside { top: 210px; left: 30px; right: 59%; text-align: left; text-wrap: wrap; transform: rotate(-2deg) scale(.7); transform-origin: 0 0; font-size: clamp(25px, 3.3vw, 50px); -webkit-text-stroke-width: 8px; text-shadow: 4px 4px 0 var(--ri); }
+      .is-bike .ride-flash.is-aside.is-aside.is-on { transform: rotate(-2deg); }
+      .is-bike .ride-flash.is-aside.is-small, .is-bike .ride-flash.is-aside.is-long { font-size: clamp(22px, 2.5vw, 38px); }
+      .is-bike .ride-flash.is-aside small { font-size: .62em; -webkit-text-stroke-width: 6px; }
+      @media (pointer: coarse) { .is-bike .ride-flash.is-aside.is-aside { left: 20px; top: 210px; right: 59%; } }
+      @media (pointer: coarse) and (orientation: portrait) { .is-bike .ride-flash.is-aside.is-aside { top: 282px; right: 34%; } }
       .ride-flash.is-long small { font-size: .55em; -webkit-text-stroke-width: 7px; }
       .ride-flash.is-small small { font-size: .62em; -webkit-text-stroke-width: 7px; }
       .ride-medals { display: flex; gap: 8px 16px; margin: 10px 0 2px; font: 800 12px/1.15 var(--ui-font); font-variant-numeric: tabular-nums; }
@@ -3146,7 +3191,10 @@
       .ride-b-tabs button { padding: 6px 12px; font: 900 13px/1 var(--ui-font); color: var(--ri); background: transparent; border: 3px solid transparent; border-bottom: 0; cursor: pointer; }
       .ride-b-tabs button.is-on { background: var(--ri); color: var(--cream); }
       @media (pointer: coarse), (max-width: 480px), (max-height: 480px) { .ride-b-tabs button { min-height: 44px; } }
+      .ride-p-splits .is-find { background: #ffd34f; box-shadow: 0 0 0 2px #ffd34f; } .ride-p-splits .is-find i { margin-left: auto; font-style: normal; color: #b3301c; }
       .ride-b-tabs + .ride-p-splits { border-top: 0; }
+      .ride-hud .ride-done .gs-line.is-day { min-height: 3.75em; line-height: 1.55; }
+      .ride-done .gs-line i { display: inline-block; padding: 0 5px; margin-left: 3px; font-style: normal; font-variant-numeric: tabular-nums; border: 2px solid var(--ri); } .ride-done .gs-line .is-under { background: #ff8a6b; } .ride-done .gs-line .is-over { background: var(--mint); }
       .ride-b-rows { padding-top: 8px; font: 800 14px/1.7 var(--ui-font); }
       .ride-b-rows i { font-style: normal; min-width: 26px; } .ride-b-rows span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ride-b-rows em { font-style: normal; font-size: 11px; opacity: .75; }
       .ride-b-rows .is-me { background: var(--amber); margin: 0 -8px; padding: 0 8px; }
@@ -3315,7 +3363,7 @@
       .is-bike .ride-t-again { left: auto; right: 194px; top: 8px; transform: none; } .is-bike .ride-t-cam { right: 98px; top: 8px; padding: 9px 12px; } .is-bike .ride-t-again, .is-bike .ride-t-cam { min-height: 44px; font-size: 15px; }
       .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; } .ride-done .ride-page:not(.is-pick) { background: var(--mint); }
       @media (max-width: 480px), (max-height: 480px) { .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { gap: 6px; } .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) button { font-size: 11.5px; line-height: 1.1; padding-inline: 1px; } }
-      @media (max-width: 480px) { .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { gap: 5px; } .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) button { font-size: 10.5px; letter-spacing: -.03em; padding-inline: 0; } }
+      @media (max-width: 520px) { .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) button { font-size: 11.5px; letter-spacing: -.02em; padding-inline: 2px; } }
       .ride-done { width: min(468px, calc(100vw - 40px)); } .ride-done .gs-facts { margin-bottom: 6px; } .ride-done .ride-b-tabs { margin-top: 8px; }
       /* a phone on its side: the list goes beside the time and not under it,
          so the buttons are never below the fold */
@@ -3324,6 +3372,11 @@
         .ride-done:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-content: start; align-items: start; }
         .ride-done > * { grid-column: 1; justify-self: stretch; } .ride-done > .gs-tag { justify-self: start; white-space: nowrap; }
         .ride-done > .ride-done-list { grid-column: 2; grid-row: 1 / span 6; } .ride-done > .gs-foot { grid-column: 1 / -1; justify-self: auto; } .ride-done .ride-b-tabs { margin-top: 0; }
+        /* and Ride again over the other five, as GT's two lines: this sheet is
+         * narrower than the others', and seven in one line cut their words */
+        .ride-hud .gs.ride-done .gs-foot.is-results:has(.gs-more > .ride-page) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+        .ride-hud .gs.ride-done .gs-foot.is-results:has(.gs-more > .ride-page) .gs-first { grid-template-columns: minmax(0, 2fr) minmax(max-content, 1fr); }
+        .ride-hud .gs.ride-done .gs-foot.is-results:has(.gs-more > .ride-page) .gs-more button { font-size: 12px; padding-inline: 2px; letter-spacing: 0; }
         .ride-done .gs-facts { gap: 4px 12px; margin: 6px 0 4px; flex-wrap: nowrap; } .ride-done .gs-facts b { font-size: 17px; } .ride-done .gs-facts > div { font-size: 11px; white-space: nowrap; }
         .ride-done .gs-title { flex-wrap: nowrap; } .ride-done .gs-badge { font-size: 13px; padding: 5px 8px; white-space: nowrap; }
         .ride-hud .ride-done .gs-line { font-size: 13px; line-height: 1.3; margin: 5px 0 4px; }
@@ -3355,24 +3408,30 @@
       }
       /* ten splits down a short window push the buttons off it: two columns */
       @media (max-height: 760px) { .ride-done .ride-p-splits { columns: 2; column-gap: 24px; font-size: 12px; } .ride-p-splits div { break-inside: avoid; } }
-      @media (max-height: 560px) { .ride-p-splits { display: none; } .ride-p-time { font-size: 48px; } }
+      @media (max-height: 560px) { .ride-p-splits:not(.is-race) { display: none; } .ride-p-time { font-size: 48px; } }
       /* the smallest phones. On its side the tip lies between the clock and
          the strip, over the pads; the splits have the empty half of the results.
          Upright, everything on the results is a size smaller and the buttons
          stay at the foot of it whatever is above them. */
-      @media (max-height: 480px) { .ride-done .ride-p-splits:not([hidden]) { display: block; columns: 1; margin-top: 5px; font-size: 11px; line-height: 14px; } }
+      @media (max-height: 480px) { .ride-done .ride-p-splits:not([hidden]) { display: block; columns: 2; column-gap: 12px; margin-top: 5px; font-size: 11px; line-height: 14px; } .ride-done .ride-p-splits div { gap: 5px; } }
       /* two buttons side by side with words in both: the longer went to two lines
          and the results had to be scrolled */
       @media (pointer: coarse) and (max-width: 800px) { .ride-done .ride-b-foot button { font-size: 12px; padding: 10px 6px; } }
       @media (pointer: coarse) and (orientation: landscape) and (max-width: 800px) { .is-bike .ride-tip { left: 224px; right: 52px; top: 62px; width: auto; max-width: none; padding: 7px 12px; transform: none; text-wrap: balance; } }
+      /* the time and its badge on one line of a phone held up, for the buttons
+       * are two lines and all of it has to be on the glass */
+      @media (orientation: portrait) and (max-width: 480px) { .ride-hud .ride-done .gs-title.is-big { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; font-size: 38px; } .ride-hud .ride-done .gs-badge { flex: 0 1 auto; min-width: 0; margin: 0; white-space: normal; } }
       @media (pointer: coarse) and (orientation: portrait) and (max-width: 385px) {
         .is-bike .ride-tip { left: 14px; right: 52px; width: auto; max-width: none; padding: 9px 12px; transform: none; text-wrap: balance; }
         .ride-hud .ride-done .gs-title.is-big { font-size: 34px; margin: 2px 0; } .ride-done .ride-p-splits { column-gap: 14px; font-size: 11px; line-height: 14px; }
         .ride-hud .ride-done { padding-top: 8px; padding-bottom: 6px; } .ride-hud .ride-done .gs-title.is-big { display: flex; align-items: center; gap: 10px; } .ride-done .gs-badge { flex: 0 1 auto; min-width: 0; font-size: 11px; line-height: 1.1; padding: 4px 7px; margin: 0; white-space: normal; }
         .ride-hud .ride-done .gs-line { font-size: 13px; line-height: 1.25; margin: 2px 0; }
         .ride-done .ride-b-rows { padding-top: 6px; font-size: 12px; line-height: 17px; } .ride-done .ride-b-foot { margin-top: 5px; } .ride-done .ride-b-tabs { margin-top: 5px; }
-        .ride-done > .gs-foot { gap: 8px; } .ride-done .gs-foot button { padding: 9px 6px; min-height: 42px; } .ride-done .gs-more button { font-size: 12px; line-height: 1.15; }
+        .ride-done > .gs-foot { gap: 6px; } .ride-done .gs-foot button { padding: 9px 6px; min-height: 42px; } .ride-done .gs-more button { font-size: 12px; line-height: 1.15; }
       }
+      /* and on the shortest of them the name of the track goes, which is on the
+       * gate behind it: every button is on the glass */
+      @media (pointer: coarse) and (orientation: portrait) and (max-width: 385px) and (max-height: 700px) { .ride-done > .gs-tag { display: none; } .ride-done .ride-b-stage > .ride-b-rows { min-height: 66px; } }
       .gate-card-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
       .gate-chip {
         padding: 3px 6px;
@@ -3384,6 +3443,9 @@
       .gate-chip.is-friends { background: var(--gc-ink); color: var(--cream); border-color: var(--cream); }
       /* A mini game's best, the pilot's own: a gold stamp, cocked. */
       .gate-chip.is-best { background: var(--amber); transform: rotate(-3deg); box-shadow: 2px 2px 0 var(--gc-ink); text-transform: none; letter-spacing: 0.04em; font-size: 11px; }
+      .gate-chip.is-best.is-fresh { animation: gc-stamp .35s .3s cubic-bezier(.3,1.5,.5,1) both; }
+      @keyframes gc-stamp { from { transform: rotate(-14deg) scale(2.4); opacity: 0; } 40% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .gate-chip.is-best.is-fresh { animation: none; } }
       .gp-ribbon { right: 3%; top: 4%; width: 46%; max-width: 300px; }
       /* In a card a third of the page wide, the quad rides the right half,
          clear of the title and caption on the left. */
@@ -3676,8 +3738,11 @@
          The class on html is there so that nothing on it is asked ":has()"
          the rest of the time: while one is, each number that changes on a
          flying quad's screen has the whole page's style worked out again. */
-      html:has(.name-dialog:not([hidden])) .screen-courses.is-gamepick > *,
-      html:has(#tg.has-modal) .screen-courses.is-gamepick > *,
+      html:has(.name-dialog:not([hidden])) :is(.screen-courses, .screen-freestyle).is-gamepick > *,
+      html:has(#tg.has-modal) :is(.screen-courses, .screen-freestyle).is-gamepick > *,
+      html.is-gamepassing :is(.screen-courses, .screen-freestyle).is-gamepick > *,
+      html.is-gamepassing.is-gamepicking .frame-top,
+      html.is-gamepassing.is-gamepicking .frame-bot,
       html.is-gamepicking:has(.name-dialog:not([hidden])) .frame-top,
       html.is-gamepicking:has(#tg.has-modal) .frame-top { visibility: hidden; }
       /* Picking where to drive (src/ui/ui.js pickToDrive): the quad's rows
@@ -8111,6 +8176,10 @@
       @media (max-height: 520px) {
         .qp-fit, .qp-foot { display: none; }
         .qp-kicker { display: none; }
+        /* two short cards side by side: a long name is a little smaller */
+        .qp-page .qp-name { font-size: clamp(17px, 2.6vw, 24px); padding: 7px 10px 0; letter-spacing: 0.02em; }
+        /* and the stamp goes under the name, not over its end */
+        .qp-page .qp-stamp { top: 36px; right: 8px; font-size: 11px; padding: 4px 7px 3px; letter-spacing: 0.08em; }
       }
       @media (prefers-reduced-motion: reduce) { .qp-panel, .qp-speed { transition: none; } }
       /* Discard, on the unsaved guard. The only button in this product

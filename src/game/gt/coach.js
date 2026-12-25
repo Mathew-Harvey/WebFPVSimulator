@@ -36,6 +36,9 @@ import { racePath, speedsFor } from './line.js';
 const DIP = 0.07;
 /* Less than this in a bend is not worth a word, seconds. */
 const LEAST = 0.15;
+/* And a bend driven by itself (./drill.js) is over this far past its slowest
+ * place, m, where the straight after it goes on for longer. */
+const AWAY = 320;
 /* The words for what to do about it, by `do`. */
 export const ADVICE = {
   early: 'Brake a little earlier',
@@ -91,9 +94,12 @@ export function stretches(spec) {
     }
     return t;
   };
-  return out.map((c) => ({
-    name: c.name, from: c.from * R.step, low: c.low * R.step, to: c.to === n ? L : c.to * R.step, tIn: time(c.from, c.low), tOut: time(c.low, c.to), v: V(c.low),
-  }));
+  return out.map((c) => {
+    const end = Math.min(c.to, c.low + Math.round(AWAY / R.step));
+    return {
+      name: c.name, from: c.from * R.step, low: c.low * R.step, to: c.to === n ? L : c.to * R.step, tIn: time(c.from, c.low), tOut: time(c.low, c.to), v: V(c.low), end: end * R.step, tEnd: time(c.low, end),
+    };
+  });
 }
 
 export class Coach {

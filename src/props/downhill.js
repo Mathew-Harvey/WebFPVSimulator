@@ -70,6 +70,13 @@ export const MATERIALS = {
   dhWater: { c: 0x3e8a86, tint: 0x24485a, noCast: true },
   dhPuddle: { c: 0x72868c, tint: 0x3a4652, noCast: true },
   dhWindow: { c: 0x2c3444, tint: 0x1a1e2c },
+  /* the glass of walls that have a room behind them, a town's in long bands and
+   * a house's by the window: the same two paints a hair off, so that
+   * ../maps/downhill/skin.js knows it by its hue and can put a light on in it
+   * when it is dark */
+  dhPane: { c: 0x2c3446, tint: 0x1a1e2c },
+  dhCityGlass: { c: 0x2c3445, tint: 0x1a1e2c },
+  dhCityNavy: { c: 0x26346b, tint: 0x161e40 },
   dhWindowLit: { f: 0xffd88a, noCast: true, light: true },
   dhFrame: { c: 0xeee8da, tint: 0x8a83a8 },
   dhNorenRed: { c: 0xc83a36, tint: 0x5e2c48 },

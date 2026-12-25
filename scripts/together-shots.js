@@ -151,6 +151,7 @@ import { starterMap } from '../src/maps/built/starter.js';
 import { courseOf, pointAt } from '../src/maps/downhill/course.js';
 import { Race, slotIn } from '../src/game/gt/race.js';
 import { Heard, Teller } from '../src/game/gt/tell.js';
+import { saidPaint } from '../src/car/ownpaint.js';
 import { DRIVERS, Driver } from '../src/game/gt/driver.js';
 import { at as roadAt, driftCourse, find as roadFind } from '../src/game/drift/course.js';
 import { circuitCourse } from '../src/game/drift/stretches.js';
@@ -5203,6 +5204,8 @@ async function sceneGt() {
   /* the third car's second paint, and what its page says of its finish */
   const teller = new Teller((marks, kit) => kite.s.link.raceSend({ t: 'drMark', marks, kit }));
   const ears = new Heard();
+  /* and then one they mixed themselves, for a car that is in the race */
+  let mixed = [];
   const grid = (goIn, slot) => {
     const r = new Race({
       laps: goIn === null ? 9 : 1, level: 1, bots: 0, seed: 3, practice: goIn === null, you: kite.s.you, ...(goIn === null ? null : { goIn }), player: { car: 'raiko', slot: 0 },
@@ -5227,7 +5230,7 @@ async function sceneGt() {
       if (e.kind === 'finish' && e.car === race.player && !race.practice) teller.finish(n, 0, 1, e.car);
     }
     race.events.length = 0;
-    teller.frame(dt * 1000, 7);
+    teller.frame(dt * 1000, 7, mixed);
     for (; told < kite.heard.length; told += 1) {
       const { name, data } = kite.heard[told];
       const f = name === 'drMark' && !race.practice ? ears.hear(data.by, data.marks, n) : null;
@@ -5271,6 +5274,7 @@ async function sceneGt() {
     await shot('garage');
     check('nobody in the garage is a car on the road to anybody else', !heard.size, [...heard.keys()].join(', '));
     await page.evaluate("(() => { document.querySelector('.gs.is-setup .gs-go').click(); return 1; })()");
+    mixed = saidPaint(3, { a: 10, b: 8, style: 5, num: 41 });
     check('on the road, the friend sees a car', await until(() => heard.size > 0, 10000));
     check('and is one in the page\'s own practice', await page.until(`(${R}).race.cars.some((c) => c.guest && c.name === 'Kite Runner' && c.on)`, 10000).then(() => true, () => false));
 
@@ -5284,6 +5288,8 @@ async function sceneGt() {
     await page.evaluate(`(() => { (${R}).garage(); return 1; })()`);
     const mine = await page.evaluate(page1);
     check('the host\'s garage starts everybody\'s race', mine.includes('Race, everybody'), mine);
+    const wears = `(() => { const D = window.__downhill(); const g = D.guests.find((q) => q.on && q.name === 'Kite Runner'); const b = g && D.bikes.bikes[g.k]; return b ? [b.mine || '', b.livery.num, b.car.material.map === b.car.map, b.car.material.map !== b.asMade].join() : ''; })()`;
+    check('a friend in a paint of their own is in it by the next race, painted while nobody is driving', await page.until(`${wears} === '3.10.8.5.41,41,true,true'`, 5000).then(() => true, () => false), await page.evaluate(wears));
     await wait(500);
     await shot('host-garage');
     heard.clear();
@@ -5333,6 +5339,12 @@ async function sceneGt() {
     }, 15000);
     check('and the bots\' as well', apart.length === 3 && apart.every((q) => Math.abs(q[1]) < 1e-6), apart.map((q) => `${q[0]} ${q[1].toFixed(3)}`).join(', '));
     await shot('table');
+    check('no points for the room after one race', await page.evaluate("document.querySelector('.gt-night').hidden"));
+    /* the same race told as another is a second one */
+    await page.evaluate(`(() => { const g = ${R}; const was = g.race; g.race = Object.assign(Object.create(Object.getPrototypeOf(was)), was); g.tonight(); g.race = was; return 1; })()`);
+    const night = await page.evaluate("[...document.querySelectorAll('.gt-night:not([hidden]) p')].map((p) => `${p.textContent}${p.className ? ' me' : ''}`).join(', ')");
+    check('and after two, everybody\'s, the most first', /^1 {2}\D+\d*50/.test(night) && night.split(' me').length === 2 && /36/.test(night), night);
+    await shot('night');
     /* The friend is home, and says so as a page does (DriftRoom.tell), or the
      * host would be asked whether to start over the top of them. */
     kite.s.link.raceSend({ t: 'drReel', n: await page.evaluate('window.__dogfight().state.n'), score: 0, done: true });
@@ -5420,11 +5432,20 @@ async function sceneDrive() {
     /* their own car in their own paint: the third one, the second paint */
     const [theirs, ...wanted] = JSON.parse(await page.evaluate("import('/src/car/cars-drift.js').then((m) => JSON.stringify([m.kitOf('v8', 1), m.DRIFT_BODIES.v8.id, m.DRIFT_BODIES.v8.liveries[1].name]))"));
     const wants = JSON.stringify(wanted);
-    kite.s.link.raceSend({ t: 'drMark', marks: [71, 64, 0], kit: theirs });
+    /* (and in the third number's hundreds, violet smoke) */
+    kite.s.link.raceSend({ t: 'drMark', marks: [71, 64, 400], kit: theirs });
     check('and in the car and the paint they are in', await page.until(`JSON.stringify([${G}[0].car.body.id, ${G}[0].car.livery.name]) === ${JSON.stringify(wants)} && ${G}[0].body === ${G}[0].car.body && Boolean(${G}[0].car.root.parent)`, 15000).then(() => true, () => false), wants);
-    await wait(1500);
-    const seen = JSON.parse(await page.evaluate(`JSON.stringify((() => { const g = ${G}[0]; const q = g.car.pose; return { y: g.y, v: q[21], slip: q[20], smoke: q[22], dist: g.dist }; })())`));
-    check('sliding, smoking and with its wheels turning', Math.abs(seen.slip) > 0.3 && seen.smoke > 0.2 && seen.dist > 2 && seen.v > 5, JSON.stringify(seen));
+    check('with their smoke the colour they chose', await page.until(`Boolean(${G}[0].dye) && ${G}[0].dye.b > ${G}[0].dye.g`, 15000).then(() => true, () => false));
+    // Until it is so, as on the circuit below: a busy machine's guest is still
+    // getting up to speed when a set wait ends.
+    const see = async () => JSON.parse(await page.evaluate(`JSON.stringify((() => { const g = ${G}[0]; const q = g.car.pose; return { y: g.y, v: q[21], slip: q[20], smoke: q[22], dist: g.dist }; })())`));
+    const slides = (q) => Math.abs(q.slip) > 0.3 && q.smoke > 0.2 && q.dist > 2 && q.v > 5;
+    let seen = await see();
+    for (let n = 0; n < 40 && !slides(seen); n += 1) {
+      await wait(300);
+      seen = await see();
+    }
+    check('sliding, smoking and with its wheels turning', slides(seen), JSON.stringify(seen));
     await page.evaluate(`(() => { const g = ${G}[0]; window.__rideShot = setInterval(() => { window.__setCam(g.x + g.hx * 6 + g.hz * 4, 1.4, g.z + g.hz * 6 - g.hx * 4, g.x, 0.7, g.z); }, 16); return 1; })()`);
     await wait(1500);
     await shot('friend-drives');
@@ -5451,6 +5472,13 @@ async function sceneDrive() {
     check('close behind them is a tandem, and says so', await page.until(`${R}.mate && ${R}.mate.name === 'Kite Runner' && ${R}.hud.vs.hidden === false && ${R}.lead.gap < 9 && Math.abs(${R}.lead.slip) > 0.3`, 20000).then(() => true, () => false), await page.evaluate(`JSON.stringify([${R}.lead, ${R}.hud.vs.innerText])`));
     check('off the room\'s own chip', await page.evaluate("(() => { const a = document.querySelector('.dr-vs').getBoundingClientRect(); const b = document.querySelector('#tg .roomchip').getBoundingClientRect(); return a.top >= b.bottom || a.right <= b.left; })()"));
     await shot('tandem');
+    /* a horn each way, in the numbers a room passes on already (smokes.js) */
+    const blown = `${G}[0].honks`;
+    const before = await page.evaluate(blown);
+    kite.s.link.raceSend({ t: 'drMark', marks: [71 + 200, 64, 400], kit: theirs });
+    check('a friend\'s horn is heard, once, and their smoke is the colour it was', await page.until(`${blown} === ${before} + 1 && ${R}.honkBy === ${G}[0].id && ${G}[0].dye.b > ${G}[0].dye.g`, 10000).then(() => true, () => false), await page.evaluate(`JSON.stringify([${blown}, ${R}.honkBy, ${R}.honkMs])`));
+    await page.tap('KeyH');
+    check('and they hear the page\'s', await until(() => kite.heard.some((x) => x.name === 'drMark' && x.data.marks.join() === '0,1'), 10000), JSON.stringify(kite.heard.filter((x) => x.name === 'drMark').map((x) => x.data.marks)));
     hands = 'drive';
     await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
     await page.tap('KeyF');
@@ -5484,7 +5512,7 @@ async function sceneDrive() {
     const board = () => page.evaluate("[...document.querySelectorAll('.dr-room > div')].map((r) => r.innerText.replace(/\\s+/g, ' ').trim()).join(' / ')");
     const total = await page.evaluate(`${R}.result.v.total`);
     check('the verdict has everybody in the room, the friend on their quad too', await page.until("document.querySelectorAll('.dr-room > div').length === 2", 5000).then(() => true, () => false), await board());
-    check('and the friend is told what this run came to, and that it had help', await until(() => kite.heard.some((x) => x.name === 'drMark' && x.data.marks.join() === [total, total, 50].join()), 9000), `${total}`);
+    check('and the friend is told what this run came to, and that it had help', await until(() => kite.heard.some((x) => x.name === 'drMark' && [total, total + 200].includes(x.data.marks[0]) && x.data.marks.slice(1).join() === [total, 50].join()), 9000), `${total}`);
     kite.s.link.raceSend({ t: 'drMark', marks: [93, 93, 0], kit: theirs });
     check('a friend\'s better run goes to the top as it comes in', await page.until("/Kite Runner/.test(document.querySelector('.dr-room > div').innerText) && /93/.test(document.querySelector('.dr-room > div').innerText)", 5000).then(() => true, () => false), await board());
     await shot('verdict');
@@ -5555,9 +5583,16 @@ async function sceneDriveCircuit() {
     await landsIn(page);
     check('the friend is drawn as a drift car', await yes(page.until(`${G}.some((g) => g.on && g.car.visible && g.name === 'Kite Runner')`, 30000)));
     check('and not as a race car too', !(await page.evaluate(raced)));
-    await wait(1200);
-    const seen = JSON.parse(await page.evaluate(`JSON.stringify((() => { const g = ${G}[0]; const q = g.car.pose; return { off: +(g.y - ${DH}.ground.floor(g.x, g.z)).toFixed(2), slip: +q[20].toFixed(2), smoke: q[22] }; })())`));
-    check('on the road, sliding and smoking', Math.abs(seen.off) < 0.4 && Math.abs(seen.slip) > 0.3 && seen.smoke > 0.2, JSON.stringify(seen));
+    // Looked at until it is so, not once after a set wait: with other browsers
+    // on the machine the guest's car was still turning into the slide at 1.2 s.
+    const see = async () => JSON.parse(await page.evaluate(`JSON.stringify((() => { const g = ${G}[0]; const q = g.car.pose; return { off: +(g.y - ${DH}.ground.floor(g.x, g.z)).toFixed(2), slip: +q[20].toFixed(2), smoke: q[22] }; })())`));
+    const slides = (q) => Math.abs(q.off) < 0.4 && Math.abs(q.slip) > 0.3 && q.smoke > 0.2;
+    let seen = await see();
+    for (let n = 0; n < 40 && !slides(seen); n += 1) {
+      await wait(300);
+      seen = await see();
+    }
+    check('on the road, sliding and smoking', slides(seen), JSON.stringify(seen));
     await page.evaluate(`(() => { const g = ${G}[0]; window.__rideShot = setInterval(() => { window.__setCam(g.x + g.hx * 6 + g.hz * 4, g.y + 1.4, g.z + g.hz * 6 - g.hx * 4, g.x, g.y + 0.7, g.z); }, 16); return 1; })()`);
     await wait(1200);
     await shot('friend-drifts');

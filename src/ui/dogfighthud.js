@@ -92,6 +92,9 @@ const CSS = `
 .df-result h2 { margin: 0; background: ${INK}; color: ${MINT}; padding: 12px 18px; font-size: 30px; font-style: italic; font-weight: 900; letter-spacing: .02em; }
 .df-result h2 small { display: block; font-size: 11px; color: #e8a8b8; letter-spacing: .16em; font-style: normal; margin-bottom: 4px; }
 .df-result .df-cols { display: grid; grid-template-columns: 1fr 230px; gap: 14px; padding: 14px 16px; }
+/* a phone held upright has no second column: the notes go under the table,
+ * which was pushing them off the side */
+@media (max-width: 560px) { .df-result { max-height: calc(100vh - 16px); overflow: auto; } .df-result .df-cols { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 12px; } }
 .df-result table { width: 100%; border-collapse: collapse; background: #fff; border: 3px solid ${INK}; font-size: 15px; font-weight: 700; }
 .df-result th { text-align: left; font-size: 10px; letter-spacing: .14em; color: #5d6b78; padding: 6px 8px; border-bottom: 3px solid ${INK}; }
 .df-result td { padding: 7px 8px; border-bottom: 2px solid #efe5c9; }

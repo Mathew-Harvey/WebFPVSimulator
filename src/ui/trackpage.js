@@ -51,7 +51,9 @@ import {
 import {
   btn, el, page, sayHands, show,
 } from './dogfightpages.js';
-import { closePadRow, holdPadRow, openPadKeys } from './padkeys.js';
+import {
+  closePadRow, holdPadRow, openPadKeys, pageShell,
+} from './padkeys.js';
 import { TRACK_PLANS } from './trackplans.js';
 
 /* ------------------------------------------------- what each game knows */
@@ -83,16 +85,23 @@ const clock = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0
 /* The fastest lap round a circuit in any of the cars, with help or without
  * (src/game/gt/gt.js keeps them apart, and the first circuit has no name). */
 const GT_BEST = 'webfpv.gt.best.v1.';
+/* The medal is the one gt.js kept with the lap, the best of any car's: a
+ * lap from before it was kept shows its time until its set up page is next
+ * opened. */
 function gtBest(t) {
   let least = Infinity;
+  let medals = 0;
   for (const k of keysWith(GT_BEST)) {
     const [a, b] = k.slice(GT_BEST.length).split('.');
     if ((b && b !== 'raw' ? a : FREE.car) === t.id) {
       const v = read(k);
-      least = Math.min(least, v && v.t > 20 && v.t < 900 ? v.t : Infinity);
+      if (v && v.t > 20 && v.t < 900) {
+        least = Math.min(least, v.t);
+        medals = Math.max(medals, Math.min(MEDALS.length, v.m | 0));
+      }
     }
   }
-  return least < Infinity ? { text: trf('Best lap {0}', clock(least)) } : null;
+  return least < Infinity ? { medal: medals ? tr(MEDALS[medals - 1]) : '', tier: medals, text: trf('Best lap {0}', clock(least)), short: clock(least) } : null;
 }
 
 /* The better of a road's two, with the help and without it, and the hardest
@@ -100,6 +109,9 @@ function gtBest(t) {
 const DRIFT_BEST = 'webfpv.drive.best.v1.';
 const DRIFT_PREFS = 'webfpv.drive.prefs.v1';
 const RIVALS = ['Rookie', 'Pro', 'Legend'];
+/* each card's medal as the page last had it, by game and track, for as long
+ * as the tab is up */
+const medalsSeen = new Map();
 function driftBest(...lists) {
   let top = null;
   let beat = -1;
@@ -114,6 +126,7 @@ function driftBest(...lists) {
   }
   return {
     medal: (top && top.grade) || '',
+    short: top ? String(top.total) : '',
     text: [top ? trf('Best run {0}', top.total) : '', beat >= 0 ? trf('{0} beaten', tr(RIVALS[beat])) : ''].filter(Boolean).join(', '),
   };
 }
@@ -136,7 +149,7 @@ function bikeBest(t) {
       medals = Math.max(medals, medalsOf(t.id, mode, v.ms));
     }
   }
-  return least ? { medal: medals ? tr(MEDALS[medals - 1]) : '', text: trf('Best run {0}', clock(least / 1000)) } : null;
+  return least ? { medal: medals ? tr(MEDALS[medals - 1]) : '', tier: medals, short: clock(least / 1000), text: trf('Best run {0}', clock(least / 1000)) } : null;
 }
 
 /* A wave's heats, by its size and its help. The first wave's have no name of
@@ -145,7 +158,7 @@ const SURF_BEST = 'webfpv.surf.best.v1';
 function surfBest(t) {
   const all = Object.entries(read(SURF_BEST, {})).filter(([k]) => k.startsWith(`${t.id === 'surf' ? '' : `${t.id}:`}heavy.`)).map(([, v]) => Number(v) || 0);
   const top = Math.max(0, ...all);
-  return top > 0 ? { text: trf('Best heat {0}', top.toFixed(1)) } : null;
+  return top > 0 ? { text: trf('Best heat {0}', top.toFixed(1)), short: top.toFixed(1) } : null;
 }
 
 /*
@@ -159,7 +172,9 @@ function surfBest(t) {
  *   last()    the track last played, if the game keeps that itself
  *   plan(t)   its outline: { d, w, h, km or m, turns, drop, from }, a wave's
  *             { d, w, h, wave, land, reef, boats }, or null
- *   best(t, i) { text, medal } of this player's, or null; `i` the stretch
+ *   best(t, i) { text, medal, tier, short } of this player's, or null; `i`
+ *             the stretch, `short` the figure for a small card, `tier` 1 to 3
+ *             for bronze, silver and gold
  *   stretches(t)  a promise of [{ id, name, from, to }], `id` what its best is
  *             kept by and the rest metres round the lap, or
  *             null where a road is driven whole
@@ -224,6 +239,9 @@ export function rememberTrack(game, id) {
 const CSS = `
 .name-dialog-box.qp-page.df-page.tp-page { --i: var(--ink-line); width: min(1560px, calc(100vw - 32px)); height: min(960px, calc(100vh - 32px)); max-height: none; }
 .tp-page button { font-family: var(--ui-font); }
+.name-dialog-box.qp-page.df-page.tp-page { animation: tp-in .18s cubic-bezier(.2,1.4,.4,1); }
+@keyframes tp-in { from { scale: .96; translate: 0 10px; } }
+@media (prefers-reduced-motion: reduce) { .name-dialog-box.qp-page.df-page.tp-page { animation: none; } }
 .tp-page [hidden] { display: none !important; }
 .tp-page .qp-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; column-gap: 22px; }
 .tp-tops { grid-column: 3; grid-row: 1 / 3; align-self: center; display: flex; gap: 10px; } .tp-page .tp-tops .qp-btn { flex: none; min-height: 0; padding: 7px 13px; font-size: 14px; box-shadow: none; }
@@ -249,7 +267,7 @@ const CSS = `
 .tp-plan .tp-sea { overflow: hidden; } .tp-plan .tp-reef { fill: #b3e0d6; } .tp-plan .tp-land { fill: #efdfae; } .tp-plan .tp-boat { fill: #fff; }
 .tp-plan text { font: 900 italic 10px var(--ui-font); fill: #d9302c; }
 .tp-facts { display: flex; flex-wrap: wrap; gap: 4px 22px; }
-.tp-facts b { font: 900 italic 25px/1.05 var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tp-facts b { font: 900 italic 25px/1.05 var(--ui-font); font-variant-numeric: tabular-nums; }
 .tp-info p { margin: 0; font: 800 16px/1.38 var(--ui-font); }
 .tp-best { justify-self: start; padding: 7px 11px; font: 900 italic 16px/1.1 var(--ui-font); background: var(--mint, #7fd3b4); border: 3px solid var(--i); transform: rotate(-1deg); }
 .tp-best.is-none { margin-left: -3px; padding-left: 0; font-style: normal; font-weight: 800; font-size: 14px; background: none; border-color: transparent; transform: none; }
@@ -266,6 +284,15 @@ const CSS = `
 .tp-card .tp-level { position: absolute; z-index: 1; left: -7px; top: -8px; padding: 3px 7px; font-size: 12px; transform: rotate(-3deg); }
 .tp-card .sl-slip { position: absolute; z-index: 1; right: -7px; top: -8px; padding: 4px 7px; font-size: 11px; border-width: 3px; }
 .tp-card .tp-medal { right: -7px; top: -8px; bottom: auto; min-width: 16px; padding: 4px 7px; font-size: 13px; border-width: 3px; box-shadow: none; }
+.tp-card .tp-medal.is-time { background: var(--mint, #7fd3b4); }
+/* bronze, silver and gold in their own colours, read across a row of cards */
+.tp-medal.is-t1 { background: #d89a62; }
+.tp-medal.is-t2 { background: #dde3ee; }
+.tp-medal.is-t3 { background: #ffc83d; }
+/* won since the page was last looked at: stamped on, once */
+@keyframes tp-stamp { 0% { transform: rotate(-9deg) scale(3); opacity: 0; } 65% { transform: rotate(6deg) scale(.9); opacity: 1; } 100% { transform: rotate(4deg) scale(1); opacity: 1; } }
+.tp-medal.is-fresh { animation: tp-stamp .55s cubic-bezier(.3,.9,.4,1) .3s both; }
+@media (prefers-reduced-motion: reduce) { .tp-medal.is-fresh { animation: none; } }
 .tp-card.is-at { border-color: var(--amber, #ffb03a); box-shadow: 0 0 0 4px var(--i), 6px 6px 0 4px var(--i); }
 .tp-page :is(.tp-card, .tp-row, .qp-btn, .tp-row button, .tp-code):focus { outline: 5px solid var(--sakura, #f39ab8); outline-offset: 2px; }
 .tp-card.is-at:focus { outline-offset: 4px; }
@@ -275,8 +302,8 @@ const CSS = `
 .tp-page .qp-btn.qp-fly { min-width: 226px; padding: 14px 24px; font-size: 21px; text-align: center; }
 .tp-page .qp-btn.is-off { visibility: hidden; }
 .tp-join { display: flex; margin-left: auto; }
-.tp-code { box-sizing: border-box; width: 142px; padding: 0 10px; font: 900 17px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--i); background: #fff; border: 3px solid var(--i); border-right: 0; border-radius: 0; }
-.tp-code::placeholder { font: 800 13px/1 var(--ui-font); letter-spacing: 0; text-transform: none; color: var(--qp-quiet); opacity: 1; }
+.tp-code { box-sizing: border-box; width: 142px; padding: 0 7px; font: 900 17px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--i); background: #fff; border: 3px solid var(--i); border-right: 0; border-radius: 0; }
+.tp-code::placeholder { font: 800 12px/1 var(--ui-font); letter-spacing: 0; text-transform: none; color: var(--qp-quiet); opacity: 1; }
 .tp-code.is-bad { background: #ffe4e0; } .tp-page .tp-join .qp-btn { padding: 12px 14px; }
 @media (min-width: 641px) { .tp-cards.is-odd .tp-card:last-child { grid-column: span 2; } }
 @media (max-width: 1180px) { .tp-tips, .tp-ask { display: none; } .tp-page .qp-btn.qp-fly { min-width: 200px; } }
@@ -305,6 +332,8 @@ const CSS = `
   .tp-tops { gap: 6px; } .tp-page .tp-tops .qp-btn { width: 44px; height: 44px; min-height: 44px; padding: 0; font-size: 0; } .tp-tops .qp-btn::before { content: ''; display: block; width: 28px; height: 28px; margin: auto; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2319171e' stroke-width='2.6' stroke-linejoin='round'%3E%3Cpath d='M7 3h10v7a5 5 0 0 1-10 0z' fill='%23ffc53d'/%3E%3Cpath d='M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4M12 15v4M7.5 21h9'/%3E%3C/svg%3E") center / contain no-repeat; } .tp-tops .tp-board::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%2319171e' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M2.5 12.5h6V21h-6z' fill='%23fff'/%3E%3Cpath d='M15.5 15h6v6h-6z' fill='%23fff'/%3E%3Cpath d='M8.5 5h7v16h-7z' fill='%23ffc53d'/%3E%3C/svg%3E"); }
   .tp { gap: 13px; padding: 12px 12px 15px; } .tp-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(90px, 1fr) auto; border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right: 0; border-bottom: 4px solid var(--i); }
   .tp-pic h3 { left: 12px; right: 12px; bottom: 10px; font-size: clamp(21px, 6.6vw, 30px); -webkit-text-stroke-width: 6px; } .tp-pic .tp-level { font-size: 14px; } .tp-pic .sl-slip { font-size: 13px; }
+  /* on a narrow picture the medal lay over the track's name: up in the other corner */
+  .tp-pic .tp-medal { top: 8px; right: 9px; bottom: auto; font-size: 18px; padding: 5px 9px; }
   .tp-info { padding: 9px 12px 10px; } .tp-info.is-plain p { font-size: 15px; } .tp-info:not(.is-plain) { grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 6px 13px; padding: 9px 12px 10px; } .tp-plan { grid-row: 1 / 4; height: 88px; align-self: center; } .tp-info:not(.is-plain) > :not(.tp-plan) { grid-column: 2; }
   .tp-facts { gap: 0 14px; } .tp-facts b { font-size: 19px; } .tp-info p { font-size: 13.5px; line-height: 1.28; } .tp-best { padding: 4px 8px; font-size: 14px; } .tp-best.is-none { margin-left: 0; padding: 0; border: 0; font-size: 13px; }
   .tp-rows { grid-column: 1 / -1 !important; } .tp-row { grid-template-columns: minmax(62px, max-content) 44px minmax(0, 1fr) 44px; min-height: 44px; } .tp-row > b { font-size: 15px; } .tp-row button { height: 40px; }
@@ -327,10 +356,15 @@ const CSS = `
 @media (max-width: 420px) { .tp-card > b { font-size: 11px; letter-spacing: -.02em; } }
 /* a tall phone has room for three across, which is room for a long name */
 @media (max-width: 640px) and (min-height: 780px) { .tp-cards.is-many:not(:has(.is-made)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tp-cards.is-many:not(:has(.is-made)) .tp-card > b { font-size: 13px; letter-spacing: 0; } }
-@media (max-width: 790px) and (min-width: 641px) and (max-height: 520px) { .tp-page .qp-btn { padding: 6px 7px; font-size: 12px; } .tp-page .qp-btn.qp-fly { flex-basis: 120px; font-size: 14px; } .tp-code { width: 92px; padding: 0 6px; font-size: 14px; } .tp-code::placeholder { font-size: 11px; } .tp-page .qp-caption { gap: 7px; } }
+@media (max-width: 790px) and (min-width: 641px) and (max-height: 520px) { .tp-page .qp-btn { padding: 6px 7px; font-size: 12px; } .tp-page .qp-btn.qp-fly { flex-basis: 120px; font-size: 14px; } .tp-code { width: 102px; padding: 0 4px; font-size: 14px; } .tp-code::placeholder { font-size: 11px; } .tp-page .qp-caption { gap: 7px; } }
+/* the shortest phones on their side: the line about the track goes, or the
+ * panel is taller than its room and its top row is cut in half */
+@media (min-width: 641px) and (max-height: 380px) { .tp-info p { display: none; } }
 @media (max-width: 640px) and (max-height: 700px) {
   .tp-page .qp-kicker { display: none; } .tp-card, .tp-cards.is-few .tp-card { height: 44px; } .tp { gap: 11px; padding: 10px 11px 12px; }
   .tp-info p { display: none; } .tp-plan { height: 64px; } .tp-info:not(.is-plain) { gap: 3px 12px; padding: 6px 10px 7px; } .tp-facts b { font-size: 16px; }
+  /* a wave's facts are words, not two short numbers: its chart gives up room */
+  .tp-info.is-chart:not(.is-plain) { grid-template-columns: 84px minmax(0, 1fr); }
   .tp-pic h3 { font-size: 23px; bottom: 7px; -webkit-text-stroke-width: 5px; } .tp-pic .tp-level { left: 9px; top: 8px; font-size: 12px; padding: 4px 8px; } .tp-pic .sl-slip { right: 9px; top: 8px; }
   .tp-page .qp-caption { gap: 8px; padding: 8px 11px; } .tp-page .qp-btn.qp-fly { min-height: 46px; } .tp-page .qp-btn { min-height: 42px; padding-block: 5px; }
 }
@@ -539,6 +573,8 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     stage.append(pic, info);
 
     const cards = el('div', 'tp-cards');
+    /* the cards with a medal new since the page was last up */
+    const stamped = new Set();
     const n = all.length;
     cards.style.setProperty('--n', String(n <= 6 ? Math.max(4, n) : Math.ceil(n / 2)));
     cards.style.setProperty('--up', n <= 4 ? '2' : (n <= 6 ? '3' : '4'));
@@ -566,8 +602,18 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         c.append(slip());
       } else if (kind === 'track') {
         const b = G.best(t);
-        if (b && b.medal) {
-          c.append(el('span', 'tp-medal', b.medal));
+        /* the medal where there is one, else the figure to beat: which
+         * tracks have been done is read off the cards at a glance. A medal
+         * that was not there last time the page was up is stamped on */
+        const key = `${game}:${t.id}`;
+        const got = (b && b.medal) || '';
+        const fresh = got && medalsSeen.has(key) && medalsSeen.get(key) !== got;
+        medalsSeen.set(key, got);
+        if (fresh) {
+          stamped.add(i);
+        }
+        if (b && (b.medal || b.short)) {
+          c.append(el('span', b.medal ? `tp-medal is-t${b.tier || 0}${fresh ? ' is-fresh' : ''}` : 'tp-medal is-time', b.medal || b.short));
         }
       }
       c.addEventListener('focus', () => pick(i));
@@ -638,6 +684,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       const has = kind === 'made' || off ? null : G.best(t, Math.max(0, i), list && list.length ? list : null);
       medal.hidden = !(has && has.medal);
       medal.textContent = (has && has.medal) || '';
+      medal.className = `tp-medal is-t${(has && has.tier) || 0}${stamped.has(at) ? ' is-fresh' : ''}`;
       const P = kind === 'made' ? null : G.plan(t);
       drawPlan(plan, P, i >= 0 ? list[i] : null);
       facts.replaceChildren(...factsOf(t, P).map((f) => el('b', '', f)));
@@ -687,6 +734,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         r.setAttribute('role', 'group');
         r.setAttribute('aria-label', `${tr(label)}: ${value}`);
         r.turn = (d) => {
+          pageShell.sound('adjust');
           turn(d);
           paint();
         };
@@ -881,9 +929,13 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
           return false;
         }
         move(dx, dy);
+        if (document.activeElement !== on) {
+          pageShell.sound('move');
+        }
         return true;
       }
       if (k === 'Escape') {
+        pageShell.sound('back');
         if (typing && code.value) {
           code.value = '';
           code.classList.remove('is-bad');
@@ -896,10 +948,12 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       if (k === 'Enter' || (k === ' ' && !typing)) {
         if (!e.repeat) {
           if (typing) {
+            pageShell.sound('select');
             joinIt();
           } else if (ways().includes(on)) {
             on.click();
           } else {
+            pageShell.sound('select');
             go('self');
           }
         }
@@ -917,6 +971,14 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       return trackOnly;
     }
     const close = show(ui, kit, p, body, key, resolve);
+    /* a click says what the title's menu says for one; a row's own arrows
+     * say it where the row turns */
+    p.box.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (b && !b.closest('.tp-row')) {
+        pageShell.sound(b === back ? 'back' : (b.classList.contains('tp-card') ? 'move' : 'select'));
+      }
+    }, true);
     if (riding) {
       const told = (k) => {
         sayHands(p.box, p.box.classList.contains('is-padded'));

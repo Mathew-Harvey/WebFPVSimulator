@@ -1664,8 +1664,17 @@ export class Surf {
   }
 
   /* From the pause the wave is picked already (Ui.changeTrack), and the set
-   * up page comes with it chosen. From the results it is asked over it. */
+   * up page comes with it chosen. From the results it is asked over them, so
+   * Back is the results, and only another wave ends them. */
   changeTrack(picked = null) {
+    if (!picked && this.state === 'done') {
+      this.env.pickTrack('surf', { at: this.course.id, sheet: {} }).then((to) => {
+        if (to && to.map !== this.course.id && this.state === 'done') {
+          this.changeTrack(to);
+        }
+      });
+      return;
+    }
     this.setUp();
     if (!this.setup) {
       return;
@@ -1771,7 +1780,11 @@ export class Surf {
         this.teach();
         this.surf();
       },
-      skip: null,
+      /* as the other three games offer it, while there is a card to come */
+      skip: this.shared || !this.lesson || this.lesson.over ? null : () => {
+        this.lesson.skip();
+        this.learnt();
+      },
       change: this.hasTouch && !pad ? null : () => this.controls(),
     };
   }
@@ -2178,6 +2191,12 @@ export class Surf {
       default:
         return false;
     }
+  }
+
+  /* Whether the set up page is what is up: the pause over it has no run to
+   * start again and no set up to go to. */
+  onSetUp() {
+    return Boolean(this.setup);
   }
 
   restart() {
@@ -4027,7 +4046,8 @@ export class Surf {
     }
     if (this.screen) {
       this.screen.frame(e.t * 1000, credit || tr(head ? 'Board cam' : 'Filmed by the bot quad'));
-      if (e.t >= e.end && e.rate > 0) {
+      /* a pad's B or Close is heard inside frame, and takes the screen */
+      if (this.screen && e.t >= e.end && e.rate > 0) {
         this.screen.over();
       }
     } else if (e.t >= e.end + 1) {

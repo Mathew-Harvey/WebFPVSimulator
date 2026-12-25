@@ -220,6 +220,9 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
     let was = -1;
     let sank = 0;
     let falls = 0;
+    /* how long anybody goes at a walk, away from the gate and from a fall */
+    let walk = 0;
+    let walked = '';
     const fellAt = [];
     const lines = [];
     const paces = [];
@@ -229,6 +232,8 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
       const pace = [];
       let h0 = null;
       let peak = 0;
+      let slow = 0;
+      let since = 0;
       was = -1;
       p.on = false;
       for (let t = 0; t < R.runs[run].over; t += 20) {
@@ -248,6 +253,12 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
           leapt = Math.max(leapt, Math.hypot(q.x - p.x, q.z - p.z) * 50 - Math.max(q.v, p.v));
         }
         quick = Math.max(quick, q.v);
+        since = q.down > 0 || q.up > 0 ? 0 : since + 20;
+        slow = q.v < 3.5 && since > 5000 ? slow + 20 : 0;
+        if (slow > walk) {
+          walk = slow;
+          walked = `at ${q.s.toFixed(0)} of run ${run}`;
+        }
         /* a tenth of a second of it, and not one with a landing in it: what it
          * fell with a downslope turns into going. A pump is a push of up to a metre
          * a second at once, on top of the slope */
@@ -289,6 +300,7 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
     check('they use the width of the track, and stay on it', Math.max(...lines.flat().map(Math.abs)) > 0.9 && out < 0.35, `${Math.max(...lines.flat().map(Math.abs)).toFixed(1)} off the middle at most, ${out.toFixed(2)} past the edge`);
     check('nobody turns, leans or goes anywhere in a jump', jerk < 15 && leapt < 1.5, `${jerk.toFixed(1)} rad/s ${where}, ${leapt.toFixed(2)} m/s`);
     check('nor is faster than a bike is there', quick > 11 && quick < 24, `${quick.toFixed(1)} m/s`);
+    check('and nobody goes at a walk, but from the gate and after a fall', walk < 2500, `${(walk / 1000).toFixed(1)} s ${walked}`);
     check('nor gains more than a hill gives', shove < 14, `${shove.toFixed(1)} m/s each second`);
     check('nor in the ground', sank < 0.05, `${sank.toFixed(2)} m`);
     check('and there are whips in it', whips >= 15, `${whips} in ten runs`);
@@ -309,6 +321,26 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
         }
       }
     }
+    /* what they do for the camera: a whole trick or none, and back on it
+     * before the ground is there */
+    const pic = {};
+    let [hands, feet, unready, hurt] = [0, 0, 0, 0];
+    R.runs.forEach((r, i) => {
+      for (const [t0, t1] of r.air) {
+        let most = 0;
+        for (let t = t0 + 10; t < t1; t += 40) {
+          R.ride({ on: true, run: i, t }, pic);
+          most = Math.abs(pic.stunt) > Math.abs(most) ? pic.stunt : most;
+          unready += t > t1 - 120 && pic.stunt !== 0 ? 1 : 0;
+        }
+        R.ride({ on: true, run: i, t: t1 + 30 }, pic);
+        unready += pic.stunt !== 0 ? 1 : 0;
+        hands += most > 0.9 ? 1 : 0;
+        feet += most < -0.9 ? 1 : 0;
+        hurt += most !== 0 && r.falls.some((f) => f[0] > t0 && f[0] < t1 + 500) ? 1 : 0;
+      }
+    });
+    check('a few of the jumps are for the camera, and nobody lands with a hand off', feet >= 4 && feet <= 8 && hands <= 5 && unready === 0 && hurt === 0, `${hands} with no hands, ${feet} with a foot out`);
     check('no two riders ride alike, and nobody the same run twice', near > 0.16 && own > 0.07, `${near.toFixed(2)} and ${own.toFixed(2)}`);
   }
   /* AND SOLID: the box the craft meets is where the bike is drawn */
@@ -371,6 +403,21 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
   /* the place */
   const a = first || buildCourse(id);
   const b = spec ? raise() : buildCourse(id);
+  if (spec) {
+    /* NOBODY IN THE LENS that follows the bike, which on a trail three metres
+     * wide goes by where people stood: at Plan du Loup 24 of them came nearer
+     * to it than two metres. They stand back where there is ground to */
+    const q = {};
+    const close = a.I.people.filter((p) => a.ground.find(p.x, p.z, q) && Math.abs(q.d) < 3.1).length;
+    check('and the people beside it stand back out of the picture', close < a.I.people.length * 0.1, `${close} of ${a.I.people.length} within three metres of its middle`);
+  }
+  {
+    /* a cut runs out into the air where the hill falls away from under it:
+     * what was parked at its middle stood on nothing */
+    const parked = a.parts.filter((p) => p.t === 'box' && p.solid && /^(truck|lorry bed|tent table)$/.test(p.name || ''));
+    const hangs = parked.filter((p) => [[p.lo[0], p.lo[2]], [p.hi[0], p.lo[2]], [p.lo[0], p.hi[2]], [p.hi[0], p.hi[2]]].some(([x, z]) => p.lo[1] - a.ground.floor(x, z) > 1.1));
+    check('and nothing is parked in the air', hangs.length === 0, `${parked.length} parked, ${hangs.map((p) => p.name).join(', ') || 'all on the ground'}`);
+  }
   check('the place is built the same twice', JSON.stringify(a.parts) === JSON.stringify(b.parts), `${a.parts.length} parts`);
   /* a measured hill is as wide as it is just there, and a rider's shoulders
    * are a hand wider than the wheels; the made up ones are as wide as their

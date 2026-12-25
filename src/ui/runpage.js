@@ -10,13 +10,18 @@
  * letterer are not asked for before that.
  *
  *   openPage(root, { take, words, file, canvas, back })
- *     take(k)   a promise of panel k's picture, a canvas with what matters in
- *               the middle of it, or null for one there is not
+ *     take(k, grab)   a promise of panel k's picture, a canvas with what
+ *               matters in the middle of it, or null for one there is not.
+ *               `grab(canvas)` is as much of the game's own canvas as a panel
+ *               can show, as large as the page will want it
  *     words     { place, big, badge, other, against, line, said, call }: the
  *               place, the marks and the grade beside them, or somebody else's
  *               marks and who they are, one line under them, what somebody
- *               says in the last panel, and the number lettered in the first
+ *               says in the last panel, and the number lettered in the first,
+ *               with `room` for it if it is words, and `sound`, the noise on it
  *     file      the saved picture's name, without its end
+ *     draw, panels   a page of another make: how it is drawn, as drawPage
+ *               below, and off how many pictures
  *     back()    called when it has closed itself
  *
  * This file is part of WebFPVSimulator.
@@ -39,11 +44,17 @@ import { fontFor, tr } from '../i18n/i18n.js';
 import {
   INK, INKS, PAPER, SFX, drawRuns, drawSfx, drawWord, sfxWidth, wordWidth,
 } from './lettering.js';
-import { closePadRow, openPadRow } from './padkeys.js';
+import { closePadRow, openPadRow, pageShell } from './padkeys.js';
 
 /* four by five, which is what a phone's feed shows whole */
 export const PAGE_W = 1080;
 export const PAGE_H = 1350;
+/* and how many times that it is drawn, by how many dots the game's canvas has
+ * from top to bottom: a poster on a large screen, a phone's own size on one */
+const FULL = 720;
+const sizeFor = (tall) => Math.round(Math.max(1, Math.min(2, tall / FULL)) * 4) / 4;
+/* the widest a panel's picture is in it, dots */
+const PIC_W = 1300;
 const M = 34;
 const FONT = fontFor('system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif');
 
@@ -121,6 +132,9 @@ function fitted(ctx, text, px, room) {
   return w > room ? (px * room) / w : px;
 }
 
+/* how far a balloon's tail comes out of it, at the longest */
+const TAIL = 120;
+
 /* `at` is whoever says it, if they are in the picture: it stands on the side
  * they are not on, and points at them */
 function balloon(ctx, P, text, room, [at, mine]) {
@@ -143,7 +157,9 @@ function balloon(ctx, P, text, room, [at, mine]) {
   const tall = rows.length * 31 + 34;
   const L = Math.min(...P.map((p) => p[0])) + 78;
   const R = Math.max(...P.map((p) => p[0])) - 24;
-  const far = at || [L, 1300];
+  /* nobody in the picture to have said it, and it has no tail */
+  const seen = at && at[0] > L - 78 && at[0] < R + 24 && at[1] > P[1][1] && at[1] < P[2][1];
+  const far = seen ? at : [L, 1300];
   /* in the corner that hides the least of the two cars */
   const hides = (c, x, y, w, h) => (c ? Math.max(0, Math.min(x + wide, c[0] + w) - Math.max(x, c[0] - w))
     * Math.max(0, Math.min(y + tall, c[1] + h) - Math.max(y, c[1] - h)) : 0);
@@ -163,7 +179,9 @@ function balloon(ctx, P, text, room, [at, mine]) {
   const fx = cx + dx * out * 0.72;
   const fy = cy + dy * out * 0.72;
   const l = Math.hypot(dx, dy) || 1;
-  const go = Math.max(0, 1 - 46 / l);
+  /* and no further than TAIL out of it, however far off they are: from one end
+   * of a panel to the other it was a spike */
+  const go = Math.max(0, Math.min(1 - 46 / l, out + TAIL / l));
   const tail = () => {
     ctx.beginPath();
     ctx.moveTo(fx - (dy / l) * 21, fy + (dx / l) * 21);
@@ -181,7 +199,7 @@ function balloon(ctx, P, text, room, [at, mine]) {
   ctx.strokeStyle = INK;
   ctx.fillStyle = '#ffffff';
   for (const act of ['stroke', 'fill']) {
-    if (!inside) {
+    if (seen && !inside) {
       tail();
       ctx[act]();
     }
@@ -195,11 +213,25 @@ function balloon(ctx, P, text, room, [at, mine]) {
   ctx.restore();
 }
 
-/* `pics` the three pictures, `words` as above */
-export function drawPage(canvas, pics, words) {
-  canvas.width = PAGE_W;
-  canvas.height = PAGE_H;
+/* What a panel can show of a game's canvas: a wide screen's is mostly not. */
+function grab(from) {
+  const h = from.height;
+  const w = Math.min(from.width, Math.round(h * 2));
+  const u = Math.min(1, (PIC_W * sizeFor(h)) / w);
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * u);
+  c.height = Math.round(h * u);
+  c.getContext('2d').drawImage(from, (from.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
+  c.tall = h;
+  return c;
+}
+
+/* `pics` the three pictures, `words` as above, `times` its own size */
+export function drawPage(canvas, pics, words, times = 1) {
+  canvas.width = PAGE_W * times;
+  canvas.height = PAGE_H * times;
   const ctx = canvas.getContext('2d');
+  ctx.scale(times, times);
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, PAGE_W, PAGE_H);
   const [A, B, C] = PANELS;
@@ -237,7 +269,7 @@ export function drawPage(canvas, pics, words) {
   drawSfx(ctx, kana, 0, 0, 104, INKS.sakura);
   ctx.restore();
   if (words.call) {
-    const px = fitted(ctx, words.call, 92, 420);
+    const px = fitted(ctx, words.call, 92, words.room || 420);
     drawWord(ctx, words.call, M + 26, 618, px, INKS.amber, { rim: true });
   }
   if (words.said) {
@@ -295,17 +327,26 @@ export function drawPage(canvas, pics, words) {
   return canvas;
 }
 
+/* The page stands on the run's own picture, out of focus and in the dark under
+ * a screen of dots, with a sheet of the pad under it and what can be done with
+ * it at its side: one thing in the middle, with air round it at any size. */
 const CSS = `
-.rp { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: min(4vw, 46px); padding: 18px max(18px, env(safe-area-inset-left)); box-sizing: border-box; background: radial-gradient(circle, #3a3454 1.6px, transparent 2px) 0 0 / 15px 15px #2b2640; pointer-events: auto; font-family: var(--ui-font); }
-.rp-page { position: relative; height: min(100%, calc((100vw - 300px) * 1.25)); aspect-ratio: 4 / 5; background: #f7f0dc; box-shadow: 12px 14px 0 rgba(0, 0, 0, .45); transform: rotate(-1deg); }
-.rp-page canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rp { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: calc(38px * var(--ui-k, 1)); padding: 24px max(24px, env(safe-area-inset-left)); box-sizing: border-box; background: #221e33; overflow: hidden; pointer-events: auto; font-family: var(--ui-font); }
+.rp-far { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .62; }
+.rp::before { content: ''; position: absolute; inset: 0; z-index: 1; background: radial-gradient(circle, rgba(20, 16, 34, .62) 34%, transparent 38%) 0 0 / calc(9px * var(--ui-k, 1)) calc(9px * var(--ui-k, 1)), radial-gradient(ellipse at 50% 50%, rgba(29, 26, 43, .1), rgba(29, 26, 43, .78)); }
+.rp > :is(.rp-page, .gs) { position: relative; z-index: 2; }
+.rp-page { height: min(86%, calc((100vw - 370px * var(--ui-k, 1)) * 1.25)); aspect-ratio: 4 / 5; transform: rotate(-1deg); }
+.rp-page::before { content: ''; position: absolute; inset: 0; background: #e9dfc4; outline: calc(4px * var(--ui-k, 1)) solid #1d1a2b; transform: rotate(2.6deg); box-shadow: calc(12px * var(--ui-k, 1)) calc(14px * var(--ui-k, 1)) 0 rgba(18, 14, 30, .6); }
+.rp-page::after { content: ''; position: absolute; inset: 0; z-index: -1; background: #f7f0dc; }
+.rp-page canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: #f7f0dc; outline: calc(4px * var(--ui-k, 1)) solid #1d1a2b; }
 .rp-page.is-in { animation: rp-in .32s cubic-bezier(.2, 1.5, .4, 1); }
 @keyframes rp-in { from { transform: rotate(3deg) scale(.92); } }
-.rp .gs { position: static; width: 224px; transform: none; max-height: none; }
-.rp .gs-acts { display: grid; grid-auto-flow: row; grid-template-columns: 1fr; margin-top: 0; gap: 14px; } .rp .gs-acts button { min-height: 46px; font-size: 18px; }
-.rp-page p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font: 900 italic 24px/1.2 var(--ui-font); color: #1d1a2b; }
-@media (max-width: 700px) and (orientation: portrait) { .rp { flex-direction: column; gap: 18px; } .rp-page { height: auto; width: min(100%, calc((100vh - 210px) * .8)); } .rp .gs { width: min(100%, 360px); } }
-@media (max-height: 480px) { .rp { padding-block: 8px; } .rp .gs { width: 190px; } }
+.rp .gs { left: auto; top: auto; flex: none; width: 272px; transform: rotate(1deg); max-height: none; overflow: visible; }
+.rp .gs-acts { display: grid; grid-auto-flow: row; grid-template-columns: 1fr; margin-top: 16px; gap: 14px; } .rp .gs-acts button { min-height: 46px; font-size: 18px; } .rp .gs-acts button.gs-go { min-height: 60px; font-size: 21px; }
+.rp .gs-acts button:disabled { opacity: .5; filter: grayscale(1); box-shadow: none; }
+.rp-page p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; background: #f7f0dc; font: 900 italic 24px/1.2 var(--ui-font); color: #1d1a2b; }
+@media (max-width: 700px) and (orientation: portrait) { .rp { flex-direction: column; gap: 26px; } .rp-page { height: auto; width: min(94%, calc((100vh - 270px) * .8)); } .rp .gs { width: min(100%, 360px); padding: 14px 18px 18px; } .rp .gs-acts { margin-top: 12px; gap: 12px; } }
+@media (max-height: 480px) { .rp { padding-block: 8px; gap: 30px; } .rp-page { height: 92%; } .rp .gs { width: 190px; padding: 14px; } }
 @media (prefers-reduced-motion: reduce) { .rp-page.is-in { animation: none; } }
 `;
 
@@ -320,12 +361,14 @@ const el = (tag, cls = '', text = '') => {
   return e;
 };
 
-/* Nothing in it at all, looked for in a handful of its pixels. */
+/* Nothing in it at all, looked for in a handful of its pixels. (Made small on
+ * the card, like the picture, and only those asked back: asked for in memory,
+ * all eight million of a 4K picture come back first.) */
 function blank(pic) {
   const c = document.createElement('canvas');
   c.width = 6;
   c.height = 6;
-  const g = c.getContext('2d', { willReadFrequently: true });
+  const g = c.getContext('2d');
   g.drawImage(pic, 0, 0, 6, 6);
   const d = g.getImageData(0, 0, 6, 6).data;
   for (let i = 0; i < d.length; i += 4) {
@@ -336,7 +379,9 @@ function blank(pic) {
   return true;
 }
 
-export function openPage(root, { take, words, file, back }) {
+export function openPage(root, {
+  take, words, file, back, draw = drawPage, panels = PANELS.length,
+}) {
   if (!document.getElementById('rp-css')) {
     const s = el('style');
     s.id = 'rp-css';
@@ -355,13 +400,16 @@ export function openPage(root, { take, words, file, back }) {
   done.type = 'button';
   save.disabled = true;
   acts.append(save, done);
-  side.append(acts);
-  box.append(page, side);
+  side.append(el('span', 'gs-tag', tr('Manga page')), acts);
+  const far = el('canvas', 'rp-far');
+  box.append(far, page, side);
   root.append(box);
   const canvas = el('canvas');
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', [words.place, words.big, words.badge, words.line].filter(Boolean).join('. '));
+  canvas.setAttribute('aria-label', [words.title, words.place, words.big, words.badge, words.line].filter(Boolean).join('. '));
   let open = true;
+  let kept = [];
+  let times = 1;
   const it = {
     box,
     canvas,
@@ -374,14 +422,25 @@ export function openPage(root, { take, words, file, back }) {
       closePadRow(side);
       box.remove();
       canvas.width = 0;
+      for (const p of kept) {
+        if (p) {
+          p.width = 0;
+        }
+      }
       back();
     },
   };
-  done.addEventListener('click', () => it.close());
+  done.addEventListener('click', () => {
+    pageShell.sound('back');
+    it.close();
+  });
   save.addEventListener('click', async () => {
+    pageShell.sound('select');
     save.disabled = true;
     try {
-      const url = URL.createObjectURL(await new Promise((f, no) => canvas.toBlob((b) => (b ? f(b) : no(new Error('no picture'))), 'image/jpeg', 0.9)));
+      const poster = draw(el('canvas'), kept, words, times);
+      const url = URL.createObjectURL(await new Promise((f, no) => poster.toBlob((b) => (b ? f(b) : no(new Error('no picture'))), 'image/jpeg', 0.9)));
+      poster.width = 0;
       const a = el('a');
       a.href = url;
       a.download = `${file}.jpg`;
@@ -398,27 +457,42 @@ export function openPage(root, { take, words, file, back }) {
   openPadRow(side, { cls: 'is-pick', first: done, back: () => it.close() });
   (async () => {
     const pics = [];
-    for (let k = 0; k < PANELS.length && open; k += 1) {
-      let pic = await take(k);
+    for (let k = 0; k < panels && open; k += 1) {
+      let pic = await take(k, grab);
       /* A frame cap, or a card that is behind, leaves out a frame's drawing,
        * and a picture taken of that one is black: another, then. */
       for (let n = 0; n < 20 && open && pic && blank(pic); n += 1) {
-        pic = await take(k);
+        pic = await take(k, grab);
+      }
+      if (!open) {
+        return;
       }
       pics.push(pic);
-    }
-    if (!open) {
-      return;
-    }
-    drawPage(canvas, pics, words);
-    for (const p of pics) {
-      if (p) {
-        p.width = 0;
+      /* each panel is on the page as it is taken: on a slow computer the three
+       * are seconds, and an empty sheet stood there for all of them */
+      times = Math.max(times, sizeFor((pic && pic.tall) || 0));
+      const last = k === panels - 1;
+      if (k === 0) {
+        wait.remove();
+        page.append(canvas);
+        page.classList.add('is-in');
+      }
+      /* no more dots than it is shown with: the poster is made for whoever
+       * saves it */
+      const shown = Math.ceil(((canvas.clientHeight * (window.devicePixelRatio || 1)) / PAGE_H) * 8) / 8;
+      draw(canvas, pics, last ? words : { ...words, said: '' }, Math.max(1, Math.min(times, shown || times)));
+      if (pic && !far.dataset.on) {
+        /* a few dozen dots of the first of them, drawn large, is out of focus
+         * and costs nothing */
+        far.dataset.on = '1';
+        far.width = 48;
+        far.height = 27;
+        const g = far.getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(pic, 0, 0, 48, 27);
       }
     }
-    wait.remove();
-    page.append(canvas);
-    page.classList.add('is-in');
+    kept = pics;
     save.disabled = false;
     it.ready = true;
     openPadRow(side, { cls: 'is-pick', first: save, back: () => it.close() });

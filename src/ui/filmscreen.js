@@ -42,14 +42,14 @@
 import { STEAM_EDITION, wishlistAllowed } from '../steam/edition.js';
 import { openWishlist, STEAM_LABEL } from '../share/patreon.js';
 import {
-  PadPresses, padFaces, pageLeft, walkRow, walkWay,
+  PadPresses, padFaces, pageLeft, pageShell, walkRow, walkWay,
 } from './padkeys.js';
 import { tr } from '../i18n/i18n.js';
 
 const CSS = `
-.fs { --i: #14121f; --bar: max(10.5vh, 58px); position: fixed; pointer-events: auto; inset: 0; z-index: 40; overflow: hidden; color: #fff6e0; font-family: var(--ui-font); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
+.fs { --i: #14121f; --bar: max(10.5vh, 58px); --low: var(--bar); position: fixed; pointer-events: auto; inset: 0; z-index: 40; overflow: hidden; color: #fff6e0; font-family: var(--ui-font); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
 .fs-bar { position: absolute; left: 0; right: 0; height: var(--bar); background: #0b0a12; transition: transform .5s cubic-bezier(.2,.9,.2,1); }
-.fs-bar.is-top { top: 0; transform: translateY(-100%); } .fs-bar.is-low { bottom: 0; transform: translateY(100%); }
+.fs-bar.is-top { top: 0; transform: translateY(-100%); } .fs-bar.is-low { bottom: 0; height: var(--low); transform: translateY(100%); }
 .fs.is-in .fs-bar { transform: none; }
 .fs-head { position: absolute; left: max(3.4vw, env(safe-area-inset-left)); right: max(3.4vw, env(safe-area-inset-right)); top: 0; height: var(--bar); display: flex; align-items: center; gap: 16px; }
 .fs-kick { font: 900 italic 15px/1 var(--ui-font); letter-spacing: .05em; padding: 7px 11px; color: #fff6e0; background: #e8433f; transform: skewX(-8deg); white-space: nowrap; }
@@ -58,7 +58,7 @@ const CSS = `
 .fs-keys { margin-left: auto; font: 800 13px/1.2 var(--ui-font); white-space: nowrap; opacity: .82; } .fs-keys:not(:empty) + .fs-x { margin-left: 0; }
 .fs button { min-height: 44px; font: 900 14px/1 var(--ui-font); color: var(--i); background: #fff6e0; border: 3px solid var(--i); padding: 10px 14px; cursor: pointer; }
 .fs button:hover, .fs button:focus-visible { background: var(--sakura); outline: none; }
-.fs-foot { position: absolute; left: max(3.4vw, env(safe-area-inset-left)); right: max(3.4vw, env(safe-area-inset-right)); bottom: 0; height: var(--bar); display: flex; align-items: center; gap: 14px; transition: opacity .25s; }
+.fs-foot { position: absolute; left: max(3.4vw, env(safe-area-inset-left)); right: max(3.4vw, env(safe-area-inset-right)); bottom: 0; height: var(--low); display: flex; align-items: center; gap: 14px; transition: opacity .25s; }
 .fs-foot .fs-play { min-width: 84px; }
 .fs-time { font: 800 14px/1 var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fs-strip { position: relative; flex: 1; height: 34px; cursor: pointer; touch-action: none; }
@@ -66,14 +66,14 @@ const CSS = `
 .fs-strip i { position: absolute; left: 0; top: 13px; height: 8px; width: 100%; background: var(--amber); transform-origin: 0 50%; transform: scaleX(0); }
 .fs-strip u { position: absolute; top: 9px; width: 3px; height: 16px; background: #fff6e0; }
 .fs-strip b { position: absolute; left: 0; top: 7px; width: 14px; height: 20px; margin-left: -7px; background: #fff6e0; border: 3px solid var(--i); }
-.fs-by { position: absolute; right: max(3.4vw, env(safe-area-inset-right)); bottom: calc(var(--bar) + 18px); font: 900 italic 20px/1.2 var(--ui-font); -webkit-text-stroke: 6px var(--i); paint-order: stroke fill; }
-.fs-mark { position: absolute; left: max(3.4vw, env(safe-area-inset-left)); bottom: calc(var(--bar) + 18px); font: 900 italic 17px/1 var(--ui-font); opacity: .8; -webkit-text-stroke: 5px var(--i); paint-order: stroke fill; }
+.fs-by { position: absolute; right: max(3.4vw, env(safe-area-inset-right)); bottom: calc(var(--low) + 18px); font: 900 italic 20px/1.2 var(--ui-font); -webkit-text-stroke: 6px var(--i); paint-order: stroke fill; }
+.fs-mark { position: absolute; left: max(3.4vw, env(safe-area-inset-left)); bottom: calc(var(--low) + 18px); font: 900 italic 17px/1 var(--ui-font); opacity: .8; -webkit-text-stroke: 5px var(--i); paint-order: stroke fill; }
 .fs-mark span { display: block; margin-top: 7px; font-size: 13px; }
 /* the last card says it, and on a phone lay across it */
 .fs-end:not([hidden]) ~ .fs-mark { visibility: hidden; }
 .fs button.is-pad { background: var(--sakura); outline: 4px solid var(--sakura); } .fs-row button.is-go.is-pad { background: var(--amber); }
 .fs button kbd { display: inline-block; min-width: 1.5em; margin-right: 8px; padding: 2px 0; font: 900 12px/1.2 var(--ui-font); text-align: center; color: #fff6e0; background: var(--i); border-radius: 1em; }
-.fs-saving { position: absolute; left: 50%; bottom: calc(var(--bar) + 18px); width: min(420px, 80vw); margin-left: calc(max(-210px, -40vw)); font: 900 italic 18px/1.2 var(--ui-font); text-align: center; -webkit-text-stroke: 6px var(--i); paint-order: stroke fill; }
+.fs-saving { position: absolute; left: 50%; bottom: calc(var(--low) + 18px); width: min(420px, 80vw); margin-left: calc(max(-210px, -40vw)); font: 900 italic 18px/1.2 var(--ui-font); text-align: center; -webkit-text-stroke: 6px var(--i); paint-order: stroke fill; }
 .fs-saving i { display: block; height: 10px; margin-top: 10px; background: #14121fcc; border: 3px solid var(--i); }
 .fs-saving i::before { content: ''; display: block; height: 100%; width: 100%; background: var(--amber); transform-origin: 0 50%; transform: scaleX(var(--u, 0)); }
 .fs-where { overflow-wrap: anywhere; font-size: 14px !important; opacity: .8; }
@@ -100,8 +100,14 @@ const CSS = `
   .fs-end h2 { font-size: 30px; } .fs-end { padding: 14px 18px; } .fs-end p { font-size: 14px; } .fs-row { margin-top: 12px; }
   .fs-steam { margin-top: 14px; padding: 10px 12px 12px; } .fs-steam b { font-size: 19px; } .fs-steam p { margin-top: 4px; }
 }
-/* a phone held upright: who filmed it stands over the address, not on it */
-@media (max-width: 480px) { .fs-by { bottom: calc(var(--bar) + 62px); } }
+/* a phone held upright: who filmed it stands over the address, not on it, and
+ * the strip has a line of its own, where beside three buttons it was a stub
+ * that nothing could be wound with */
+@media (max-width: 480px) {
+  .fs { --low: 104px; } .fs-by { bottom: calc(var(--low) + 62px); }
+  .fs-foot { flex-wrap: wrap; align-content: center; justify-content: space-between; row-gap: 4px; }
+  .fs-foot .fs-strip { order: -1; flex: 1 0 100%; }
+}
 /* a phone on its side: the offer beside the buttons, so neither is under the fold */
 @media (max-height: 480px) and (min-width: 600px) {
   .fs-end { width: min(720px, 92vw); max-height: 92vh; }
@@ -228,6 +234,7 @@ export class FilmScreen {
     b.type = 'button';
     b.addEventListener('click', () => {
       b.blur();
+      pageShell.sound(b === this.x ? 'back' : 'select');
       fn();
     });
     return b;
@@ -281,7 +288,7 @@ export class FilmScreen {
     } else if (!this.end.hidden) {
       const way = ['left', 'right', 'up', 'down'].find((k) => p[k]);
       if (way) {
-        this.at = walkWay(this.end, this.at, way);
+        this.walk(way);
       } else if (p.a) {
         this.pressLit();
       } else if (p.b) {
@@ -348,7 +355,7 @@ export class FilmScreen {
       e.stopImmediatePropagation();
       e.preventDefault();
       if (END_KEYS[e.code]) {
-        this.at = walkWay(this.end, this.at, END_KEYS[e.code]);
+        this.walk(END_KEYS[e.code]);
       } else if (e.code === 'Tab') {
         const all = [...this.end.querySelectorAll('button')];
         this.at = walkRow(this.end, all[(all.indexOf(this.at) + (e.shiftKey ? -1 : 1) + all.length) % all.length], 0);
@@ -396,6 +403,15 @@ export class FilmScreen {
         this.nextView();
         break;
       default:
+    }
+  }
+
+  /* The light moved on the film's last page, with the click a move has. */
+  walk(way) {
+    const was = this.at;
+    this.at = walkWay(this.end, this.at, way);
+    if (this.at !== was) {
+      pageShell.sound('move');
     }
   }
 

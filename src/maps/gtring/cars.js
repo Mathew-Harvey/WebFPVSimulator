@@ -351,13 +351,47 @@ export function buildCars({
     }
     b.wears = to.k;
     b.livery = gt3Body(to.entry.car, to.entry.livery).livery;
-    b.car.material.map = to.car.map;
-    b.car.rims.map = to.car.map;
+    b.car.material.map = to.asMade || to.car.map;
+    b.car.rims.map = b.car.material.map;
+  }
+  /* Car `k` in a paint somebody mixed themselves, `L`, which `mark` tells
+   * from any other; or as it was made, for no `L`. What it was made with is
+   * kept beside it: another in the same car is dressed from that. It takes a
+   * few hundredths of a second, so only where nobody is driving. */
+  function paintAs(k, L = null, mark = '', size = SIZE) {
+    const b = bikes[k];
+    const to = L ? mark : '';
+    if (!b || (b.mine || '') === to) {
+      return;
+    }
+    const map = to ? paintCar(b.car.body, L, size) : b.asMade;
+    if (b.asMade) {
+      b.car.map.dispose();
+    } else {
+      b.asMade = b.car.map;
+    }
+    b.car.map = map;
+    b.car.material.map = map;
+    b.car.rims.map = map;
+    b.livery = to ? L : gt3Body(b.entry.car, b.entry.livery).livery;
+    b.car.livery = b.livery;
+    b.number = b.livery.num;
+    for (const m of [b.car.material, b.car.rims]) {
+      if (m.userData.shadowTint) {
+        m.userData.shadowTint.value.set(shadeOf(b.livery.body, light.tint));
+      }
+    }
+    b.mine = to;
+    if (!to) {
+      b.asMade = null;
+      b.wears = b.k;
+    }
   }
   /* Back from a friend, in its own paint. */
   function release(g) {
     const b = bikes[g.k];
     b.guest = -1;
+    paintAs(g.k);
     dress(b, b.entry.livery);
     if (g.k !== own && !b.held) {
       hide(g.k);
@@ -663,8 +697,12 @@ export function buildCars({
     ghost.mesh.geometry = shell;
     ghost.side.geometry = shell;
   }
-  function ghostPut(k, pose) {
+  /* `tint`: mint for a lap of the player's own, a medal's colour for its car.
+   * `there`, 0 to 1: how much of it is */
+  function ghostPut(k, pose, tint = 0x5cf0b4, there = 1) {
     ghostMake(k);
+    ghost.flat.color.set(tint);
+    ghost.flat.opacity = 0.46 * there;
     const m = ghost.mesh;
     m.position.set(pose[0], pose[1], pose[2]);
     m.rotation.set(0, Math.atan2(-pose[4], pose[3]), 0);
@@ -697,14 +735,14 @@ export function buildCars({
       penned = b.car;
       penned.outline(true);
     }
-    if (b.size >= size) {
+    if (b.size >= size || b.mine) {
       return;
     }
     const map = paintCar(b.car.body, b.livery, size);
     b.car.map.dispose();
     b.car.map = map;
     for (const q of bikes) {
-      if (q.wears === b.k) {
+      if (q.wears === b.k && !q.mine) {
         q.car.material.map = map;
         q.car.rims.map = map;
       }
@@ -773,6 +811,7 @@ export function buildCars({
     hide,
     park,
     hero,
+    paintAs,
     ghostMake,
     ghostPut,
     ghostHide,
@@ -783,6 +822,11 @@ export function buildCars({
       mode = on ? 'race' : 'film';
       mark(!on);
       own = on ? k : -1;
+      if (!on) {
+        for (const b of bikes) {
+          paintAs(b.k);
+        }
+      }
       for (const b of bikes) {
         b.held = held.includes(b.k);
         if (b.held || b.k === own) {

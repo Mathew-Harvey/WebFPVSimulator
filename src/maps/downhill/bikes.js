@@ -91,6 +91,8 @@ const GUEST_LIVERIES = [
  * z, reach), lit(uniforms), stats(), dispose(), mats }.
  */
 export function buildRiders(look, R, low = false, light = {}) {
+  /* the hill's own time (./index.js), which a film can let run slowly */
+  const told = light.clock || (() => performance.now());
   const group = new THREE.Group();
   group.name = 'riders';
   const owned = { materials: [] };
@@ -156,14 +158,14 @@ export function buildRiders(look, R, low = false, light = {}) {
    */
   const G = { front: 0, rear: 0 };
   const OF = {
-    v: 0, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: 0, steer: 0, bend: 0, ahead: 0, brake: 0, pedal: 0, load: 0, flip: 0,
+    v: 0, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: 0, steer: 0, bend: 0, ahead: 0, brake: 0, pedal: 0, load: 0, flip: 0, at: 0, stunt: 0, cheer: 0, whip: 0,
   };
   const course = R.course;
   const FA = {};
   const FB = {};
   function springs(bike, rd, distance, steer) {
     const S = bike.springs;
-    const now = performance.now();
+    const now = told();
     const clock = Math.min(0.1, Math.max(0, (now - bike.at) / 1000));
     bike.at = now;
     let went = distance - bike.went;
@@ -205,9 +207,12 @@ export function buildRiders(look, R, low = false, light = {}) {
     const air = rd.air > 0;
     const rolled = rd.roll < 0 ? -rd.roll : rd.roll;
     const brake = rd.brake === undefined ? Math.max(0, Math.min(1, (-bike.ax - 1.5) / 6)) : rd.brake;
-    /* past a dozen metres a second the hill does it: level feet, and the hub */
+    /* past ten metres a second it goes by turns: half a dozen hard strokes,
+     * and down over the bars with level feet and the hub singing until they
+     * are worth making again. Past fifteen the hill does it. */
+    const turns = v < 10 || (v < 15 && S.idle % 3.3 < 1.7);
     const ready = air || !(rd.s >= 0) ? -1 : primed(course.flights, rd.s, v);
-    const pedal = !air && ready < 0 && rolled < 0.25 && brake < 0.1 && (rd.pedal === undefined ? v > 0.5 && v < 11.5 && bike.ax > -0.8 : rd.pedal && v < 13);
+    const pedal = !air && ready < 0 && rolled < 0.25 && brake < 0.1 && (rd.pedal === undefined ? v > 0.5 && v < 11.5 && bike.ax > -0.8 : rd.pedal && turns);
     OF.v = v;
     OF.vy = bike.vy;
     OF.ax = bike.ax;
@@ -231,6 +236,10 @@ export function buildRiders(look, R, low = false, light = {}) {
     OF.pedal = pedal ? 1 : 0;
     OF.load = Math.max(rd.load === undefined ? (rd.tuck || 0) : rd.load, ready * 0.8);
     OF.flip = rd.flip || 0;
+    OF.stunt = rd.stunt || 0;
+    OF.cheer = rd.cheer || 0;
+    OF.whip = rd.whip || 0;
+    OF.at = rd.s >= 0 ? rd.s : 0;
     /* the ground under it, at every hand's breadth between the last picture
      * and this one, so that no stone is stepped over */
     const s = rd.s;
@@ -270,7 +279,18 @@ export function buildRiders(look, R, low = false, light = {}) {
   }
   function poseOn(bike, x, z, hx, hz, rd, distance, steer) {
     if (rd.down > 0 && rd.fell && tumbled(bike, rd, distance, x, z, hx, hz)) {
+      bike.did = 0;
       return;
+    }
+    /* WHAT THE CROWD JUMPS FOR (./crowd.js): something done in the air, all
+     * the way over, well sideways or a hand off, and then a landing */
+    if (rd.air > 0) {
+      bike.did = Math.max(bike.did || 0, Math.abs(rd.flip || 0) / 3, Math.abs(rd.whip || 0) / 0.5, Math.abs(rd.stunt || 0));
+    } else if (bike.did) {
+      if (bike.did >= 1 && !(rd.down > 0)) {
+        bike.wow = told();
+      }
+      bike.did = 0;
     }
     bike.fell = null;
     bike.on = true;
@@ -286,7 +306,9 @@ export function buildRiders(look, R, low = false, light = {}) {
     /* a flip turns about the middle of rider and bike, and the wheels with
      * it, not about where the tyres touch */
     const flip = rd.flip || 0;
-    E.set(-rd.roll, yaw, rd.pitch + flip, 'YZX');
+    /* (a friend's own roll comes with it in) */
+    const tells = rd.rocked ? 0 : 1;
+    E.set(-rd.roll + tells * bike.springs.rock, yaw + tells * bike.springs.kick, rd.pitch + flip, 'YZX');
     Q.setFromEuler(E);
     const on = flip ? FLIP_AXIS * Math.sin(flip) : 0;
     /* and laid over in the air it goes under the rider, who goes straight on */
@@ -357,12 +379,15 @@ export function buildRiders(look, R, low = false, light = {}) {
         p[n] += ((REST[n] || 0) - p[n]) * k;
       }
     }
+    /* (whoever fell with a hand off has none of that to put back) */
+    p.free -= p.free * k;
+    p.foot -= p.foot * k;
     bike.spin *= Math.exp(-dt * 0.9);
     bike.roll -= bike.spin * dt;
     bike.steer += (T.flop - bike.steer) * (1 - Math.exp(-dt * 5));
     bike.vy = 0;
     bike.went = distance;
-    bike.at = performance.now();
+    bike.at = told();
     lain(bike, T.bike, T.joints, Math.min(1, t / 0.18));
     if (rd.up > 0) {
       stood(bike, x, z, hx, hz, rd);
@@ -449,7 +474,7 @@ export function buildRiders(look, R, low = false, light = {}) {
   /* What a body or a wheel knocks up where it lands. */
   function bump(bike, h) {
     const loose = LOOSE[kindUnder(bike)] || 0;
-    const now = performance.now();
+    const now = told();
     let seed = 0;
     const r = () => {
       seed += 1;
@@ -555,6 +580,38 @@ export function buildRiders(look, R, low = false, light = {}) {
   }
 
   const at = { on: true, run: 0, t: 0 };
+  /*
+   * ANOTHER RIDER ON A HILL THAT IS ONE RIDER'S, for a few seconds of their
+   * run: the last two of a race day, coming over the line behind the results
+   * (src/game/ride.js). In the first of the two bikes that are filmed, which
+   * stands by while somebody rides, and pleased with it only if `glad`. Answers
+   * where they are, or null.
+   */
+  let calling = -1;
+  function call(run, t, glad) {
+    calling = bikes.findIndex((b) => b.slot >= 0);
+    const bike = bikes[calling];
+    at.run = run;
+    at.t = t;
+    R.ride(at, ride);
+    if (!ride.on) {
+      hide(calling);
+      return null;
+    }
+    if (!glad) {
+      ride.cheer = 0;
+    }
+    wearWho(bike, ride.who);
+    poseBike(calling, ride.x, ride.z, ride.hx, ride.hz, ride, ride.s, ride.steer);
+    return ride;
+  }
+  function callOver() {
+    if (calling >= 0) {
+      hide(calling);
+      calling = -1;
+    }
+  }
+
   function place(prev, curr, alpha, now, eye = null) {
     clock = now;
     if (filming) {
@@ -569,7 +626,9 @@ export function buildRiders(look, R, low = false, light = {}) {
         continue;
       }
       if (soloK >= 0) {
-        hide(k);
+        if (k !== calling) {
+          hide(k);
+        }
         continue;
       }
       const q = curr[bike.slot];
@@ -779,7 +838,8 @@ export function buildRiders(look, R, low = false, light = {}) {
   const GQ = new THREE.Quaternion();
   const GN = {};
   const grd = {
-    y: 0, pitch: 0, roll: 0, yaw: 0, air: 0, s: -1, d: 0,
+    rocked: true,
+    y: 0, pitch: 0, roll: 0, yaw: 0, air: 0, s: -1, d: 0, stunt: 0, whip: 0,
   };
   /* Whether somebody in the room is on a bike: the hill is theirs, and the
    * page's own rider stays off it. */
@@ -802,7 +862,7 @@ export function buildRiders(look, R, low = false, light = {}) {
       }
       const n = guests.length;
       g = {
-        id: -1, k: bikes.length, name: '', on: false, seen: 0, dist: 0, yaw: 0, steer: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vy: 0, vz: 0, at: 0, down: false, air: false,
+        id: -1, k: bikes.length, name: '', on: false, seen: 0, dist: 0, yaw: 0, steer: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vy: 0, vz: 0, at: 0, down: false, air: false, off: 0,
       };
       bikes.push(build({
         slot: -1, element: `guest-${n}`, number: 0, name: '', livery: GUEST_LIVERIES[n % GUEST_LIVERIES.length],
@@ -850,11 +910,19 @@ export function buildRiders(look, R, low = false, light = {}) {
     g.hz = hz;
     g.at = now;
     g.air = Boolean(pose.ride & 0x40);
-    g.down = Boolean(pose.ride & 0x80);
+    /* both at once is a hand off, or a foot if the bike is over on its side
+     * (ride.js, where it is sent) */
+    const trick = (pose.ride & 0xC0) === 0xC0;
+    g.down = Boolean(pose.ride & 0x80) && !trick;
     grd.y = pose.py;
     grd.pitch = GE.z;
     grd.roll = -GE.x;
     grd.air = g.air ? 0.5 : 0;
+    g.kind = trick ? g.kind || (Math.abs(GE.x) > 0.2 ? -1 : 1) : 0;
+    g.off += (g.kind - g.off) * (fresh || !(dt > 0) ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 11));
+    grd.stunt = Math.abs(g.off) > 0.01 ? g.off : 0;
+    /* (a whip lays the bike over the other way) */
+    grd.whip = g.air ? -grd.roll / 0.72 : 0;
     /* THE WIRE says that they fell and not how: the rest is worked out here,
      * from the way they were going */
     if (g.down && !g.fell) {
@@ -1067,6 +1135,9 @@ export function buildRiders(look, R, low = false, light = {}) {
     fallen,
     ghostReady,
     dress,
+    wear: (number) => kit.wear(number),
+    call,
+    callOver,
     kits: KITS,
     kitColours,
     ghostPut,

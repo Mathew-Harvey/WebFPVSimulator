@@ -55,8 +55,8 @@ export const CAM_NAMES = {
   chase: 'Chase camera', low: 'Low camera', bonnet: 'Bonnet camera', seat: 'Driver\u2019s seat', quad: 'Bot quad camera',
 };
 export const RIG = {
-  chase: { back: 5.7, up: 1.72, look: 1.02, ahead: 2.6, fov: 58, wide: 13, share: 0.72, ease: 7.5 },
-  low: { back: 4.7, up: 0.95, look: 0.9, ahead: 1.6, fov: 64, wide: 15, share: 0.76, ease: 8.5 },
+  chase: { back: 5.7, up: 1.72, look: 1.02, ahead: 2.6, fov: 58, wide: 13, share: 0.96, inside: 0.24, ease: 7.5 },
+  low: { back: 4.7, up: 0.95, look: 0.9, ahead: 1.6, fov: 64, wide: 15, share: 0.96, inside: 0.2, ease: 8.5 },
 };
 
 /* how much further back the lens hangs in a whole slide, m */
@@ -77,6 +77,7 @@ export class Cams {
     this.hills = hills;
     this.hill = 0;
     this.cam = [0, 0, 0, 0, 0, 1];
+    this.orbit = { on: false, from: 0, turn: 0, far: 6, up: 2, pull: 1 };
     this.quat = new THREE.Quaternion();
     this.useQuat = false;
     this.fov = 60;
@@ -92,7 +93,14 @@ export class Cams {
     this.slide = 0;
     /* how far it has come in for a car right behind, m */
     this.crowd = 0;
+    /* going round on the spot: whether it is, how far the lens has settled to
+     * that, 0 to 1, the middle of the ring, and the car put there */
+    this.still = false;
+    this.calm = 0;
+    this.mid = [0, 0];
+    this.ringed = new Float32Array(POSE);
     this.over = 0;
+    this.turn = 0;
     this.shake = 0;
     this.t = 0;
     this.q = null;
@@ -119,6 +127,9 @@ export class Cams {
   }
 
   cut() {
+    this.still = false;
+    this.calm = 0;
+    this.orbit.on = false;
     this.yaw = null;
     this.q = null;
     this.pull = 1;
@@ -281,12 +292,14 @@ export class Cams {
     return N;
   }
 
-  chase(R, p, dt, v) {
+  chase(R, was, dt, v) {
+    const p = this.spinning(was, dt);
+    const { calm } = this;
     const to = this.way(p, R.share) + this.over;
     if (this.yaw === null) {
       this.yaw = to;
     }
-    this.yaw += wrap(to - this.yaw) * (1 - Math.exp(-dt * R.ease));
+    this.yaw += this.still ? dt * 0.16 * calm : wrap(to - this.yaw) * (1 - Math.exp(-dt * R.ease * (1 - 0.7 * calm)));
     const cx = Math.cos(this.yaw);
     const cz = Math.sin(this.yaw);
     const fast = clamp(v / 34, 0, 1);
@@ -294,7 +307,7 @@ export class Cams {
      * it on the brakes, a hand's breadth or two */
     this.pushed(p, dt);
     this.slide += (clamp((Math.abs(p[20]) - 0.15) / 0.5, 0, 1) - this.slide) * (1 - Math.exp(-dt * 2.6));
-    const back = R.back * (1 - 0.1 * fast) + 0.7 * this.rise + clamp(this.fore, -1, 0.7) * 0.4 + SWEEP * this.slide - this.crowded(p, cx, cz, R, dt);
+    const back = R.back * (1 - 0.1 * fast) + 0.7 * this.rise + clamp(this.fore, -1, 0.7) * 0.4 + SWEEP * this.slide + 2.4 * calm - this.crowded(p, cx, cz, R, dt);
     if (this.hills) {
       this.hill += (clamp(p[5], -0.25, 0.25) - this.hill) * (this.pull === 1 && this.t < 0.1 ? 1 : 1 - Math.exp(-dt * 5));
     }
@@ -304,7 +317,7 @@ export class Cams {
     at[2] = p[2] + cz * 0.4;
     const to2 = this.b;
     to2[0] = p[0] - cx * back;
-    to2[1] = p[1] + R.up + SWEEP * 0.22 * this.slide + 1.05 * this.rise + 0.3 * this.crowd - this.hill * back;
+    to2[1] = p[1] + R.up + 1.1 * calm + SWEEP * 0.22 * this.slide + 1.05 * this.rise + 0.3 * this.crowd - this.hill * back;
     to2[2] = p[2] - cz * back;
     /* never through a wall: in close, and out again slowly */
     let u = 1;
@@ -357,12 +370,117 @@ export class Cams {
     C[0] = at[0] + (to2[0] - at[0]) * this.pull + Math.sin(n) * 0.09 * s;
     C[1] = Math.max(this.floor(to2[0], to2[2]) + 0.35, at[1] + (to2[1] - at[1]) * this.pull + this.lift + Math.sin(n * 1.3 + 2) * 0.1 * s);
     C[2] = at[2] + (to2[2] - at[2]) * this.pull + Math.cos(n * 0.9) * 0.09 * s;
-    C[3] = p[0] + cx * ahead;
+    /* It hangs behind where the car is GOING, so that a car forty degrees
+     * round is seen forty degrees round, and looks a little to where the nose
+     * points, which is where the road goes next. */
+    const nose = clamp(wrap(Math.atan2(p[4], p[3]) - this.yaw), -1, 1) * R.inside * this.slide * (1 - calm);
+    this.turn += (nose - this.turn) * (1 - Math.exp(-dt * 5));
+    const lx = p[0] + cx * ahead - C[0];
+    const lz = p[2] + cz * ahead - C[2];
+    const ct = Math.cos(this.turn);
+    const st = Math.sin(this.turn);
+    C[3] = C[0] + lx * ct - lz * st;
     C[4] = p[1] + R.look + 0.3 * this.rise + this.hill * ahead;
-    C[5] = p[2] + cz * ahead;
+    C[5] = C[2] + lx * st + lz * ct;
     this.useQuat = false;
     this.fov = R.fov + R.wide * fast;
     this.roll = clamp(p[6] * 0.35, -0.03, 0.03);
+  }
+
+  /* GOING ROUND ON THE SPOT (./donut.js, `still`): behind the car the lens went
+   * round with it, and what there was to see was a car standing still and the
+   * world going by. It stops where it is and looks at the middle of the ring. */
+  spinning(p, dt) {
+    this.calm += ((this.still ? 1 : 0) - this.calm) * (1 - Math.exp(-dt * 3));
+    if (!this.still && this.calm < 0.01) {
+      this.calm = 0;
+      this.mid[0] = p[0];
+      this.mid[1] = p[2];
+      return p;
+    }
+    const k = 1 - Math.exp(-dt * 0.9);
+    this.mid[0] += (p[0] - this.mid[0]) * k;
+    this.mid[1] += (p[2] - this.mid[1]) * k;
+    const q = this.ringed;
+    q.set(p);
+    q[0] += (this.mid[0] - p[0]) * this.calm;
+    q[2] += (this.mid[1] - p[2]) * this.calm;
+    return q;
+  }
+
+  /* THE LINE IS CROSSED: from wherever it was, the lens goes round the car as
+   * time is slowed (`slowed` in ./drive.js), down to the road and in front of
+   * it, on the side it is sliding towards. `u` is how much of that is done, 0
+   * to 1, and `other` a second car that is not to be stood in. */
+  round(p, dt, u, other = null) {
+    const go = Math.atan2(p[4], p[3]);
+    const O = this.orbit;
+    if (!O.on) {
+      const x = this.cam[0] - p[0];
+      const z = this.cam[2] - p[2];
+      O.on = true;
+      /* out of the car's own seat it begins right behind */
+      const far = Math.hypot(x, z);
+      O.from = far > 3 ? Math.atan2(z, x) : go + Math.PI;
+      O.far = clamp(far, 5, 7);
+      O.up = clamp(this.cam[1] - p[1], 1, 2.6);
+      O.pull = 1;
+      /* round the side there is more to see from: away from the other car,
+       * and else the flank that leads */
+      let side = p[20] < 0 ? 1 : -1;
+      if (other) {
+        const across = -(other[0] - p[0]) * p[4] + (other[2] - p[2]) * p[3];
+        side = across > 0 ? -1 : 1;
+      }
+      const free = (k) => {
+        const a = go + k * 0.62;
+        this.a[0] = p[0] + Math.cos(a) * 5;
+        this.a[1] = p[1] + 0.9;
+        this.a[2] = p[2] + Math.sin(a) * 5;
+        this.b[0] = p[0];
+        this.b[1] = p[1] + 1;
+        this.b[2] = p[2];
+        return !this.clear || this.clear(this.b, this.a);
+      };
+      side = !free(side) && free(-side) ? -side : side;
+      const all = Math.PI * 2;
+      O.turn = side > 0 ? -((((O.from - go - 0.62) % all) + all) % all) : (((go - 0.62 - O.from) % all) + all) % all;
+    }
+    const w = u * u * (3 - 2 * u);
+    const a = O.from + O.turn * w;
+    let far = O.far + (5.9 - O.far) * w;
+    const up = O.up + (0.62 - O.up) * w;
+    const cx = Math.cos(a);
+    const cz = Math.sin(a);
+    if (this.clear) {
+      const eye = this.eye;
+      eye[0] = p[0];
+      eye[1] = p[1] + 1;
+      eye[2] = p[2];
+      let k = 1;
+      for (; k > 0.55; k -= 0.15) {
+        this.top[0] = p[0] + cx * (far * k + 0.4);
+        this.top[1] = p[1] + up;
+        this.top[2] = p[2] + cz * (far * k + 0.4);
+        if (this.clear(eye, this.top)) {
+          break;
+        }
+      }
+      O.pull = k < O.pull ? k : O.pull + (k - O.pull) * (1 - Math.exp(-dt * 3));
+      far *= O.pull;
+    }
+    const C = this.cam;
+    C[0] = p[0] + cx * far;
+    C[2] = p[2] + cz * far;
+    /* over a car that is in the way of it, and never in one */
+    const by = other ? Math.hypot(C[0] - other[0], C[2] - other[2]) : 9;
+    C[1] = Math.max(this.floor(C[0], C[2]) + 0.4, p[1] + up + 1.9 * clamp((4 - by) / 1.4, 0, 1));
+    C[3] = p[0];
+    C[4] = p[1] + 0.72;
+    C[5] = p[2];
+    this.useQuat = false;
+    this.roll = 0;
+    this.fov += (50 - this.fov) * (1 - Math.exp(-dt * 5));
   }
 
   /* How far in the lens has come, m, for the car that is on their bumper. */

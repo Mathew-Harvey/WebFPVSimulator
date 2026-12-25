@@ -84,7 +84,11 @@ export const KEEPS = [
   'heave', 'tilt', 'front', 'rear', 'hipX', 'hipY', 'hipZ', 'chestX', 'chestY', 'chestZ', 'twist', 'lookYaw', 'lookPitch', 'lookRoll', 'crank', 'knees', 'elbows', 'sway', 'roll2', 'hips',
 ];
 
+/* how far the bike goes over under somebody sprinting, rad */
+const ROCK = 0.13;
+
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
+const ease1 = (v, to, k) => v + (to - v) * Math.min(1, k);
 const smooth = (t) => (t <= 0 ? 0 : (t >= 1 ? 1 : t * t * (3 - 2 * t)));
 const damped = (v) => (DAMP * v) / (1 + (v < 0 ? -v : v) / DAMP_V);
 
@@ -145,6 +149,14 @@ export function primed(flights, s, v) {
 
 export class Shocks {
   constructor() {
+    this.idle = 0;
+    this.live = 0;
+    this.rock = 0;
+    this.kick = 0;
+    this.free = 0;
+    this.fist = 0;
+    this.foot = 0;
+    this.lean = 1;
     for (const k of KEEPS) {
       this[k] = 0;
     }
@@ -157,6 +169,11 @@ export class Shocks {
         this[k] = 0;
       }
     }
+    this.rock = 0;
+    this.kick = 0;
+    this.free = 0;
+    this.fist = 0;
+    this.foot = 0;
     this.vHeave = 0;
     this.vTilt = 0;
     this.vFront = 0;
@@ -187,6 +204,7 @@ export class Shocks {
    *   bend      the way it is turning, 1/m, right positive
    *   ahead     and the way it will be in half a second
    *   brake, pedal, load   0 to 1    flip   how far round, rad
+   *   at        how far down the trail, m, if it is known
    */
   go(dt, o) {
     if (this.fresh) {
@@ -219,7 +237,7 @@ export class Shocks {
     const fast = clamp((o.v - 9) / 7, 0, 1);
     const brake = air ? 0 : o.brake;
     const pedal = air || this.calm < 0.4 || brake > 0.1 || roll1 > 0.3 ? 0 : o.pedal;
-    this.sway += ((pedal ? clamp(1.25 - fast, 0.25, 1) : 0) - this.sway) * Math.min(1, dt * 5);
+    this.sway += ((pedal ? clamp(1.25 - fast * 0.7, 0.5, 1) : 0) - this.sway) * Math.min(1, dt * 5);
     const low = clamp(o.load * 1.05 + (air ? 0.5 : 0.8) * roll1 + fast * (1 - this.sway) * 0.4 + brake * 0.3, 0, 1.15);
     /* coming down to land the legs go out to meet it, and going up they bring
      * the bike with them */
@@ -247,19 +265,59 @@ export class Shocks {
      * lands on the front wheel has the bars knocked back out of their hands */
     const match = turned ? 0 : meet * clamp((o.front - o.rear) / (FRONT_X - REAR_X), -0.28, 0.3);
     const steep = clamp(o.pitch, -0.75, 0.5);
-    const hipX = -0.05 * low - 0.13 * brake + 0.05 * this.sway + steep * (air ? 0.2 : 0.36) - 0.17 * float + 0.02 * meet + 0.03 * off;
-    const hipY = -0.15 * low - 0.05 * brake + 0.07 * this.sway - 0.27 * float + 0.12 * meet + 0.15 * off - 0.1 * turned;
-    const chestX = 0.03 * low - 0.07 * brake + 0.05 * this.sway + steep * (air ? 0.14 : 0.24) + 0.02 * float - 0.03 * meet - 0.05 * turned;
-    const chestY = -0.17 * low - 0.03 * brake + 0.05 * this.sway - 0.3 * float + 0.1 * meet + 0.12 * off - 0.08 * turned;
-    const rock = Math.sin(this.crank) * this.sway;
+    /* AND AT SPEED THEY GET DOWN: chest over the bars, elbows out, hips back */
+    const tuck = air || this.calm < 0.5 ? 0 : clamp((o.v - 8) / 5, 0, 1) * (1 - this.sway) * (1 - clamp(roll1 * 1.6, 0, 1));
+    const hard = this.sway * (this.inside ? 0.2 : 1);
+    /* STOOD ON THE PEDALS the bike goes from side to side under them, away
+     * from the foot that pushes, the shoulders come down over the bars and the
+     * hips go up and down with the legs. With none of it a sprint was somebody
+     * standing at a bus stop with their feet going round. */
+    /* AND A JUMP IS NEVER DEAD STRAIGHT. With nobody asking for a whip the bike
+     * still goes a little one way under them and comes back for the ground, a
+     * knee out on that side and the hips over: one way on one jump and the
+     * other on the next, more of it the longer they are up. */
+    if (air && this.aloft <= dt * 1.5) {
+      /* (by where the jump is, so the film of a run has it as it was) */
+      this.lean = Math.sin(Math.floor((o.at || 0) / 8) * 2.4) > 0 ? 1 : -1;
+    }
+    const pose = air && !turned ? this.lean * smooth((this.aloft - 0.05) / 0.42) * (1 - 0.7 * smooth((this.aloft - 0.6) / 0.7)) * (1 - meet) * (1 - clamp((roll1 + (o.yaw < 0 ? -o.yaw : o.yaw)) * 3, 0, 1)) * (this.inside ? 0.25 : 1) : 0;
+    /* AND NOBODY HOLDS STILL, on the straightest of trails: with level feet the
+     * bike is let move under them, a little over to one side and back, the hips
+     * go the other way and after them the shoulders, and the knees and the
+     * elbows give and take. It was a statue on wheels from behind as soon as
+     * the pedalling stopped. Less of it hard over in a bend, which is work
+     * enough, and little for eyes that are in that helmet. */
+    this.idle += dt;
+    const w = this.idle;
+    this.live = ease1(this.live, air || this.calm < 0.3 ? 0 : (1 - this.sway) * clamp((o.v - 2) / 7, 0, 1) * (1 - clamp(roll1 * 1.8, 0, 0.8)) * (1 - 0.5 * brake) * (this.inside ? 0.2 : 1), dt * 5);
+    const loose = this.live * (0.62 * Math.sin(w * 3.7) + 0.38 * Math.sin(w * 6.9 + 1.7));
+    const after = this.live * (0.62 * Math.sin(w * 3.7 - 0.9) + 0.38 * Math.sin(w * 6.9 + 0.6));
+    const flex = this.live * (0.5 * Math.sin(w * 4.3 + 0.4) + 0.5 * Math.sin(w * 2.3));
+    this.rock = air ? ease1(this.rock, 0.2 * pose, dt * 9) : -ROCK * hard * Math.sin(this.crank) + 0.13 * loose;
+    this.kick = ease1(this.kick, 0.2 * pose, dt * 9);
+    const find = air ? pose * 1.1 : (1 - this.sway) * clamp(o.v / 8, 0, 1) * (Math.sin(this.idle * 1.9) + 0.7 * Math.sin(this.idle * 3.7 + 1));
+    /* HANDS OFF, OR A FOOT: it is as far out as the run says, sat up and back
+     * with the arms wide, or over to the side the other foot is on */
+    this.free = o.stunt > 0 ? smooth(o.stunt) : 0;
+    /* over the line and pleased with it: one arm up, and sat up under it */
+    this.fist = o.cheer > 0 ? smooth(o.cheer) : 0;
+    if (o.stunt < 0) {
+      this.foot = (this.foot ? this.foot > 0 : o.whip > 0) ? smooth(-o.stunt) : -smooth(-o.stunt);
+    } else {
+      this.foot = 0;
+    }
+    const hipX = -0.06 * tuck - 0.05 * low - 0.13 * brake + 0.05 * this.sway + steep * (air ? 0.2 : 0.36) - 0.17 * float + 0.02 * meet + 0.03 * off + 0.06 * this.free - 0.05 * this.fist;
+    const hipY = -0.07 * tuck - 0.15 * low - 0.05 * brake + 0.06 * this.sway + 0.022 * hard * Math.cos(this.crank * 2) - 0.27 * float + 0.12 * meet + 0.15 * off - 0.1 * turned + 0.06 * this.free + 0.05 * flex;
+    const chestX = 0.05 * tuck + 0.03 * low - 0.07 * brake + 0.09 * this.sway + steep * (air ? 0.14 : 0.24) + 0.02 * float - 0.03 * meet - 0.05 * turned - 0.2 * this.free - 0.24 * this.fist;
+    const chestY = -0.12 * tuck - 0.17 * low - 0.03 * brake - 0.07 * this.sway - 0.3 * float + 0.1 * meet + 0.12 * off - 0.08 * turned + 0.2 * this.free + 0.16 * this.fist + 0.03 * flex + 0.03 * after;
     /* THE BIKE LEANS AND THE RIDER DOES NOT, or not as far: it is pushed down
      * under them into the corner, and they stay up over the tyres. So on the
      * bike, whose way up this is measured in, they are to the outside of it. In
      * the air it is the same, and a whip is the bike laid over under a rider
      * who goes straight on. */
-    const stay = roll / (1 + 0.5 * roll1);
-    const hipZ = -0.3 * stay - 0.045 * rock;
-    const chestZ = -0.2 * stay + 0.03 * rock;
+    const stay = roll / (1 + 0.5 * roll1) + this.rock;
+    const hipZ = -0.3 * stay + 0.022 * find + 0.07 * this.foot - 0.05 * after;
+    const chestZ = -0.2 * stay + 0.03 * find + 0.055 * after;
 
     /* the ground, turned up under a corner taken fast, is heavier */
     const heavy = air ? 0 : clamp(1 / Math.max(0.45, Math.cos(roll)) - 1, 0, 1.2) * G * 0.8;
@@ -406,14 +464,14 @@ export class Shocks {
      * and the bike turns under them, the hips the most of the way with it. */
     const on = o.ahead === undefined ? o.bend : o.ahead;
     const into = air ? 0 : clamp(-(o.bend * 1.6 + on * 2.6), -0.42, 0.42);
-    this.twist = ease(this.twist, clamp(o.steer * 0.4 - o.yaw * 0.62 + into, -0.85, 0.85), 8);
+    this.twist = ease(this.twist, clamp(o.steer * 0.4 - (o.yaw + this.kick) * 0.62 + into, -0.85, 0.85), 8);
     this.hips = ease(this.hips, clamp(this.twist * 0.6, -0.5, 0.5), 5);
-    this.lookYaw = ease(this.lookYaw, clamp((air ? 0 : -on * 7) - o.yaw, -1.15, 1.15), 9);
+    this.lookYaw = ease(this.lookYaw, clamp((air ? 0 : -on * 7) - o.yaw - this.kick, -1.15, 1.15), 9);
     this.lookPitch = ease(this.lookPitch, turned ? 0.35 : clamp(-o.pitch * 0.75 - this.tilt, -0.6, 0.7), 8);
     this.lookRoll = ease(this.lookRoll, clamp(-roll * 0.82, -0.8, 0.8), 8);
-    this.roll2 = ease(this.roll2, clamp(-roll * 0.5, -0.45, 0.45), 9);
-    this.knees = ease(this.knees, clamp(roll * 1.3, -1, 1), 7);
-    this.elbows = ease(this.elbows, clamp(0.55 + 0.45 * low - 0.5 * this.sway - 0.35 * meet, 0, 1), 7);
+    this.roll2 = ease(this.roll2, clamp(-roll * 0.5 - this.rock * 0.9 + 0.045 * find, -0.45, 0.45), 9);
+    this.knees = ease(this.knees, clamp(roll * 1.3 + 0.14 * find, -1, 1), 7);
+    this.elbows = ease(this.elbows, clamp(0.55 + 0.45 * low - 0.45 * tuck - 0.15 * this.sway - 0.35 * meet, 0, 1), 7);
   }
 
   /* How far in each end is, 0 to 1. */

@@ -27,14 +27,19 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { tr, trf } from '../i18n/i18n.js';
+import { tr, translating, trf } from '../i18n/i18n.js';
+
+/* How many of how many. A template of its own: "{0} of {1}" is also how a
+ * turn of so much about an axis is said, and in half the languages that
+ * reads as one number run into the other. */
+const count = (n, m) => (translating() ? trf('{0} of {1}, done', n, m) : `${n} of ${m}`);
 import { MINI_GROUPS } from '../game/minilist.js';
 import { keeper } from '../share/minikeep.js';
 import { TRACKS_UNLOCKED } from '../steam/edition.js';
 import { miniSvg } from './miniart.js';
 
 const CSS = `
-.mp-wrap { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(11,17,22,.72); font-family: var(--ui-font, system-ui, sans-serif); }
+.mp-wrap { position: fixed; inset: 0; z-index: 80; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(11,17,22,.72); font-family: var(--ui-font, system-ui, sans-serif); }
 .mp-page { --i: var(--ink-line, #0b1116); display: grid; grid-template-rows: auto auto minmax(0, 1fr); width: min(1180px, 100%); height: min(860px, 100%); background: #fffdf4; border: 5px solid var(--i); box-shadow: 8px 8px 0 var(--i); color: var(--i); }
 .mp-head { display: flex; align-items: end; gap: 14px; padding: 14px 20px 10px; border-bottom: 5px solid var(--i); background: var(--sakura, #f39ab8); }
 .mp-title { margin: 0; flex: 1; font: 900 italic clamp(26px, 4vw, 46px)/1 var(--ui-font, system-ui, sans-serif); color: var(--cream, #fff6dc); -webkit-text-stroke: 7px var(--i); paint-order: stroke fill; text-shadow: 4px 5px 0 var(--i); }
@@ -60,6 +65,9 @@ const CSS = `
 .mp-bar > i { display: block; height: 100%; background: var(--mint, #7fd3b4); }
 .mp-tab:focus, .mp-back:focus { outline: 5px solid var(--sakura, #f39ab8); outline-offset: 2px; }
 @media (max-width: 700px) { .mp-grid { grid-template-columns: 1fr; } .mp-head { flex-wrap: wrap; } }
+/* an upright phone: Back beside the title and smaller tabs, so more of the
+   list is on the screen */
+@media (max-width: 480px) { .mp-wrap { padding: 9px; } .mp-head { align-items: center; gap: 8px; padding: 10px 12px; } .mp-title { font-size: 25px; -webkit-text-stroke-width: 5px; } .mp-count { padding: 5px 8px; font-size: 14px; } .mp-back { padding: 6px 10px; font-size: 14px; } .mp-tabs { gap: 6px; padding: 8px 12px; } .mp-tab { padding: 5px 8px; font-size: 13.5px; } .mp-list { padding: 12px 12px 18px; } }
 .mp-page { zoom: var(--ui-k, 1); }
 `;
 
@@ -96,7 +104,7 @@ export function openMiniPage({ group = '', onClose = null } = {}) {
   const head = el('div', 'mp-head');
   const back = el('button', 'mp-back', tr('Back'));
   back.type = 'button';
-  head.append(el('h2', 'mp-title', tr('Achievements')), el('div', 'mp-count', trf('{0} of {1}', counts.got, counts.all)), back);
+  head.append(el('h2', 'mp-title', tr('Achievements')), el('div', 'mp-count', count(counts.got, counts.all)), back);
   const tabs = el('div', 'mp-tabs');
   tabs.setAttribute('role', 'tablist');
   const body = el('div', 'mp-list');
@@ -131,7 +139,7 @@ export function openMiniPage({ group = '', onClose = null } = {}) {
       /* and how far through this game, beside its name: the count at the
        * top is of all of them */
       const h = el('h3', '', tr(label));
-      h.append(el('small', '', trf('{0} of {1}', rows.filter((a) => a.got).length, rows.length)));
+      h.append(el('small', '', count(rows.filter((a) => a.got).length, rows.length)));
       sec.append(h);
       const grid = el('div', 'mp-grid');
       for (const a of rows) {
@@ -146,7 +154,7 @@ export function openMiniPage({ group = '', onClose = null } = {}) {
           const bar = el('div', 'mp-bar');
           bar.append(el('i'));
           bar.firstChild.style.width = `${Math.round((100 * a.value) / a.max)}%`;
-          words.append(bar, el('div', 'mp-note', trf('{0} of {1}', a.value, a.max)));
+          words.append(bar, el('div', 'mp-note', count(a.value, a.max)));
         } else {
           words.append(el('div', 'mp-note', a.got ? trf('Earned {0}', a.day) : tr('Not yet')));
         }

@@ -712,19 +712,6 @@ export const SPEC = {
     gable(B, 'dhSignWhite', 'dhWhite', shed, long, 27, 9, sy + 3.25, 0.4, 0.2, 0.5);
     B.clearing(...shed, 14);
 
-    /* where the ribbon of the trail stops and the gravel takes over: loose
-     * stuff the wheels have dragged on to it, laid over the seam */
-    const end = K.at(K.course.length, 0);
-    const far = [[-0.6, 4.4], [1.6, 4.1], [3.6, 3], [4.9, 1.2], [5.2, -0.6], [4.4, -2.4], [2.6, -3.8], [-0.6, -4.4]]
-      .map(([u, v]) => spot(end.x, end.z, [end.hx, end.hz], u, v));
-    const seam = [];
-    for (let i = 1; i + 1 < far.length; i += 1) {
-      for (const [x, z] of [far[0], far[i + 1], far[i]]) {
-        seam.push(x, ground.floor(x, z) + 0.05, z);
-      }
-    }
-    B.raw('dhDirtLoose', seam);
-
     bales(B, K, 1826, 1845, -1, 0.75);
     for (const [s, side, out, r] of [[1886, 1, 3, 0.34], [1887, 1, 3.4, 0.26], [1885.4, 1, 3.6, 0.3], [1846.6, -1, 1, 0.32], [1847.3, -1, 1.3, 0.24], [3, -1, 1.2, 0.32], [3.8, -1, 1.5, 0.24]]) {
       const p = F.beside(K, s, side, out);

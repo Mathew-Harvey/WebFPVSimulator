@@ -115,6 +115,22 @@ try {
   })())`));
   check('in the air on a world, the clock is on that world', subject && subject.kind === 'world' && subject.id === WORLD, JSON.stringify(subject));
 
+  /* 1b: the same two and a half minutes, but on the way to another track of a
+   * game on the ground, which goes by the title. Not asked, and kept for later. */
+  const between = JSON.parse(await page.evaluate(`(async () => {
+    const ui = window.__ui;
+    ui.flightClock.leave(performance.now());
+    ui.flightClock.fly(${JSON.stringify(subject)}, performance.now() - 150000);
+    ui.rideAsk = true;
+    ui.show('title');
+    await new Promise((r) => { setTimeout(r, 2500); });
+    const up = !ui.nameDialog.hidden;
+    ui.rideAsk = false;
+    return JSON.stringify({ up, asked: Boolean(ui.rateAsked) });
+  })()`));
+  check('changing track inside a game is not asked about', !between.up && !between.asked, JSON.stringify(between));
+  got.flown.length = 0;
+
   /* 2: two and a half minutes in the air, then the title. */
   await page.evaluate(`(() => {
     const ui = window.__ui;

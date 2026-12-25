@@ -49,7 +49,19 @@ import {
   DriftBot, LEVELS, SKILLS, levelKey, levelOf, planOf,
 } from './bot.js';
 import { Mirror } from './mirror.js';
+import { Meet, helmet } from './meet.js';
+import { Rivalry } from './rivalry.js';
+import { badge, stick } from './stickers.js';
 import { MANNERS, Wits, mannered } from './wits.js';
+import { Banter } from './banter.js';
+import { Horn } from './horn.js';
+import { Donut } from './donut.js';
+import { Felt } from './felt.js';
+import {
+  RAINBOW, SMOKES, dyeOf, rivalDye, saidOf, toldOf,
+} from './smokes.js';
+import { Win } from './win.js';
+import { Tryout } from './tryout.js';
 import {
   CABINET, Help, cabinetPull, eased, rimAsks, stopAt,
 } from './help.js';
@@ -59,6 +71,9 @@ import { Levels, roadKey } from './levels.js';
 import {
   Judge, nextGrade, seatMarks, SLIDE, tenth,
 } from './judge.js';
+import { Bulbs } from './bulbs.js';
+import { Paper } from './paper.js';
+import { Trophy } from './trophy.js';
 import { Posts } from './posts.js';
 import { Tarmac } from './tarmac.js';
 import { Cabin } from './cabin.js';
@@ -77,7 +92,7 @@ import {
 } from '../../input/rig.js';
 import { closePadRow, padRowKey } from '../../ui/padkeys.js';
 import { LOCKED_GO, locked, offer, tracksOf } from '../../share/steamlock.js';
-import { FREE, listsOf } from '../../maps/tracks.js';
+import { FREE, TRACKS, listsOf } from '../../maps/tracks.js';
 import {
   DRIFT_MOVES, DRIFT_OWN_MOVES, LessonCard, capOf, carButtons, handsNow, kindName, lessonFor, lessonPrefs, teachAgain,
 } from '../lesson.js';
@@ -86,6 +101,18 @@ const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const PREFS = 'webfpv.drive.prefs.v1';
 const BEST = 'webfpv.drive.best.v1.';
 const GHOST = 'webfpv.drive.ghost.v1.';
+const RIVALS = 'webfpv.drive.rivals.v1';
+/* The light it is driven in (./circuit.js, hoursFor), and what a track's own
+ * is called: the words are the race's (src/game/gt/gt.js). */
+const HOUR_NAMES = {
+  midday: 'Midday', overcast: 'Overcast', dusk: 'Dusk', moonlit: 'Night',
+};
+const OWN_HOUR = {
+  drhoshi: 'Golden hour', drkiri: 'After the rain', drfuta: 'Morning', drmomi: 'Late afternoon', drharbor: 'Morning', drclay: 'Late afternoon',
+  drtoge: 'Night', drbowl: 'Dusk',
+  gtring: 'Golden hour', gtparco: 'Golden hour', gteifel: 'Morning', gteifelgp: 'Morning', gtardennes: 'After the rain',
+  gtreiho: 'Winter morning', gtmount: 'Midday', gtridge: 'Late afternoon', gtnuit: 'Sundown',
+};
 /* A run asked for on a circuit that was not up yet: kept here while its map
  * is built (toTrack in src/main.js). */
 let then = false;
@@ -121,6 +148,10 @@ const STUCK_MS = 1300;
 const LIES_MS = 2200;
 /* And the longest anybody has to watch one slide down a hill on its roof. */
 const DOWN_MS = 9000;
+/* So far past the edge, m, for so long and getting nowhere along the road, and
+ * a car is put back on it as well. */
+const DITCH = 2;
+const DITCH_MS = 5000;
 /* How loud the cars are: over a quad by enough to be the star and not by so
  * much that a pilot reaches for the volume, with the music under it still
  * heard. All four games on the ground are held to that beside each other by
@@ -142,10 +173,18 @@ const burns = (I) => {
 /* how often a room is told which car this is and what it has scored */
 const TELL_MS = 6000;
 /* what is added to the stretch a room is told of when the run had help */
-const HELPED = 50;
 /* the cameras with the car, and its smoke, in front of them */
 const BEHIND = new Set(['chase', 'low', 'quad']);
 const OUT_MS = 1700;
+/* THE LINE, SLOWED: over it time goes at this much of itself, and the lens goes
+ * round the car while it does (`round` in ./cams.js). So the run ends on what
+ * the car was doing, and not on it rolling to a stop. */
+const SLOWED = 0.2;
+const SLOW_MS = 2100;
+/* and the paper that is thrown there, so much of time as it is */
+const PAPER = 0.95;
+/* which is where the car will be when it comes down, m on */
+const PAPERED = 7;
 /* where a steering wheel's set up is kept: src/input/wheel.js */
 const WHEEL = 'fpv.wheel.v1';
 const FILMER_GONE_MS = 600;
@@ -161,6 +200,10 @@ const SIT_LONG = 5.4;
 /* how long the set up page stands still before the next run is made ready, ms:
  * somebody going through the paints is not made to wait at each */
 const READY_MS = 350;
+/* the style, of thirty, of a run with every bend slid from end to end with all
+ * of the help: 14 to 19 for somebody new, 19 to 25 for whoever has the hang */
+const SLID_ALL = 20;
+const READ_MS = 900;
 const PAINT_MS = 900;
 const FILM_TILT = (25 * Math.PI) / 180;
 const AXIS_X = new THREE.Vector3(1, 0, 0);
@@ -177,6 +220,9 @@ const BOARDS = Object.fromEntries(listsOf('drift').map((l) => [l.id === 'built' 
 /* The list of a track, whichever of its stretches is picked, or none. */
 const listFor = (id) => listsOf('drift').find((l) => l.track === String(id).split(':')[0]) || null;
 
+/* the tracks that have been looked at from above since the page was opened */
+const toured = new Set();
+
 /* what each car is like, in a line */
 const SAID = {
   r32: 'Long, square, one big turbo. It lets go slowly.',
@@ -184,11 +230,26 @@ const SAID = {
   v8: 'Big, heavy and no turbo. It pulls the moment you ask.',
 };
 
+/* How wide a road has to be, from its middle, for a donut to be offered on, m:
+ * on a pass it is a nose in the rail. */
+const DONUT_ROOM = 4.4;
+/* what a horn says in a manga, which nobody translates */
+const HONK = '\u30d7\u30c3\u30d7\u30fc!';
+/* What of a judge's a rival has something to say about (./banter.js). */
+const YOURS = ['spin', 'off', 'hit', 'bang'];
+
 const MODES = [
   ['run', 'Judged run', 'Line, angle and style, out of 100'],
   ['battle', 'Tandem battle', 'Lead one, chase one, against a bot'],
+  ['cup', 'Cup', 'Rookie, then Pro, then Legend'],
   ['free', 'Free drive', 'No clock, no judges'],
 ];
+
+/* THE LIGHT GOES DOWN AS A CUP GOES ON: the place's own for the first of the
+ * three, dusk for the second, night for the last, on High and where no light
+ * was picked. Lamps cost a picture something, and nobody on a machine that has
+ * to watch it asked for them. */
+const CUP_HOURS = ['own', 'dusk', 'moonlit'];
 
 /* The three amounts of help, from the most to the none. */
 const HELPS = [
@@ -245,26 +306,17 @@ const write = (k, v) => {
 function spoken(manner, k) {
   const row = make('div', 'dr-said');
   row.append(make('q', '', manner.end[k]));
-  row.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 58 54" aria-hidden="true"><g stroke="#1d1a2b" stroke-width="4" stroke-linejoin="round"><path d="M55 30C55 12 43 3 29 3 13 3 4 14 4 28v13c0 5 3 8 8 9l26 1c9 0 17-9 17-21z" fill="${manner.hat}"/><path d="M3 24c10-4 24-4 33-1l2 12c-11 3-23 3-33 0z" fill="#2b2640"/></g><path d="M26 5c8 4 13 10 15 18l12 2C51 14 43 6 33 5z" fill="#fff6e0"/><path d="M9 27l8-2-3 8-6-1z" fill="#8fd8ff"/></svg>`);
+  row.insertAdjacentHTML('beforeend', helmet(manner.hat));
   return row;
 }
-
-/* THE COLOUR OF YOUR SMOKE: a name, what it is on the set up page, and what a
- * puff is multiplied by. A tyre with dye in it is a drifter's own signature. */
-export const SMOKES = [
-  ['White', '#fff6e0', null],
-  ['Pink', '#ff9dc0', { r: 1, g: 0.56, b: 0.72 }],
-  ['Golden', '#ffcf5a', { r: 1, g: 0.78, b: 0.34 }],
-  ['Mint', '#7ff0c0', { r: 0.5, g: 0.98, b: 0.8 }],
-  ['Violet', '#a99cf0', { r: 0.68, g: 0.62, b: 1 }],
-];
 
 function prefs() {
   const p = read(PREFS, {}) || {};
   return {
     car: CARS.includes(p.car) ? p.car : CARS[0],
     livery: Number.isFinite(p.livery) ? p.livery : 0,
-    smoke: SMOKES[p.smoke] ? p.smoke : 0,
+    smoke: SMOKES[p.smoke] && (p.smoke !== RAINBOW || p.rainbow === true) ? p.smoke : 0,
+    rainbow: p.rainbow === true,
     mode: MODES.some((m) => m[0] === p.mode) ? p.mode : 'run',
     skill: clamp(Math.round(p.skill) || 0, 0, SKILLS.length - 1),
     auto: p.auto !== false,
@@ -272,6 +324,8 @@ function prefs() {
     help: p.help === 'half' ? 'half' : p.help !== false,
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
     ghost: p.ghost !== false,
+    pal: clamp(Math.round(p.pal) || 0, 0, SKILLS.length),
+    hour: typeof p.hour === 'string' ? p.hour : 'own',
     part: p.part && typeof p.part === 'object' ? p.part : {},
     ring: typeof p.ring === 'string' ? p.ring : '',
     /* how much the driver's head turns into a slide. The rest of the seat is
@@ -281,6 +335,9 @@ function prefs() {
     /* how often what a straight is for has been said: twice at most, and not
      * to whoever has done it */
     swung: clamp(Math.round(p.swung) || 0, 0, 2),
+    donuts: clamp(Math.round(p.donuts) || 0, 0, 999),
+    /* a cup that is not over: on which road, how far, and how many were lost */
+    cup: p.cup && typeof p.cup.on === 'string' && SKILLS[p.cup.at] ? { on: p.cup.on, at: p.cup.at, lost: Math.round(p.cup.lost) || 0 } : null,
     ...lessonPrefs(p),
   };
 }
@@ -295,6 +352,11 @@ function drove() {
 }
 
 /* One car on the course: its physics, its place, its contact, its pose. */
+/* a battle nobody sees (./tryout.js), once for as long as the page is open, and
+ * how much of a picture of the set up page it may have, ms */
+let tried = false;
+const TRY_MS = 3;
+
 class Entry {
   constructor(id, D) {
     this.id = id;
@@ -321,6 +383,10 @@ class Entry {
     this.went = 0;
     this.touchT = 0;
     this.C = C;
+  }
+
+  posed() {
+    poseOf(this.car, this.input, this.pose);
   }
 
   /* At s along and d across, or at `where`, a place of its own off the end of
@@ -398,6 +464,8 @@ export class Drive {
       ? { grip: 0.62, rough: 1.6, drag: 1.6, kind: g === 'dirt' ? 'gravel' : 'grass' }
       : { grip: 0.94, rough: 0.2, drag: 0, kind: 'tarmac' };
     this.lite = dh.quality === 'low';
+    /* what the rivals remember */
+    this.rivalry = new Rivalry(read(RIVALS, null));
     this.group = new THREE.Group();
     this.group.name = 'drive';
     (env.scene || dh.map.scene).add(this.group);
@@ -405,6 +473,9 @@ export class Drive {
     this.group.add(this.fx.group);
     this.fx.roads = dh.tyres ? () => dh.tyres().ground : null;
     this.fx.digs = true;
+    this.fx.litter = dh.litter ? { hues: dh.litter.hues.map((h) => new THREE.Color(h)), much: dh.litter.much, always: dh.quality === 'high' } : null;
+    /* and the cameras in the stand */
+    this.bulbs = new Bulbs(this.fx, dh.seats, this.lite ? 0.4 : 1);
     /* a rival is seen from right behind (src/car/fx.js from); it is more smoke,
      * so Low and Medium have what they had */
     this.fx.pairs = dh.quality === 'high';
@@ -426,6 +497,7 @@ export class Drive {
     this.tonight = { best: -1, last: -1, part: 0 };
     this.tonightAt = null;
     this.mates = [];
+    this.pal = 0;
     this.tellMs = 0;
     this.askMs = 0;
     this.underMs = 0;
@@ -452,6 +524,7 @@ export class Drive {
       document.body.classList.add('is-driving');
     }
     this.hud = root ? new DriveHud(root) : null;
+    this.meet = this.hud ? new Meet(this.hud.box, (a, b) => dh.clear(a, b), this.floor) : null;
     if (this.hud) {
       this.hud.assists = new AssistChip(this.hud.box, (d) => this.assist(d));
       this.hud.play.push(this.hud.assists.box);
@@ -460,11 +533,19 @@ export class Drive {
       this.mountTouch();
     }
     this.sound = null;
+    this.horn = new Horn();
+    this.answered = false;
+    this.honkMs = 0;
+    this.honkBy = -1;
+    /* a cup's next rival, and cars to be let go (sendOff) */
+    this.next = null;
+    this.gone = [];
     /* who is beside the road, heard */
     this.stands = new Stands(env.audio, dh.crowds);
     this.sound2 = null;
     this.wheel = null;
     this.jolt = 0;
+    this.setLight();
     this.lay();
     /* a wheel set up on this machine before is woken; without one, nothing
      * of it is fetched */
@@ -530,8 +611,17 @@ export class Drive {
   }
 
   /* From the pause the road is picked already (Ui.changeTrack), and the set up
-   * page comes with it chosen. From the results it is asked over it. */
+   * page comes with it chosen. From the results it is asked over them, so Back
+   * is the results, and only another road or stretch of it ends them. */
   changeTrack(picked = null) {
+    if (!picked && this.state === 'done') {
+      this.env.pickTrack('drift', { at: this.dh.id, sheet: {} }).then((to) => {
+        if (to && (to.map !== this.dh.id || to.restretched) && this.state === 'done') {
+          this.changeTrack(to);
+        }
+      });
+      return;
+    }
     this.toGarage();
     this.pickTrack(picked);
   }
@@ -580,6 +670,8 @@ export class Drive {
     seatMarks(C, at);
     this.aid = new Help(C);
     this.hold = new Hold();
+    this.donut = new Donut();
+    this.felt = new Felt();
     /* what the road takes somebody in no hurry, s, and so what a run may */
     const P1 = this.aid.plan;
     let par = 0;
@@ -588,9 +680,14 @@ export class Drive {
     }
     this.limitMs = 1000 * PAR * (4 + (par * C.runLength) / C.length);
     if (this.posts) {
+      this.paper.dispose();
+      this.trophy.dispose();
       this.posts.dispose();
     }
     this.posts = new Posts(C, this.floor);
+    this.paper = new Paper(this.posts.mat, this.floor);
+    this.posts.group.add(this.paper.mesh);
+    this.trophy = new Trophy(this.posts.mat);
     this.group.add(this.posts.group);
     /* a road nobody can see the stones of is a road at no speed; a circuit's
      * own has them */
@@ -612,6 +709,7 @@ export class Drive {
       this.drawn.them.dispose();
       this.drawn.them = null;
     }
+    this.sendOff(true);
     this.them = null;
     this.car(this.prefs.car, this.prefs.livery);
   }
@@ -638,6 +736,7 @@ export class Drive {
     this.best = read(BEST + this.list(aided), null);
     const b = [this.best, read(BEST + this.list(!aided), null)].map((q) => (q && Number.isFinite(q.beat) ? q.beat : -1));
     this.wins = Math.max(...b);
+    this.cups = Math.max(...[this.best, read(BEST + this.list(!aided), null)].map((q) => (q && q.cup) || 0));
     /* before the first bend: another list's best is another run to beat */
     if (this.splits && !this.splits.at.length) {
       this.splits.start(this.best && this.best.at);
@@ -670,7 +769,7 @@ export class Drive {
       const {
         best, last, part, aided,
       } = this.tonight;
-      this.env.tellMarks(best >= 0 ? [Math.round(best), Math.round(last), part + (aided ? HELPED : 0)] : [], this.toldKit);
+      this.env.tellMarks(saidOf(best, last, part, aided, this.toldSmoke || 0, this.honked || 0), this.toldKit);
     }
   }
 
@@ -694,7 +793,7 @@ export class Drive {
     }
     this.askMs = 700;
     const now = this.env.mates(true).map((m) => ({
-      id: m.id, name: m.name, best: m.marks.length === 3 ? m.marks[0] : -1, last: m.marks.length === 3 ? m.marks[1] : -1, part: m.marks.length === 3 ? m.marks[2] % HELPED : -1, aided: m.marks.length === 3 && m.marks[2] >= HELPED, key: m.marks.join(),
+      id: m.id, name: m.name, key: m.marks.join(), ...toldOf(m.marks),
     }));
     let moved = now.length !== this.mates.length;
     for (const m of now) {
@@ -733,6 +832,12 @@ export class Drive {
     });
   }
 
+  /* What everybody you have beaten left on it (./stickers.js), or just `one`
+   * of them, on to a car that has the rest. */
+  sticks(one = -1) {
+    stick(this.drawn.me, this.prefs.car, SKILLS.map((q, k) => (one < 0 || one === k) && this.rivalry.of(k).won > 0));
+  }
+
   /* The car in the garage, and its paint. */
   car(id, livery) {
     const n = DRIFT_BODIES[id].liveries.length;
@@ -741,9 +846,10 @@ export class Drive {
     write(PREFS, this.prefs);
     this.unseat();
     if (this.drawn.me) {
-      this.drawn.me.dispose();
+      this.leaves(this.drawn.me);
     }
     this.drawn.me = new DrawnCar(id, this.prefs.livery, { size: this.lite ? 1024 : 2048, light: this.dh.light, beam: true });
+    this.sticks();
     this.dress(this.drawn.me);
     this.me = new Entry(id, this);
     this.me.car.auto = this.prefs.auto;
@@ -771,6 +877,62 @@ export class Drive {
     this[slot] = new CarSound(audio, { voice, redline, ...(slot === 'sound' ? { level: LOUD } : { lite: true, level: LOUD * 0.85 }) });
   }
 
+  /* The light that was picked, or the place's own where there is no such one. */
+  hour() {
+    const { hours, quality } = this.dh;
+    const want = this.cup && this.prefs.hour === 'own' && quality === 'high' ? CUP_HOURS[this.cup.at] : this.prefs.hour;
+    return hours && hours.list.includes(want) ? want : 'own';
+  }
+
+  /* Who there is to beat: the one picked, or a cup's next. */
+  get skill() {
+    return this.cup ? this.cup.at : (this.pal > 0 ? this.pal - 1 : this.prefs.skill);
+  }
+
+  /* COMPANY on a free drive: somebody who goes round with you, in front while
+   * you follow and behind once you are past. 0 is nobody. Only on a road that
+   * comes round again, and never among friends, who are company. */
+  company(mode) {
+    return mode === 'free' && this.C.closed && !this.C.none && !this.friends() ? this.prefs.pal : 0;
+  }
+
+  /* Whether there is another car on the road that this page drives. */
+  get pair() {
+    return this.mode === 'battle' || this.pal > 0;
+  }
+
+  /* A cup, from where it was left on this road or from the first of them, for
+   * as long as that is what is picked. */
+  nextCup(on = this.prefs.mode === 'cup') {
+    const { cup } = this.prefs;
+    this.cup = on ? (cup && cup.on === this.C.id ? { ...cup } : { on: this.C.id, at: 0, lost: 0 }) : null;
+    this.setLight();
+  }
+
+  /* The hour picked (./circuit.js, HOURS): only this page's, so in a room
+   * everybody has their own. The place turns to it, and with it whatever was
+   * made in the light before: the cars, the smoke, and the mirrors. */
+  setLight() {
+    const { hours, light, guests } = this.dh;
+    const hour = this.hour();
+    if (!hours || hours.now === hour) {
+      return;
+    }
+    const to = hours.set(hour);
+    Object.assign(light, { night: 0, lamps: false }, to.light);
+    this.fx.hour(to.smoke);
+    guests.lit(light, to.smoke);
+    for (const k of ['me', 'them', 'ghost']) {
+      if (this.drawn[k]) {
+        this.drawn[k].lit(light);
+      }
+    }
+    if (this.mirror) {
+      this.glass();
+    }
+    this.unseat();
+  }
+
   dress(car) {
     this.group.add(car.root);
     if (this.env.wear) {
@@ -778,29 +940,87 @@ export class Drive {
     }
   }
 
+  /* The rival in the mirrors, drawn from their car in the light there is. */
+  glass() {
+    if (this.mirror) {
+      this.mirror.dispose();
+    }
+    this.mirror = this.hud ? new Mirror(this.hud.mir, this.drawn.them, this.dh.land, this.theirs) : null;
+  }
+
+  /* The other car, in a paint of its own for each of the three. */
+  otherCar(skill) {
+    const id = CARS[(CARS.indexOf(this.prefs.car) + 1) % CARS.length];
+    const car = new DrawnCar(id, [1, 3, 0][skill], { size: 1024, light: this.dh.light, beam: true });
+    this.dress(car);
+    return { id, skill, mine: this.prefs.car, car };
+  }
+
+  /* A CUP'S NEXT RIVAL is known while the results are read, and their car is
+   * made then: made at the press it was a late frame, just as they are met. */
+  coming() {
+    const { prefs, next } = this;
+    const call = this.mode === 'run' && this.result ? this.result.call : null;
+    const skill = call ? call.skill : (prefs.mode === 'cup' && prefs.cup && this.them ? prefs.cup.at : -1);
+    if (skill < 0 || (this.them && skill === this.them.skill) || (next && next.skill === skill && next.mine === prefs.car)) {
+      return;
+    }
+    this.sendOff(true);
+    this.next = this.otherCar(skill);
+    this.next.car.visible = false;
+    this.warmed = null;
+  }
+
+  /* Somebody going through the cars leaves one behind at every press: two of
+   * them wait, and no more. */
+  leaves(car) {
+    (car.root || car.group).removeFromParent();
+    this.gone.push(car);
+    if (this.gone.length > 3) {
+      this.gone.shift().dispose();
+    }
+  }
+
+  /* Cars nobody is in any more, and the seat of one. Not before the new one has been sent to the
+   * graphics card: the last car of a kind takes the programs it is drawn with
+   * along, and the card made them all again for the next. `all`: and whoever
+   * was to come. */
+  sendOff(all = false) {
+    for (const car of this.gone.splice(0)) {
+      car.dispose();
+    }
+    if (all && this.next) {
+      this.next.car.dispose();
+      this.next = null;
+    }
+  }
+
   rival() {
-    if (!this.them || this.them.skill !== this.prefs.skill || this.them.mine !== this.prefs.car) {
+    if (!this.them || this.them.skill !== this.skill || this.them.mine !== this.prefs.car || this.them.dye !== this.theirs) {
       if (this.drawn.them) {
-        this.drawn.them.dispose();
+        this.leaves(this.drawn.them);
       }
-      /* the other car, in a paint of its own for each of the three */
-      const id = CARS[(CARS.indexOf(this.prefs.car) + 1) % CARS.length];
-      this.drawn.them = new DrawnCar(id, [1, 3, 0][this.prefs.skill], { size: 1024, light: this.dh.light, beam: true });
-      this.dress(this.drawn.them);
+      const { next } = this;
+      const was = next && next.skill === this.skill && next.mine === this.prefs.car;
+      const { id, car } = was ? next : this.otherCar(this.skill);
+      if (was) {
+        this.next = null;
+        car.lit(this.dh.light);
+        car.visible = true;
+      }
+      this.drawn.them = car;
       this.them = new Entry(id, this);
-      this.them.skill = this.prefs.skill;
+      this.them.skill = this.skill;
       this.them.mine = this.prefs.car;
+      this.them.dye = this.theirs;
       this.bot = null;
       this.lead = {};
       this.voice('sound2', id);
-      if (this.mirror) {
-        this.mirror.dispose();
-      }
-      this.mirror = this.hud ? new Mirror(this.hud.mir, this.drawn.them, this.dh.land) : null;
+      this.glass();
     }
     if (!this.bot || this.bot.manner !== (this.manner ?? 0)) {
       const { C, manner = 0 } = this;
-      const { skill } = this.prefs;
+      const { skill } = this;
       const ahead = planOf(C, mannered(levelOf(C, skill), manner));
       this.bot = new DriftBot(C, ahead, 3 + skill);
       this.bot.manner = manner;
@@ -816,11 +1036,18 @@ export class Drive {
   /* ---------------------------------------------------------------- */
 
   toGarage() {
+    this.pal = this.company(this.prefs.mode);
     this.take.close();
+    if (this.meet) {
+      this.meet.stop();
+    }
     this.dropCard();
     this.state = 'garage';
     this.recall();
+    this.cupWon = 0;
+    this.nextCup();
     this.spin = this.spin ?? 0.7;
+    this.paper.clear();
     this.fx.clear();
     this.me.seat(this.C.startS, 0);
     this.me.judge.reset();
@@ -880,15 +1107,17 @@ export class Drive {
     const power = Math.max(...s.torque.map(([n, q]) => (n * q) / 9549));
     const away = this.away();
     const best = away ? read(BEST + this.list(undefined, away.best[away.parts ? this.part(away.id, away.parts.length) : 0]), null) : this.best;
-    const said = f.mode === 'battle' || (away && f.mode === 'free') ? '' : (best && best.total ? `Best here: ${mark(best.total)}, ${best.grade}` : '');
+    const cups = f.mode === 'cup' ? (away ? this.bestThere(away, 'cup') || 0 : this.cups) : 0;
+    const said = f.mode === 'cup' ? ['', 'The cup is yours here, in silver', 'The cup is yours here, in gold'][cups] : f.mode === 'battle' || (away && f.mode === 'free') ? '' : (best && best.total ? `Best here: ${mark(best.total)}, ${best.grade}` : '');
     return {
       tag: away ? away.name : this.C.name,
       title: s.name,
-      line: SAID[f.car],
+      /* (there is a prize for the last of the rivals, and this is where it is said) */
+      line: cups === 1 ? 'Lose to none of the three and the cup is gold.' : (f.mode === 'cup' || (f.mode === 'battle' && f.skill === SKILLS.length - 1)) && !f.rainbow ? 'Beat Legend and your smoke turns rainbow.' : SAID[f.car],
       bars: [['Power', power / 430, '#f0567f'], ['Quick to turn', 1.9 - s.inertia / 1500, '#ffb03a']],
       best: said,
       rows,
-      go: { label: this.shut() ? LOCKED_GO : 'Drive', act: () => this.begin() },
+      go: { label: this.shut() ? LOCKED_GO : 'Drive', act: () => this.press() },
       more: [
         ...(this.parts && this.env.swap && !this.dh.only && (!this.dh.own || this.dh.raceable) ? [{ label: 'Race cars', act: () => this.env.swap(this.dh.own ? 'race' : '') }] : []),
         ...(this.env.onFilm ? [{ label: this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film it', act: () => this.env.onFilm() }] : []),
@@ -911,7 +1140,7 @@ export class Drive {
       ],
       learn: this.friends() || this.shut() ? null : () => {
         teachAgain(f);
-        this.begin(f.mode === 'battle' ? 'run' : f.mode);
+        this.begin(f.mode === 'battle' || f.mode === 'cup' ? 'run' : f.mode);
       },
       skip: this.friends() || !lessonFor(DRIFT_MOVES, f, drove) ? null : () => {
         lessonFor(DRIFT_MOVES, f, drove).finish();
@@ -937,7 +1166,7 @@ export class Drive {
    */
   school() {
     this.dropCard();
-    this.lesson = this.friends() || this.mode === 'battle' ? null
+    this.lesson = this.friends() || this.pair ? null
       : lessonFor(this.prefs.help === true && this.inHand() !== 'wheel' ? DRIFT_MOVES : DRIFT_OWN_MOVES, this.prefs, drove);
     return Boolean(this.lesson);
   }
@@ -947,7 +1176,7 @@ export class Drive {
   swings(dt) {
     this.swingT = (this.swingT || 0) - dt;
     const { me, C } = this;
-    if (this.swingT > 0 || this.prefs.swung > 1 || this.lesson || this.mode === 'battle' || me.judge.sliding || me.car.speed < 14 || C.half < 4) {
+    if (this.swingT > 0 || this.sweep.on || this.sweep.saidMs > 0 || this.prefs.swung > 1 || this.lesson || this.pair || me.judge.sliding || me.car.speed < 14 || C.half < 4) {
       return;
     }
     this.swingT = 0.5;
@@ -960,6 +1189,85 @@ export class Drive {
     this.prefs.swung += 1;
     write(PREFS, this.prefs);
     this.say('A long straight!', 'Hand brake, then steer left, right, left', '', 3200);
+  }
+
+  /* ROUND AND ROUND ON THE SPOT (./donut.js), in free drive: counted out loud,
+   * and offered to whoever stops and has never done one. */
+  donuts(dt) {
+    const D = this.donut;
+    const n = D.rounds;
+    if (n > 0 && n !== this.rounds) {
+      this.say(n === 1 ? 'Donut!' : `Donut x${n}`, '', 'good', 1100);
+      if (this.sound) {
+        this.sound.event('good');
+        this.cheer(n % 3 === 0);
+      }
+    }
+    if (this.rounds && !D.on && this.rounds > this.prefs.donuts) {
+      if (this.rounds > 1 && this.prefs.donuts > 0) {
+        this.say(`Donut x${this.rounds}`, 'New best!', 'good', 1900);
+      }
+      this.prefs.donuts = this.rounds;
+      write(PREFS, this.prefs);
+    }
+    this.rounds = D.on ? n : 0;
+    this.stopped = this.me.car.speed < 1.5 ? (this.stopped || 0) + dt : Math.min(0, this.stopped || 0);
+    if (this.stopped > 1.2 && !this.prefs.donuts && !this.lesson && !D.on && this.C.half > DONUT_ROOM) {
+      this.stopped = -25;
+      this.say('Try a donut', 'Gas, steer all the way and pull the hand brake', '', 3600);
+    }
+  }
+
+  /*
+   * THE FAST ONES (`fast` in ./course.js) look like more straight from the
+   * driver's seat, and are the best slide of a lap for whoever throws the car in
+   * before they come. So each is called ahead, the first two times it is met,
+   * and what it was gone round at is said on the way out.
+   */
+  sweeps(dt) {
+    const Q = this.sweep;
+    const { C, me } = this;
+    Q.saidMs -= dt;
+    Q.ms -= dt;
+    if (Q.ms > 0 || this.state !== 'run' || this.mode === 'free' || !me.on || (this.mode === 'battle' && !this.leading)) {
+      return;
+    }
+    Q.ms = 60;
+    const v = me.car.speed;
+    const J = me.judge;
+    let on = null;
+    for (const c of C.corners) {
+      if (!c.fast) {
+        continue;
+      }
+      const to = C.closed ? wrapS(C, c.s0 - me.on.s) : c.s0 - me.on.s;
+      const in0 = C.closed ? wrapS(C, me.on.s - c.s0) : me.on.s - c.s0;
+      if (in0 >= 0 && in0 < c.length + 12) {
+        on = c;
+      } else if (to > v * 0.9 && to < v * 1.9 && v > 14 && !J.sliding && Q.near !== c && (Q.told[c.i] || 0) < 2) {
+        Q.near = c;
+        Q.told[c.i] = (Q.told[c.i] || 0) + 1;
+        this.say(c.dir > 0 ? 'Fast right!' : 'Fast left!', 'Throw it in early and stay on the gas', 'good', 1700);
+      }
+    }
+    if (on && J.sliding && Math.abs(me.car.slip) > 0.3) {
+      Q.held += 0.06;
+      Q.top = Math.max(Q.top, v);
+    }
+    if (!on && Q.on) {
+      if (Q.held > 0.9 && Q.top > 25) {
+        Q.said = trf('Sideways at {0} km/h', Math.round(Q.top * 3.6));
+        Q.saidMs = 1500;
+        this.say(Q.said, '', 'good', 1500);
+        if (this.sound) {
+          this.cheer(true);
+        }
+      }
+      Q.held = 0;
+      Q.top = 0;
+      Q.near = null;
+    }
+    Q.on = on;
   }
 
   teach(dt) {
@@ -1029,9 +1337,9 @@ export class Drive {
   /* In a room the others are the rivals: there is no battle with a bot. */
   modes() {
     if (this.dh.freeOnly) {
-      return [MODES[2]];
+      return [MODES[3]];
     }
-    return this.friends() ? [MODES[2], MODES[0]] : MODES;
+    return this.friends() ? [MODES[3], MODES[0]] : MODES;
   }
 
   rows() {
@@ -1043,6 +1351,7 @@ export class Drive {
     const m = all.find((q) => q[0] === f.mode);
     const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
     const paints = DRIFT_BODIES[f.car].liveries;
+    const smokes = f.rainbow ? SMOKES.length : RAINBOW;
     const rows = [
       { name: 'Car', value: DRIFT_CARS[f.car].name, turn: (d) => this.car(CARS[(CARS.indexOf(f.car) + d + CARS.length) % CARS.length], f.livery) },
       {
@@ -1055,22 +1364,23 @@ export class Drive {
       {
         name: 'Smoke',
         value: SMOKES[f.smoke][0],
-        paints: SMOKES.map((q) => q[1]),
+        paints: SMOKES.slice(0, smokes).map((q) => q[1]),
         paint: f.smoke,
         turn: (d) => {
-          f.smoke = (f.smoke + d + SMOKES.length) % SMOKES.length;
+          f.smoke = (f.smoke + d + smokes) % smokes;
           /* the seat has it in its mirrors */
           this.unseat();
         },
       },
       {
         name: 'Mode',
-        value: m[1],
+        value: this.cup && !this.away() && this.cup.at ? `Cup, race ${this.cup.at + 1} of ${SKILLS.length}` : m[1],
         small: m[2],
         turn: (d) => {
           const i = all.findIndex((q) => q[0] === f.mode);
           f.mode = all[(i + d + all.length) % all.length][0];
           this.relay();
+          this.nextCup();
         },
       },
     ];
@@ -1106,7 +1416,7 @@ export class Drive {
       rows.push(this.dh.own ? this.wayRow(free, n, i) : {
         name: 'Stretch',
         value: this.C.part,
-        small: free ? `${(this.C.length / 1000).toFixed(1)} km, from ${this.parts[i]}` : longOf(this.C),
+        small: free ? `${(this.C.length / 1000).toFixed(1)} km${n > 1 ? `, from ${this.parts[i]}` : ''}` : longOf(this.C),
         turn: (d) => {
           f.part = { ...f.part, [this.dh.id]: (i + d + n) % n };
           this.relay();
@@ -1114,12 +1424,24 @@ export class Drive {
       });
     }
     if (f.mode === 'battle') {
+      const met = this.rivalry.of(f.skill);
       rows.push({
         name: 'Rival',
         value: SKILLS[f.skill].name,
-        small: (away ? this.bestThere(away, 'beat') ?? -1 : this.wins) >= f.skill ? 'Beaten here' : 'Not beaten here yet',
+        small: `${tr((away ? this.bestThere(away, 'beat') ?? -1 : this.wins) >= f.skill ? 'Beaten here' : 'Not beaten here yet')}${met.won + met.lost ? `. ${trf('You {0}, them {1}', met.won, met.lost)}` : ''}`,
         turn: (d) => {
           f.skill = (f.skill + d + SKILLS.length) % SKILLS.length;
+        },
+      });
+    }
+    if (f.mode === 'free' && this.C.closed && !this.C.none && !this.friends()) {
+      rows.push({
+        name: 'Company',
+        value: f.pal ? SKILLS[f.pal - 1].name : 'Nobody',
+        small: f.pal ? 'Goes round with you: follow, or lead' : 'The track to yourself',
+        turn: (d) => {
+          f.pal = (f.pal + d + SKILLS.length + 1) % (SKILLS.length + 1);
+          this.pal = this.company('free');
         },
       });
     }
@@ -1143,6 +1465,20 @@ export class Drive {
         this.me.car.auto = f.auto;
       },
     });
+    if (this.dh.hours && !away) {
+      const { list } = this.dh.hours;
+      const hour = this.hour();
+      const said = HOUR_NAMES[hour] || OWN_HOUR[this.dh.id] || 'Midday';
+      rows.push({
+        name: 'Light',
+        value: said,
+        small: said === 'Night' || said === 'Dusk' ? 'Headlights on' : '',
+        turn: (d) => {
+          f.hour = list[(list.indexOf(hour) + d + list.length) % list.length];
+          this.setLight();
+        },
+      });
+    }
     const w = this.wheel;
     if (!this.hasTouch || (w && w.ready) || this.pad()) {
       rows.push(controlsRow(this.rig, w, () => this.controls()));
@@ -1313,12 +1649,52 @@ export class Drive {
       });
       return;
     }
-    this.mode = mode;
+    this.nextCup(mode === 'cup');
+    this.cupWon = 0;
+    this.stuck = false;
+    this.mode = mode === 'cup' ? 'battle' : mode;
+    this.pal = this.company(mode);
     this.round = 0;
     this.score = [null, null];
-    /* another battle, another driver: never the one before */
-    this.manner = ((this.manner ?? Math.floor(Math.random() * MANNERS.length)) + 1 + Math.floor(Math.random() * (MANNERS.length - 1))) % MANNERS.length;
+    /* another battle, another way of driving it: never the one before, but for
+     * a rival it has just worked for (./rivalry.js) */
+    this.manner = this.caller ?? this.rivalry.manner(this.skill, MANNERS.length, this.manner);
+    this.caller = null;
     this.grid(together);
+  }
+
+  /* The big button of a page: the same, and whoever has not been met yet is met
+   * first (./meet.js). */
+  press() {
+    this.begin();
+    if (!this.hud || this.state !== 'wait' || this.friends()) {
+      return;
+    }
+    if (this.mode !== 'battle') {
+      const { view } = this.dh;
+      const T = TRACKS.drift.find((t) => t.map === this.dh.id);
+      if (view && T && !toured.has(T.id)) {
+        toured.add(T.id);
+        this.meet.track(view, this.hud.picture(), {
+          kicker: T.level, name: T.name, says: T.line, tally: T.facts.map((f) => tr(f)).join(', '),
+        });
+      }
+      return;
+    }
+    if (this.met === this.skill) {
+      return;
+    }
+    this.met = this.skill;
+    const { won, lost } = this.rivalry.of(this.skill);
+    const spec = DRIFT_CARS[this.prefs.car];
+    this.meet.rival({
+      hat: MANNERS[this.manner].hat,
+      name: SKILLS[this.skill].name,
+      says: this.greeting,
+      tally: won + lost ? trf('You {0}, them {1}', won, lost) : '',
+    }, { name: spec.name, says: SAID[this.prefs.car] });
+    /* said once, and not again in the corner */
+    this.greeting = '';
   }
 
   /* Under the score: what there is to beat, or what this is. */
@@ -1411,15 +1787,20 @@ export class Drive {
   /* Onto the line, for whichever run it is. `together` when a whole room is. */
   grid(together = false) {
     this.take.close();
+    if (this.meet) {
+      this.meet.stop();
+    }
     const kit = kitOf(this.prefs.car, this.prefs.livery);
-    if (kit !== this.toldKit) {
+    if (kit !== this.toldKit || this.prefs.smoke !== this.toldSmoke) {
       this.toldKit = kit;
+      this.toldSmoke = this.prefs.smoke;
       this.tellMs = 0;
     }
     const { C, me } = this;
-    const duel = this.mode === 'battle';
-    this.leading = !duel || this.round % 2 === 0;
-    if (duel) {
+    const battle = this.mode === 'battle';
+    const duel = this.pair;
+    this.leading = battle ? this.round % 2 === 0 : !duel;
+    if (battle) {
       me.seat(wrapS(C, C.startS - (this.leading ? 0 : GRID_GAP)), 0);
     } else {
       this.lineUp(together);
@@ -1433,11 +1814,18 @@ export class Drive {
     this.splitMs = 0;
     this.hud.fresh();
     this.hold.reset();
+    this.donut.reset();
+    this.felt.reset();
+    this.stopped = 0;
     this.aid.free = this.mode === 'free';
     this.aid.reset();
     this.helped = false;
     this.urged = {
       ms: 0, bend: 0, gone: 0, over: false,
+    };
+    /* what is known of the fast bends: those called, and the one it is in */
+    this.sweep = {
+      ms: 0, told: (this.sweep && this.sweep.C === this.C && this.sweep.told) || [], C: this.C, near: null, on: null, held: 0, top: 0, said: '', saidMs: 0,
     };
     this.passed = false;
     this.passedMs = 0;
@@ -1450,9 +1838,10 @@ export class Drive {
     this.recall();
     if (duel) {
       const t = this.rival();
-      t.seat(wrapS(C, C.startS - (this.leading ? GRID_GAP : 0)), 0);
+      t.seat(wrapS(C, C.startS - (battle ? (this.leading ? GRID_GAP : 0) : -GRID_GAP)), 0);
       t.judge.reset();
       this.bot.reset();
+      this.idleMs = 0;
       this.bot.plan = this.leading ? this.bot.behind : this.bot.ahead;
       this.aid.chase(this.leading ? null : this.bot.plan);
       this.drawn.them.visible = true;
@@ -1463,9 +1852,11 @@ export class Drive {
         this.drawn.them.visible = false;
       }
     }
+    this.crown(0);
     this.crashes.start(duel ? [0, 1] : [0]);
     /* the road keeps what was laid on it by the runs before */
     this.fx.clear();
+    this.paper.clear();
     this.cams.cut();
     this.take.clear();
     if (this.dh.back) {
@@ -1473,9 +1864,10 @@ export class Drive {
     }
     this.runMs = 0;
     this.outMs = 0;
+    this.slow = false;
     this.held = true;
     this.countSaid = 0;
-    this.count = duel ? COUNT_MS : 0;
+    this.count = battle ? COUNT_MS : 0;
     this.state = 'wait';
     if (duel || this.friends()) {
       this.shadows(14, 9, 3);
@@ -1513,13 +1905,56 @@ export class Drive {
     this.mateMs = 0;
     H.text('under', H.under, this.underLine());
     if (duel) {
-      H.text('vsName', H.vsName, this.leading ? `${SKILLS[this.prefs.skill].name} is chasing` : `Stay on ${SKILLS[this.prefs.skill].name}`);
+      this.titled();
       H.gapBar.hidden = false;
+      this.banter = this.banter || new Banter();
+      this.banter.start(MANNERS[this.manner].id);
+      this.greeting = battle ? this.rivalry.greets(this.skill) : '';
     }
-    H.tip.textContent = duel
-      ? `${tr(this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')}\n${tr(MANNERS[this.manner].says)}`
+    H.says('');
+    H.tip.textContent = battle
+      ? `${this.cup && this.leading ? `${tr(`Cup, race ${this.cup.at + 1} of ${SKILLS.length}`)}\n` : ''}${tr(this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')}\n${tr(MANNERS[this.manner].says)}`
       : this.tip();
     H.tip.hidden = this.school();
+  }
+
+  /* Who is where, on the card. */
+  titled() {
+    const H = this.hud;
+    const { name } = SKILLS[this.skill];
+    H.text('vsName', H.vsName, this.leading ? `${name} is chasing` : `Stay on ${name}`);
+  }
+
+  /* COMPANY changes places as they pass each other: whoever is in front leads.
+   * `gap` is how far along the road they are in front, m, the short way round.
+   * It is a moment before it counts, or two side by side would swap and swap. */
+  beside2(gap, dt) {
+    const { bot, me } = this;
+    this.passed = this.leading ? gap > 1.2 : gap < -1.2;
+    this.pastMs = this.passed ? (this.pastMs || 0) + dt * 1000 : 0;
+    if (this.pastMs > 800) {
+      this.pastMs = 0;
+      this.passed = false;
+      this.leading = !this.leading;
+      bot.plan = this.leading ? bot.behind : bot.ahead;
+      this.horn.ask(this.sound);
+      this.aid.chase(this.leading ? null : bot.plan);
+      const H = this.hud;
+      if (H) {
+        this.titled();
+        H.mir.hidden = !this.leading;
+        H.box.classList.toggle('is-led', this.leading);
+      }
+    }
+    /* somebody doing donuts is gone round, and not queued behind */
+    this.idleMs = me.car.speed < 3 ? this.idleMs + dt * 1000 : 0;
+    const past = this.idleMs > 1200 && gap > -45 && gap < 8;
+    const side = me.on.d > 0 ? -1 : 1;
+    bot.aside += clamp((past ? side * Math.max(0, 3.1 - Math.abs(me.on.d)) : 0) - bot.aside, -dt * 2.4, dt * 2.4);
+    /* in front, and out of sight round the next bend but one: they ease off
+     * till they are caught, and by more than a rival would */
+    const ease = this.leading ? 0 : clamp((gap - 12) / 60, 0, 1) * 0.55;
+    bot.wait += clamp(ease - bot.wait, -0.3 * dt, 0.14 * dt);
   }
 
   /* What is said on the line: how it is driven with this much help, and under
@@ -1529,11 +1964,14 @@ export class Drive {
     const who = this.inHand();
     const kind = drivenWith(this.rig, this.wheel);
     const moved = (who === 'keys' || who === 'pad') && this.rig.changed(who);
-    const how = tr(TIPS[moved ? 'other' : who][this.prefs.help === true && who !== 'wheel' ? 0 : 1]);
+    let how = tr(TIPS[moved ? 'other' : who][this.prefs.help === true && who !== 'wheel' ? 0 : 1]);
+    if (this.mode === 'free' && this.C.half > DONUT_ROOM) {
+      how += `\n${tr('From a stop: gas, all of the steering and the hand brake is a donut.')}`;
+    }
     if (who === 'touch') {
       return `${how}\n${tr('Hand is the hand brake. Camera and Restart are at the top.')}`;
     }
-    return this.holding() === 'radio' ? `${how}\n${tr('Stick forward')}: ${tr('Hand brake')}, ${this.rig.hints('keys', 'view', 'restart')}` : `${how}\n${this.rig.hints(kind, 'hand', 'view', 'restart')}`;
+    return this.holding() === 'radio' ? `${how}\n${tr('Stick forward')}: ${tr('Hand brake')}, ${this.rig.hints('keys', 'view', 'restart')}` : `${how}\n${this.rig.hints(kind, 'hand', 'view', 'horn', 'restart')}`;
   }
 
   /* What is in the driver's hands, as the page's words have it. */
@@ -1549,6 +1987,12 @@ export class Drive {
       return 'touch';
     }
     return kind === 'keys' && (this.rig.cfg.use === 'keys' || !this.env.keyboard || this.env.keyboard()) ? 'keys' : 'other';
+  }
+
+  /* Whether the set up page is what is up: the pause over it has no run to
+   * start again and no set up to go to. */
+  onSetUp() {
+    return this.state === 'garage';
   }
 
   restart() {
@@ -1576,8 +2020,11 @@ export class Drive {
     }
     if (this.mode === 'battle') {
       /* the pair of runs is the battle: half of one is not driven again until
-       * it comes out right */
-      this.begin();
+       * it comes out right, and a cup's is one lost */
+      if (this.cup && this.state === 'run') {
+        this.cupped(false);
+      }
+      this.begin(this.cup ? 'cup' : 'battle');
       return;
     }
     this.grid();
@@ -1618,7 +2065,16 @@ export class Drive {
      * the road again. */
     this.stuckMs = car.tumble.on && car.speed < 1.5 ? (this.stuckMs || 0) + dt * 1000 : 0;
     this.overMs = car.tumble.on ? (this.overMs || 0) + dt * 1000 : 0;
-    if (this.stuckMs > LIES_MS || this.overMs > DOWN_MS || (dh.gone && dh.gone(car))) {
+    /* and down a bank with its wheels spinning it gets nowhere either */
+    const { on } = me;
+    const out = this.state === 'run' && this.mode !== 'free' && !car.tumble.on && Math.abs(on.d) > this.C.half + DITCH;
+    if (!out || Math.abs(me.went - this.ditchAt) > 12) {
+      this.ditchAt = me.went;
+      this.ditchMs = 0;
+    }
+    this.ditchMs += dt * 1000;
+    const ditched = this.ditchMs > DITCH_MS;
+    if (this.stuckMs > LIES_MS || this.overMs > DOWN_MS || ditched || (dh.gone && dh.gone(car))) {
       if (this.mode === 'free' && dh.back) {
         this.putBack();
       } else {
@@ -1631,7 +2087,11 @@ export class Drive {
         }
         this.stuckMs = 0;
         this.overMs = 0;
+        this.ditchMs = 0;
         this.cams.cut();
+        if (ditched) {
+          this.say('Back on the track', '', '', 1200);
+        }
       }
     }
   }
@@ -1640,6 +2100,15 @@ export class Drive {
    * two was when the first of them was home. */
   share(e) {
     return clamp((e.went + 25) / this.C.runLength, 0, 1);
+  }
+
+  /* How fast time goes: as it does, but for the moment after the line. */
+  rate() {
+    if (this.state !== 'out' || !this.slow) {
+      return 1;
+    }
+    const u = clamp((SLOW_MS - this.outMs) / 180, 0, 1);
+    return 1 + (SLOWED - 1) * u;
   }
 
   /* The line, crossed as often as the run asks, or the clock run out. */
@@ -1651,8 +2120,10 @@ export class Drive {
     }
     this.nosing = false;
     this.hideTip();
-    this.outMs = OUT_MS;
     const { C, me } = this;
+    /* (a run that was out of time has nothing to be looked at again) */
+    this.slow = !this.late && !me.car.tumble.on;
+    this.outMs = this.slow ? SLOW_MS : OUT_MS;
     me.judge.bank();
     const duel = this.mode === 'battle';
     if (!duel) {
@@ -1705,10 +2176,22 @@ export class Drive {
           game: 'drift', kind: 'battle', track: C.id, win: D.won && !this.late,
         });
       }
-      this.say(this.late ? 'Out of time' : 'Finish!', `${mark(mine.total)} to ${mark(theirs.total)}`, mine.total >= theirs.total ? 'good' : '', 1600);
+      /* the one that settles it says so there and then, with both runs in it */
+      if (D.last && !this.late) {
+        const big = D.tie ? 'One more time' : (D.won ? (this.cup && this.cup.at === SKILLS.length - 1 ? 'You win the Cup!' : 'You win') : `${SKILLS[this.skill].name} wins`);
+        this.say(big, `${mark(D.mine)} to ${mark(D.theirs)}`, D.won ? 'good' : '', 2000);
+      } else {
+        this.say(this.late ? 'Out of time' : 'Finish!', `${mark(mine.total)} to ${mark(theirs.total)}`, mine.total >= theirs.total ? 'good' : '', 1600);
+      }
+    }
+    const D = duel ? this.tally() : null;
+    const proud = !this.late && (duel ? D.last && D.won && !D.tie : this.result.pb);
+    if (proud) {
+      at(C, wrapS(C, me.on.s + PAPERED), 0, this.lineAt || (this.lineAt = {}));
+      this.paper.burst(this.lineAt, Math.min(C.half + 0.7, 5.5));
     }
     if (this.sound) {
-      this.cheer(true, 0.5);
+      this.cheer(true, proud ? 1 : 0.5);
     }
   }
 
@@ -1757,14 +2240,66 @@ export class Drive {
     }
   }
 
+  /* A car of the same kind as the one in the seat, for what is not the run. */
+  spare(id) {
+    return new Entry(id, this);
+  }
+
   done() {
     this.state = 'done';
+    this.paper.clear();
     this.take.start();
+    const T = this.mode === 'battle' && !this.late ? this.tally() : null;
+    if (this.cup && !(T && T.last && T.tie) && (this.round % 2 === 1)) {
+      this.cupped(Boolean(T) && T.won);
+    }
+    if (T && T.last && !T.tie) {
+      this.rivalry.told(this.skill, T.mine - T.theirs, this.manner);
+      if (T.won && this.rivalry.of(this.skill).won === 1) {
+        /* beaten for the first time: on it now, for the picture behind the
+         * results. Nobody is driving */
+        this.stuck = true;
+        this.sticks(this.skill);
+      }
+      write(RIVALS, this.rivalry.kept);
+    }
+    this.win = T && T.last && !T.tie ? new Win(this, T.won) : null;
+    this.take.stand = this.cupWon && this.win && this.win.ok ? this.win : null;
     if (this.hud) {
+      this.rounding = false;
+      this.hud.box.classList.remove('is-line');
       this.hud.playing(false);
       this.hud.vs.hidden = true;
       this.panel();
     }
+  }
+
+  /* One of a cup's three is settled: on to the next, or that one again, and
+   * after the last it is kept with the best of this road. */
+  cupped(won) {
+    const { cup } = this;
+    if (won && cup.at === SKILLS.length - 1) {
+      this.cupWon = cup.lost ? 1 : 2;
+      this.prefs.cup = null;
+      this.recall(this.aided);
+      if (this.cupWon > this.cups) {
+        this.cups = this.cupWon;
+        this.best = { ...(this.best || {}), cup: this.cups };
+        write(BEST + this.list(this.aided), this.best);
+      }
+      mini({
+        game: 'drift', kind: 'cup', track: this.C.id, gold: this.cupWon === 2,
+      });
+    } else {
+      this.prefs.cup = { on: cup.on, at: cup.at + (won ? 1 : 0), lost: cup.lost + (won ? 0 : 1) };
+    }
+    write(PREFS, this.prefs);
+  }
+
+  /* The cup on the roof: on the set up page of a road it was won on, and
+   * behind the results it was won in. Nobody drives with it. */
+  crown(kind) {
+    this.trophy.on(this.drawn.me, kind, this.dh.light.night);
   }
 
   panel() {
@@ -1779,7 +2314,9 @@ export class Drive {
     const left = make('div');
     const right = make('div');
     two.append(left, right);
-    const line = (text) => left.append(make('p', 'gs-line', text));
+    const line = (text, to = left) => to.append(make('p', 'gs-line', text));
+    /* (a phone on its side has the room for some of it in the other column) */
+    const spare = window.innerHeight < 480 ? right : left;
     /* and where the best of each there has been stands on its bar */
     const bars = (rows) => {
       const B = el('div', 'dr-bars');
@@ -1834,10 +2371,15 @@ export class Drive {
         ['Top speed', `${Math.round(v.topSpeed * 3.6)} km/h`], ...(v.door > 0.5 ? [['On the door', `${v.door.toFixed(1)} s`]] : []), ...(v.fine ? [['Faults', `-${mark(v.fine)}`]] : []),
       ]));
       const next = nextGrade(v.total);
-      if (next && v.total > 8) {
+      const call = this.called(v, pb);
+      if (next && v.total > 8 && !call) {
         line(trf('{0} more for grade {1}.', mark(next.more), next.grade));
       }
-      line(this.advice(v));
+      const told = make('p', 'gs-line is-told', this.advice(v));
+      left.append(told);
+      if (call) {
+        left.append(call);
+      }
       right.append(three);
       const got = this.bends(v);
       if (got) {
@@ -1856,16 +2398,30 @@ export class Drive {
       go = ['Drive again', () => this.restart()];
     } else {
       const [a, b] = this.score;
-      const name = SKILLS[this.prefs.skill].name;
+      const name = SKILLS[this.skill].name;
       const { last, mine, theirs, tie, won } = this.tally();
-      if (won && this.prefs.skill > this.wins) {
+      if (won && this.skill > this.wins) {
         this.recall(this.aided);
-        this.wins = this.prefs.skill;
+        this.wins = this.skill;
         this.best = { ...(this.best || {}), beat: this.wins };
         write(BEST + this.list(this.aided), this.best);
       }
-      tag(`${this.C.name}, against ${name}`);
-      left.append(make('h2', `gs-title${last && !tie ? (won ? ' is-won' : ' is-lost') : ''}`, !last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${name} wins`))));
+      /* the best of them beaten, for the first time anywhere: it is on the
+       * car at once, for the donuts behind this page (./smokes.js) */
+      const gift = last && won && !tie && this.skill === SKILLS.length - 1 && !this.prefs.rainbow;
+      if (gift) {
+        this.prefs.rainbow = true;
+        this.prefs.smoke = RAINBOW;
+        write(PREFS, this.prefs);
+      }
+      tag(this.cup ? `Cup, race ${this.cup.at + 1} of ${SKILLS.length}` : `${this.C.name}, against ${name}`);
+      left.append(make('h2', `gs-title${last && !tie ? (won ? ' is-won' : ' is-lost') : ''}`, !last ? 'First run' : (tie ? 'One more time' : (won ? (this.cupWon ? 'You win the Cup!' : 'You win') : `${name} wins`))));
+      if (this.cupWon) {
+        left.lastChild.append(make('span', 'gs-badge', this.cupWon === 2 ? 'Gold' : 'Silver'));
+      }
+      if (this.stuck) {
+        left.lastChild.insertAdjacentHTML('beforeend', `<span class="dr-stuck">${badge(this.skill)}</span>`);
+      }
       const D = el('div', 'dr-duel');
       const pair = (x, y, z, kind = 'span') => D.append(el(kind, '', x), el('em', '', y), el(kind, '', z));
       pair(tr('You'), '', name);
@@ -1876,8 +2432,7 @@ export class Drive {
       }
       left.append(D);
       if (!tie && !this.late) {
-        /* (a phone on its side has the room for it in the other column) */
-        (window.innerHeight < 480 ? right : left).append(spoken(MANNERS[this.manner], !last ? 0 : (won ? 1 : 2)));
+        spare.append(spoken(MANNERS[this.manner], !last ? 0 : (won ? 1 : 2)));
       }
       if (this.late) {
         line('Out of time. A run is worth as much of the road as was driven.');
@@ -1886,7 +2441,7 @@ export class Drive {
         /* a win goes nowhere but here, so here is where all of them are */
         const W = el('div', 'dr-wins');
         SKILLS.forEach((q, k) => W.append(el('span', k <= this.wins ? 'is-beat' : '', q.name)));
-        left.append(W);
+        spare.append(W);
       }
       const v = (b || a)[0];
       right.append(b
@@ -1897,17 +2452,30 @@ export class Drive {
         const by = mine - theirs;
         line(Math.abs(by) <= AGAIN ? 'Nothing in it. The second run decides.' : trf(by > 0 ? 'You are {0} ahead. Stay close and it is yours.' : 'You are {0} behind. Sit on their door to win it back.', mark(Math.abs(by))));
       }
-      line(b && this.passedMs > 1500 ? 'You went past them. A chase is paid behind the car ahead, never in front of it.' : (b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v)));
+      /* (what to do better has no room under what they said, on the smallest
+       * phone, when it is settled) */
+      const told = b && this.passedMs > 1500;
+      if (gift) {
+        left.append(make('p', 'gs-line dr-gift', 'Rainbow smoke is yours!'));
+      } else if (this.cupWon) {
+        left.append(make('p', 'gs-line dr-gift', this.cupWon === 2 ? 'In gold: you lost to none of them.' : 'In silver. Lose to none of the three and the cup is gold.'));
+      } else if (this.stuck) {
+        left.append(make('p', 'gs-line dr-gift is-one', 'Their sticker is on your car now.'));
+      } else if (spare === left || tie || !last || told) {
+        line(told ? 'You went past them. A chase is paid behind the car ahead, never in front of it.' : (b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v)), b ? spare : left);
+      }
       if (!last || tie) {
         go = [last ? 'One more time' : 'Now you chase', () => this.nextRound()];
       } else {
         /* a win is the way to the next one up */
-        const up = won && this.prefs.skill < SKILLS.length - 1;
-        go = up ? [`Take on ${SKILLS[this.prefs.skill + 1].name}`, () => {
-          this.prefs.skill += 1;
-          write(PREFS, this.prefs);
-          this.begin();
-        }] : ['Drive again', () => this.begin()];
+        const up = won && this.skill < SKILLS.length - 1;
+        go = up ? [`Take on ${SKILLS[this.skill + 1].name}`, () => {
+          if (!this.cup) {
+            this.prefs.skill += 1;
+            write(PREFS, this.prefs);
+          }
+          this.press();
+        }] : [this.cupWon ? 'Another cup' : 'Drive again', () => this.press()];
       }
       if (this.sound && last && !tie) {
         this.sound.event(won ? 'bank' : 'lose');
@@ -1945,6 +2513,43 @@ export class Drive {
     }
   }
 
+  /*
+   * CALLED OUT. A battle, the cup and everything won in them were behind an
+   * arrow of one row of the set up page, and whoever only pressed Drive never
+   * met anybody. So after a run worth something one of them has been watching,
+   * sounds their horn and says so, and this is the way to them. After the
+   * first, a best, and one run in three: they ask, and do not go on about it.
+   */
+  called(v, best) {
+    const R = this.result;
+    if (R.call === undefined) {
+      this.runs = (this.runs || 0) + 1;
+      const may = this.mode === 'run' && v.total > 8 && !R.late && !this.friends() && !this.dh.freeOnly && window.innerHeight >= 480;
+      R.call = may && (best || this.runs % 3 === 1) ? this.rivalry.calls(this.cups) : null;
+      if (R.call) {
+        R.call.manner = this.rivalry.manner(R.call.by, MANNERS.length, this.manner);
+      }
+    }
+    const { call } = R;
+    if (!call) {
+      return null;
+    }
+    const manner = MANNERS[call.manner];
+    const b = make('button', 'dr-call');
+    b.type = 'button';
+    b.innerHTML = helmet(manner.hat);
+    b.append(make('q', '', call.says), make('b', '', call.cup ? 'Cup' : `Take on ${SKILLS[call.skill].name}`));
+    b.addEventListener('animationstart', () => this.horn.call(this.sound, manner.id), { once: true });
+    b.addEventListener('click', () => {
+      this.prefs.mode = call.cup ? 'cup' : 'battle';
+      this.prefs.skill = call.cup ? this.prefs.skill : call.skill;
+      write(PREFS, this.prefs);
+      this.caller = call.cup ? null : call.manner;
+      this.press();
+    });
+    return b;
+  }
+
   /* The run as a page of manga, to keep, beside the film of it. */
   pageButton() {
     const b = make('button', 'dr-page');
@@ -1958,8 +2563,15 @@ export class Drive {
         const { last, mine, theirs, tie, won } = this.tally();
         words.big = mark(mine);
         words.other = mark(theirs);
-        words.against = tr(SKILLS[this.prefs.skill].name);
-        words.line = `${tr('Tandem battle')} \u00b7 ${tr(!last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${SKILLS[this.prefs.skill].name} wins`)))} \u00b7 ${car}`;
+        words.against = tr(SKILLS[this.skill].name);
+        words.line = `${tr(this.cup ? 'Cup' : 'Tandem battle')} \u00b7 ${tr(!last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${SKILLS[this.skill].name} wins`)))} \u00b7 ${car}`;
+        if (this.cupWon) {
+          /* its own page: the car with the cup on it, and that it was won */
+          words.call = tr('You win the Cup!');
+          words.room = 760;
+          words.line = `${tr('Cup')} \u00b7 ${tr(this.cupWon === 2 ? 'Gold' : 'Silver')} \u00b7 ${car}`;
+          words.sound = this.take.stand ? '\u30c9\u30fc\u30f3' : '';
+        }
         words.said = tie || this.late ? '' : tr(MANNERS[this.manner].end[!last ? 0 : (won ? 1 : 2)]);
       } else {
         words.big = mark(this.result.v.total);
@@ -1979,12 +2591,20 @@ export class Drive {
   advice(v) {
     /* by the help this run HAD, not by what the row is turned to since, and to
      * the next step down and never two */
-    const good = v.total >= 60 && !v.spins && v.hits < 2 && this.mode !== 'battle';
-    if (good && this.helped === true) {
+    const clean = !v.spins && v.hits < 2 && this.mode !== 'battle';
+    const good = v.total >= 60 && clean;
+    /* WITH ALL OF THE HELP the line round a bend is the help's: somebody good
+     * gets 43 to 58 for it by the road, as somebody does in their first hour,
+     * and was sent to a post they could not steer for. What is theirs is when,
+     * and once every bend is a slide the next thing is Halfway. */
+    if (this.helped === true && clean && (good || v.style >= SLID_ALL)) {
       return 'That was a drift. Set Assists to Halfway when you want more angle, and the points that come with it.';
     }
     if (good && this.helped === 'half') {
       return 'You held that yourself. Set Assists to Manual, and it is all yours.';
+    }
+    if (this.helped === true && !v.spins && v.hits < 2) {
+      return 'Steer into every bend a little sooner, and hold it there until the road is straight.';
     }
     const miss = [
       [40 - v.line, !v.worst ? 'More line: the nose by the posts inside each bend, the tail over the pink paint outside it.'
@@ -2384,6 +3004,9 @@ export class Drive {
       case 'KeyN':
         this.assist(-1);
         return true;
+      case 'KeyH':
+        this.toot();
+        return true;
       case 'KeyL':
         this.toggleSteady();
         return true;
@@ -2614,7 +3237,7 @@ export class Drive {
     q.hz = p[4];
     q.vx = p[P.vx];
     q.vz = p[P.vz];
-    const o = this.mode === 'battle' && this.them ? this.them.car : null;
+    const o = this.pair && this.them ? this.them.car : null;
     q.show = showOf(p[P.speed], p[P.slip], o ? Math.hypot(o.x - p[0], o.z - p[2]) : 99);
   }
 
@@ -2649,7 +3272,16 @@ export class Drive {
       this.hud.box.classList.toggle('is-paused', paused);
     }
     if (this.state === 'done' || this.state === 'film') {
-      this.take.play(paused ? 0 : dt);
+      if (this.win && (this.state !== 'done' || this.take.screen || !this.take.edit || (!this.take.paged && !this.win.play(paused ? 0 : dt)))) {
+        this.win = null;
+        this.paper.clear();
+        if (this.take.edit && !this.take.screen) {
+          this.take.top();
+        }
+      }
+      if (!this.win || this.take.paged) {
+        this.take.play(paused ? 0 : dt);
+      }
       if (this.state === 'done') {
         this.ready(dt);
         this.settle();
@@ -2668,7 +3300,8 @@ export class Drive {
     if (!paused) {
       this.readHands(ch, dt / 1000);
       this.counting(dt);
-      this.step(dt);
+      this.outMs -= this.state === 'out' ? dt : 0;
+      this.step(dt * this.rate());
       this.feel(dt);
     } else if (this.wheel) {
       this.wheel.calm();
@@ -2678,9 +3311,13 @@ export class Drive {
       this.teach(paused ? 0 : dt / 1000);
     } else if (!paused && this.state === 'run') {
       this.swings(dt / 1000);
+      if (this.mode === 'free') {
+        this.donuts(dt / 1000);
+      }
     }
     if (!paused) {
       this.urge(dt);
+      this.sweeps(dt);
     }
   }
 
@@ -2814,6 +3451,8 @@ export class Drive {
     const p = this.me.draw(0);
     p[P.steer] = 0.42;
     this.drawn.me.put(p);
+    this.neon();
+    this.crown(this.friends() || this.away() ? 0 : this.cups);
     const C = this.cam;
     const a = this.spin;
     /* IT STANDS IN WHAT THE PAGE LEAVES FREE, and as far off as it takes to be
@@ -2846,6 +3485,19 @@ export class Drive {
   }
 
   counting(dt) {
+    if (this.meet && this.meet.on) {
+      const I = this.me.input;
+      const { who } = this.meet;
+      if (this.meet.frame(dt, Math.max(I.throttle, I.brake))) {
+        if (this.meet.who !== who) {
+          /* and the stands are yours */
+          this.cheer(true, 0.4);
+        }
+        this.countSaid = 9;
+        return;
+      }
+      this.cams.cut();
+    }
     let left = this.count;
     if (this.gateUntil) {
       left = this.gateUntil - performance.now();
@@ -2890,7 +3542,7 @@ export class Drive {
 
   step(dt) {
     const { me, them, C } = this;
-    const duel = this.mode === 'battle';
+    const duel = this.pair;
     const I = me.input;
     const barred = this.countSaid > 0;
     const gas = I.throttle;
@@ -2912,8 +3564,7 @@ export class Drive {
     } else if (this.state === 'wait') {
       I.brake = 1;
     }
-    if (this.state === 'out') {
-      this.outMs -= dt;
+    if (this.state === 'out' && !this.slow) {
       I.throttle *= 0.25;
       if (me.car.speed > 9) {
         I.brake = Math.max(I.brake, 0.35);
@@ -2924,7 +3575,7 @@ export class Drive {
      * (./hold.js). What help there is stands behind either (./help.js).
      * Backing up is only ever steered. */
     const rim = typeof I.rim === 'number';
-    const help = this.state === 'run' && me.car.gear >= 0 ? this.prefs.help : false;
+    const help = (this.state === 'run' || this.slow) && me.car.gear >= 0 ? this.prefs.help : false;
     const own = (rim && !help) || me.car.gear < 0;
     I.most = rim || own || help === true ? 0 : MOST;
     /* A key, a trigger or a thumb cannot feel a wheel lock, and one that has
@@ -2942,11 +3593,14 @@ export class Drive {
     A.brake = I.brake;
     A.steer = rim ? rimAsks(I.rim) : I.steer;
     A.hand = I.hand;
+    A.rim = rim ? I.rim : null;
     while (this.acc >= CAR_STEP) {
       this.acc -= CAR_STEP;
       this.n += 1;
       if (!own && this.n % 2 === 0) {
-        if (!help) {
+        if (this.mode === 'free' && this.state === 'run' && this.donut.step(CAR_STEP * 2, me.car, A, I)) {
+          I.most = MOST;
+        } else if (!help) {
           I.steer = this.hold.step(CAR_STEP * 2, me.car, A, this.hands.whole);
         } else {
           const o = help === true
@@ -2956,22 +3610,27 @@ export class Drive {
           I.brake = o.brake;
           I.steer = o.steer;
           I.hand = o.hand;
+          if (rim && help !== true) {
+            I.rim = o.rim;
+          }
         }
       }
       me.car.step(CAR_STEP, I);
       I.shift = 0;
       if (duel) {
-        if (this.n % 2 === 0 && !barred) {
+        /* company goes when you do */
+        const stays = barred || (this.pal > 0 && this.state === 'wait');
+        if (this.n % 2 === 0 && !stays) {
           this.drive(CAR_STEP * 2);
         }
-        if (barred) {
+        if (stays) {
           const T = them.input;
           T.throttle = 0.5 + 0.2 * Math.sin(this.clock * 0.004);
           T.brake = 1;
           T.hand = 1;
           T.clutch = 1;
           T.steer = 0;
-          if (this.count < 2300 && this.showy) {
+          if (this.meet && this.meet.on ? this.meet.who === 'them' && this.meet.ms > 500 : this.count < 2300 && this.showy) {
             T.throttle = 1;
             burns(T);
           }
@@ -2994,6 +3653,8 @@ export class Drive {
         this.look(CAR_STEP * JUDGE_EVERY, duel);
       }
     }
+    /* the wheel in the cabin is turned as far as the one in the hands */
+    I.rim = A.rim;
     if (this.state === 'run' && this.mode !== 'free') {
       const left = this.limitMs - this.runMs;
       if (left < LEFT * 1000 && !this.toldLate && me.went < C.runLength) {
@@ -3069,10 +3730,12 @@ export class Drive {
     L.s = me.on.s;
     L.d = me.on.d;
     L.slip = me.car.slip;
-    if (!this.leading && this.state === 'run') {
-      bot.waitFor(this.passed ? 0 : this.apart || 0, this.prefs.skill);
+    if (!this.leading && this.state === 'run' && !this.pal) {
+      bot.waitFor(this.passed ? 0 : this.apart || 0, this.skill);
     }
-    const q = bot.drive(dt, them.car, this.leading ? L : null, this.leading ? null : L);
+    /* (nobody is chased who is standing still) */
+    const after = this.leading && !(this.pal > 0 && this.idleMs > 1200);
+    const q = bot.drive(dt, them.car, after ? L : null, this.leading ? null : L);
     const I = them.input;
     I.throttle = q.throttle;
     I.brake = q.brake;
@@ -3080,7 +3743,7 @@ export class Drive {
     I.hand = q.hand;
     I.clutch = q.clutch;
     I.shift = 0;
-    if (this.state === 'out') {
+    if (this.state === 'out' && !this.slow) {
       I.throttle *= 0.3;
     }
     if (bot.lost && (!them.car.tumble.on || them.car.tumble.down)) {
@@ -3153,8 +3816,13 @@ export class Drive {
       const other = this.leading ? me : them;
       /* side by side it is which nose is ahead; further off than a bend it is
        * how far each has come, or a hairpin turns it round */
-      this.passed = this.apart > 12 ? front.went > other.went
-        : (front.car.x - other.car.x) * other.on.hx + (front.car.z - other.car.z) * other.on.hz > 1.2;
+      if (this.pal > 0) {
+        const half = this.C.length / 2;
+        this.beside2(this.apart > 12 ? wrapS(this.C, them.on.s - me.on.s + half) - half : dx * me.on.hx + dz * me.on.hz, this.state === 'run' ? dt : 0);
+      } else {
+        this.passed = this.apart > 12 ? front.went > other.went
+          : (front.car.x - other.car.x) * other.on.hx + (front.car.z - other.car.z) * other.on.hz > 1.2;
+      }
       if (this.leading) {
         lead = null;
       } else {
@@ -3185,7 +3853,10 @@ export class Drive {
     this.runMs += dt * 1000;
     this.mind(dt);
     const gap = Math.abs(me.car.slip) > SLIDE ? this.tail(me.car) : 9;
-    me.judge.step(dt, me.car, me.on, me.hit, gap, lead, me.went);
+    /* round and round on the spot is nobody's spin */
+    if (!this.donut.on) {
+      me.judge.step(dt, me.car, me.on, me.hit, gap, lead, me.went);
+    }
     if (duel) {
       const L = this.lead2 || (this.lead2 = {});
       L.slip = me.car.slip;
@@ -3244,22 +3915,39 @@ export class Drive {
   heardJudge() {
     const J = this.me.judge;
     const S = this.sound;
+    const B = this.pair ? this.banter : null;
     for (const e of J.events) {
+      if (B && YOURS.includes(e.kind)) {
+        B.hear('yours');
+      } else if (B && ((e.kind === 'clip' && e.q > 0.9) || (e.kind === 'bank' && e.n > 2500))) {
+        B.hear('wow');
+      }
       switch (e.kind) {
-        case 'link':
+        case 'start':
+          this.swungN = 0;
+          break;
+        case 'link': {
           if (e.free && this.prefs.swung < 2) {
             this.prefs.swung = 2;
             write(PREFS, this.prefs);
           }
-          this.say(e.free ? 'Side to side!' : e.n > 2 ? `Link x${e.n}` : 'Linked!', '', '', 700);
+          /* swung down a straight it is counted, on the first and every third:
+           * it was a dozen of the same three words in half a minute */
+          this.swungN = e.free ? (this.swungN || 0) + 1 : 0;
+          const n = e.free ? this.swungN : e.n;
+          if (!e.free || n === 1 || n % 3 === 0) {
+            this.say(e.free && n === 1 ? 'Side to side!' : n > 2 ? `Link x${n}` : 'Linked!', '', '', 700);
+          }
           S && S.event('link');
           break;
+        }
         case 'clip':
           if (this.hud) {
             this.hud.mark(e.i, e.q);
           }
           if (e.q > 0.55) {
             this.say(e.q > 0.9 ? 'Perfect clip!' : 'Clip!', '', 'good', 750);
+            this.rumble(0.15, 0.3 + 0.4 * e.q, 70);
             S && S.event('good');
           }
           break;
@@ -3271,6 +3959,10 @@ export class Drive {
             this.say(e.q > 0.85 ? 'Zone filled!' : 'Zone!', '', 'good', 750);
             S && S.event('good');
           }
+          break;
+        case 'box':
+          this.say(`+${big(e.n)}`, '', e.row ? 'good' : '', 650);
+          S && S.event('good');
           break;
         case 'brush':
           this.say('Wall kiss!', '', '', 850);
@@ -3284,7 +3976,15 @@ export class Drive {
           /* and the best of a run so far whatever it came to, or somebody new
            * holds their first slide and is told nothing */
           if (e.n > 900 || (e.n > 150 && e.n >= J.best)) {
-            this.say(`+${big(e.n)}`, e.x > 1 ? `x${Math.floor(e.x)}` : '', '', 950);
+            /* a fast bend's own word is on the screen as often as not, or about
+             * to be, and one is not to wipe the other off it */
+            const Q = this.sweep;
+            const fast = Q.saidMs > 0 ? Q.said : (Q.held > 0.9 && Q.top > 25 ? trf('Sideways at {0} km/h', Math.round(Q.top * 3.6)) : '');
+            this.say(`+${big(e.n)}`, fast || (e.x > 1 ? `x${Math.floor(e.x)}` : ''), '', fast ? 1700 : 950);
+            if (fast) {
+              Q.held = 0;
+              Q.saidMs = 0;
+            }
             S && S.event('bank');
             S && this.cheer(e.n > 6000);
           }
@@ -3309,36 +4009,39 @@ export class Drive {
     J.events.length = 0;
   }
 
-  /* A pad has no rim to say it with: the tyres sliding, rough ground and a
-   * gear going in are in the hands instead, a tenth of a second at a time. */
+  /* A pad has no rim to say it with: what the car does (./felt.js), rough
+   * ground and a gear going in are in the hands instead, looked at twenty times
+   * a second and said ten. */
   buzz(dt) {
     if (this.hands.src !== 'pad') {
       return;
     }
     const { car } = this.me;
-    const shift = car.gear !== this.wasGear;
+    this.shifted = this.shifted || car.gear !== this.wasGear;
     this.wasGear = car.gear;
     this.buzzMs = (this.buzzMs || 0) - dt;
-    if (shift && car.speed > 2) {
+    this.feltMs = (this.feltMs || 0) + dt;
+    if (this.feltMs < 50) {
+      return;
+    }
+    const F = this.felt.step(this.feltMs / 1000, car, this.me.input.throttle, this.me.input.brake, this.me.judge && this.me.judge.paint);
+    this.feltMs = 0;
+    if (F.thump) {
+      this.buzzMs = 90;
+      this.rumble(F.strong, F.weak, 80);
+    } else if (this.shifted && car.speed > 2) {
       this.buzzMs = 110;
       this.rumble(0.35, 0.2, 90);
-    } else if (this.buzzMs <= 0) {
+    } else if (this.buzzMs <= 0 && Math.max(F.strong, F.weak, F.left, F.right) > 0.03) {
       this.buzzMs = 100;
-      let rough = 0;
-      let slide = 0;
-      for (const w of car.wheels) {
-        rough = Math.max(rough, w.rough);
-        slide = Math.max(slide, w.slide);
-      }
-      const a = car.speed > 3 ? clamp(rough * 0.6, 0, 0.6) : 0;
-      const b = car.speed > 3 ? clamp((slide - 1) * 0.22, 0, 0.4) : 0;
-      if (a > 0.05 || b > 0.05) {
-        this.rumble(a, b, 110);
-      }
+      this.rumble(F.strong, F.weak, 110, F.left, F.right);
     }
+    this.shifted = false;
   }
 
-  rumble(strong, weak, ms) {
+  /* A pad that can shake, does, and one that can shake its triggers too has
+   * `left` and `right` in them. */
+  rumble(strong, weak, ms, left = 0, right = 0) {
     if (this.hands.src !== 'pad') {
       return;
     }
@@ -3346,8 +4049,13 @@ export class Drive {
     const a = g && g.vibrationActuator;
     const k = this.rig.cfg.pad.shake;
     if (a && a.playEffect && k > 0) {
-      a.playEffect('dual-rumble', {
-        startDelay: 0, duration: ms, weakMagnitude: Math.min(1, weak * k), strongMagnitude: Math.min(1, strong * k),
+      const own = (left > 0 || right > 0) && a.effects && a.effects.includes('trigger-rumble');
+      a.playEffect(own ? 'trigger-rumble' : 'dual-rumble', {
+        startDelay: 0,
+        duration: ms,
+        weakMagnitude: Math.min(1, weak * k),
+        strongMagnitude: Math.min(1, strong * k),
+        ...(own ? { leftTrigger: Math.min(1, left * k), rightTrigger: Math.min(1, right * k) } : null),
       }).catch(() => {});
     }
   }
@@ -3373,7 +4081,7 @@ export class Drive {
   /* What a car drops this frame. */
   trail(slot, e, body, dt) {
     const p = e.pose;
-    this.fx.from(slot, p, body, dt, slot === 0 ? this.dye : null);
+    this.fx.from(slot, p, body, dt, slot === 0 ? this.dye : this.theirs);
     const h = this.heard(e);
     e.popT = (e.popT || 0) - dt;
     if ((h.pop || (e.car.limitT > 0 && e.car.throttleAt > 0.6)) && e.popT <= 0) {
@@ -3386,29 +4094,46 @@ export class Drive {
 
   show(dt, paused) {
     const { me, them } = this;
-    const duel = this.mode === 'battle';
+    const duel = this.pair;
     const ahead = paused ? 0 : this.acc;
     const p = me.draw(ahead);
+    const lens = dt;
+    dt *= this.rate();
     this.drawn.me.put(p, this.sway);
     if (duel) {
       this.rivalPose = them.draw(ahead);
       this.drawn.them.put(this.rivalPose, this.sway);
     }
+    this.neon();
     if (!paused) {
       this.trail(0, me, this.drawn.me.body, dt);
       if (duel) {
         this.trail(1, them, this.drawn.them.body, dt);
       }
       this.posts.frame(dt);
+      /* paper comes down at its own pace, whatever the time does over the line */
+      this.paper.frame(lens * PAPER, this.cams.cam);
       this.loose.frame(dt);
       this.race();
+      this.bulbs.frame(dt, p, this.dh.self.show, this.dh.light.night > 0.5, this.cams.cam);
+      this.fx.fall(dt, this.cams.cam, p[P.speed]);
     }
     this.fx.frame(this.clock);
     this.tell(p);
-    this.lens(p, paused ? 0 : dt);
-    this.noise(dt * 1000, paused);
+    this.lens(p, paused ? 0 : lens);
+    this.noise(lens * 1000, paused);
     if (this.hud && !paused) {
-      this.paint(dt * 1000);
+      this.paint(lens * 1000);
+    }
+  }
+
+  /* After dark there is a light under both cars, in the colour of their smoke,
+   * or of their second paint where that is white. */
+  neon() {
+    const { light } = this.dh;
+    this.drawn.me.neon(light, this.dye);
+    if (this.drawn.them) {
+      this.drawn.them.neon(light, this.theirs);
     }
   }
 
@@ -3433,15 +4158,31 @@ export class Drive {
       this.camFriend = false;
       this.cams.cut();
     }
-    const near = this.mode === 'battle' && this.them && this.drawn.them && this.drawn.them.visible ? this.rivalPose : null;
+    const near = this.pair && this.them && this.drawn.them && this.drawn.them.visible ? this.rivalPose : null;
     if (this.peek) {
       this.inside(true, p, dt, this.me);
       this.cams.drive('seat', this.peekPose(p), 0.016);
       return;
     }
-    this.inside(this.prefs.cam === 'seat', p, dt, this.me);
-    this.cams.drive(this.prefs.cam, p, dt, this.leading ? null : near, this.leading ? near : null);
-    const from = BEHIND.has(this.prefs.cam) ? this.cams.cam : null;
+    if (this.meet && this.meet.on) {
+      this.inside(false);
+      this.cams.shape = window.innerWidth / Math.max(1, window.innerHeight);
+      this.meet.lens(this.cams, p, near);
+      return;
+    }
+    const round = this.state === 'out' && this.slow;
+    if (this.hud && round !== this.rounding) {
+      this.rounding = round;
+      this.hud.box.classList.toggle('is-line', round);
+    }
+    this.inside(this.prefs.cam === 'seat' && !round, p, dt, this.me);
+    if (round) {
+      this.cams.round(p, dt, clamp((SLOW_MS - this.outMs) / (SLOW_MS - 350), 0, 1), near);
+    } else {
+      this.cams.still = this.donut.on;
+      this.cams.drive(this.prefs.cam, p, dt, this.leading ? null : near, this.leading ? near : null);
+    }
+    const from = round || BEHIND.has(this.prefs.cam) ? this.cams.cam : null;
     if (from) {
       this.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from, p[P.roll], p[P.pitch]);
       if (this.dh.guests && this.dh.guests.fx) {
@@ -3482,6 +4223,8 @@ export class Drive {
       K.boost = who.car.boost || 0;
     }
     this.cabin.set(p, dt, K);
+    const M = who && this.pair && this.leading ? this.mirror : null;
+    this.cabin.chased(M, M && who.car, M && this.them.car);
   }
 
   seated() {
@@ -3498,40 +4241,56 @@ export class Drive {
    * first look from the seat, each is a late frame in the middle of it, and
    * left to the press of Drive (as it was) they are one frame of a fifth of a
    * second at the start of the run, on a fast card too. So it is done when the
-   * page has stood still a moment, and at once under the results, where the
-   * run after the first best one has a ghost to draw. The start still asks,
+   * page has stood still a moment, and a moment after the results are open, where
+   * the run after the first best one has a ghost to draw. The start still asks,
    * for whoever is quicker than the page.
    */
   ready(dt) {
     const f = this.prefs;
+    if (this.state === 'garage') {
+      this.pal = this.company(f.mode);
+    }
     /* once the loading page is off this one: under it, nothing is painted */
     this.sat = (this.sat || 0) + dt;
     if (this.sat > PAINT_MS && this.hud) {
       this.hud.rehearse();
     }
-    const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.smoke} ${f.skill} ${f.ghost} ${this.C.id} ${f.help}`;
+    const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.smoke} ${this.skill} ${f.ghost} ${f.pal} ${this.C.id} ${f.help} ${this.hour()}`;
     if (now !== this.asked) {
       this.asked = now;
-      this.askedMs = this.sentAll && this.state !== 'done' ? READY_MS : 0;
+      /* (under the results it waits till they are open and being read) */
+      this.askedMs = this.state === 'done' ? READ_MS : (this.sentAll ? READY_MS : 0);
       this.isReady = false;
     }
     this.askedMs -= dt;
+    if (this.isReady && !tried && this.state !== 'done') {
+      /* everything is made: what is left is to have driven once */
+      this.tryout = this.tryout || new Tryout(this, planOf(this.C, 1));
+      if (!this.tryout.go(TRY_MS)) {
+        tried = true;
+        this.tryout = null;
+      }
+    }
     if (this.isReady || this.askedMs > 0 || !this.env.warm) {
       return;
     }
     this.isReady = true;
-    const mode = this.state === 'done' ? this.mode : f.mode;
+    const mode = this.state === 'done' ? this.mode : (f.mode === 'cup' ? 'battle' : f.mode);
     const ghost = mode === 'run' && f.ghost && !this.friends() ? this.readGhost() : null;
-    if (mode === 'battle' && this.state === 'garage') {
+    if ((mode === 'battle' || this.pal > 0) && this.state === 'garage') {
       this.rival();
       this.drawn.them.visible = false;
+    }
+    if (this.state === 'done') {
+      this.coming();
     }
     this.warm(mode, ghost);
   }
 
   warm(mode = this.mode, ghost = this.ghostRun) {
-    const key = `${this.me.id} ${this.prefs.livery} ${mode === 'battle' ? this.prefs.skill : ''} ${ghost ? this.ghostOf(ghost) : ''}`;
+    const key = `${this.me.id} ${this.prefs.livery} ${this.hour()} ${mode === 'battle' || this.pal > 0 ? this.skill : ''} ${ghost ? this.ghostOf(ghost) : ''}`;
     if (this.warmed === key || !this.env.warm) {
+      this.sendOff();
       return;
     }
     /* all there is, the once, and after that only what this game hung in it */
@@ -3543,25 +4302,33 @@ export class Drive {
     }
     /* and the shapes a first knock bends, a copy of the car's own */
     this.drawn.me.brace();
-    if (mode === 'battle' && this.drawn.them) {
+    if ((mode === 'battle' || this.pal > 0) && this.drawn.them) {
       this.drawn.them.brace();
+      /* (nobody in it yet, and the picture of them sent) */
+      this.cabin.chased(this.mirror, this.me.car, this.me.car);
     }
     this.env.warm(all ? null : this.group);
     this.sentAll = true;
+    this.sendOff();
   }
 
   unseat() {
     this.warmed = null;
     if (this.cabin) {
-      this.cabin.dispose();
+      this.cabin.show(false);
+      this.leaves(this.cabin);
       this.cabin = null;
       this.cams.cabin = null;
     }
   }
 
   /* What is in your own tyres, and nobody else's. */
+  get theirs() {
+    return rivalDye(this.skill, this.prefs.smoke);
+  }
+
   get dye() {
-    return SMOKES[this.prefs.smoke][2];
+    return dyeOf(this.prefs.smoke, performance.now());
   }
 
   /* The nearest friend's car, by what can be told of it from outside: how
@@ -3610,15 +4377,53 @@ export class Drive {
     return H;
   }
 
+  /* The horn. Whoever is near answers with theirs, and a few of the people
+   * have their cameras out. */
+  toot() {
+    if ((this.state !== 'wait' && this.state !== 'run') || !this.horn.toot(this.sound)) {
+      return;
+    }
+    this.bulbs.pop(3);
+    this.stands.roar(false);
+    if (this.friends()) {
+      this.honked = ((this.honked || 0) % 4) + 1;
+      this.tellRoom();
+      /* and once more: a room takes only so many words a second, and the one
+       * just before this may have been the last of them */
+      this.tellMs = 500;
+    }
+  }
+
+  /* A friend's horn, and for a moment who it was. */
+  tooted(ms, quiet) {
+    this.honkMs -= ms;
+    for (const g of this.dh.guests.list) {
+      if (g.honks !== g.heard) {
+        const had = g.heard !== undefined;
+        g.heard = g.honks;
+        if (had && g.on && !quiet) {
+          this.horn.friend(this.sound, g.id, Math.hypot(g.x - this.me.car.x, g.z - this.me.car.z));
+          this.honkMs = 1100;
+          this.honkBy = g.id;
+        }
+      }
+    }
+  }
+
   /* The people beside the road let go: those who saw it, and at the end of a
    * run, `least`, somebody always did. */
   cheer(big, least = 0) {
+    this.bulbs.pop(big ? 12 : 4);
     if (!this.stands.roar(big, least)) {
       this.sound.cheer(big);
     }
   }
 
   noise(ms, quiet) {
+    this.tooted(ms, quiet);
+    if (!quiet) {
+      this.answered = this.horn.frame(ms, this.pair ? this.apart || 0 : Infinity, this.pair ? MANNERS[this.manner].id : '');
+    }
     if (this.sound) {
       const H = this.heard(this.me);
       const { car } = this.me;
@@ -3626,10 +4431,11 @@ export class Drive {
       if (this.stands.ready) {
         H.crowd = 0;
       }
-      H.inside = this.prefs.cam === 'seat' ? 1 : (this.prefs.cam === 'bonnet' ? 0.4 : 0);
+      H.slow = 0.45 + 0.55 * this.rate();
+      H.inside = this.rate() < 1 ? 0 : (this.prefs.cam === 'seat' ? 1 : (this.prefs.cam === 'bonnet' ? 0.4 : 0));
       this.sound.frame(ms, H, quiet);
     }
-    const mate = this.mode !== 'battle' && this.env.audio && this.dh.guests.list.length ? this.heardFriend() : null;
+    const mate = !this.pair && this.env.audio && this.dh.guests.list.length ? this.heardFriend() : null;
     if (mate) {
       this.voice('sound2', mate.id);
     }
@@ -3639,12 +4445,13 @@ export class Drive {
         this.sound2.frame(ms, this.heard(this.me), true);
         return;
       }
-      const on = Boolean(mate) || (this.mode === 'battle' && this.state !== 'garage');
+      const on = Boolean(mate) || (this.pair && this.state !== 'garage');
       const h = mate || this.heard(e);
       const C = this.cam;
       const dx = e.car.x - C[0];
       const dz = e.car.z - C[2];
       const d = Math.sqrt(dx * dx + dz * dz) || 1;
+      h.slow = mate ? 1 : 0.45 + 0.55 * this.rate();
       h.near = on ? 1 / (1 + (d * d) / 120) : 0;
       const fx = C[3] - C[0];
       const fz = C[5] - C[2];
@@ -3659,10 +4466,14 @@ export class Drive {
     const H = this.hud;
     const { me, them } = this;
     H.frame(ms, me.car, me.judge, me.car.spec);
+    if (this.seenFrom !== this.prefs.cam) {
+      this.seenFrom = this.prefs.cam;
+      H.box.classList.toggle('is-high', this.prefs.cam === 'quad');
+    }
     const L = this.places || (this.places = []);
     L.length = 0;
     L.push({ x: me.car.x, z: me.car.z, kind: '' });
-    if (this.mode === 'battle') {
+    if (this.pair) {
       L.push({ x: them.car.x, z: them.car.z, kind: 'them' });
       const lead = this.leading ? them : me;
       const near = lead.judge.near || 0;
@@ -3671,6 +4482,14 @@ export class Drive {
       }
       H.gapTo(near, near > 0.62 ? '#7fd3b4' : (near > 0.3 ? '#ffb03a' : '#ff6a5c'));
       H.text('vsLine', H.vsLine, this.apart === undefined ? '' : (this.passed && !this.leading ? 'Drop back behind them' : `${Math.round(this.apart)} m ${this.leading ? (this.passed ? 'ahead' : 'behind you') : 'ahead'}`));
+      if (this.state === 'run' && this.countSaid === 0) {
+        H.says(this.banter.frame(ms, this.leading, near, this.passed ? 0 : this.apart || 0, this.bot.wits.slips));
+      } else if (this.round === 0) {
+        H.says(this.count > 900 ? this.greeting : '');
+      }
+      if (this.answered) {
+        H.says(HONK);
+      }
     } else if (this.mate && this.state === 'run') {
       const near = clamp(1 - (this.lead.gap - 0.9) / 8, 0, 1);
       this.mateMs = 1200;
@@ -3681,6 +4500,7 @@ export class Drive {
       }
       H.gapTo(near, near > 0.62 ? '#7fd3b4' : (near > 0.3 ? '#ffb03a' : '#ff6a5c'));
       H.text('vsLine', H.vsLine, `${Math.round(this.lead.gap)} m ahead`);
+      H.says(this.honkMs > 0 && this.honkBy === this.mate.id ? HONK : '');
     } else if (this.mateMs > 0) {
       this.mateMs -= ms;
       H.vs.hidden = this.mateMs <= 0;
@@ -3828,6 +4648,10 @@ export class Drive {
   dispose() {
     this.over = true;
     this.shadows();
+    if (this.dh.hours) {
+      /* whoever flies here next has the place as it is */
+      this.dh.hours.set('own');
+    }
     this.dh.guests.eye = null;
     this.dh.guests.busy = false;
     again = this.state === 'garage' || this.state === 'film' ? null : {
@@ -3859,10 +4683,14 @@ export class Drive {
     for (const k of ['me', 'them', 'ghost']) {
       if (this.drawn[k]) {
         this.drawn[k].dispose();
+        this.drawn[k] = null;
       }
     }
+    this.sendOff(true);
     this.fx.dispose();
     this.loose.dispose();
+    this.paper.dispose();
+    this.trophy.dispose();
     this.posts.dispose();
     if (this.tarmac) {
       this.tarmac.dispose();

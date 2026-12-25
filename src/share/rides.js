@@ -208,7 +208,7 @@ function sorted(list, { course, mode, best = null }) {
   return { ...list, mine: own ? me : null, other: me && !own ? me : null };
 }
 
-/* A bike's time goes up with the run it was, for others to ride beside
+/* A bike's time and a car's go up with the run they were, for others to race
  * (./rideghosts.js), and a board from before it kept those has the time alone. */
 async function sent(ride) {
   const run = ride.ms ? ownGhost(ride.hill, ride.mode, ride.ms) : '';

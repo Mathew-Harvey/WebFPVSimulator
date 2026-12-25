@@ -27,18 +27,58 @@
 import { tr } from '../../i18n/i18n.js';
 import { SFX } from '../../ui/lettering.js';
 import { openPage } from '../../ui/runpage.js';
+import { circuit } from '../../maps/gtring/course.js';
+import { wallsOf } from './race.js';
 import { HEAD, duelAt } from './replay.js';
+import { cupTable } from './keep.js';
+import { PLANS } from './plans.js';
+import { drawCover } from './cover.js';
 
-/* What a rival says of it, by whether they came home behind you or in front:
- * whose it is goes by who they are, so one of them always says the same. */
-export const SAID = [
-  ['That was my line', 'I know where you brake now', 'Next time I brake later'],
-  ['My mirrors were full of you', 'You were quick. I was quicker', 'Come back when your tyres are warm'],
-];
+/* What the rival in the last picture has to say of it, off what there was
+ * between the two of them: `f` is { ahead, whether they came home in front;
+ * gap, the seconds there were in it; hit, the hardest the two met; passed, how
+ * often you went by them; offs, how often you were off the road; up, the
+ * places you made from the grid }, and `odd` one half of them or the other,
+ * so that two of them do not say the one thing. */
+export function remark(f, odd) {
+  if (!f.ahead) {
+    if (f.hit > 3) {
+      return 'You owe me a new bumper';
+    }
+    if (f.gap < 1) {
+      return 'One more lap and I had you';
+    }
+    if (f.passed > 0) {
+      return odd ? 'That was my line' : 'I know where you brake now';
+    }
+    return f.gap > 10 ? 'Leave some road for the rest of us' : 'Next time I brake later';
+  }
+  if (f.hit > 3) {
+    return 'I am not a brake, you know';
+  }
+  if (f.passed > 0) {
+    return 'You had me. I had you back';
+  }
+  if (f.gap < 1.5) {
+    return 'My mirrors were full of you';
+  }
+  if (f.offs > 1) {
+    return 'Quick, when you were on the road';
+  }
+  if (f.up > 3) {
+    return 'You came from a long way back';
+  }
+  return f.gap < 6 ? 'You were quick. I was quicker' : 'I looked for you in my mirrors';
+}
 /* the three are not to be of the same few seconds, ms */
 const APART = 4000;
+/* which lens a cover is taken through */
+const COVER = 3;
 /* how much is played unseen before a picture, for its smoke and its dust */
 const LEAD = 1200;
+/* and where else a cover looks, ms from the flag, if it cannot be seen there;
+ * the flag again if it cannot anywhere */
+const SHIFTS = [0, 700, -700, 1500, -1500, -2500, -4000, -6000, 0];
 /* where a car's x, z, and the way it points are, in its share of a sample */
 const [X, Z, HX, HZ] = [1, 3, 4, 5];
 
@@ -101,8 +141,42 @@ export function moments(log, me, stride, pass) {
   return [got[0], got[2], got[1]];
 }
 
-/* The lens of panel `k`: [eye, at, fov], and nothing solid in the way. */
-function lensOf(G, k, p, q) {
+/* Whether `e` is this side of the walls from the car at x, z, all the way to
+ * it. What the map knows to be in the way of a lens leaves out its barriers,
+ * which a film sees over: a picture a hand from a pit wall was all wall. */
+const AT = { d: 0 };
+function within(walls, e, x, z) {
+  for (let t = 0; t < 1; t += 0.2) {
+    if (walls(e[0] + (x - e[0]) * t, e[2] + (z - e[2]) * t, AT) && AT.d < (t ? 0.2 : 0.9)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/* Whether a car that is not in the picture for itself stands between a lens at
+ * `e` and the one at p, or right in front of the lens. */
+function hidden(G, e, p, q) {
+  const dx = p[0] - e[0];
+  const dz = p[2] - e[2];
+  const l = Math.hypot(dx, dz) || 1;
+  return G.race.cars.some((c) => {
+    const o = G.cars.bikes[c.k] && G.cars.bikes[c.k].pose;
+    if (!o || o === p || o === q) {
+      return false;
+    }
+    const x = o[0] - e[0];
+    const z = o[2] - e[2];
+    const on = (x * dx + z * dz) / l;
+    const off = Math.abs(x * dz - z * dx) / l;
+    /* (as much as is in the way of all of the car and not only its middle) */
+    return on > -2.6 && on < l - 1.5 && off < 2.4 + Math.max(0, on) * 0.3;
+  });
+}
+
+/* The lens of panel `k`, or of a cover, which is the fourth: [eye, at, fov,
+ * ok], nothing solid in the way, and `ok` if no other car is either. */
+export function lensOf(G, k, p, q) {
   const [x, y, z, hx, hz] = p;
   const put = (u, o, h) => [x + hx * u - hz * o, y + h, z + hz * u + hx * o];
   let tries;
@@ -113,12 +187,17 @@ function lensOf(G, k, p, q) {
     at = put(-1.0, 0.5, 0.55);
     tries = [[-2.6, 3.3, 0.7], [-2.6, -3.3, 0.7], [0.8, 3.5, 0.8], [0.8, -3.5, 0.8]];
     fov = 42;
+  } else if (k === COVER) {
+    /* low in front of the car, with the sky over it for the title */
+    at = put(0.2, 0, 1.3);
+    tries = [[5.9, 3.1, 0.7], [5.9, -3.1, 0.7], [6.8, 1.3, 0.75], [6.8, -1.3, 0.75], [-7.5, 3, 1.1], [-7.5, -3, 1.1]];
+    fov = 43;
   } else if (q && Math.hypot(q[0] - x, q[2] - z) < 26) {
     const [u, o, h] = duelAt(p, q);
     const m = k === 0 ? 0.35 : 0.5;
     at = [x + (q[0] - x) * m, y + (q[1] - y) * m + 0.75, z + (q[2] - z) * m];
     if (k === 0) {
-      tries = [[u - 4, o * 1.3, 0.75], [u - 4, -o * 1.3, 0.75], [u - 2, 0, 1.6], [u, 0, 2.4]];
+      tries = [[u - 4, o * 1.3, 0.75], [u - 4, -o * 1.3, 0.75], [u - 3, o * 0.5, 0.75], [u - 2, 0, 1.6], [u, 0, 2.4]];
       fov = 31;
     } else {
       tries = [[u - 4, o * 2.4, 3], [u - 4, -o * 2.4, 3], [u - 1, o, h + 1.6], [-9, o, 3.2]];
@@ -132,13 +211,19 @@ function lensOf(G, k, p, q) {
   /* a phone held upright has the height and not the width: a panel is as wide
    * all the same, and is cut from the middle of it */
   const shape = G.env.canvas.width / G.env.canvas.height;
-  const wide = [1.9, 1.15, 1.6][k];
+  const wide = [1.9, 1.15, 1.6, 1.09][k];
   if (shape < wide) {
     fov = Math.min(112, (Math.atan(Math.tan((fov * Math.PI) / 360) * (wide / shape)) * 360) / Math.PI);
   }
-  const free = (e) => G.dh.clear(e, [x, y + 0.9, z]) && G.cars.gapAt(e[0], e[1], e[2], 0.7) >= 0.7 && e[1] > G.dh.ground.floor(e[0], e[2]) + 0.35;
-  const eyes = tries.map(([u, o, h]) => put(u, o, h));
-  return [eyes.find(free) || eyes[eyes.length - 1], at, fov];
+  const walls = circuit().touch ? null : wallsOf();
+  const free = (e) => (!walls || within(walls, e, x, z)) && G.dh.clear(e, [x, y + 0.9, z]) && G.cars.gapAt(e[0], e[1], e[2], 0.7) >= 0.7 && e[1] > G.dh.ground.floor(e[0], e[2]) + 0.35;
+  /* (round a tight bend what is far enough ahead of a car is off the road) */
+  const eyes = [1, 0.75, 0.55].flatMap((near) => tries.map(([u, o, h]) => put(u * near, o * near, h)));
+  const clear = eyes.find((e) => !hidden(G, e, p, q) && free(e));
+  const eye = clear || eyes.find(free) || eyes.find((e) => !walls || within(walls, e, x, z)) || put(-5.5, 0, 2.2);
+  /* (the front of a magazine is of the front of a car: from behind is for
+   * when there is nowhere else) */
+  return [eye, at, fov, Boolean(clear) && (k !== COVER || eyes.indexOf(clear) % tries.length < 4)];
 }
 
 /* Where `q` is in the picture, 0 to 1 across and down, or null. */
@@ -155,21 +240,52 @@ function placeOf(eye, at, fov, q, w, h) {
   return [0.5 + (((-d[0] * fz + d[2] * fx) / n / deep) * h) / w, 0.5 - (-d[0] * fx * fy / n + d[1] * n - d[2] * fz * fy / n) / deep];
 }
 
+/* What there was between the player and `o`, for remark(). */
+function between(G, o) {
+  const me = G.player;
+  const home = (c) => (c.done || c.est ? c.time + c.penalty : 0);
+  const gap = home(o) && home(me) && o.finLap === me.finLap ? home(o) - home(me) : (o.place < me.place ? -99 : 99);
+  return {
+    ahead: o.place < me.place,
+    gap: Math.abs(gap),
+    hit: G.met.get(o) || 0,
+    passed: G.passes.filter((q) => q.k === o.k).length,
+    offs: G.offs,
+    up: me.slot + 1 - me.place,
+  };
+}
+
+/* The front of a magazine, for a cup that ended in the first three places:
+ * what is on it, or null. */
+export function coverOf(G) {
+  const place = G.cupOver ? cupTable(G.cup).findIndex((q) => q.name === G.player.name) + 1 : 0;
+  if (place < 1 || place > 3) {
+    return null;
+  }
+  return {
+    place,
+    title: tr(G.titleOf()),
+    line: [...G.raced().slice(1), G.player.spec.name].map(tr).join(' \u00b7 '),
+    races: G.cup.races.map((r) => ({ name: PLANS[r.id].name, place: r.place, plan: PLANS[r.id] })),
+  };
+}
+
 /* The page of `G`'s race, over its results; `back` when it is put away. */
 export function racePage(G, back) {
+  const cover = coverOf(G);
   const pass = G.finestPass();
-  const looks = moments(G.log, G.me, G.cars.FILM_STRIDE, pass);
+  /* (a cover is of the car as it comes over the last line) */
+  const flag = (G.player.time + 2.5) * 1000 + 200;
+  const looks = cover ? [{ t: flag, k: -1 }] : moments(G.log, G.me, G.cars.FILM_STRIDE, pass);
   const { place } = G.result;
-  const other = G.race.cars.find((c) => c.k === looks[2].k);
-  const won = other && other.place > place;
-  const no = other ? [...other.name].reduce((a, c) => a + c.charCodeAt(0), 0) % 3 : 0;
-  const words = {
+  const other = cover ? null : G.race.cars.find((c) => c.k === looks[2].k);
+  const words = cover || {
     place: G.R.name,
     call: `${Math.round(G.top * 3.6)} km/h`,
     big: `P${place}`,
     badge: '',
     line: [...G.raced(), G.player.spec.name].map(tr).join(' \u00b7 '),
-    said: other && other.bot ? tr(SAID[won ? 0 : 1][no]) : '',
+    said: other && other.bot ? tr(remark(between(G, other), other.name.charCodeAt(0) % 2)) : '',
     sound: SFX.tail,
   };
   const was = { ...G.reel };
@@ -177,20 +293,29 @@ export function racePage(G, back) {
    * unseen, a lens for it, and the frame that is drawn next */
   G.shooting = null;
   const snapped = () => {
-    const { k, done } = G.shooting;
+    const { k, done, grab } = G.shooting;
     const { k: them } = looks[k];
-    const t = Math.min(looks[k].t, G.log.ms - 60);
     const r = G.reel;
-    Object.assign(r, {
-      t: Math.max(0, t - LEAD), i: 0, last: 0, rate: 1, pass: null, view: 0,
-    });
-    G.fx.clear();
-    while (r.t < t - 1) {
-      G.playReel(Math.min(0.04, (t - r.t) / 1000), true);
-    }
-    const p = G.cars.bikes[G.me].pose;
     const q = them >= 0 ? G.cars.bikes[them].pose : null;
-    const [eye, at, fov] = lensOf(G, k, p, q);
+    const p = G.cars.bikes[G.me].pose;
+    let lens;
+    /* (home in the middle of the pack there may be no place to see it from,
+     * and it is taken a moment before, or after) */
+    for (const by of cover ? SHIFTS : [0]) {
+      const t = Math.max(LEAD, Math.min(looks[k].t + by, G.log.ms - 60));
+      Object.assign(r, {
+        t: Math.max(0, t - LEAD), i: 0, last: 0, rate: 1, pass: null, view: 0,
+      });
+      G.fx.clear();
+      while (r.t < t - 1) {
+        G.playReel(Math.min(0.04, (t - r.t) / 1000), true);
+      }
+      lens = lensOf(G, cover ? COVER : k, p, q);
+      if (lens[3]) {
+        break;
+      }
+    }
+    const [eye, at, fov] = lens;
     for (let i = 0; i < 3; i += 1) {
       G.cam[i] = eye[i];
       G.cam[3 + i] = at[i];
@@ -201,27 +326,21 @@ export function racePage(G, back) {
     G.shooting = null;
     /* it is drawn when this frame's work is done, and still there after it */
     queueMicrotask(() => {
-      const from = G.env.canvas;
-      const h = from.height;
-      const w = Math.min(from.width, Math.round(h * 2));
-      const u = Math.min(1, 1300 / w);
-      const c = document.createElement('canvas');
-      c.width = Math.round(w * u);
-      c.height = Math.round(h * u);
-      c.getContext('2d').drawImage(from, (from.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
+      const c = grab(G.env.canvas);
       if (k === 2 && q) {
         /* who says it, then the player: the balloon keeps off both */
-        c.marks = [placeOf(eye, at, fov, q, w, h), placeOf(eye, at, fov, p, w, h)];
+        c.marks = [q, p].map((o) => placeOf(eye, at, fov, o, c.width, c.height));
       }
       done(c);
     });
   };
   return openPage(G.env.root || G.hud.root, {
-    take: (k) => new Promise((done) => {
-      G.shooting = { k, done, snapped };
+    take: (k, grab) => new Promise((done) => {
+      G.shooting = { k, done, grab, snapped };
     }),
     words,
-    file: `webfpv-${G.R.id}-p${place}`,
+    ...(cover ? { draw: drawCover, panels: 1 } : {}),
+    file: cover ? `webfpv-cup-p${cover.place}` : `webfpv-${G.R.id}-p${place}`,
     back: () => {
       G.shooting = null;
       if (G.reel) {

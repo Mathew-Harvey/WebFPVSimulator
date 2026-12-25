@@ -310,13 +310,15 @@ export function peaksMesh(ranges) {
 /*
  * ./hours.js reads its lamps off `cars.bikes`: the ones that run here, and
  * whoever is driving, who are drawn by ../../game/drift/drive.js and not by
- * ./sliders.js. `driven()` is what that has drawn, { me, them }, or null.
+ * ./sliders.js. `driven()` is what that has drawn, { me, them }, or null, and
+ * `friends()` who else has a car here (../../game/drift/attach.js), or null.
  */
-export function litCars(cars, driven) {
+export function litCars(cars, driven, friends) {
   const more = ['me', 'them'].map((who) => ({
     who, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, far2: 0, pose: null, car: null,
   }));
   const all = [...cars.bikes, ...more];
+  const own = all.length;
   return {
     relight: (T) => cars.relight(T),
     get bikes() {
@@ -334,6 +336,12 @@ export function litCars(cars, driven) {
           q.hx = p[3];
           q.hz = p[4];
         }
+      }
+      all.length = own;
+      const F = friends();
+      for (let i = 0; F && i < F.length; i += 1) {
+        F[i].pose = F[i].car.pose;
+        all.push(F[i]);
       }
       return all;
     },

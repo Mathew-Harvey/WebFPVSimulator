@@ -54,6 +54,8 @@ const surveyed = (survey, dress) => async () => {
 export const VENUES = {
   drhoshi: {
     id: 'drhoshi',
+    /* what lies on the road for a car to lift (../../car/fx.js) */
+    litter: { hues: [0xffd3df, 0xffbfd3, 0xf093b6], much: 1 },
     name: 'Hoshizaka Drift Park',
     venue: true,
     sky: 'gtring',
@@ -76,6 +78,7 @@ export const VENUES = {
   },
   drkiri: {
     id: 'drkiri',
+    litter: { hues: [0x9aa850, 0xc8a848, 0x6f8a44], much: 0.4 },
     name: 'Kirigaoka Circuit',
     venue: true,
     /* A summer storm just gone over: slate heaps behind, the sun out under
@@ -104,6 +107,7 @@ export const VENUES = {
    * lodge. The metres are from its top. */
   drtoge: {
     id: 'drtoge',
+    litter: { hues: [0x9aa850, 0xc8a848, 0x6f8a44], much: 0.6 },
     name: 'Yamagiri Pass',
     venue: true,
     sky: 'gteifel',
@@ -200,6 +204,7 @@ export const VENUES = {
    * one side of it, the way back up the other, and the woods on both. */
   drmomi: {
     id: 'drmomi',
+    litter: { hues: [0xffa84a, 0xe8622e, 0xb83a30, 0xf8c83c], much: 1 },
     name: 'Momijisawa Circuit',
     venue: true,
     sky: {

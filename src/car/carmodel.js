@@ -182,6 +182,9 @@ export class CarModel {
   setSpec(spec) {
     this.spec = spec;
     const s = spec;
+    /* the front pair's share of the pedal: the car's own, until its driver
+     * sets another */
+    this.bias = s.bias;
     const a = s.wheelbase * (1 - s.frontShare);
     const b = s.wheelbase * s.frontShare;
     this.a = a;
@@ -933,7 +936,7 @@ export class CarModel {
       w.speed = Math.sqrt(ux * ux + uy * uy);
       /* the brakes: the pedal's by its balance, the lever on the back pair,
        * eased off a wheel that is about to lock where the car has the aid */
-      let bt = brake * s.brake * w.bite * (w.front ? s.bias : 1 - s.bias) * 0.5;
+      let bt = brake * s.brake * w.bite * (w.front ? this.bias : 1 - this.bias) * 0.5;
       if (this.aids.abs > 0 && sx < -0.09 && speed > 3) {
         bt *= 1 - this.aids.abs * clamp((-sx - 0.09) / 0.07, 0, 1);
       }

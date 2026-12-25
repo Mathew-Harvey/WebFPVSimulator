@@ -45,23 +45,28 @@ import { sightOf } from '../src/maps/downhill/sight.js';
 import { moversOf } from '../src/maps/gtring/movers.js';
 import { filmedOf } from '../src/maps/gtring/filmed.js';
 import { inOneAnother } from './gt-film.js';
+import { lapPath, lapRows, lapWrong, tapeWrong } from '../src/share/ridetape.js';
+import { lapOn, tapeOfLap } from '../src/share/rideghosts.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../src/car/specs-gt3.js';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { VOICES } from '../src/car/carsound.js';
 import {
-  Race, LEVELS, LEVELS_WERE, inOrder, slotIn, wallsOf, paceFor, stepFor,
+  Race, LEVELS, LEVELS_WERE, inOrder, slotIn, wallsOf, paceFor, stepAt, stepFor, gridOf,
 } from '../src/game/gt/race.js';
-import { CUP_RACES, FLOOR, POINTS, TARGETS, cupRun, cupTable, newCup, ordinal, reached, targetsFor } from '../src/game/gt/keep.js';
+import { CUP_RACES, FLOOR, POINTS, TARGETS, Night, cupFoe, cupNeeds, cupNow, cupRun, cupTable, cupWon, newCup, ordinal, reached, targetsFor } from '../src/game/gt/keep.js';
 import { EVERY_MS, Heard, Teller, pairsOf } from '../src/game/gt/tell.js';
 import { LapWire } from '../src/net/lapwire.js';
 import { createRoomBots } from '../src/net/roombots.js';
-import { Driver, DRIVERS, habitOf, laned } from '../src/game/gt/driver.js';
-import { Hands } from '../src/game/gt/hands.js';
-import {
+import { Driver, DRIVERS, bendOf, habitOf, laned, nothingKnown, rememberedBy, soreOf } from '../src/game/gt/driver.js';
+import { Hands, padFeel } from '../src/game/gt/hands.js';
+import { BIAS_MOST, SET, setCar,
   AIDS, HELP_WERE, MANUAL, Nowhere, assist, mind, Wheel, LEAD, FEET,
 } from '../src/game/gt/help.js';
 import { racePath, speedsFor } from '../src/game/gt/line.js';
 import { ADVICE, Coach } from '../src/game/gt/coach.js';
+import { Drill, bendsOf } from '../src/game/gt/drill.js';
+import { pacer } from '../src/game/gt/pacer.js';
+import { COLOURS, NUMBERS, PATTERNS, heardPaint, markOf, nextNumber, saidPaint } from '../src/car/ownpaint.js';
 import { DEVICES, drive } from './gt-hands.js';
 import { fmt, signed } from '../src/game/gt/hud.js';
 import { Tyres, warmOf } from '../src/game/gt/tyres.js';
@@ -536,6 +541,35 @@ async function cars() {
       }
       holds.push(most);
     }
+    /* what its driver sets for themselves on Race car only, and that a car
+     * nobody has set is the car it was, to the last digit */
+    const stopWith = (q, turned = 0) => {
+      m.reset({ x: 0, z: 0, hx: 1, hz: 0, speed: 55.56 });
+      Object.assign(m.aids, AIDS[MANUAL]);
+      setCar(m, q);
+      Object.assign(I, { throttle: turned ? 0.35 : 0, brake: 0, steer: turned });
+      for (let k = 0; turned && k * CAR_STEP < 1.2; k += 1) {
+        m.step(CAR_STEP, I);
+      }
+      Object.assign(I, { throttle: 0, brake: turned ? 0.6 : 1 });
+      let far = 0;
+      let yaw = 0;
+      for (let k = 0; m.speed > 0.5 && k * CAR_STEP < 12; k += 1) {
+        m.step(CAR_STEP, I);
+        far += m.speed * CAR_STEP;
+        yaw += k * CAR_STEP < 1.5 ? m.yawRate * CAR_STEP * 57.3 : 0;
+      }
+      return [far, Math.abs(yaw)];
+    };
+    const own = stopWith(null);
+    const locked = stopWith({ ...SET, abs: false });
+    const back = stopWith({ ...SET, bias: -BIAS_MOST }, 0.25);
+    const front = stopWith({ ...SET, bias: BIAS_MOST }, 0.25);
+    check(`${spec.name} as it comes is what its driver's settings start from`, stopWith(SET)[0] === own[0], `${own[0].toFixed(2)} m`);
+    check('with no ABS a stamp on the pedal locks it up and is longer', locked[0] > own[0] * 1.08, `${locked[0].toFixed(0)} m against ${own[0].toFixed(0)}`);
+    check('and the brakes further back turn it in more', back[1] > front[1] + 3, `${back[1].toFixed(1)} degrees in a second and a half, ${front[1].toFixed(1)} with them forward`);
+    setCar(m, null);
+    Object.assign(m.aids, AIDS[2]);
     check(`${spec.name} goes and stops like a race car`, hundred > 2.6 && hundred < 4.6 && two00 > 7.5 && two00 < 13 && top > 235 && top < 300 && stop > 70 && stop < 110,
       `0 to 100 in ${hundred.toFixed(2)} s, 200 in ${two00.toFixed(1)}, ${top.toFixed(0)} km/h flat out, ${stop.toFixed(0)} m from 200 to a stop`);
     check(`${spec.name} holds more the faster it goes`, holds[0] > 1.2 && holds[0] < 1.9 && holds[1] > holds[0] + 0.15 && holds[1] < 2.7, `${holds.map(two).join(' g, then ')} g`);
@@ -873,6 +907,291 @@ async function hands() {
   check('Full help and only the throttle held is a lap', z.laps.length === 1 && z.laps[0] < (MAP.real ? speedsFor(GT3_CARS.shiden, 1).time * 1.9 : 110) && z.spins === 0, told(z));
 }
 
+async function pad() {
+  /* what a pad says of the car: it buzzed through nine tenths of a clean lap */
+  const race = new Race({ laps: 9, bots: 1, level: 5, seed: 3, goIn: 0.3 });
+  const him = race.cars[0];
+  let felt = 0;
+  let all = 0;
+  while (race.clock < 100) {
+    race.step(1 / 60, null);
+    const F = padFeel(him.model, him.bot.input.brake, him.bot.input.throttle);
+    all += race.clock > 8 ? 1 : 0;
+    felt += race.clock > 8 && F.strong + F.weak + F.left + F.right > 0.05 ? 1 : 0;
+  }
+  check('a clean lap is quiet in a pad', felt / all < 0.25, `${((felt / all) * 100).toFixed(0)}% of it`);
+  const most = (aids, brake, throttle, steer, v) => {
+    const m = new CarModel(GT3_CARS.shiden, {});
+    Object.assign(m.aids, aids);
+    m.vx = v;
+    m.gear = v > 40 ? 5 : 1;
+    for (const w of m.wheels) {
+      w.omega = v / m.spec.tyreR;
+    }
+    const S = { strong: 0, weak: 0, left: 0, right: 0 };
+    for (let k = 0; k < 480; k += 1) {
+      m.step(CAR_STEP, {
+        throttle, brake, steer, hand: 0, clutch: 0, shift: 0,
+      });
+      const F = padFeel(m, brake, throttle);
+      /* (once its engine is at the speed of its wheels) */
+      for (const q of k < 96 ? [] : Object.keys(S)) {
+        S[q] = Math.max(S[q], F[q]);
+      }
+    }
+    return S;
+  };
+  const stop = most({ abs: 0, steer: 0 }, 1, 0, 0, 55);
+  const go = most({ tc: 0, steer: 0 }, 0, 1, 0.35, 12);
+  const wide = most({ steer: 0 }, 0, 0.2, 0.6, 40);
+  const easy = most({ abs: 1, steer: 0 }, 0.2, 0, 0, 55);
+  check('a locked wheel is in the left trigger, a spinning one in the right, and a front that is going in the light side', stop.left > 0.5 && stop.right === 0 && go.right > 0.3 && go.left === 0 && wide.weak > 0.3 && easy.left + easy.weak + easy.strong === 0, JSON.stringify([stop, go, wide, easy].map((o) => Object.values(o).map((x) => +x.toFixed(2)))));
+}
+
+/* The rivals and the one person in the race: whoever is gone by wants the place
+ * back, and where they have been gone by twice is known to all of them. */
+async function learnt() {
+  const slow = laned().slow;
+  const run = (seed, secs) => {
+    const race = new Race({
+      laps: 9, level: 6, bots: 7, seed, goIn: 0.3, player: { car: 'shiden', slot: 6 },
+    });
+    const p = race.player;
+    const d = new Driver(p.spec, { ...DRIVERS[1], name: 'x', hold: 0 }, 1, seed, 1);
+    d.put(p.s, p.d, p.speed);
+    p.model = d.car;
+    p.bot = d;
+    const got = { stirred: 0, keep: 0, wits: race.cars.find((c) => c !== p).bot.wits };
+    let passed = 0;
+    while (race.clock < secs) {
+      race.step(1 / 60);
+      passed += race.events.filter((e) => e.kind === 'place' && e.car === p && e.to < e.from && p.lap > 0).length;
+      race.events.length = 0;
+      const after = race.order[race.order.indexOf(p) + 1];
+      if (after && after.stirred > race.clock) {
+        got.stirred += 1;
+        got.keep = Math.max(got.keep, after.bot.keep);
+      }
+    }
+    return { ...got, passed, race };
+  };
+  const a = [1, 2, 3].map((k) => run(k, 100));
+  check('whoever the player goes by has their best minutes to come back with', a.some((q) => q.stirred > 60) && a.every((q) => q.stirred === 0 || q.keep >= q.wits), a.map((q) => `${q.stirred} ${q.keep.toFixed(2)}`).join(', '));
+  const stung = a.flatMap((q) => [...q.race.known.stung]);
+  check('and what is noted is bends there are, and no more than there were passes', stung.every(([s0, n]) => n > 0 && slow.some((c) => c.s0 === s0)) && a.every((q) => [...q.race.known.stung.values()].reduce((m, n) => m + n, 0) <= q.passed), `${stung.reduce((m, [, n]) => m + n, 0)} of ${a.reduce((m, q) => m + q.passed, 0)} passes`);
+  check('a pass is for the bend it was made into', bendOf(slow[0].s0 - 60) === slow[0] && bendOf(slow[0].s0 + 1) === slow[0]);
+  /* one of them coming to a slow bend with the player close behind, forty
+   * times, with nothing known and with that bend known for it */
+  const R = ring();
+  const at = slow.find((c) => c.s1 - c.s0 > 20) || slow[0];
+  const doors = (n) => {
+    const known = nothingKnown();
+    known.stung.set(at.s0, n);
+    let shut = 0;
+    let said = '';
+    for (let k = 1; k <= 40; k += 1) {
+      const race = new Race({
+        laps: 9, level: 5, bots: 1, shuffle: 4, seed: k, goIn: 0.05, player: { car: 'shiden', slot: 1 }, known,
+      });
+      const c = race.cars.find((q) => q.bot);
+      const v = 40;
+      const s = at.s0 - 60 - v * 1.6;
+      const d = (u) => R.lineD[Math.floor((((u % R.length) + R.length) % R.length) / R.step) % R.n];
+      race.step(0.1);
+      race.placeCar(c, s, d(s), v);
+      race.placeCar(race.player, s - 13, d(s - 13), v + 0.5);
+      for (let q = 0; q < 30; q += 1) {
+        race.step(1 / 60);
+      }
+      shut += c.bot.tally.covers;
+      said = said || rememberedBy(c);
+    }
+    return { shut, said };
+  };
+  const [none, once, twice] = [0, 1, 2].map(doors);
+  check('and a bend it has been done at twice is a door that is shut', once.shut === none.shut && twice.shut >= none.shut + 12 && !once.said && /knows your move here/.test(twice.said), `${none.shut}, ${once.shut} and ${twice.shut} times in 40`);
+  const all = nothingKnown();
+  check('what is known goes on into the next race', new Race({ laps: 3, bots: 2, seed: 1, known: all }).cars[0].bot.known === all);
+}
+
+/* A lap written down, for whoever is one below it on the list to race. */
+async function tape() {
+  const spec = GT3_CARS.shiden;
+  const R = ring();
+  const { ideal } = new Coach(spec);
+  const step = R.length > 9000 ? 250 : 100;
+  const T = targetsFor(ideal);
+  let far = 0;
+  let turn = 0;
+  let long = 0;
+  let bad = '';
+  let same = true;
+  for (const q of T) {
+    const { path } = pacer(spec, q.share, 0, R.length, q.t, step);
+    const ms = Math.round(q.t * 1000);
+    const text = tapeOfLap(path, step, R.length, ms);
+    long = Math.max(long, text.length);
+    bad = bad || lapWrong(text, ms);
+    const back = lapOn(text, R.length);
+    same = same && back && back.ms === step && back.path.length === path.length;
+    for (let i = 0; same && i < path.length; i += 4) {
+      far = Math.max(far, Math.hypot(back.path[i] - path[i], back.path[i + 1] - path[i + 1]));
+      turn = Math.max(turn, Math.hypot(back.path[i + 2] - path[i + 2], back.path[i + 3] - path[i + 3]));
+    }
+  }
+  check('a lap is written down and read again as it was driven', same && bad === '' && far <= 5 && turn < 14, `${bad} ${far.toFixed(1)} cm, ${turn.toFixed(0)} thousandths out, ${(long / 1024).toFixed(1)} KB`);
+  const { path } = pacer(spec, T[0].share, 0, R.length, T[0].t, step);
+  const ms = Math.round(T[0].t * 1000);
+  const text = tapeOfLap(path, step, R.length, ms);
+  const half = tapeOfLap(path.slice(0, Math.floor(path.length / 8) * 4), step, R.length, ms / 2);
+  const hop = path.slice();
+  for (let i = 400; i < 800; i += 4) {
+    hop[i] += 6000;
+  }
+  check('and one that is of another time, half of one, one with a hop in it or a bike\'s is not', text !== '' && lapWrong(text, ms - 4000) !== '' && half === '' && tapeOfLap(hop, step, R.length, ms) === '' && lapWrong(`${text}!`, ms) !== '' && tapeWrong(text, ms) !== '' && lapOn(text, R.length + 30) === null && lapPath(lapRows(text)).length === path.length);
+}
+
+/* A player's own paint and number, and how a friend is told of it. */
+async function shop() {
+  let off = 0;
+  let loud = 0;
+  let count = 0;
+  for (let a = 0; a < COLOURS.length; a += 1) {
+    for (let b = 0; b < COLOURS.length; b += 1) {
+      for (let style = 0; style < PATTERNS.length; style += 1) {
+        for (const [livery, num] of [[0, 1], [1, 99], [2, 50], [3, 0], [3, NUMBERS], [3, (a * 31 + b * 7 + style) % 100]]) {
+          const own = { a, b, style, num };
+          const said = saidPaint(livery, own);
+          const got = heardPaint(said);
+          count += 1;
+          loud += said.length === 3 && said.every((q) => Number.isInteger(q) && q >= 0 && q <= 100) ? 0 : 1;
+          off += got && got.livery === livery && markOf(3, got.own, got.own.num) === markOf(3, own, num) ? 0 : 1;
+        }
+      }
+    }
+  }
+  check('any paint of a player\'s own goes over to a friend in three marks the board lets through', !off && !loud, `${off} came out another, ${loud} it would not, of ${count}`);
+  check('one of the three as it comes has nothing to say, and nonsense is no paint', saidPaint(2, { a: 1, b: 1, style: 1, num: 0 }).length === 0 && heardPaint([100, 100, 100]) === null);
+  const taken = new Set([12, 13, 99, 1]);
+  const row = [];
+  for (let i = 0, n = 97; i < 6; i += 1) {
+    n = nextNumber(n, i < 4 ? 1 : -1, taken);
+    row.push(n);
+  }
+  check('a number of your own steps over the ones the rivals have, and round the end', row.join() === '98,2,3,4,3,2', row.join());
+  const own = { a: 2, b: 13, style: 4, num: 0 };
+  const sent = [];
+  const T = new Teller((m) => sent.push(m.join()));
+  for (let t = 0; t < 14000; t += 16) {
+    T.frame(16, 3, t < 7000 ? saidPaint(3, own) : saidPaint(3, { ...own, num: 9 }));
+  }
+  check('it is said when it changes, and again for whoever has just come', sent[0] === saidPaint(3, own).join() && sent.at(-1) === saidPaint(3, { ...own, num: 9 }).join() && sent.length >= 3, `${sent.length} times`);
+}
+
+/* A car on the time of each medal, to chase. */
+async function pace() {
+  const spec = GT3_CARS.shiden;
+  const { ideal } = new Coach(spec);
+  const R = ring();
+  const seen = (P, ms) => {
+    let far = 0;
+    let top = 0;
+    let least = 1e9;
+    let out = 0;
+    const at = {};
+    for (let i = 0; i < P.path.length; i += 4) {
+      const [x, z] = [P.path[i] / 100, P.path[i + 1] / 100];
+      if (i) {
+        const v = (Math.hypot(x - P.path[i - 4] / 100, z - P.path[i - 3] / 100) * 1000) / ms;
+        top = Math.max(top, v);
+        least = Math.min(least, v);
+        far += (v * ms) / 1000;
+      }
+      out = nearest(x, z, -1, at) ? Math.max(out, Math.abs(at.d) - R.half[at.i]) : 99;
+    }
+    return { far, top, least, out };
+  };
+  const T = targetsFor(ideal);
+  const laps = T.map((q) => pacer(spec, q.share, 0, R.length, q.t, 100, 100));
+  const looks = laps.map((P) => seen(P, 100));
+  check('there is a car on the time of every medal', laps.every((P, i) => Math.abs((P.path.length / 4 - 1) / 10 - T[i].t) <= 0.11 && Math.abs(P.by[P.by.length - 1] - T[i].t) < 4), T.map((q) => q.t).join());
+  check('on the road all the way round, and home where it began', looks.every((q) => q.out < 0.6) && laps.every((P) => Math.hypot(P.path[0] - P.path[P.path.length - 4], P.path[1] - P.path[P.path.length - 3]) < 1500), looks.map((q) => q.out.toFixed(1)).join());
+  check('as quick as a car can be on the straights, and slower where it is the bends that make it so', looks.every((q, i) => q.top < 92 && q.top > speedsFor(spec, 1).v.reduce((m, v) => Math.max(m, v), 0) * (0.86 + i * 0.03) && q.least > 5) && looks[0].least < looks[2].least, looks.map((q) => `${(q.top * 3.6).toFixed(0)}/${(q.least * 3.6).toFixed(0)}`).join());
+  check('and gone by each hundred metres later than the last', laps.every((P) => P.by.every((t, i) => !i || t > P.by[i - 1])));
+  const bends = bendsOf(spec).flatMap((b) => targetsFor(b.ideal).map((q) => ({ q, P: pacer(spec, q.share, b.from, b.end, q.t, 60) })));
+  check('and one for every bend that is driven by itself', bends.every(({ q, P }) => Math.abs((P.path.length / 4 - 1) * 0.06 - q.t) <= 0.07 && seen(P, 60).out < 0.6), `${bends.length}`);
+}
+
+/* One bend, over and over: every one of them, by somebody slow and by
+ * somebody quick. */
+async function drill() {
+  const spec = GT3_CARS.shiden;
+  const list = bendsOf(spec);
+  const names = new Coach(spec).S.map((q) => q.name);
+  check('every bend time is lost in can be driven by itself', list.map((q) => q.name).join() === names.filter((q, i) => q !== names[i - 1]).join() && new Set(names).size === list.length, `${list.length} bends`);
+  check('and each is long enough to be one and short enough to do again', list.every((q) => q.end > q.low && q.ideal > 4 && q.ideal < 40), list.map((q) => q.ideal.toFixed(0)).join());
+  const race = new Race({
+    laps: 9, practice: true, seed: 1, player: { car: 'shiden', slot: 0 },
+  });
+  const p = race.player;
+  const own = p.model;
+  const drive = (D, pace) => {
+    p.model = own;
+    p.bot = null;
+    D.put(race, p);
+    const R = ring();
+    const d = new Driver(p.spec, { ...DRIVERS[1], name: 'x' }, pace, 1, 1);
+    d.put(D.bend.s, R.lineD[Math.round(D.bend.s / R.step) % R.n], D.bend.v);
+    p.model = d.car;
+    p.bot = d;
+    race.read(p);
+    const said = [];
+    let laps = 0;
+    let wait = 0;
+    for (let i = 0; i < 9000 && said[said.length - 1] !== 'again'; i += 1) {
+      race.step(1 / 60);
+      laps += race.events.filter((e) => e.kind === 'lap').length;
+      race.events.length = 0;
+      const w = D.frame(race, p);
+      if (w) {
+        said.push(w);
+      }
+      wait = w === 'go' ? race.clock - D.began : wait;
+    }
+    return {
+      said: said.join(), time: D.time, ok: D.ok, laps, wait,
+    };
+  };
+  const slow = [];
+  const quick = [];
+  for (const b of list) {
+    slow.push(drive(new Drill(b), 0.8));
+    quick.push(drive(new Drill(b), 0.97));
+  }
+  const all = [...slow, ...quick];
+  const not = all.filter((q) => q.said !== 'go,done,again' || !q.ok || q.laps).length;
+  const waits = all.map((q) => q.wait);
+  check('from a run up of a couple of seconds', waits.every((t) => t > 1.2 && t < 4.5), `${Math.min(...waits).toFixed(1)} to ${Math.max(...waits).toFixed(1)} s`);
+  check('each is begun, timed and gone back to, and none of it is a lap', !not, `${not} of ${all.length} not`);
+  check('the quicker driver is quicker through every one, and nobody beats a perfect lap', list.every((b, i) => quick[i].time < slow[i].time && quick[i].time > b.ideal * 0.98), list.map((b, i) => `${(slow[i].time / b.ideal).toFixed(2)}/${(quick[i].time / b.ideal).toFixed(2)}`).join(' '));
+  const medals = (L) => L.map((q, i) => reached(q.time, list[i].ideal));
+  const some = (L, ok) => medals(L).filter(ok).length >= list.length * 0.8;
+  check('and the medals are what those of a lap are: gold for the one, not for the other', some(quick, (n) => n === 3) && some(slow, (n) => n > 0) && medals(slow).every((n) => n < 3), `${medals(quick).join('')}, ${medals(slow).join('')}`);
+  p.model = own;
+  p.bot = null;
+  const D = new Drill(list[0]);
+  D.put(race, p);
+  let w = '';
+  for (let i = 0; i < 9000 && w !== 'lost'; i += 1) {
+    race.step(1 / 60, {
+      steer: 0, throttle: 0, brake: 1, clutch: 0, hand: 0,
+    });
+    race.events.length = 0;
+    w = D.frame(race, p) || w;
+  }
+  check('a car that stops on the way is put back too, and nothing is counted', w === 'lost' && !D.ok);
+}
+
 async function plans() {
   if (MAP.real) {
     return;
@@ -919,6 +1238,157 @@ async function parked() {
     check(`and nobody goes through it, ${name}`, through === 0, `${through} did`);
     check(`a car stopped ${name} is driven round`, hard < (at ? 18 : 8) && waiting === 0, `hardest touch ${hard.toFixed(1)} m/s, ${waiting} waiting behind it`);
   }
+}
+
+/* Match me, while the race is on: a driver much too quick for the rivals picked,
+ * or much too slow, has somebody to race before the end of a long one; and
+ * without it the rivals are who they were. */
+async function settle() {
+  /* (a lap of the long ones is minutes) */
+  const laps = ring().length > 9000 ? 4 : 7;
+  const run = (pace, level, match) => {
+    const race = new Race({ laps, level, bots: 11, seed: 11, goIn: 0.1, match, player: { car: 'shiden', slot: 8 } });
+    const c = race.player;
+    const d = new Driver(c.spec, { ...DRIVERS[1], name: 'x' }, pace, 5);
+    d.put(c.s, c.d, c.speed);
+    c.model = d.car;
+    c.bot = d;
+    const was = race.cars.filter((q) => q !== c).map((q) => q.bot.pace);
+    let alone = 0;
+    let of = 0;
+    while (!c.done && race.clock < 3600) {
+      race.step(1 / 60);
+      race.events.length = 0;
+      if (c.lap === laps) {
+        of += 1;
+        alone += Math.min(...race.cars.map((q) => (q === c ? 1e9 : Math.abs(q.dist - c.dist)))) / Math.max(20, c.speed);
+      }
+    }
+    const now = race.cars.filter((q) => q !== c).map((q) => q.bot.pace);
+    return { by: race.settled, alone: alone / of, change: now.map((p, i) => p - was[i]), pace: d.pace };
+  };
+  const say = (q) => `${(q.by * 100).toFixed(1)} in a hundred of a lap, the nearest ${q.alone.toFixed(1)} s off on the last lap`;
+  const quick = run(0.93, 3, true);
+  const left = run(0.93, 3, false);
+  check('a driver too quick for them has somebody to race by the end', quick.by < -0.02 && quick.change.every((p) => p > 0) && quick.alone < Math.max(1.5, left.alone * 0.35), `${say(quick)}; and rivals who stay as they are: ${say(left)}`);
+  check('who are the same all race without Match me', left.by === 0 && left.change.every((p) => p === 0));
+  const slow = run(0.7, 4, true);
+  check('and rivals too quick for the driver ease off', slow.by > 0.01 && slow.change.every((p) => p < 0), say(slow));
+  check('and the driver is never made quicker or slower themselves', quick.pace === 0.93 && slow.pace === 0.7);
+  check('a step of rivals that has come round is known for the step it is', LEVELS.every((l, i) => stepAt(i, 0) === i && (!i || stepAt(i - 1, l.mid / LEVELS[i - 1].mid - 1) === i)));
+}
+
+/* Driven into, a rival has it in mind for a while, after their own nature; and
+ * it is whoever did the driving into that is minded. */
+async function sore() {
+  const R = ring();
+  const s0 = Math.floor(R.startS + 60);
+  const met = (name, ahead, mine, theirs) => {
+    const race = new Race({ laps: 9, level: 4, bots: 11, seed: 5, goIn: 0.1, player: { car: 'shiden', slot: 11 } });
+    while (race.phase !== 'race') {
+      race.step(1 / 60);
+    }
+    const o = race.cars.find((c) => c.name === name);
+    race.cars.forEach((c) => {
+      c.on = c === o || c === race.player;
+    });
+    const p = race.player;
+    race.placeCar(p, s0, 0, mine);
+    race.placeCar(o, s0 + ahead, 0, theirs);
+    for (let i = 0; i < 50 && !o.bot.sore && p.hits + o.hits === 0; i += 1) {
+      race.step(1 / 60, {
+        steer: 0, throttle: mine > theirs ? 1 : 0, brake: mine > theirs ? 0 : 1, clutch: 0, hand: 0, shift: 0,
+      });
+    }
+    return { race, o, sore: o.bot.sore, hits: p.hits + o.hits };
+  };
+  const bold = met('Kestrel', 6.5, 36, 24);
+  const mild = met('Finch', 6.5, 36, 24);
+  const them = met('Kestrel', -6.5, 24, 36);
+  check('a rival driven into minds it, and one that did the driving into does not', bold.sore > 50 && mild.sore > 50 && them.hits > 0 && them.sore === 0, [bold, mild, them].map((q) => `${q.hits} hits, ${q.sore.toFixed(0)} s`).join('; '));
+  check('the bold are out for it and the others are not', bold.o.bot.bold && !mild.o.bot.bold && bold.o.stirred > bold.race.clock + 50 && mild.o.stirred < 0 && /no door/.test(soreOf(bold.o)) && /go by/.test(soreOf(mild.o)));
+  const { bot } = bold.o;
+  bot.sore = 0.01;
+  bold.race.step(1 / 20);
+  check('and it is over in the end', bot.sore === 0);
+  /* the filmed races and a watched one have nobody driving: the first knock
+   * in one of those stopped it dead */
+  const none = new Race({ laps: 1, level: 3, bots: 3, seed: 2, goIn: 0.1 });
+  while (none.phase !== 'race') {
+    none.step(1 / 60);
+  }
+  none.cross(none.cars[0], none.cars[1], 9);
+  none.cross(none.cars[0], null, 9);
+  check('with nobody driving, nobody minds', !none.player && none.cars.every((c) => !c.bot.sore));
+}
+
+/* Somebody in the wrong place altogether, as anybody is who has just spun:
+ * standing across the road, and then coming back along it the wrong way at
+ * sixty odd km/h on everybody's own line. The rivals took the one for as wide
+ * as a car that points down the road, and the other for somebody driving off
+ * at that speed, and were into both of them flat out, more than once a race. */
+async function astray() {
+  const R = ring();
+  const seen = { across: [], back: [] };
+  let through = 0;
+  const seeds = [1, 2, 3, 4, 5, 6];
+  for (const kind of ['across', 'back']) {
+    for (const seed of seeds) {
+      const race = new Race({ laps: 9, level: 3, bots: 11, seed: seed * 37, goIn: 0.3, player: { car: 'shiden', slot: 4 } });
+      const p = race.player;
+      const m = p.model;
+      const input = { steer: 0, throttle: 0, brake: 0, clutch: 0, hand: 0, shift: 0 };
+      m.auto = true;
+      Object.assign(m.aids, AIDS[0]);
+      const last = new Map();
+      const by = new Set();
+      let put = false;
+      while (race.t < (kind === 'across' ? 100 : 62)) {
+        if (!put && race.t > 12) {
+          put = true;
+          const s = (p.s + 300 + seed * 170) % R.length;
+          const k = Math.floor(s / R.step) % R.n;
+          race.placeCar(p, s, kind === 'back' ? R.lineD[k] : 0, 0);
+          m.reset({
+            x: m.x, z: m.z, hx: kind === 'back' ? -R.hx[k] : -R.hz[k], hz: kind === 'back' ? -R.hz[k] : R.hx[k], speed: kind === 'back' ? 15 : 0,
+          });
+        }
+        /* it follows the road at a car's pace, on the line, whichever way */
+        const way = put && kind === 'back' ? -1 : 1;
+        const j = (p.at.i + way * Math.round(Math.max(8, m.speed * 0.6) / R.step) + R.n) % R.n;
+        const x = R.x[j] - R.hz[j] * R.lineD[j] - m.x;
+        const z = R.z[j] + R.hx[j] * R.lineD[j] - m.z;
+        input.steer = Math.max(-1, Math.min(1, ((z * m.hx - x * m.hz) / Math.sqrt(x * x + z * z)) * 3));
+        const stand = put && kind === 'across';
+        input.throttle = !stand && m.speed < (put ? 18 : 30) ? 0.7 : 0;
+        input.brake = stand ? 1 : 0;
+        race.step(1 / 60, input);
+        for (const e of race.events) {
+          if (put && e.kind === 'hit' && e.other && (e.car === p || e.other === p)) {
+            const o = e.car === p ? e.other : e.car;
+            if (e.hard > 9 && race.t - (last.get(o) || -9) > 1.2) {
+              seen[kind].push(e.hard);
+              last.set(o, race.t);
+            }
+          }
+        }
+        race.events.length = 0;
+        if (put) {
+          for (const c of race.cars) {
+            const g = c.s - p.s - Math.round((c.s - p.s) / R.length) * R.length;
+            if (c !== p && g > 6 && g < 200) {
+              by.add(c);
+            }
+          }
+        }
+      }
+      through += kind === 'across' && by.size < 9 ? 1 : 0;
+    }
+  }
+  const told = (a) => `${a.length} hard knocks in ${seeds.length} races, ${a.map((h) => h.toFixed(0)).join(' ')} m/s`;
+  check('a car standing across the road is not driven into at speed', seen.across.length <= 2, told(seen.across));
+  check('and they all get by it', through === 0, `not in ${through} of them`);
+  check('somebody coming the wrong way is given a side of the road', seen.back.length <= 9, told(seen.back));
 }
 
 /* A driver under pressure asks too much of the brakes now and then: the front
@@ -982,6 +1452,43 @@ async function duel() {
  * the rivals, which is what the garage opens on. Holding the go key and nothing else used to
  * win it on the long circuits. */
 async function first() {
+  /* off the lights with the throttle flat and the car aimed at the line on two
+   * keys, a quarter of a second late, as somebody new does: to and fro at full
+   * lock it stayed at 22 km/h for as long as they did that. With no help at
+   * all it may slide and touch somebody on the way, which is what that
+   * setting is, so there it is asked whether it gets up to speed and not when. */
+  {
+    const taps = [0, 1, 2, MANUAL].map((help) => [12, 15, 18].map((late) => {
+      const race = new Race({ laps: 2, bots: 11, level: 0, seed: 3, goIn: 0.3, player: { car: 'shiden', slot: 7 } });
+      const c = race.player;
+      const m = c.model;
+      const h = new Hands();
+      const W = new Wheel();
+      Object.assign(m.aids, AIDS[help]);
+      c.easy = help === 0;
+      c.tyres.steady = c.easy;
+      m.auto = true;
+      h.first = false;
+      const R = ring();
+      const seen = [];
+      let top = 0;
+      while (race.clock < (help === MANUAL ? 14 : 8)) {
+        const j = (c.at.i + Math.round(Math.max(9, m.speed * 0.8) / R.step)) % R.n;
+        const x = R.x[j] - R.hz[j] * R.lineD[j] - m.x;
+        const z = R.z[j] + R.hx[j] * R.lineD[j] - m.z;
+        seen.push(Math.atan2(z * m.hx - x * m.hz, x * m.hx + z * m.hz) - m.yawRate * 0.12);
+        const a = seen[Math.max(0, seen.length - late)];
+        const keys = race.phase === 'race' ? ['KeyW', ...(Math.abs(a) > 0.02 ? [a > 0 ? 'KeyD' : 'KeyA'] : [])] : [];
+        const I = h.read(1 / 60, new Set(keys), null, true, m.speed);
+        W.hold('keys', help, I, m, c, R, 1 / 60);
+        race.step(1 / 60, I);
+        race.events.length = 0;
+        top = Math.max(top, m.speed);
+      }
+      return (help === MANUAL ? top : m.speed) * 3.6;
+    }));
+    check('somebody a little late on two keys gets away from the start', taps.slice(0, 3).flat().every((v) => v > 75) && taps[3].every((v) => v > 100), taps.map((t) => t.map((v) => v.toFixed(0)).join(' ')).join(', '));
+  }
   const seeds = LONG > 5 ? [4] : [4, 9];
   const go = (o) => seeds.map((seed) => person({
     help: 0, who: 'keys', car: GT3_ORDER[seed % 4], practice: false, bots: 11, level: 0, laps: RACE, seed, ...o,
@@ -1295,9 +1802,36 @@ function steps() {
   const worst = Math.max(...LEVELS.map((l) => Math.abs(1 - paceFor('gtring', 1 + (l.lap - 1)) - (1 - paceFor('gtring', l.lap)))));
   check('a pace is a pace', worst === 0 && paceFor('gtring', 1) === 1 && paceFor('somewhere else', 1.1) < 1);
   check('winning is the next step up', stepFor(2, 100, 100) === 3 && stepFor(LEVELS.length - 1, 100, 100) === LEVELS.length - 1);
-  check('winning by a mile is two', stepFor(2, 95, 100) === 4);
+  check('winning by a mile is two, and by the length of a straight three', stepFor(2, 95, 100) === 4 && stepFor(2, 92, 100) === 5);
   check('a place in the middle is the right step', stepFor(3, 101.4, 100) === 3, String(stepFor(3, 101.4, 100)));
+  {
+    /* a lap no rival of the field does is the front of its grid and one they
+     * all do is the back, and slower is never further up it */
+    const laps = Array.from({ length: 40 }, (_, i) => 0.98 + i * 0.012);
+    const at = LEVELS.map((_, l) => laps.map((x) => gridOf(l, 11, x)));
+    check('a lap of your own puts you on the grid where it belongs', at.every((g) => g[0] === 0 && g[39] === 11 && g.every((v, i) => !i || v >= g[i - 1])), JSON.stringify(at.map((g) => [g[0], g[39]])));
+    check('and the same lap is further up a slower field', laps.every((x, i) => at.every((g, l) => !l || g[i] >= at[l - 1][i])));
+    check('a middling lap is the middle of the field it is middling in', [2, 4, 7].every((l) => Math.abs(gridOf(l, 11, LEVELS[l].mid * 1.013) - 5.5) <= 1), [2, 4, 7].map((l) => gridOf(l, 11, LEVELS[l].mid * 1.013)).join());
+  }
   check('and being left behind is a step or two down, and never off the end', stepFor(5, 108, 100) === 3 && stepFor(0, 130, 100) === 0);
+  /* the garage runs a race that nobody sees, to have the code quick by the
+   * time the lights go out: no race may know of another */
+  const alone = (beside) => {
+    const r = new Race({ laps: 3, bots: 5, level: 5, seed: 4, goIn: 0.3 });
+    const o = beside ? new Race({ laps: 3, bots: 11, level: 7, seed: 1, goIn: 0.3 }) : null;
+    let h = 0;
+    for (let k = 0; k < 60 * 14; k += 1) {
+      r.step(1 / 60, null);
+      if (o) {
+        o.step(1 / 60, null);
+      }
+      for (const c of r.cars) {
+        h = (Math.imul(h, 31) + Math.round(c.s * 1e6) + Math.round(c.d * 1e6)) | 0;
+      }
+    }
+    return h;
+  };
+  check('a race with another beside it is the race it would have been', alone(false) === alone(true));
 }
 
 /* ------------------------------------------------------------------ */
@@ -1472,6 +2006,38 @@ async function rules() {
         return warned;
       });
       check('and nobody is warned for where they were pushed', told.join() === '0,1', told.join());
+    }
+    {
+      /* whose good minutes come when: ten of them, a player in the middle, and
+       * a second between each */
+      const r = new Race({ laps: 3, bots: 10, level: 1, seed: 6, player: { car: 'shiden' } });
+      r.phase = 'race';
+      const me = r.player;
+      const bots = r.cars.filter((c) => c.bot);
+      const spread = (gap) => {
+        me.speed = 40;
+        me.dist = 4000;
+        bots.forEach((c, i) => {
+          c.dist = 4000 + (i < 5 ? 5 - i : 4 - i) * gap * 40;
+        });
+        r.rank();
+        r.company();
+        return bots.map((c) => c.bot.keep);
+      };
+      const apart = spread(1.5);
+      const close = spread(0.1);
+      const only = apart.map((k, i) => (i < 5 ? k <= 0 : k >= 0) && Math.abs(k) <= 1).every(Boolean);
+      spread(1.5);
+      r.cars[1].guest = true;
+      r.company();
+      const room = bots.map((c) => c.bot.keep);
+      check('the rivals nearest to you wait for a fight, and the others and a room do not', only && apart[4] === -1 && apart[5] === 1 && apart[0] === 0 && apart[9] === 0 && close[4] === 0 && close[5] === 0 && room.every((k) => k === 0), apart.map((k) => k.toFixed(1)).join());
+    }
+    {
+      const { remark } = await import('../src/game/gt/page.js');
+      const race = (o) => remark({ ahead: false, gap: 4, hit: 0, passed: 0, offs: 0, up: 0, ...o }, 0);
+      const each = [{ hit: 5 }, { gap: 0.4 }, { passed: 1 }, { gap: 20 }, {}, { ahead: true, hit: 5 }, { ahead: true, passed: 2 }, { ahead: true, gap: 0.4 }, { ahead: true, offs: 3 }, { ahead: true, up: 6 }, { ahead: true }, { ahead: true, gap: 20 }];
+      check('what a rival says on the page of the race is of the race', new Set(each.map(race)).size === each.length && race({ gap: 0.4 }) === 'One more lap and I had you' && race({ ahead: true, gap: 0.4 }) === 'My mirrors were full of you');
     }
     check('a lap that did not count is nobody\'s best', race.cars[0].best >= race.L / 50 - 0.05 && seen.good === 4);
   }
@@ -1760,6 +2326,60 @@ async function counts() {
     cupRun(tie, ['a', 'me']);
     cupRun(tie, ['me', 'a']);
     check('level on points and wins, whoever was in front last is', cupTable(tie)[0].name === 'me' && cupTable(tie)[0].points === cupTable(tie)[1].points);
+    /* and what it says before the last race and during it is so: every way
+     * four cups of four could end, against the table that comes of it */
+    {
+      const all = ['me', 'a', 'b', 'c'];
+      const ends = all.flatMap((p) => all.filter((q) => q !== p).flatMap((q) => all.filter((r) => r !== p && r !== q).map((r) => [p, q, r, all.find((s) => ![p, q, r].includes(s))])));
+      const mine = (c) => cupTable(c).findIndex((q) => q.name === 'me') + 1;
+      const odd = [];
+      const needs = [];
+      const foes = [];
+      let won = 0;
+      for (const four of [[0, 0, 0, 0], [2, 7, 13, 20], [9, 9, 3, 9], [23, 18, 1, 14]]) {
+        const so = newCup(ids, () => 5, { level: 1, rivals: 3, seed: 5 });
+        four.forEach((i) => cupRun(so, ends[i]));
+        const n = cupNeeds(so, 'me', 4);
+        const f = cupFoe(so, 'me');
+        needs.push(n);
+        foes.push(f && `${f.place} ${f.name} ${f.by}`);
+        let sure = 4;
+        for (const end of ends) {
+          const c = JSON.parse(JSON.stringify(so));
+          cupRun(c, end);
+          const cars = end.map((name) => ({ name }));
+          if (cupNow(so, cars, cars[end.indexOf('me')]) !== mine(c)) {
+            odd.push(end.join(''));
+          }
+          /* over the line, with those behind still to come */
+          for (let i = 0; i < 4; i += 1) {
+            const mark = cars.map((q, k) => ({ ...q, place: k + 1, done: k <= i }));
+            const m = mark.find((q) => q.name === 'me');
+            if (m.done && cupWon(so, mark, m) && mine(c) !== 1) {
+              odd.push(`won ${end.join('')}`);
+            }
+            won += m.done && cupWon(so, mark, m) ? 1 : 0;
+          }
+          sure = mine(c) > 1 ? Math.min(sure, end.indexOf('me')) : sure;
+        }
+        /* (level on points it does not promise) */
+        if (n > sure) {
+          odd.push(`needs ${n}, sure to ${sure}`);
+        }
+      }
+      check('the place that is said to win the cup wins it, however the others end', odd.length === 0 && new Set(needs).size > 1 && won > 20, `${needs.join(' ')}, ${foes.join(', ')}, told at the line ${won} times ${odd.slice(0, 4).join(' ')}`);
+      check('and before there are points there is nobody to beat', cupFoe(newCup(ids, () => 5, { level: 1, rivals: 3, seed: 5 }), 'me') === null);
+    }
+    const night = new Night();
+    const [r1, r2] = [{}, {}];
+    const home = (...n) => n.map((name) => ({ key: name, name, me: name === 'me' }));
+    night.run('AB12', r1, home('a'));
+    night.run('AB12', r1, home('a', 'me', 'b'));
+    night.run('AB12', r2, home('me', 'b', 'a'));
+    const N = night.table().map((q) => `${q.name} ${q.points}`).join(', ');
+    check('a room\'s own points: a race told twice is one race, and the most of them is first', night.races.length === 2 && N === `me ${POINTS[0] + POINTS[1]}, a ${POINTS[0] + POINTS[2]}, b ${POINTS[1] + POINTS[2]}`, N);
+    night.run('CD34', {}, home('b'));
+    check('and another room starts afresh', night.races.length === 1 && night.table().length === 1);
     check('a place reads as one', [1, 2, 3, 4, 11, 12, 13, 21, 22, 63].map(ordinal).join(' ') === '1st 2nd 3rd 4th 11th 12th 13th 21st 22nd 63rd');
   }
   /* paints in every language */
@@ -2642,7 +3262,7 @@ async function wear() {
 }
 
 const PARTS = {
-  coach, wits, wear, thrown, gravel, tyres, road, place, cars, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, sore, settle, astray, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

@@ -748,7 +748,7 @@ export class Cockpit {
     const lamps = Math.round(max(0, min(1, (D.revs - 0.4) / 0.58)) * LAMPS);
     const gear = D.gear < 0 ? 'R' : String(D.gear || 'N');
     const v = String(Math.round(D.v * 3.6));
-    const says = `${lamps}|${gear}|${v}|${D.place}|${D.lap}|${D.said}|${D.delta < 0}`;
+    const says = `${lamps}|${gear}|${v}|${D.place}|${D.lap}|${D.said}|${D.delta < 0}|${D.set || ''}`;
     if (says === this.says) {
       return;
     }
@@ -801,6 +801,19 @@ export class Cockpit {
     g.textAlign = 'center';
     g.font = '900 italic 104px Arial Black, Arial, sans-serif';
     g.fillText(gear, 207, 133);
+    if (D.set) {
+      /* something of the car's own has just been turned: that, either side of
+       * the gear, on yellow, for as long as it takes to read */
+      g.fillStyle = '#ffc83d';
+      g.fillRect(52, 46, 104, 52);
+      g.fillRect(262, 46, 84, 52);
+      g.fillStyle = INK;
+      g.font = '900 40px Arial, sans-serif';
+      g.fillText(D.set[0], 106, 87);
+      g.fillText(D.set[1], 304, 87);
+      this.tex.needsUpdate = true;
+      return;
+    }
     g.fillStyle = '#fbf3e2';
     g.font = '900 italic 46px Arial, sans-serif';
     g.fillText(v, 114, 84);

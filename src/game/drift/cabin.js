@@ -44,8 +44,10 @@ import {
   Sheet, round, square, through, under,
 } from '../../car/inkkit.js';
 import { carMaterial } from '../../car/paint.js';
+import { P as AT } from '../../car/pose.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
 import { ART, PLAIN, SWITCHES, paintCabin } from './cabinart.js';
+import { inGlass, offCard, putInGlass, seen } from './mirror.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const near = (k, dt) => 1 - Math.exp(-k * dt);
@@ -221,12 +223,9 @@ function openShell(B, f, s0, hx) {
  * is what the smoke is coloured with, as in ./drive.js SMOKES. */
 const BEHIND = 4;
 export function roadBehind({ uCarSky, uCarLow, uNight }, { leaf, turf, kind }, dye, many = BEHIND) {
-  const cv = document.createElement('canvas');
   const W = 768;
   const H = 192;
-  cv.width = W;
-  cv.height = H * many;
-  const c = cv.getContext('2d');
+  const [cv, c] = offCard(W, H * many);
   const hor = H * 0.54;
   const mix = (a, hex, u) => `#${a.clone().lerp(new THREE.Color(hex), u).getHexString()}`;
   const sky = uCarSky.value;
@@ -639,6 +638,7 @@ export class Cabin {
     this.inside = mesh(S, 'inside');
     this.group.add(this.inside);
 
+    this.charm(mesh, K.top - 0.004, top - 0.11, 0.045);
     this.glass(car, [
       [K.top - 0.002, top - 0.099, 0, 0.094, 0.043],
       [mx - 0.053, my + 0.05, mz + 0.1, 0.08, 0.05], [mx - 0.053, my + 0.05, -mz - 0.1, 0.08, 0.05],
@@ -674,10 +674,7 @@ export class Cabin {
 
   dials(car, x, y) {
     const k = this.coarse ? 1 : 2;
-    const cv = document.createElement('canvas');
-    cv.width = 512 * k;
-    cv.height = 256 * k;
-    const g = cv.getContext('2d');
+    const [cv, g] = offCard(512 * k, 256 * k);
     g.scale(k, k);
     g.fillStyle = '#17131f';
     g.fillRect(0, 0, 512, 256);
@@ -702,11 +699,14 @@ export class Cabin {
     this.mine.push(plane);
     this.panel.add(new THREE.Mesh(plane, this.face));
     this.red = new THREE.MeshBasicMaterial({ color: 0xe0383b, toneMapped: false });
+    /* the three of them in one: each had a draw of its own, for four corners
+     * and a boss */
     this.needles = {};
+    const all = [];
+    const over = [];
     for (const [k, [px, py, r]] of Object.entries(FACES)) {
       const l = (r / 512) * w * 0.86;
       const t = l * 0.055;
-      const n = new THREE.BufferGeometry();
       const P = [-t, -l * 0.24, 0, t, -l * 0.24, 0, t * 0.35, l, 0, -t * 0.35, l, 0];
       const ix = [0, 1, 2, 0, 2, 3];
       /* and the boss it turns on */
@@ -717,13 +717,22 @@ export class Cabin {
           ix.push(4, 3 + i, 4 + i);
         }
       }
-      n.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-      n.setIndex(ix);
-      this.mine.push(n);
-      const m = new THREE.Mesh(n, this.red);
-      m.position.set((px / 512 - 0.5) * w, (0.5 - py / 256) * h, 0.004);
-      this.needles[k] = m;
-      this.panel.add(m);
+      const from = all.length / 3;
+      this.needles[k] = {
+        from, P, x: (px / 512 - 0.5) * w, y: (0.5 - py / 256) * h, at: 0,
+      };
+      over.push(...ix.map((i) => i + from));
+      all.push(...P);
+    }
+    const n = new THREE.BufferGeometry();
+    n.setAttribute('position', new THREE.Float32BufferAttribute(all, 3));
+    n.attributes.position.setUsage(THREE.DynamicDrawUsage);
+    n.setIndex(over);
+    this.mine.push(n);
+    this.pointers = new THREE.Mesh(n, this.red);
+    this.panel.add(this.pointers);
+    for (const k of Object.keys(this.needles)) {
+      this.point(k, SWEEP[0]);
     }
     /* the light over them that says change up */
     const bulb = new THREE.PlaneGeometry(0.13, 0.014);
@@ -736,6 +745,95 @@ export class Cabin {
       m.frustumCulled = false;
     }
     this.group.add(this.panel);
+  }
+
+  /* One needle turned to `a`, clockwise from straight up. */
+  point(k, a) {
+    const N = this.needles[k];
+    if (Math.abs(a - N.at) < 1e-4) {
+      return;
+    }
+    N.at = a;
+    const at = this.pointers.geometry.attributes.position;
+    const c = cos(a);
+    const s = sin(a);
+    for (let i = 0; i < N.P.length; i += 3) {
+      at.setXYZ(N.from + i / 3, N.x + N.P[i] * c + N.P[i + 1] * s, N.y - N.P[i] * s + N.P[i + 1] * c, 0.004 + N.P[i + 2]);
+    }
+    at.needsUpdate = true;
+  }
+
+  /*
+   * WHAT HANGS FROM THE MIRROR: a little quad on a cord, of the car's own
+   * colours. It hangs as a weight on a string does, from what the car is
+   * doing, so a slide swings it out and a flick sends it round. It is made
+   * thin and small: there is a road behind it.
+   */
+  charm(mesh, x, y, z) {
+    const C = new Sheet(ART, PLAIN, this.coarse);
+    const on = (a, b) => [b, a];
+    const mid = -0.049;
+    const arm = 0.0092;
+    C.sweep('cream', [[0, 0, 0, 0.0007, 0.0007], [0, mid + 0.007, 0, 0.0007, 0.0007]], [-1, 0, 0], { seg: 6 });
+    C.sweep('red', [[0, mid + 0.0115, 0, 0.0017, 0.0017], [0, mid + 0.0085, 0, 0.0021, 0.0021], [0, mid + 0.006, 0, 0.0014, 0.0014]], [-1, 0, 0], { seg: 8 });
+    for (const s of [1, -1]) {
+      C.sweep('low', [[0, mid + arm, s * arm, 0.0012, 0.0019], [0, mid - arm, -s * arm, 0.0012, 0.0019]], [-1, 0, 0], { seg: 6 });
+      for (const t of [1, -1]) {
+        const ring = [];
+        for (let i = 0; i <= 14; i += 1) {
+          const a = (i / 14) * PI * 2;
+          ring.push([0, mid + t * arm + cos(a) * 0.0072, s * arm + sin(a) * 0.0072, 0.0021, 0.0013]);
+        }
+        C.sweep(t > 0 ? 'accent' : 'cream', ring, [-1, 0, 0], { seg: 6 });
+        C.plate('steel', round(mid + t * arm, s * arm, 0.0019, 8), -0.0024, 0.001, 0.0006, on);
+      }
+    }
+    C.plate('accent', square(mid - 0.0075, -0.0046, mid + 0.0075, 0.0046, 0.0022), -0.0044, 0.0024, 0.001, on);
+    C.plate('ink', round(mid + 0.0026, 0, 0.0025, 10), -0.0056, -0.004, 0.0005, on);
+    /* and its tail */
+    C.sweep('yellow', [[0, mid - 0.0075, 0, 0.0009, 0.0017], [0, mid - 0.016, 0, 0.001, 0.0024], [0, mid - 0.0235, 0, 0.0006, 0.0034]], [-1, 0, 0], { seg: 6, square: 4 });
+    this.lucky = mesh(C, 'charm');
+    this.lucky.position.set(x, y, z);
+    this.lucky.rotation.order = 'YXZ';
+    this.group.add(this.lucky);
+    this.sway = {
+      side: 0, on: 0, vs: 0, vo: 0, turn: 0, vt: 0, vx: 0, vz: 0, as: 0, ao: 0,
+    };
+  }
+
+  /* By the clock and the car's own way over the ground, driven or watched. */
+  dangle(p, dt) {
+    const S = this.sway;
+    if (!(dt > 0)) {
+      return;
+    }
+    const t = Math.min(dt, 0.05);
+    const ax = (p[AT.vx] - S.vx) / t;
+    const az = (p[AT.vz] - S.vz) / t;
+    S.vx = p[AT.vx];
+    S.vz = p[AT.vz];
+    /* a car put down somewhere else has not been thrown there */
+    if (ax * ax + az * az < 3600) {
+      const k = near(12, t);
+      S.as += (clamp(az * p[AT.hx] - ax * p[AT.hz], -12, 12) - S.as) * k;
+      S.ao += (clamp(ax * p[AT.hx] + az * p[AT.hz], -12, 12) - S.ao) * k;
+    }
+    const h = t / 3;
+    for (let i = 0; i < 3; i += 1) {
+      S.vs += (-(9.8 * sin(S.side) + S.as * cos(S.side)) / 0.13 - 1.9 * S.vs) * h;
+      S.vo += (-(9.8 * sin(S.on) + S.ao * cos(S.on)) / 0.13 - 1.9 * S.vo) * h;
+      S.vt += (-26 * S.turn - 1.1 * S.vt + 5 * S.vs) * h;
+      S.side += S.vs * h;
+      S.on += S.vo * h;
+      S.turn += S.vt * h;
+    }
+    /* there is the glass in front of it */
+    if (S.on > 0.42) {
+      S.on = 0.42;
+      S.vo *= -0.4;
+    }
+    S.turn = clamp(S.turn, -1.3, 1.3);
+    this.lucky.rotation.set(-S.side, S.turn, S.on);
   }
 
   /* The mirrors: a drawing of a road running away between trees, always the
@@ -756,7 +854,9 @@ export class Cabin {
         for (const s of [-1, 1]) {
           const q = s * mirrorWide(v, n ? 3.4 : 9);
           at.push(x, y + h0 + v * hh, z + w * q);
-          uv.push(0.5 - q * (n ? 0.15 : 0.2), n ? v : 0.22 + 0.6 * v);
+          /* (one on a door looks past the car's own side, so the road runs away
+           * at the edge of it that is nearer the driver) */
+          uv.push(0.5 - q * (n ? 0.15 : 0.2) - (n ? Math.sign(z) * 0.07 : 0), n ? v : 0.22 + 0.6 * v);
         }
         if (i) {
           const o = at.length / 3 - 4;
@@ -778,6 +878,9 @@ export class Cabin {
     this.behind.generateMipmaps = false;
     this.behind.minFilter = THREE.LinearFilter;
     this.silver = new THREE.MeshBasicMaterial({ map: this.behind, side: THREE.DoubleSide });
+    this.seen = seen();
+    this.seen.uSheet.value = this.behind;
+    inGlass(this.silver, this.seen);
     const m = new THREE.Mesh(g, this.silver);
     m.name = 'cabin:mirrors';
     m.frustumCulled = false;
@@ -885,6 +988,18 @@ export class Cabin {
     h.q.setFromRotationMatrix(M).premultiply(this.tilt.quaternion);
   }
 
+  /* Whoever is behind, in the mirrors: `mirror` has the sheet of them
+   * (./mirror.js), null for nobody. */
+  chased(mirror, me, them) {
+    const tex = mirror ? mirror.texture : this.behind;
+    if (this.seen.uSheet.value !== tex) {
+      this.seen.uSheet.value = tex;
+      /* (where ../../render/warm.js looks for what there is to send) */
+      this.silver.sheet = tex;
+    }
+    putInGlass(this.seen, mirror, me, them, this.behind.offset.x, this.haze);
+  }
+
   /* which of the four pictures of the road behind is in the mirrors */
   inMirror(n) {
     this.behind.offset.y = (BEHIND - 1 - n + 0.01) / BEHIND;
@@ -921,12 +1036,13 @@ export class Cabin {
     this.inMirror(this.haze > 0.34 ? 2 + (Math.floor(this.hazeT * 5) % 2) : Number(this.haze > 0.1));
 
     const turn = (k, u) => {
-      this.needles[k].rotation.z = -(SWEEP[0] + (SWEEP[1] - SWEEP[0]) * clamp(u, 0, 1));
+      this.point(k, SWEEP[0] + (SWEEP[1] - SWEEP[0]) * clamp(u, 0, 1));
     };
     turn('revs', (p[18] * spec.redline) / this.most.revs);
     turn('speed', (p[21] * 3.6) / this.most.speed);
     turn('boost', spec.boost ? (K ? K.boost : p[17] * 0.8) : 0.3 + 0.42 * Math.min(1, p[18] * 1.6));
     this.lamp.visible = p[18] > 0.94;
+    this.dangle(p, dt);
 
     /* a gear: the stick goes through its gate and the hand goes with it */
     const gear = Math.round(p[19]);

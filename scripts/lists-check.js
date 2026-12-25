@@ -222,6 +222,9 @@ try {
   console.log('lists: the results');
   /* a sheet as a game draws one: the tag, the number, its own list, the
    * panel's slot, the buttons */
+  /* (by where the page is laid, not by where it is on the way there: a sheet
+   * pops in, and for that long everything on it is a little off its place) */
+  const LAID = "((e) => { let y = 0; for (let p = e; p; p = p.offsetParent) { y += p.offsetTop; } return y; })(document.querySelector('#res-go'))";
   const mount = (o = {}) => ev(`const [{ mountRideBoard }, { sheetLook }] = await Promise.all([import('/src/share/rides.js'), import('/src/ui/gamesheet.js')]); sheetLook();
     const was = document.querySelector('#res'); if (was) was.remove();
     const P = document.createElement('div'); P.id = 'res'; P.className = 'gs ride-done'; P.style.cssText = 'position:fixed;z-index:99999;--ri:#1d1a2b';
@@ -229,8 +232,8 @@ try {
     document.body.append(P);
     window.__asks = [];
     mountRideBoard({ host: P.querySelector('.ride-p-board'), splits: P.querySelector('.ride-p-splits'), course: 'dhsteps', mode: 'assist', best: { ms: ${o.best || 111250}, crashes: 0 }, run: ${o.run || o.best || 111250}, fmt: (ms) => (ms / 1000).toFixed(2), auto: ${Boolean(o.auto)}, ask: (why) => { window.__asks.push(why || ''); return Promise.resolve(window.__names.shift() || null); } });
-    return document.querySelector('#res-go').getBoundingClientRect().top;`);
-  const goAt = () => ev("return document.querySelector('#res-go').getBoundingClientRect().top;");
+    return ${LAID};`);
+  const goAt = () => ev(`return ${LAID};`);
   const ready = () => until("return !/Reading the list/.test(document.querySelector('.ride-b-foot').textContent);");
   await ev("window.__names = []; localStorage.removeItem('webfpv.pilot.name'); localStorage.removeItem('webfpv.ride.flag.v1'); return 1;");
   const before = await mount();

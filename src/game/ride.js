@@ -56,6 +56,7 @@
 
 import * as THREE from 'three';
 import { pointAt, legAt } from '../maps/downhill/course.js';
+import { WHO } from '../maps/downhill/riders.js';
 import { RideModel, RIDE_STEP, surfaceOf } from './ridemodel.js';
 import { RideSound } from './ridesound.js';
 import { earOf } from './ridecrowd.js';
@@ -70,7 +71,8 @@ import { rehearse } from '../ui/rehearse.js';
 import { speedLines } from '../ui/speedlines.js';
 import { paceOf } from './ridepace.js';
 import { Turns } from './rideturns.js';
-import { MEDALS, coach, medalTimes, medalsOf, nextMedal } from './ridegoals.js';
+import { dayOf, fieldOf, keepDay, leadOf, placeAt, rowsOf, tableOf } from './raceday.js';
+import { MEDALS, coach, medalTimes, medalsOf, mostToFind, nextMedal } from './ridegoals.js';
 import { closePadRow, litNow, padFaces, padRowKey } from '../ui/padkeys.js';
 import { tr, trf } from '../i18n/i18n.js';
 import { mini } from './minievents.js';
@@ -83,7 +85,7 @@ export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
 
 /* Whether somebody stood at q has their head, or the hands over it, between a
  * lens and what it looks at, or is so near the lens as to fill it. */
-function inWay(lens, to, q) {
+export function inWay(lens, to, q) {
   const dx = to[0] - lens[0];
   const dz = to[2] - lens[2];
   const l2 = dx * dx + dz * dz || 1;
@@ -98,7 +100,7 @@ function inWay(lens, to, q) {
  * own lines, their feet, and a banner is a metre high. The solids there are
  * two rails, which hide nothing, so a lens set down low behind one had a
  * helmet going along the top of a sheet for its picture. */
-function behindBanner(lens, to, runs) {
+export function behindBanner(lens, to, runs) {
   const [ax, az] = [lens[0], lens[2]];
   const [dx, dz] = [to[0] - ax, to[2] - az];
   for (const pts of runs) {
@@ -215,6 +217,10 @@ const SHOULDERS = [0.27, -0.46, 0.06];
 const FOV_FAST = 9;
 /* how far to the side of a rider who has come off the lens stays, m */
 const FALL_BESIDE = 2.8;
+/* How badly each thing between it and them hides them: a wall, a banner or a
+ * gate's leg, somebody watching. */
+const FALL_HID = [40, 14, 9];
+const FALL_ROUND = Array.from({ length: 16 }, (_, i) => [Math.cos((i * Math.PI) / 8), Math.sin((i * Math.PI) / 8)]);
 const FOV_CHASE = 68;
 /* a little nearer to somebody who is down: they lie flat, and at the wide end
  * they were a smudge in the grass */
@@ -253,6 +259,14 @@ const SHOT_MS = 2700;
 /* how much trail a lens beside it holds, m */
 const SIDE_LONG = 27;
 const OPEN_S = 9;
+/* THE BIG ONES, in the film of a run: how many of its jumps are let run
+ * slowly, no nearer each other than this, the shortest worth it, and how
+ * slowly the middle of one goes. It leaves the lip and comes back to the
+ * ground at the speed it was ridden, so a landing still lands. */
+const BIG_MOST = 3;
+const BIG_APART_MS = 9000;
+const BIG_MS = 620;
+const BIG_PACE = 0.36;
 /* A shot shorter than this is a glitch and longer than that is dull. */
 const SHOT_MIN_MS = 1100;
 const SHOT_MAX_MS = 6500;
@@ -269,8 +283,22 @@ const RIVAL_TINT = 0xff8fc7;
 const unread = () => ({ rows: [], read: false, reading: false, why: '' });
 /* The splits written out on the results. */
 const SPLIT_LINES = 6;
+/* A race day's results: how long after the page the next rider's first split
+ * is in, and between one and another, ms; and how many of them are told. */
+const DAY_FIRST = 1100;
+const DAY_NEXT = 620;
+const DAY_SPLITS = 4;
+/* And how much of their run is seen, before the line and after it, ms. */
+const CALL_IN = 2300;
+const CALL_ON = 1300;
+/* and how near the lens they come, m */
+const CALL_NEAR = 3.1;
+/* the track whose race day was asked for while another one was up */
+let dayAt = '';
 /* How long a radio's stick is held forward to press what is picked, ms. */
 const PRESS_MS = 450;
+/* one asking of the pad to shake with the ground */
+const BUZZ_MS = 120;
 /* The first runs are told more, by hand where to brake: this many, and how
  * much too fast is too fast, m/s. */
 const TAUGHT = 3;
@@ -391,6 +419,7 @@ export class Ride {
     this.edit = null;
     /* the results from a radio: the brake let go of, and the pedal held */
     this.brakeUp = false;
+    this.pedalUp = false;
     this.pressMs = 0;
     this.touch = {
       steer: 0, pedal: false, brake: false, hop: false,
@@ -401,6 +430,9 @@ export class Ride {
     this.bestGhost = this.ownBest();
     this.rivals = unread();
     this.rival = null;
+    /* a race day, { F, lead, place } (./raceday.js), or null */
+    this.day = null;
+    this.calling = null;
     this.armGhost();
     this.gp = {};
     this.dress(this.prefs.kit);
@@ -417,6 +449,10 @@ export class Ride {
     /* on the ramp from the first, so nobody is told of a bike at nowhere */
     this.model.pose(this.pose);
     this.place(0);
+    if (dayAt === this.course.id) {
+      this.makeDay();
+    }
+    dayAt = '';
     this.showTip();
     this.paint();
   }
@@ -547,7 +583,8 @@ export class Ride {
       ? 'Right trigger to drop in, left trigger to brake, left stick to steer.\nHold A and let go at a lip to pop. In the air the left trigger is a backflip.\nTurn hard just before a lip to whip.'
       : `W or stick forward to drop in. Hold Space and let go at a lip to pop.\nTurn hard just before a lip to whip.\n${this.mode === 'assist' ? 'In the air S is a backflip. Q and E whip: let go before you land.' : 'Brake before the corners, with S or stick back, and steer through them.'}${this.env.room && this.env.room() ? '\nV: your friends\' cameras. B: film instead.' : ''}`;
     const view = this.rig.pauseKeys() ? this.rig.word('view', 'keys') : 'V';
-    this.hud.tip.textContent = this.turnSaid ? `${this.turnSaid}\n${tr('V: watch them. B: film them from a quad.').replace(/\bV\b/, view || '-')}` : own || lines(words);
+    const day = this.day && `${trf('Race day. {0} down, {1} to come after you.', this.day.F.down.length, this.day.F.coming.length)}\n${trf('In the hot seat: {0}, {1}', this.day.lead.name, fmt(this.day.lead.ms))}`;
+    this.hud.tip.textContent = day || this.turnSaid ? day || `${this.turnSaid}\n${tr('V: watch them. B: film them from a quad.').replace(/\bV\b/, view || '-')}` : own || lines(words);
     this.hud.box.classList.toggle('is-room', Boolean(this.env.room && this.env.room()));
     this.hud.last.wait = null;
   }
@@ -707,6 +744,8 @@ export class Ride {
     this.flash = tr(text);
     this.flashMs = ms;
     this.small = false;
+    /* riding: under the clock, clear of the bend that comes next */
+    this.aside = this.state === 'run';
   }
 
   /* ---------------------------------------------------------------- */
@@ -872,6 +911,127 @@ export class Ride {
       this.bikes.ghostTint(this.rival ? RIVAL_TINT : OWN_TINT);
     }
     this.versus = P ? P.splits : (this.best ? this.best.splits : null);
+    if (this.day) {
+      this.versus = this.day.lead.splits;
+    }
+  }
+
+  /*
+   * RACE DAY (./raceday.js): twelve riders one at a time, this one tenth. The
+   * clock and the splits are against whoever sits in the hot seat, and it is
+   * not over at the line: two more come down while the results are up. The
+   * field is made at the press and never looks at the run. Starting again from
+   * the gate is the same day over again; Race again is another one.
+   */
+  canRace() {
+    return this.marks.length > 1 && !(this.env.room && this.env.room());
+  }
+
+  makeDay() {
+    const id = this.course.id;
+    const pace = this.canRace() ? paceOf(this.course, this.mode, 2, this.marks) : null;
+    if (!pace) {
+      return;
+    }
+    const [bronze, , gold] = medalTimes(id, this.mode);
+    const F = fieldOf(pace, { gold, bronze, best: this.best ? this.best.ms : 0, seed: (Math.floor(performance.now() * 7) % 1000000) + 1 });
+    this.day = { F, lead: leadOf(F.down), place: 0 };
+    this.aimMs = -1;
+    this.armGhost();
+  }
+
+  raceDay() {
+    this.makeDay();
+    if (this.sheet) {
+      this.setDown();
+    } else {
+      this.restart();
+    }
+  }
+
+  /* Off the results before the last of them was down: it counts as it ended. */
+  settleDay() {
+    const r = this.result;
+    if (r && r.day && !r.day.kept) {
+      r.day.kept = keepDay(this.course.id, r.mode, tableOf(r.day.F, r.ms, r.day.F.coming.length).find((q) => q.you).place);
+    }
+  }
+
+  /*
+   * SEEN TO COME: the last seconds of one of that rider's own filmed runs, one
+   * with no fall in it, over the line and into the lens the finish has. `then`
+   * is called as they cross it. With no film behind the results, or no place
+   * for the lens, it is only the wait.
+   */
+  callIn(name, glad, then) {
+    this.callEnd();
+    const { riders, course } = this.dh;
+    const e = this.edit;
+    const who = WHO.findIndex((w) => w[0] === name);
+    const run = riders.runs.findIndex((r) => r.who === who && !r.falls.length);
+    const line = course.finishS;
+    const eye = run >= 0 && e && !this.screen && !this.paged ? this.gloryShot({ s0: line - 14, s1: Math.min(course.length, line + 7) }) : null;
+    if (!eye) {
+      setTimeout(then, CALL_IN);
+      return;
+    }
+    const q = {};
+    let t = riders.runs[run].over;
+    while (t > 0 && riders.rideAt(run, t - 20, q).s > line) {
+      t -= 20;
+    }
+    this.calling = { run, eye, glad, t: t - CALL_IN, at: t, end: Math.min(riders.runs[run].len, t + CALL_ON), then };
+  }
+
+  /* They are gone, or something else is wanted on the page: whoever waits for
+   * them is told. */
+  callEnd() {
+    const c = this.calling;
+    if (!c) {
+      return;
+    }
+    this.calling = null;
+    this.bikes.callOver();
+    if (c.then) {
+      c.then();
+    }
+  }
+
+  playCall(dtMs) {
+    const c = this.calling;
+    c.t += dtMs;
+    this.dh.time.pace = 1;
+    if (c.t >= c.at && c.then) {
+      const { then } = c;
+      c.then = null;
+      then();
+    }
+    const p = this.calling === c && c.t < c.end ? this.bikes.call(c.run, c.t, c.glad) : null;
+    /* and gone before they are so near that there is only a knee to see */
+    const far = p ? Math.sqrt((c.eye[0] - p.x) ** 2 + (c.eye[1] - p.y - 0.9) ** 2 + (c.eye[2] - p.z) ** 2) : 0;
+    if (!p || (c.t > c.at && far < CALL_NEAR)) {
+      this.callEnd();
+      return false;
+    }
+    this.bikes.hide(this.k);
+    this.useQuat = false;
+    this.bikes.inside(false);
+    const { cam } = this;
+    [cam[0], cam[1], cam[2]] = c.eye;
+    [cam[3], cam[4], cam[5]] = [p.x, p.y + 0.9, p.z];
+    this.fov = Math.max(12, Math.min(46, (2 * Math.atan(3.1 / Math.max(1, far)) * 180) / Math.PI));
+    this.editV = p.v;
+    this.editAir = p.air > 0;
+    /* the film goes on from the line again when they have gone */
+    this.edit.shot = -1;
+    this.camPos = null;
+    this.paint();
+    return true;
+  }
+
+  noDay() {
+    this.day = null;
+    this.aimMs = -1;
   }
 
   /*
@@ -1003,6 +1163,7 @@ export class Ride {
     this.prefs.mode = this.mode;
     writePrefs(this.prefs);
     this.model.mode = this.mode;
+    this.noDay();
     this.best = readBest(this.course.id, this.mode, this.marks.length);
     this.bestGhost = this.ownBest();
     this.next = null;
@@ -1026,6 +1187,13 @@ export class Ride {
     this.prefs.kit = this.bikes.dress(kit);
   }
 
+  /* Whoever has won a race day on a track rides it with number 1 from then on.
+   * Put on at the gate and on the set up page, never under way. */
+  numbered() {
+    const room = this.env.room && this.env.room();
+    this.bikes.wear(!room && dayOf(this.course.id, this.mode).won > 0 ? '1' : '27');
+  }
+
   /*
    * THE PAGE BEFORE THE RIDE (src/ui/gamesheet.js, docs/mini-games-pattern.md):
    * on the way in and when it is asked for, never between one run and the
@@ -1035,6 +1203,7 @@ export class Ride {
     if (!this.hud || this.sheet) {
       return;
     }
+    this.noDay();
     this.restart();
     this.camPos = null;
     this.sheetMs = 0;
@@ -1070,9 +1239,9 @@ export class Ride {
     const card = this.card ? [this.card.el, this.card.el] : [];
     const now = rehearse('ride', host, [H.flash, H.flash, H.flash, H.split.parentNode, H.split.parentNode, H.speed.parentNode, ...card], (c, n) => {
       if (n < 3) {
-        c.textContent = tr(n ? 'New best!' : 'Finish!');
+        c.textContent = tr(n ? 'Sent it' : 'Finish!');
         c.append(el('small', '', '+250'));
-        c.classList.add('is-on', ...(n ? [n === 1 ? 'is-small' : 'is-long'] : []));
+        c.classList.add('is-on', ...(n ? ['is-aside'] : []), ...(n === 2 ? ['is-small'] : []));
       } else if (n < 5) {
         const split = c.querySelector('.ride-split');
         split.textContent = n === 3 ? '-0.42' : '+0.42';
@@ -1114,7 +1283,9 @@ export class Ride {
     const ms = this.best ? this.best.ms : 0;
     const next = nextMedal(this.course.id, this.mode, ms);
     const n = medalsOf(this.course.id, this.mode, ms);
-    const after = next ? ` ${trf('{0} is {1}.', tr(next.name), fmt(next.ms, 1))}` : '';
+    const D = dayOf(this.course.id, this.mode);
+    const day = D.won ? ` ${trf('Race days won: {0}.', D.won)}` : (D.best ? ` ${trf('Best place on a race day: {0}.', D.best)}` : '');
+    const after = (next ? ` ${trf('{0} is {1}.', tr(next.name), fmt(next.ms, 1))}` : '') + day;
     if (!ms) {
       return tr('No time yet.') + after;
     }
@@ -1162,8 +1333,17 @@ export class Ride {
   }
 
   /* From the pause the track is picked already (Ui.changeTrack), and the set
-   * up page comes with it chosen. From the results it is asked over it. */
+   * up page comes with it chosen. From the results it is asked over them, so
+   * Back is the results, and only another track ends them. */
   changeTrack(picked = null) {
+    if (!picked && this.state === 'done') {
+      this.env.pickTrack('bike', { at: this.course.id, sheet: {} }).then((to) => {
+        if (to && to.map !== this.course.id && this.state === 'done') {
+          this.changeTrack(to);
+        }
+      });
+      return;
+    }
     this.setUp();
     if (!this.sheet) {
       return;
@@ -1226,7 +1406,20 @@ export class Ride {
       ],
       go: { label: 'Ride', act: () => (away ? this.env.toTrack(this.track) : this.setDown()) },
       lists: { list: this.track, way: this.mode },
-      more: this.env.onFilm ? [{ label: 'Film it', act: () => this.env.onFilm() }] : [],
+      more: [
+        ...(this.canRace() ? [{
+          label: 'Race day',
+          act: () => {
+            if (away) {
+              dayAt = this.track;
+              this.env.toTrack(this.track);
+            } else {
+              this.raceDay();
+            }
+          },
+        }] : []),
+        ...(this.env.onFilm ? [{ label: 'Film it', act: () => this.env.onFilm() }] : []),
+      ],
       howto: this.howTo(away),
       keys: this.hasTouch
         ? 'Drag on the left to steer. Pedal, Brake and Hop are on the right.'
@@ -1242,7 +1435,8 @@ export class Ride {
     return {
       'ride-cam': f ? f.name : (this.camMode === 'chase' ? 'The bot quad' : 'Your helmet'),
       'ride-mode': MODE_NAMES[this.mode],
-      'ride-ghost': this.prefs.ghost ? 'On' : 'Off',
+      /* as the set up page says it */
+      'ride-ghost': !this.prefs.ghost ? 'Nobody' : (this.rival ? this.rival.name : 'Your best run'),
       'ride-steady': this.steady ? 'On' : 'Off',
     };
   }
@@ -1262,8 +1456,9 @@ export class Ride {
    * THE RESULTS FROM A RADIO: its stick walks them with every other hand's
    * (src/ui/padkeys.js), and the pedal presses what is lit, so a rider on one
    * with no button to spare never has to reach for the mouse. It presses by
-   * being held there a moment, because what a rider crossing the line has
-   * their stick on is the pedal. In the film the brake comes back out.
+   * being held there a moment, and only after it has been let go of since the
+   * page came up, because what a rider crossing the line has their stick on
+   * is the pedal. In the film the brake comes back out.
    */
   choose(st, paused, dtMs = 0) {
     if (paused || this.paged || this.busy() || !this.radio()) {
@@ -1277,9 +1472,13 @@ export class Ride {
       return;
     }
     this.brakeUp = false;
-    this.pressMs = st.pedal > 0.6 ? this.pressMs + dtMs : 0;
+    /* the pedal that ran the course is still forward when the page comes up:
+     * it is let go of first, and one push is one press */
+    this.pedalUp = this.pedalUp || st.pedal < 0.2;
+    this.pressMs = this.pedalUp && st.pedal > 0.6 ? this.pressMs + dtMs : 0;
     if (this.pressMs > PRESS_MS) {
       this.pressMs = 0;
+      this.pedalUp = false;
       const at = litNow();
       this.held = true;
       if (at) {
@@ -1331,6 +1530,12 @@ export class Ride {
     }
   }
 
+  /* Whether the set up page is what is up: the pause over it has no run to
+   * start again and no set up to go to. */
+  onSetUp() {
+    return Boolean(this.sheet);
+  }
+
   restart() {
     if (this.paged && this.paged.close) {
       this.paged.close();
@@ -1344,10 +1549,18 @@ export class Ride {
       this.hud.credit.textContent = '';
       this.hud.last.credit = '';
     }
+    this.settleDay();
+    if (this.hud) {
+      this.hud.panel.hidden = true;
+    }
+    this.callEnd();
+    this.numbered();
     this.model.fresh();
     if (this.lesson) {
       this.lesson.again();
     }
+    /* the film's last picture may have had an arm up in it */
+    this.pose.cheer = 0;
     this.state = 'wait';
     this.clockMs = 0;
     this.crashes = 0;
@@ -1439,11 +1652,13 @@ export class Ride {
       st.hop = false;
       this.held = true;
       st.flip = 0;
+      st.trick = false;
       /* and what is pressed on it is not a press for the hill after it */
       H.take();
       return st;
     }
     st.flip = st.brake;
+    st.trick = st.hop;
     /* a restart held on the pedal waits for the foot to come up first, so
      * a rider who finished pedalling does not drop straight back in */
     if (this.held) {
@@ -1573,6 +1788,7 @@ export class Ride {
     if (n <= 0) {
       this.gateUntil = 0;
       this.say('Go!', 900);
+      this.aside = false;
       if (this.sound) {
         this.sound.event('go');
       }
@@ -1605,6 +1821,7 @@ export class Ride {
     const st = this.read(ch);
     const dt = Math.min(100, dtMs);
     this.queue(dt);
+    this.dh.time.pace = 1;
     if (this.hud) {
       this.hud.box.classList.toggle('is-paused', paused);
     }
@@ -1705,9 +1922,13 @@ export class Ride {
      * screen of 144 a second the steps in a frame are one or two by turns,
      * and that beat was a shiver in everything near */
     m.pose(this.pose, paused || this.state === 'wait' ? 0 : this.acc);
+    this.pose.cheer = this.glad();
     this.place(m.distance + m.v * this.acc);
     this.race();
     this.lens(dt, paused);
+    if (!paused) {
+      this.buzz();
+    }
     if (this.sound) {
       this.sound.frame(dt, this.heard(false, dt), paused);
     }
@@ -1715,6 +1936,12 @@ export class Ride {
     if (this.lesson) {
       this.teach(paused ? 0 : dt / 1000, st);
     }
+  }
+
+  /* Over the line with a best, or a medal not had before: an arm goes up,
+   * 0 to 1. Nought all the way down. */
+  glad() {
+    return this.state === 'out' && this.result.glad && this.model.down <= 0 ? Math.min(1, (1900 - this.outMs) / 260) : 0;
   }
 
   record() {
@@ -1733,7 +1960,7 @@ export class Ride {
     if (!last || this.runMs - last.t >= this.takeMs) {
       const p = m.pose(this.pose);
       T.push({
-        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, whip: p.whip, lay: p.lay, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down, fell: m.down > 0 ? m.fell1 : null, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
+        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, whip: p.whip, lay: p.lay, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, stunt: p.stunt || 0, cheer: this.glad(), dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down, fell: m.down > 0 ? m.fell1 : null, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
       });
     }
   }
@@ -1760,6 +1987,15 @@ export class Ride {
       H.split.classList.toggle('is-down', Boolean(was) && this.clockMs >= was);
       H.split.classList.toggle('is-odd', Boolean(was) && i % 2 === 1);
       H.split.classList.toggle('is-even', Boolean(was) && i % 2 === 0);
+    }
+    if (this.day) {
+      const { place } = this.day;
+      this.day.place = placeAt(this.day.F.down, i, this.clockMs);
+      this.aimMs = -1;
+      /* in front of the best of them, and was not at the last split: heard */
+      if (this.day.place === 1 && place !== 1 && this.sound) {
+        this.sound.cheer(true, 0.7);
+      }
     }
     if (this.sound) {
       this.sound.event('split', !was || this.clockMs < was ? 1 : 0);
@@ -1811,7 +2047,7 @@ export class Ride {
       }
       this.rumble(0.8, 0.6, 160);
     } else if (what === 'pump') {
-      /* a "+" where the eyes are, and no more: it is one of forty */
+      /* a "+" by the clock, and no more: it is one of forty */
       this.say('+', 360);
       this.small = true;
       L.sagV -= 0.45;
@@ -1855,7 +2091,7 @@ export class Ride {
     }
   }
 
-  /* What was just landed, or slid: the biggest called across the screen,
+  /* What was just landed, or slid: the biggest called under the clock,
    * and everything it was worth beside it. */
   /* A sweep of ink across the picture from lying in the grass to rolling again:
    * over it as the bike is put back, and off it in a sixth of a second. It was
@@ -1913,6 +2149,32 @@ export class Ride {
     }
   }
 
+  /*
+   * THE GROUND, in the hands: stones, roots and stairs by how rough it is and
+   * how fast it goes by, more of it as the springs are pushed in, the brakes
+   * dragging, and a tyre that has let go. No two stones are the same size. It
+   * is quiet, so that a landing is felt over it, there is none of it in the
+   * air, which is how a jump is felt, and it waits for whatever was asked for
+   * last to be over: ten a second at the most, and none without a pad.
+   */
+  buzz() {
+    const H = this.hands;
+    const m = this.model;
+    if (this.keyHands || !H.live || !H.calm || this.state !== 'run' || m.air || m.down > 0) {
+      return;
+    }
+    const fast = Math.min(1, m.v / 13);
+    const P = this.bikes.springsOf(this.k);
+    const stone = 0.55 + 0.45 * Math.sin(m.s * 2.3) * Math.sin(m.s * 0.71);
+    const rough = surfaceOf(this.course, legAt(this.course, m.s), m.onRamp(m.s), m.s).rough * fast * stone;
+    const slip = Math.min(1, m.slip || 0) * Math.min(1, m.v / 5);
+    const weak = 0.34 * rough + 0.3 * slip + 0.1 * (m.braking || 0) * fast + (m.scrape > 0 ? 0.25 : 0);
+    const strong = rough > 0.25 ? 0.24 * rough * (0.6 + 4 * Math.max(0, P.fork)) : 0;
+    if (strong + weak > 0.03) {
+      H.rumble(Math.min(0.6, strong), Math.min(0.6, weak), BUZZ_MS);
+    }
+  }
+
   /* What the sound needs of this frame. */
   heard(replay, dt) {
     const m = this.model;
@@ -1920,7 +2182,7 @@ export class Ride {
     const s = replay ? this.editS || 0 : m.s;
     const leg = legAt(this.course, s);
     const S = surfaceOf(this.course, leg, m.onRamp(s), s);
-    H.v = replay ? this.editV || 0 : m.v;
+    H.v = replay ? (this.editV || 0) * this.dh.time.pace : m.v;
     H.air = replay ? this.editAir : m.air;
     H.surface = S.kind;
     H.braking = replay ? this.pose.brake || 0 : m.braking;
@@ -1997,8 +2259,11 @@ export class Ride {
     w.qy = this.fq.y;
     w.qz = this.fq.z;
     w.qw = this.fq.w;
+    /* in the air AND down is nobody's bike, so the two together are how the
+     * room is told of a hand or a foot off: not a byte more is sent for it */
+    const off = m.air && m.stunt > 0.35;
     w.air = Boolean(m.air);
-    w.down = m.down > 0;
+    w.down = m.down > 0 || off;
     const S = this.dh.self;
     S.on = true;
     S.x = p.x;
@@ -2339,7 +2604,8 @@ export class Ride {
      * lands, was four degrees in one picture. */
     const way = this.way;
     const y = Math.max(p.y - 3, Math.min(p.y + 1, this.onAt.y)) + 0.6;
-    const k = 0.34 * tight;
+    L.deep = (L.deep || 0) + ((this.deep || 0) - (L.deep || 0)) * (1 - Math.exp(-dt * 3.4));
+    const k = 0.34 * tight + 0.25 * L.deep;
     for (let i = 0; i < 3; i += 1) {
       const to = (i ? (i > 1 ? this.onAt.z : y) : this.onAt.x) - cam[3 + i];
       way[i] = fresh ? to : way[i] + (to - way[i]) * (1 - Math.exp(-dt * 9));
@@ -2366,11 +2632,16 @@ export class Ride {
     /* SOME OF A HAIRPIN AND LITTLE OF A BEND: seventeen degrees of it in an
      * open one that hides nothing had the front wheel out to the left of the
      * picture in a right hander, which is a bike steering out of the corner
-     * that it leans into. And of a hairpin a third as much as it was: at
+     * that it leans into. And of a hairpin half as much as it was: at
      * fifty degrees round, a bike hard over to the right had its front wheel
      * at the wall on the left. The way out is in the picture without it. */
     const t = Math.max(0, Math.min(1, (Math.abs(a) - 0.3) / 0.95));
-    return Math.sign(a) * 0.3 * t * t * (3 - 2 * t);
+    /* A SWITCHBACK IS MORE OF A BEND THAN A HAIRPIN: at Plan du Loup the way
+     * out was at the very edge of the picture. There it comes a little further
+     * round, and looks along the way out as well, which turns nobody's wheel. */
+    const u = Math.max(0, Math.min(1, (Math.abs(a) - 0.7) / 0.6));
+    this.deep = u * u * (3 - 2 * u);
+    return Math.sign(a) * (0.4 * t * t * (3 - 2 * t) + 0.2 * this.deep);
   }
 
   /* How far right of the middle the middle of what a page leaves is, of half
@@ -2427,6 +2698,8 @@ export class Ride {
       this.fallAt = [x, y, z];
       this.fallFov = this.fov;
       this.pull = 1;
+      this.fallFrom = null;
+      L.fallAsk = 0;
       /* the side with more room beside it */
       const open = (s) => (this.env.clear ? [0, 5, 10].filter((d) => this.env.clear([x + p.hx * (d - 2.6) - p.hz * 1.7 * s, y + 1.5, z + p.hz * (d - 2.6) + p.hx * 1.7 * s], [x + p.hx * d, y + 1.2, z + p.hz * d])).length : 0);
       this.fallSide = open(1) >= open(-1) ? 1 : -1;
@@ -2452,7 +2725,50 @@ export class Ride {
      * over, and the tape across it. As high as the heads it goes between. */
     const s = Math.max(-FALL_BESIDE, Math.min(FALL_BESIDE, left - to));
     const gone = Math.max(0, Math.abs(left - to) - FALL_BESIDE);
-    const w = [A[0] - p.hx * 2.4 - p.hz * s, A[1] + 1.75 + Math.min(1, gone) * 0.8, A[2] - p.hz * 2.4 + p.hx * s];
+    const up = Math.min(1, gone) * 0.8;
+    const put = [-p.hx * 2.4 - p.hz * s, 1.75 + up, -p.hz * 2.4 + p.hx * s];
+    /* AND WHERE IT CAN SEE THEM: over the banner they lie against, round the
+     * leg of a gate, beside the stairs they went off. Asked ten times a second,
+     * and only when there is something in the way is anywhere else looked at:
+     * all round them at three heights, and the one that sees the most from
+     * nearest to where it would have been. */
+    L.fallAsk = (L.fallAsk || 0) - dt;
+    if (L.fallAsk <= 0) {
+      L.fallAsk = 0.1;
+      const near = (q, d) => (q.x - A[0]) ** 2 + (q.z - A[2]) ** 2 < d * d;
+      const by = (this.dh.heads || []).filter((q) => near(q, 6));
+      const runs = (this.dh.banners || []).filter((pts) => pts.some((q) => near(q, 25)));
+      const { clear } = this.env;
+      const hid = (eye, b) => (clear && !clear(eye, b) ? FALL_HID[0] : 0)
+        + (behindBanner(eye, [b[0], b[1] + 0.3, b[2]], runs) || (clear && !clear.small(eye, b)) ? FALL_HID[1] : 0)
+        + (by.some((q) => inWay(eye, b, q)) ? FALL_HID[2] : 0);
+      /* where they are, and where they are sliding to */
+      const bad = (q) => {
+        const eye = [A[0] + q[0], A[1] + q[1], A[2] + q[2]];
+        eye[1] = Math.max(eye[1], this.dh.ground.floor(eye[0], eye[2]) + 1.2);
+        return hid(eye, [A[0], A[1] + 0.4, A[2]]) + hid(eye, [x + (x - A[0]) * 3, y + 0.4, z + (z - A[2]) * 3]);
+      };
+      if (bad(put) === 0) {
+        this.fallFrom = null;
+      } else if (!this.fallFrom || bad(this.fallFrom) > 0) {
+        let least = Infinity;
+        for (let i = 0; i < 48; i += 1) {
+          const [ch, sh] = FALL_ROUND[i % 16];
+          const far = [3.1, 2.7, 1.9][i >> 4];
+          const q = [ch * far, [1.5, 2.6, 3.4][i >> 4], sh * far];
+          /* (a cut to somebody already down has no lens yet: from where it would be) */
+          const c = this.camPos || [A[0] + put[0], A[1] + put[1], A[2] + put[2]];
+          const cost = bad(q) + Math.sqrt((q[0] - put[0]) ** 2 + (q[1] - put[1]) ** 2 + (q[2] - put[2]) ** 2)
+            + 0.6 * Math.sqrt((A[0] + q[0] - c[0]) ** 2 + (A[1] + q[1] - c[1]) ** 2 + (A[2] + q[2] - c[2]) ** 2);
+          if (cost < least) {
+            least = cost;
+            this.fallFrom = q;
+          }
+        }
+      }
+    }
+    const from = this.fallFrom || put;
+    const w = [A[0] + from[0], A[1] + from[1], A[2] + from[2]];
     const a = 1 - Math.exp(-dt * 9);
     /* a cut to somebody who is already down: a film whose own shot was blind
      * comes here with no lens to ease from */
@@ -2461,12 +2777,14 @@ export class Ride {
       this.camPos[k] += (w[k] - this.camPos[k]) * a;
     }
     const floor = this.dh.ground.floor(this.camPos[0], this.camPos[2]) + 1.2 + Math.min(1, gone) * 1.2;
-    this.camPos[1] = Math.max(this.camPos[1], floor);
+    /* and over them, not through them, on its way round */
+    const off = (this.camPos[0] - A[0]) ** 2 + (this.camPos[2] - A[2]) ** 2;
+    this.camPos[1] = Math.max(this.camPos[1], floor, off < 2.9 ? A[1] + Math.sqrt(2.9 - off) : -Infinity);
     let u = 1;
     if (this.env.clear && L.fallT > 0.2) {
-      const from = [A[0], A[1] + 0.4, A[2]];
+      const them = [A[0], A[1] + 0.4, A[2]];
       for (; u > 0.3; u -= 0.17) {
-        if (this.env.clear(from.map((q, k) => q + (this.camPos[k] - q) * (u + 0.06)), from)) {
+        if (this.env.clear(them.map((q, k) => q + (this.camPos[k] - q) * (u + 0.06)), them)) {
           break;
         }
       }
@@ -2475,9 +2793,17 @@ export class Ride {
     for (let k = 0; k < 3; k += 1) {
       const q = A[k] + (k === 1 ? 0.4 : 0);
       cam[k] = q + (this.camPos[k] - q) * this.pull;
-      /* mostly the rider, and a little of where their bike has got to */
-      cam[3 + k] = A[k] + Math.max(-1.2, Math.min(1.2, (T.bike[12 + k] - A[k]) * 0.22));
     }
+    /* mostly the rider, and a little of where their bike has got to: never so
+     * much of it that they are out toward the edge of the picture, which gets
+     * narrower as they come to rest */
+    const b = T.bike;
+    const [bx, by, bz] = [(b[12] - A[0]) * 0.22, (b[13] - A[1]) * 0.22, (b[14] - A[2]) * 0.22];
+    const most = 0.2 * Math.sqrt((cam[0] - x) ** 2 + (cam[1] - y) ** 2 + (cam[2] - z) ** 2) * Math.tan((this.fov * Math.PI) / 360) * 2;
+    const some = Math.min(1, most / Math.max(0.01, Math.sqrt(bx * bx + by * by + bz * bz)));
+    cam[3] = A[0] + bx * some;
+    cam[4] = A[1] + by * some;
+    cam[5] = A[2] + bz * some;
     const e = Math.min(1, L.fallT / 0.4);
     this.quat.setFromRotationMatrix(this.fm.lookAt(this.v3.fromArray(cam, 0), this.fv.fromArray(cam, 3), UP));
     this.quat.slerp(this.fallQ, 1 - e * e * (3 - 2 * e));
@@ -2504,6 +2830,16 @@ export class Ride {
       /* the results are on the left: the rider goes in the right of the
        * frame while they are up */
       camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * this.besides()));
+    } else if (this.screen && !this.paged && this.edit && this.edit.shot >= 0 && !this.useQuat) {
+      /* THE FILM'S LENS BESIDE THE TRACK leaves room in front of the rider, as
+       * whoever holds one does: across the picture they are on the side they
+       * come from, and in its middle coming at it or going away. Always in the
+       * middle is what a machine that points a camera looks like. */
+      const { cam, pose: p } = this;
+      const fx = cam[3] - cam[0];
+      const fz = cam[5] - cam[2];
+      const over = (p.hz * fx - p.hx * fz) / Math.max(0.5, Math.sqrt(fx * fx + fz * fz));
+      camera.rotateY(-Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * 0.3 * over));
     }
     if (Math.abs(camera.fov - this.fov) > 0.02) {
       camera.fov = this.fov;
@@ -2547,11 +2883,20 @@ export class Ride {
     const medals = medalsOf(this.course.id, this.mode, ms);
     this.result = {
       possible,
+      find: mostToFind(this.splits, this.versus, this.marks),
       ms, pb, was: was ? was.ms : 0, crashes: this.crashes, style: this.model.style, styled, tight: this.model.tight, stunts: this.model.stunts, corners: this.course.legs.filter((l) => l.turn).length, mode: this.mode, splits: this.splits.slice(), top: this.take.reduce((a, q) => Math.max(a, q.v), 0),
     };
     /* a medal not had before is the news, and then a best */
     const won = medals > medalsOf(this.course.id, this.mode, was ? was.ms : 0);
-    this.say(won ? trf('{0}!', tr(MEDALS[medals - 1])) : (pb && was ? 'New best!' : 'Finish!'), 1700);
+    const D = this.day;
+    if (D) {
+      D.place = placeAt(D.F.down, this.marks.length, ms);
+      this.aimMs = -1;
+      this.result.day = { F: D.F, n: 0, kept: null };
+    }
+    const seat = Boolean(D && D.place === 1);
+    this.result.glad = won || pb || seat;
+    this.say(D ? (seat ? 'In the hot seat!' : trf('Place {0} of {1}', D.place, D.F.down.length + 1)) : (won ? trf('{0}!', tr(MEDALS[medals - 1])) : (pb && was ? 'New best!' : 'Finish!')), 1700);
     this.gain = `${fmt(ms, 2)}${was ? `  ${delta(ms - was.ms)}` : ''}`;
     if (this.sound) {
       if (won) {
@@ -2602,16 +2947,20 @@ export class Ride {
     }
     const r = this.result;
     const P = H.panel;
+    this.pedalUp = false;
+    this.pressMs = 0;
     P.replaceChildren();
-    P.append(sheetNode('span', 'gs-tag', `${this.course.name}, ${tr(MODE_NAMES[r.mode])}`));
+    P.append(sheetNode('span', 'gs-tag', `${this.course.name}, ${tr(r.day ? 'Race day' : MODE_NAMES[r.mode])}`));
     const big = sheetNode('h2', 'gs-title is-big', fmt(r.ms));
-    if (r.pb) {
+    if (r.day) {
+      big.append(sheetNode('span', 'gs-badge'));
+    } else if (r.pb) {
       big.append(sheetNode('span', 'gs-badge', r.was ? trf('New best, {0}', delta(r.ms - r.was)) : 'First time down'));
     }
     P.append(big);
     if (this.edit && this.edit.by.size) {
       const names = [...this.edit.by];
-      P.append(sheetNode('p', 'gs-line', trf('Filmed by {0}', names.length > 2 ? trf('{0} and {1} more', names.slice(0, 2).map(tr).join(', '), names.length - 2) : both(names))));
+      P.append(sheetNode('p', 'gs-line is-by', trf('Filmed by {0}', names.length > 2 ? trf('{0} and {1} more', names.slice(0, 2).map(tr).join(', '), names.length - 2) : both(names))));
     }
     const facts = sheetNode('div', 'gs-facts');
     const cell = (k, v) => {
@@ -2622,29 +2971,33 @@ export class Ride {
     cell('Top speed', `${Math.round(r.top * 3.6)} km/h`);
     cell(r.styled ? 'Style points, your most' : 'Style points', many(r.style));
     cell('Crashes', String(r.crashes));
-    if (!r.pb && r.was) {
+    if ((!r.pb || r.day) && r.was) {
       cell('To your best', delta(r.ms - r.was));
     }
     if (r.possible) {
       cell('Your best stretches added up', fmt(r.possible));
     }
     P.append(facts, this.medalRow(r.mode, r.ms), sheetNode('p', 'gs-line', coach(this.course.id, r)));
+    const { find } = r;
     /* a two minute track is split at twenty places, which is right on the way
      * down and a wall of numbers afterwards: SPLIT_LINES of them, evenly */
-    const list = el('div', 'ride-p-splits');
+    const list = el('div', r.day ? 'ride-p-splits is-race' : 'ride-p-splits');
     const n = this.marks.length;
     const rows = Math.min(n, SPLIT_LINES);
-    for (let j = 1; j <= rows; j += 1) {
-      const i = Math.round((j * n) / rows) - 1;
+    for (let j = 1; !r.day && j <= rows; j += 1) {
+      let i = Math.round((j * n) / rows) - 1;
+      /* and the stretch with the most to find is one of them */
+      const here = find && find.i > Math.round(((j - 1) * n) / rows) - 1 && find.i <= i;
+      i = here ? find.i : i;
       if (r.splits[i] !== undefined) {
-        const line = el('div');
-        line.append(el('span', '', this.marks[i].name), el('b', '', fmt(r.splits[i])));
+        const line = el('div', here ? 'is-find' : '');
+        line.append(el('span', '', this.marks[i].name), ...(here ? [el('i', '', delta(find.s * 1000))] : []), el('b', '', fmt(r.splits[i])));
         list.append(line);
       }
     }
     const slot = el('div', 'ride-p-board', '');
     const acts = resultActs(P, {
-      go: ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch(), pedal: true,
+      go: r.day ? ['Race again', () => this.raceDay()] : ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch(), pedal: true,
       extra: this.canChangeTrack() ? ['Change track', () => this.changeTrack()] : null,
       quad: this.env.onFilm ? ['Film it', () => this.env.onFilm()] : null,
     });
@@ -2672,9 +3025,111 @@ export class Ride {
     }
     if (this.env.board) {
       this.env.board({
-        host: slot, splits: list, course: this.course.id, mode: r.mode, best: this.best, run: r.ms, fmt,
+        host: slot, splits: list, course: this.course.id, mode: r.mode, best: this.best, run: r.ms, fmt, ...(r.day ? { own: 'Race day' } : {}),
       });
     }
+    if (r.day) {
+      this.dayGoes(r, big.lastChild, P.querySelector('.gs-line:not(.is-by)'), list);
+    }
+  }
+
+  /*
+   * THE LAST TWO DOWN, on the results: a rider at a time, the gap to whoever is
+   * in the hot seat at split after split, and then where that leaves everybody.
+   * Nothing waits for it: every button is there from the first, and coming back
+   * to the page from the film goes on from where it was.
+   */
+  dayGoes(r, badge, line, list) {
+    const D = r.day;
+    line.classList.add('is-day');
+    const here = () => this.result === r && !this.gone && line.isConnected && !this.hud.panel.hidden;
+    const table = () => {
+      const all = tableOf(D.F, r.ms, D.n);
+      const own = all.find((q) => q.you).place;
+      const over = D.n === D.F.coming.length;
+      badge.textContent = over && own === 1 ? tr('You win!') : (own === 1 ? tr('In the hot seat') : trf('Place {0}', own));
+      list.replaceChildren(...rowsOf(all, SPLIT_LINES).map((q) => {
+        const row = el('div', q.you ? 'is-find' : '');
+        const name = el('span', '', q.you ? 'You' : '');
+        if (!q.you) {
+          name.textContent = q.name;
+        }
+        name.prepend(`${q.place}. `);
+        row.append(name, el('b', '', fmt(q.ms)));
+        return row;
+      }));
+      return { own, all };
+    };
+    const end = () => {
+      const { own, all } = table();
+      if (!D.kept) {
+        D.kept = keepDay(this.course.id, r.mode, own);
+        if (this.sound && own <= 3) {
+          this.sound.event('medal', 4 - own);
+          this.sound.cheer(true, own === 1 ? 1 : 0.6);
+        }
+        /* and the film behind it goes back to the line for a winner: the arm
+         * up, the paper and the crowd */
+        const e = this.edit;
+        if (own === 1 && e && e.glory && !this.screen && !this.paged) {
+          e.t = e.glory.t0;
+          e.i = 0;
+          e.shot = -1;
+          this.camPos = null;
+          this.look.ready = false;
+        }
+      }
+      line.textContent = own === 1
+        ? trf('You win race day, {0} s clear of {1}. Number 1 is yours.', ((all[1].ms - r.ms) / 1000).toFixed(2), all[1].name)
+        : trf('{0} wins race day. You were {1} s behind.', all[0].name, ((r.ms - all[0].ms) / 1000).toFixed(2));
+    };
+    const next = () => {
+      if (!here()) {
+        return;
+      }
+      const q = D.F.coming[D.n];
+      if (!q) {
+        end();
+        return;
+      }
+      /* against whoever sits there now, who may be the player */
+      const best = tableOf(D.F, r.ms, D.n)[0];
+      const seat = best.you ? { ms: r.ms, splits: r.splits } : [...D.F.down, ...D.F.coming].find((o) => o.name === best.name);
+      line.replaceChildren(trf('Still to come: {0}', q.name));
+      const n = q.splits.length;
+      const told = Math.min(DAY_SPLITS, n);
+      const tell = (k) => {
+        if (!here()) {
+          return;
+        }
+        if (k > told) {
+          this.callIn(q.name, q.ms < seat.ms, () => {
+            if (!here()) {
+              return;
+            }
+            D.n += 1;
+            table();
+            line.append(' ', el('i', q.ms < seat.ms ? 'is-under' : 'is-over', delta(q.ms - seat.ms)));
+            if (this.sound) {
+              this.sound.event('split', q.ms < seat.ms ? 0 : 1);
+              this.sound.cheer(q.ms < seat.ms, 0.6);
+            }
+            setTimeout(next, DAY_FIRST + CALL_ON);
+          });
+          return;
+        }
+        const i = Math.round((k * n) / (told + 1));
+        const gap = q.splits[i] - seat.splits[i];
+        if (k === 1) {
+          line.replaceChildren(trf('{0} on the track:', q.name));
+        }
+        line.append(' ', el('i', gap < 0 ? 'is-under' : 'is-over', delta(gap)));
+        setTimeout(() => tell(k + 1), DAY_NEXT);
+      };
+      setTimeout(() => tell(1), DAY_FIRST);
+    };
+    table();
+    next();
   }
 
   /*
@@ -2689,7 +3144,12 @@ export class Ride {
     this.bikes.ghostHide();
     this.edit = { t: 0, end: this.take[this.take.length - 1].t, i: 0, shot: -1, rate: 1, view: 0 };
     this.footage();
+    this.big();
     this.plan();
+    /* beside the results it begins with the end of it */
+    if (this.edit.glory) {
+      this.edit.t = this.edit.glory.t0;
+    }
     this.camPos = null;
     this.held = true;
   }
@@ -2706,6 +3166,7 @@ export class Ride {
     const H = this.hud;
     const e = this.edit;
     H.panel.hidden = true;
+    this.callEnd();
     e.t = 0;
     e.i = 0;
     e.shot = -1;
@@ -2764,6 +3225,101 @@ export class Ride {
   }
 
   /*
+   * WHICH JUMPS ARE THE BIG ONES: the longest in the air, and one with a turn
+   * over, a whip or a hand off in it before one that only went far. q.big is
+   * the stretch a moment of one is in, { s0, s1, t0, t1 }, all of it held by
+   * one lens beside it where there is a place for one: no cut comes in the
+   * middle of it. A jump that ended in a fall is not one.
+   */
+  big() {
+    const T = this.take;
+    const all = [];
+    for (let i = 0; i < T.length; i += 1) {
+      T[i].big = null;
+    }
+    for (let i = 0; i < T.length; i += 1) {
+      if (T[i].air > 0 && !T[i].down) {
+        let j = i;
+        let show = 0;
+        while (j + 1 < T.length && T[j + 1].air > 0 && !T[j + 1].down) {
+          j += 1;
+          show = Math.max(show, Math.abs(T[j].flip) / 6, Math.abs(T[j].whip), Math.abs(T[j].stunt));
+        }
+        const ms = T[j].t - T[i].t;
+        const fell = T.slice(j, j + 20).some((q) => q.down > 0);
+        if (ms >= BIG_MS && !fell && T[j].s - T[i].s > 3) {
+          all.push({ i, j, worth: ms * (1 + show), s0: T[i].s - 5, s1: T[j].s + 3, t0: T[i].t, t1: T[j].t });
+        }
+        i = j;
+      }
+    }
+    all.sort((a, b) => b.worth - a.worth);
+    const kept = [];
+    for (const q of all) {
+      if (kept.length < BIG_MOST && kept.every((k) => Math.abs(k.t0 - q.t0) > BIG_APART_MS)) {
+        kept.push(q);
+        for (let k = q.i; k >= 0 && T[k].s >= q.s0 && T[k].t > q.t0 - 900; k -= 1) {
+          T[k].big = q;
+        }
+        for (let k = q.i; k < T.length && T[k].s <= q.s1 && T[k].t < q.t1 + 500; k += 1) {
+          T[k].big = q;
+        }
+      }
+    }
+    this.edit.big = kept;
+    /* AND THE END OF IT, over the line, from in front of them with the arch
+     * and the stands behind: slowly, and slower */
+    const over = T.findIndex((q) => q.s >= this.course.finishS);
+    const last = T[T.length - 1];
+    if (over > 0 && last.t - T[over].t > 300) {
+      const glory = { s0: T[over].s, s1: last.s, t0: T[over].t, t1: last.t, glory: true };
+      for (let k = over; k < T.length; k += 1) {
+        T[k].big = glory;
+      }
+      this.edit.glory = glory;
+    }
+  }
+
+  /* Where the lens for that stands: ahead of where they stop, a little to one
+   * side, with nothing between, or null. */
+  gloryShot(q) {
+    const C = this.course;
+    const see = [0.1, 0.5, 1].map((u) => this.over(q.s0 + (q.s1 - q.s0) * u));
+    const banners = this.dh.banners || [];
+    for (const on of [5.5, 4, 2.6]) {
+      for (const side of [1.7, -1.7, 2.8, -2.8]) {
+        for (const up of [1.15, 1.9]) {
+          const at = pointAt(C, Math.min(C.length, q.s1), {});
+          const x = at.x + at.hx * on + at.hz * side;
+          const z = at.z + at.hz * on - at.hx * side;
+          const c = [x, this.dh.ground.floor(x, z) + up, z];
+          if (see.every((t) => (!this.env.clear || this.env.clear(c, t, true)) && !behindBanner(c, t, banners))) {
+            return c;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /* How fast the film runs at t: 1, but for the middle of a big one. */
+  pace(t) {
+    const g = this.edit.glory;
+    if (g && t > g.t0) {
+      return Math.max(0.14, Math.min(1 - (0.58 * (t - g.t0)) / 160, 0.42, 0.14 + (0.28 * (g.t1 - t)) / 300));
+    }
+    for (const q of this.edit.big) {
+      if (t > q.t0 && t < q.t1) {
+        const a = Math.min(1, Math.max(0, (t - q.t0 - 60) / 170));
+        const b = Math.min(1, Math.max(0, (q.t1 - 50 - t) / 170));
+        const u = Math.min(a, b);
+        return 1 - (1 - BIG_PACE) * u * u * (3 - 2 * u);
+      }
+    }
+    return 1;
+  }
+
+  /*
    * THE BOT QUAD'S OWN SHOTS, one to every moment no friend was filming: the
    * drop in from in front, a hover beside each feature, and between those
    * the angles in SHOTS by turns, none of them held long enough to be dull.
@@ -2779,7 +3335,7 @@ export class Ride {
     let left = 0;
     for (let i = 0; i < T.length; i += 1) {
       const q = T[i];
-      const z = q.cut < 0 ? this.sideAt(q.s) : null;
+      const z = q.cut < 0 ? q.big || this.sideAt(q.s) : null;
       const what = q.cut >= 0 ? `f${q.cut}` : (z ? `z${z.s0}` : (q.s < OPEN_S ? 'open' : 'run'));
       if (what !== was) {
         set += 1;
@@ -2788,7 +3344,7 @@ export class Ride {
         if (what === 'run') {
           /* how long this stretch is, cut into even shots near SHOT_MS */
           let j = i;
-          while (j < T.length && T[j].cut < 0 && !this.sideAt(T[j].s)) {
+          while (j < T.length && T[j].cut < 0 && !T[j].big && !this.sideAt(T[j].s)) {
             j += 1;
           }
           const ms = T[j - 1].t - q.t;
@@ -2954,6 +3510,7 @@ export class Ride {
     if (this.paged || this.screen || !this.edit) {
       return;
     }
+    this.callEnd();
     this.paged = true;
     const over = () => {
       this.paged = null;
@@ -2975,6 +3532,7 @@ export class Ride {
       const won = medalsOf(this.course.id, r.mode, r.ms);
       const fell = got.some((g) => g.kind === 'fall');
       this.lensOf = P.lensOf;
+      this.placeOf = P.placeOf;
       this.paged = m.openPage(this.env.root || this.hud.box.parentNode, {
         take: (k) => (got[k] ? new Promise((done) => {
           this.snap = { k, ...got[k], done };
@@ -3007,9 +3565,12 @@ export class Ride {
     const to = this.take[snap.i].t;
     Object.assign(e, { t: Math.max(0, to - 1100), i: 0, rate: 1, view: 0, shot: -1 });
     this.sound = null;
+    /* at its own speed all the way: let run slowly, it never quite gets there */
+    e.even = true;
     while (e.t < to) {
       this.playCut(Math.min(33, to - e.t));
     }
+    e.even = false;
     this.sound = sound;
     const p = this.pose;
     const near = (q, r) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < r * r;
@@ -3032,7 +3593,8 @@ export class Ride {
       c.width = Math.round(w * u);
       c.height = Math.round(h * u);
       c.getContext('2d').drawImage(canvas, (canvas.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
-      c.mark = [0.5, 0.45];
+      /* their head, for what they say to come from */
+      c.marks = [this.placeOf(eye, at, fov, [p.x, p.y + (snap.kind === 'fall' ? 0.5 : 1.45), p.z], w / h)];
       snap.done(c);
     });
   }
@@ -3040,7 +3602,13 @@ export class Ride {
   playCut(dtMs) {
     const e = this.edit;
     this.flashMs -= dtMs;
-    dtMs *= e.rate;
+    if (this.calling && this.playCall(dtMs)) {
+      return;
+    }
+    /* the helmet's own is as it was ridden, and so is what a picture is taken of */
+    const pace = e.view === 1 || e.even ? 1 : this.pace(e.t);
+    this.dh.time.pace = pace;
+    dtMs *= e.rate * pace;
     e.t = this.screen ? Math.min(e.end, e.t + dtMs) : e.t + dtMs;
     const T = this.take;
     while (e.i + 1 < T.length && T[e.i + 1].t <= e.t) {
@@ -3066,6 +3634,8 @@ export class Ride {
     p.steer = mix('steer');
     p.air = a.air;
     p.tuck = mix('tuck');
+    p.stunt = a.stunt * b.stunt < 0 ? 0 : mix('stunt');
+    p.cheer = mix('cheer');
     p.s = s;
     p.d = d;
     p.v = mix('v');
@@ -3081,7 +3651,7 @@ export class Ride {
     this.editAir = a.air > 0;
     this.place(mix('dist'));
     /* the shot: a feature gets the lens beside it, the rest the moving ones */
-    const zone = this.sideAt(s);
+    const zone = a.big || this.sideAt(s);
     const cam = this.cam;
     const head = e.view === 1;
     const credit = a.cut >= 0 && !head ? trf('Filmed by {0}', tr(a.f.name)) : '';
@@ -3136,7 +3706,8 @@ export class Ride {
     }
     if (this.screen) {
       this.screen.frame(e.t, credit || tr(head ? 'Helmet cam' : 'Filmed by the bot quad'));
-      if (e.t >= e.end && e.rate > 0) {
+      /* a pad's B or Close is heard inside frame, and takes the screen */
+      if (this.screen && e.t >= e.end && e.rate > 0) {
         this.screen.over();
       }
     } else if (e.t >= e.end + 1400) {
@@ -3151,9 +3722,12 @@ export class Ride {
    * is none worth having. */
   sideLens(zone) {
     const e = this.edit;
-    if (e.shot !== zone.s0) {
+    if (e.side !== zone.s0) {
+      e.side = zone.s0;
+      e.fixed = (zone.glory && this.gloryShot(zone)) || this.sideShot(zone);
+    }
+    if (e.fixed && e.shot !== zone.s0) {
       e.shot = zone.s0;
-      e.fixed = this.sideShot(zone);
       this.camPos = null;
       this.pull = 1;
     }
@@ -3185,7 +3759,8 @@ export class Ride {
           const x = at.x + at.hz * off * side;
           const z = at.z - at.hx * off * side;
           const c = [x, Math.max(this.dh.ground.floor(x, z) + 1.4, y + up), z];
-          let lost = 0;
+          /* only just over a banner is its grey back across half the picture */
+          let lost = behindBanner(c, [see[0][0], see[0][1] - 1, see[0][2]], banners) ? 0.6 : 0;
           for (let k = 0; k < see.length && lost < least; k += 1) {
             if (this.env.clear && !this.env.clear(c, see[k], true)) {
               /* the middle of it is what the shot is of */
@@ -3232,6 +3807,11 @@ export class Ride {
       this.aimMs = ms;
       this.aimMode = this.mode;
       const next = nextMedal(this.course.id, this.mode, ms);
+      const D = this.day;
+      if (D) {
+        this.aim1 = `${trf('Hot seat {0}', fmt(D.lead.ms, 1))}\n${D.place ? trf('Place {0} of {1}', D.place, D.F.down.length + 1) : D.lead.name}`;
+        return this.aim1;
+      }
       const mine = ms ? trf('Best {0}', fmt(ms)) : tr(MODE_NAMES[this.mode]);
       this.aim1 = `${mine}\n${next ? `${tr(next.name)} ${fmt(next.ms, 1)}` : tr('Gold')}`;
     }
@@ -3309,6 +3889,7 @@ export class Ride {
       H.flash.textContent = show;
       H.flash.classList.toggle('is-on', Boolean(show));
       H.flash.classList.toggle('is-small', Boolean(this.small));
+      H.flash.classList.toggle('is-aside', Boolean(this.aside));
       H.flash.classList.toggle('is-long', !this.small && wide(show) > 22);
       /* what it was worth, under the word that was called for it */
       if (show && this.gain) {
@@ -3334,8 +3915,11 @@ export class Ride {
       this.sheet = null;
     }
     closePadRow();
+    this.dh.time.pace = 1;
     this.dh.self.on = false;
+    this.bikes.callOver();
     this.bikes.solo(-1);
+    this.bikes.wear('27');
     this.bikes.ghostHide();
     this.bikes.hide(this.k);
     if (this.sound) {

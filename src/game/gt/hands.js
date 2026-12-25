@@ -26,6 +26,59 @@
 import { theRig } from '../../input/rig.js';
 
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
+
+/*
+ * WHAT A PAD SAYS OF THE CAR, for whoever has no rim to feel it by. The left of
+ * it, the heavy one, is what is under the wheels and the back of the car going;
+ * the right, the light one, is the front tyres at the most they have, so that
+ * a bend taken too fast is felt before it is seen; and a pad that can shake
+ * its triggers has the brakes at the point of locking in the one and the back
+ * wheels at the point of spinning in the other. Nothing at all while the tyres
+ * have some to spare: it used to go by how fast a tyre slid over the road,
+ * which is a metre a second in any bend at speed, and buzzed through nine
+ * tenths of a clean lap. `m` is the car, and what is answered is one object.
+ */
+const FELT = {
+  strong: 0, weak: 0, left: 0, right: 0,
+};
+
+export function padFeel(m, brake, throttle) {
+  const F = FELT;
+  F.strong = 0;
+  F.weak = 0;
+  F.left = 0;
+  F.right = 0;
+  const v = m.speed;
+  if (!(v > 6)) {
+    return F;
+  }
+  let front = 0;
+  let back = 0;
+  let locks = 0;
+  let spins = 0;
+  let kerb = 0;
+  let loose = 0;
+  for (const w of m.wheels) {
+    if (w.front) {
+      front = Math.max(front, w.push);
+    } else {
+      /* (across the road and not along it: braking hard is not a slide) */
+      back = Math.max(back, Math.abs(w.slipA) / m.spec.peakR);
+      spins = Math.max(spins, w.slipR);
+    }
+    locks = Math.max(locks, -w.slipR);
+    kerb = Math.max(kerb, w.kind === 'kerb' ? 1 : 0);
+    loose = Math.max(loose, w.kind === 'gravel' ? 1 : (w.kind === 'grass' ? 0.7 : 0));
+  }
+  const quick = Math.min(1, v / 55);
+  const under = Math.max(kerb * (0.25 + 0.35 * quick), loose * (0.3 + 0.4 * quick));
+  F.strong = Math.max(under, clamp((back - 1) * 0.6, 0, 0.55));
+  F.weak = Math.max(under * 0.4, clamp((front - 0.9) * 0.9, 0, 0.5));
+  F.left = brake > 0.1 ? clamp((locks - 0.08) * 5, 0, 0.8) : 0;
+  F.right = throttle > 0.1 ? clamp((spins - 0.055) * 8, 0, 0.8) : 0;
+  return F;
+}
+
 const dead = (v, d) => (Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d));
 
 export class Hands {
@@ -170,14 +223,20 @@ export class Hands {
     }
   }
 
-  /* A pad that can shake, does. */
-  rumble(strong, weak, ms) {
+  /* A pad that can shake, does, and one that can shake its triggers too has
+   * `left` and `right` in them. */
+  rumble(strong, weak, ms, left = 0, right = 0) {
     const p = this.who === 'pad' ? this.pad() : null;
     const a = p && p.vibrationActuator;
     const k = this.rig.cfg.pad.shake;
     if (a && a.playEffect && k > 0) {
-      a.playEffect('dual-rumble', {
-        startDelay: 0, duration: ms, weakMagnitude: clamp(weak * k, 0, 1), strongMagnitude: clamp(strong * k, 0, 1),
+      const own = (left > 0 || right > 0) && a.effects && a.effects.includes('trigger-rumble');
+      a.playEffect(own ? 'trigger-rumble' : 'dual-rumble', {
+        startDelay: 0,
+        duration: ms,
+        weakMagnitude: clamp(weak * k, 0, 1),
+        strongMagnitude: clamp(strong * k, 0, 1),
+        ...(own ? { leftTrigger: clamp(left * k, 0, 1), rightTrigger: clamp(right * k, 0, 1) } : null),
       }).catch(() => {});
     }
   }

@@ -551,6 +551,27 @@ const CRUMBS = {
  * those two are not the same thing the moment somebody backs out of the
  * world picker without choosing.
  */
+/* The mini game last chosen on the Mini games page, kept so a pilot back
+ * another day finds the cursor where they left it, as each game's track
+ * page keeps its track. */
+const LAST_GAME = 'webfpv.games.last.v1';
+function savedGame() {
+  try {
+    return window.localStorage.getItem(LAST_GAME) || '';
+  } catch (e) {
+    return '';
+  }
+}
+function saveGame(card) {
+  if (card && card.startsWith('mg-')) {
+    try {
+      window.localStorage.setItem(LAST_GAME, card);
+    } catch (e) {
+      /* No storage: the page starts on the first game. */
+    }
+  }
+}
+
 function seatedFreestyleMap(s) {
   const m = MAPS.find((x) => x.id === (s && s.map));
   return m && m.mode === 'freestyle' ? m : null;
@@ -3167,6 +3188,19 @@ function gameBestOf(key) {
 
 /* The circuit the race cars were last on, for the one card they have: the
  * garage keeps it (src/game/gt/gt.js, PREF_KEY). */
+/* Which games on the ground this player has a time or a score in, on any of
+ * their tracks: readGameBests says only one track's for each. */
+function groundPlayed() {
+  const HEADS = { car: 'webfpv.gt.best.v1.', drift: 'webfpv.drive.best.v1.', bike: 'webfpv.downhill.best2.', surf: 'webfpv.surf.best.v1' };
+  try {
+    const st = globalThis.localStorage;
+    const keys = Array.from({ length: st.length }, (q, i) => st.key(i) || '');
+    return new Set(Object.keys(HEADS).filter((game) => keys.some((k) => k.startsWith(HEADS[game]))));
+  } catch (e) {
+    return new Set();
+  }
+}
+
 function lastRing() {
   try {
     const { track } = JSON.parse(globalThis.localStorage.getItem('webfpv.gt.prefs.v1') || '{}');
@@ -5309,8 +5343,9 @@ const GROUND = {
     camRoom: 'Behind the car, on its bonnet or from the seat, or the camera of a friend who is filming you. V does the same.',
     mode: ['Assists', 'Full help brakes for the corners. Race car only is you and the car. On the road M is more and N is fewer.'],
     more: [['Arrows on the road', 'ride-steady', 'The racing line, green to go and red to brake. L does the same.'], CONTROLS_ROW],
-    ghost: 'In practice your best lap drives round with you.',
-    laps: 'Yours in every car, the times to beat, and everybody\'s. Post a lap from here.',
+    ghost: 'Who drives beside you in practice: your best lap, or a car on a medal\'s time.',
+    ghostWord: 'Beside you',
+    laps: 'Yours in every car, the times to beat, and everybody\'s. Post a lap from here, or practise one bend.',
     setUp: 'Another car, another paint, another race.',
     stop: 'Out of the car and back on your quad.',
     ends: 'Ends the race.',
@@ -5402,7 +5437,7 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
     ...[...(room ? [] : G.solo || []), ...G.more].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
     ...(G.laps && now && now['ride-laps'] ? [row('Best laps', 'ride-laps', G.laps)] : []),
-  ].filter((r) => r && ((r.action !== 'ride-garage' && r.action !== 'ride-track') || !now || now[r.action] !== false));
+  ].filter((r) => r && (!['ride-restart', 'ride-garage', 'ride-track'].includes(r.action) || !now || now[r.action] !== false));
 }
 
 /*
@@ -6673,6 +6708,16 @@ export class Ui {
    */
   get mapGamePick() {
     return Boolean(this.mapGamePickOn);
+  }
+
+  /* The gap between choosing a game and its next page showed the cards for
+   * a moment (a film of the menus, 2026-12-25), so they are hidden through
+   * it as well, and for no longer than a page should take: one that never
+   * comes still leaves the cards. */
+  passCards() {
+    document.documentElement.classList.add('is-gamepassing');
+    clearTimeout(this.passTimer);
+    this.passTimer = setTimeout(() => document.documentElement.classList.remove('is-gamepassing'), 3000);
   }
 
   set mapGamePick(on) {
@@ -11366,6 +11411,12 @@ export class Ui {
            * came up (show resets it), not on every call. */
           if (!this.gameBests) {
             this.gameBests = readGameBests();
+            /* the ones that have changed since they were last read, so that
+             * a new one is seen to be stamped on its card */
+            const seen = this.seenBests;
+            this.freshBests = new Set(seen ? Object.keys(this.gameBests).filter((k) => seen[k] !== this.gameBests[k]) : []);
+            this.seenBests = this.gameBests;
+            this.gamesPlayed = groundPlayed();
           }
           const bests = this.gameBests;
           return [
@@ -11373,7 +11424,8 @@ export class Ui {
               label: c.label,
               card: c.id,
               art: c.art,
-              kicker: c.kicker,
+              /* New to nobody who has a time in it. */
+              kicker: c.tracks && this.gamesPlayed.has(c.tracks) ? c.kicker.replace('New! ', '') : c.kicker,
               caption: c.caption,
               chips: c.chips,
               best: bests[c.id] || '',
@@ -15618,7 +15670,8 @@ export class Ui {
           /* The pilot's own best at this game, kept in this browser: a
            * stamp in the gold a record is printed in (readGameBests). */
           if (it.best) {
-            chips.append(el('span', 'gate-chip is-best', it.best));
+            const fresh = this.freshBests && this.freshBests.has(it.card);
+            chips.append(el('span', `gate-chip is-best${fresh ? ' is-fresh' : ''}`, it.best));
           }
           nm.append(chips);
         }
@@ -15728,6 +15781,7 @@ export class Ui {
     if (!c || this.gameDooring) {
       return;
     }
+    saveGame(id);
     if (c.tracks) {
       this.trackDoor(c.tracks, { card: id });
       return;
@@ -15817,6 +15871,7 @@ export class Ui {
     this.gameReturn = true;
     const own = card || (GATE_GAMES.find((g) => g.tracks === game) || {}).id || '';
     this.gameLast = own;
+    saveGame(own);
     if (to.how === 'made') {
       this.pickToDrive(game, to.wheels, own);
       return;
@@ -15874,6 +15929,11 @@ export class Ui {
 
   filmingGame() {
     return this.filmOf && this.filmOf === groundGame(this.settings.map, this.driveCars) ? this.filmOf : '';
+  }
+
+  /* The game this map is, whoever is in the air over it: gt, drift, bike, surf or nothing. */
+  groundHere() {
+    return groundGame(this.settings.map, this.driveCars);
   }
 
   /*
@@ -15977,6 +16037,7 @@ export class Ui {
     /* Before the shelf is built: Freestyle does not list the mini game
      * maps, and this is how the shelf knows the pilot came for one. */
     this.mapGamePick = true;
+    this.passCards();
     this.pickerShelfChosen('maps');
     /* The picker is fetched on its first visit (mountPicker), so the very
      * first game played from the page waits for it, on the map cards. */
@@ -16070,7 +16131,10 @@ export class Ui {
           /* A room to race, drive, surf or ride in plays the same round as
            * the filmers' (`drift` on the board): without its name the host
            * pressed start and nobody else's page heard it. */
-          this.onFlyTogether(game === 'drift' ? { ...world, game, fromGames: true } : { ...world, fromGames: true });
+          /* `ground`: the room's page calls it a track, not a freestyle
+           * map (src/net/together.js) */
+          const said = { ...world, fromGames: true, ground: this.rideAsk ? 'Track' : '' };
+          this.onFlyTogether(game === 'drift' ? { ...said, game } : said);
         }
         return;
       }
@@ -17366,7 +17430,9 @@ export class Ui {
      * off the keys, and only if the pilot is still where they landed with
      * nothing else open. */
     setTimeout(() => {
-      if (this.screen !== screen || !this.nameDialog.hidden || this.flying()) {
+      /* (nor on the way to another track of the same game, which goes by
+       * the title: it opened over the lights of a cup's second race) */
+      if (this.screen !== screen || !this.nameDialog.hidden || this.flying() || this.rideAsk) {
         this.rateAsked = false;
         return;
       }
@@ -18002,6 +18068,13 @@ export class Ui {
             if (this.fightPick && this.fightPick.door) {
               this.endFightPick();
               this.dogfight = null;
+            } else if (this.fightPick && this.fightArmed && this.fightPick.game !== 'cars') {
+              /* The quad came after the page that set the round up, so one
+               * Back is that page again, with what was picked on it. */
+              this.fightArmed = false;
+              this.dogfight = null;
+              this.armFight(id, entry, ev);
+              return;
             }
             /* A mini game's quad page: Back is the Mini games page. */
             this.leaveMapGamePick();
@@ -21025,7 +21098,7 @@ export class Ui {
       /* In a room the cover lands on the room's own panel, so Enter from
        * the front page is back in it (roomDoorUp). */
       const coverWant = this.roomDoorUp() ? 'together' : (this.gateSide || 'solo');
-      const want = page === 'cover' ? coverWant : page === 'games' ? (this.gameLast || 'mg-gtring')
+      const want = page === 'cover' ? coverWant : page === 'games' ? (this.gameLast || savedGame() || 'mg-gtring')
         : page === 'mpway' ? (this.mpWayCard || `mw-${this.roomWay || '5inch'}`) : 'mp-host';
       const at = items.findIndex((it) => it.card === want);
       return at >= 0 ? at : this.firstStop(items);
@@ -21897,6 +21970,7 @@ export class Ui {
     if (this.osdFilm !== film) {
       this.osdFilm = film;
       this.osd.classList.toggle('is-filming', film);
+      this.root.classList.toggle('is-camera', film);
     }
     /* Before the first gate there is no lap to time, so the clock reads
      * zero and dims rather than showing a row of dashes. */

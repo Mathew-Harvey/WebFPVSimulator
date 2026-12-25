@@ -75,6 +75,35 @@ export function writeMp4Duration(bytes, ms) {
   return false;
 }
 
+/*
+ * THE FRONT OF THE FILE, as it comes: `head` so far and the next piece of it,
+ * up to HEAD bytes. The first piece alone is not enough. On a machine with too
+ * much to do it is the two dozen bytes that say MP4 and no more, the place for
+ * the length is in the second, and the film was saved without one.
+ */
+export function frontOf(head, bytes) {
+  if (head && head.length >= HEAD) {
+    return head;
+  }
+  const had = head ? head.length : 0;
+  const all = new Uint8Array(Math.min(HEAD, had + bytes.length));
+  if (had) {
+    all.set(head);
+  }
+  all.set(bytes.subarray(0, all.length - had), had);
+  return all;
+}
+
+/* The front put back into the pieces it came in. */
+export function putFront(parts, head) {
+  let at = 0;
+  for (let i = 0; i < parts.length && at < head.length; i += 1) {
+    const bit = head.subarray(at, at + parts[i].length);
+    parts[i].set(bit);
+    at += bit.length;
+  }
+}
+
 /* What the shell said of a file it would not write. `full` is a disk with no
  * room, which is the one a player can do something about, and it can be found
  * out at the first second, in the middle or at the last. */
@@ -112,8 +141,8 @@ async function openSink(name, ext, type) {
       parts.push(bytes);
     },
     close: async (head) => {
-      if (parts.length && head) {
-        parts[0].set(head.subarray(0, parts[0].length));
+      if (head) {
+        putFront(parts, head);
       }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob(parts, { type }));
@@ -237,9 +266,7 @@ export async function saveFilm({
             return;
           }
           const bytes = new Uint8Array(await e.data.arrayBuffer());
-          if (!head) {
-            head = bytes.slice(0, HEAD);
-          }
+          head = frontOf(head, bytes);
           await sink.write(bytes);
           went += bytes.length;
         }).catch((err) => {

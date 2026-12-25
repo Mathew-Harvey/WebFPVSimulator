@@ -46,6 +46,7 @@ const WHO = 8;
 const EACH = 212;
 const HEAD = PARTS * 2 * WHO;
 const MOST = 399999;
+const NONE = [];
 
 /* `who` is 0 for the driver, or a bot by its place, 1 to 7. */
 export function pairsOf(n, who, laps, c) {
@@ -103,6 +104,7 @@ export class Teller {
     this.wait = 0;
     this.again = 0;
     this.kit = -1;
+    this.look = '';
     this.queue = [];
     /* how many of them have been said once, and how often one has again */
     this.said = 0;
@@ -132,11 +134,14 @@ export class Teller {
     this.again = 0;
   }
 
-  frame(dtMs, kit) {
+  /* `look` is a paint of the driver's own, in three marks, or nothing
+   * (../../car/paintshop.js saidPaint): said where there is nothing else to. */
+  frame(dtMs, kit, look = NONE) {
     this.wait -= dtMs;
     this.again -= dtMs;
-    if (kit !== this.kit) {
+    if (kit !== this.kit || look.join() !== this.look) {
       this.kit = kit;
+      this.look = look.join();
       this.again = 0;
     }
     if (this.wait > 0) {
@@ -155,7 +160,7 @@ export class Teller {
       }
       this.again = AGAIN_MS;
     } else if (this.again <= 0) {
-      this.send([], kit);
+      this.send(look, kit);
       this.wait = EVERY_MS;
       this.again = AGAIN_MS;
     }

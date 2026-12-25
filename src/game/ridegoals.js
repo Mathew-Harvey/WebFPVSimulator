@@ -31,7 +31,7 @@ export const MEDALS = ['Bronze', 'Silver', 'Gold'];
 const TIMES = {
   dhsteps: { assist: [121000, 117000, 112100], manual: [126500, 119300, 116000] },
   dhridge: { assist: [137000, 130000, 124500], manual: [141000, 134000, 131000] },
-  dhstein: { assist: [169200, 163200, 157000], manual: [163700, 155400, 151300] },
+  dhstein: { assist: [168400, 162400, 156200], manual: [162900, 154600, 150500] },
   dhedel: { assist: [182200, 177300, 170500], manual: [178000, 171200, 166600] },
   dhrenard: { assist: [194800, 191100, 185000], manual: [190200, 181900, 177100] },
   dhours: { assist: [175400, 170900, 164200], manual: [170000, 160000, 155700] },
@@ -58,6 +58,24 @@ export function nextMedal(id, mode, ms) {
   return n < 3 && medalTimes(id, mode)[n] > 0 ? { name: MEDALS[n], ms: medalTimes(id, mode)[n] } : null;
 }
 
+const findLine = (q) => trf('Most to find: {0}, {1} s', tr(q.name), q.s.toFixed(1));
+
+/*
+ * WHERE THE TIME WENT: the stretch, from one mark to the next, that took the
+ * most longer than whoever the splits are against took over it. { i, name, s }
+ * or null while no stretch is three tenths behind.
+ */
+export function mostToFind(own, against, marks) {
+  let most = null;
+  for (let i = 0; against && i < own.length; i += 1) {
+    const s = (own[i] - against[i] - (i ? own[i - 1] - against[i - 1] : 0)) / 1000;
+    if (s >= 0.3 && (!most || s > most.s)) {
+      most = { i, name: marks[i].name, s };
+    }
+  }
+  return most;
+}
+
 /* What to try next, off `r` { ms, crashes, mode, tight, stunts, corners }. */
 export function coach(id, r) {
   const next = nextMedal(id, r.mode, r.ms);
@@ -76,7 +94,7 @@ export function coach(id, r) {
     tip = 'Link them: a corner, a jump, a corner, with nothing in between.';
   }
   if (!next) {
-    return 'Gold. Only your own time left to beat.';
+    return r.find ? `${tr('Gold. Only your own time left to beat.')} ${findLine(r.find)}` : 'Gold. Only your own time left to beat.';
   }
-  return `${trf('{0} to {1}.', `${((r.ms - next.ms) / 1000).toFixed(2)} s`, tr(next.name))} ${tr(tip)}`;
+  return `${trf('{0} to {1}.', `${((r.ms - next.ms) / 1000).toFixed(2)} s`, tr(next.name))} ${r.find && r.find.s >= 0.5 && !r.crashes ? findLine(r.find) : tr(tip)}`;
 }

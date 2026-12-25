@@ -532,7 +532,9 @@ export const GRASS_CODE = 0.1;
  * and then and a part at a time, and reads them off a picture.
  */
 const FLECK_WIDE = 30;
-const FLECK_SIDES = 8;
+/* Sides to one, by how big it is: a small one is a dot, and a stride across
+ * with eight of them it was a paving stone. The boughs bite into its edge. */
+const FLECK_SIDES = [6, 8, 22];
 let flecks = null;
 function flecksOf() {
   if (flecks) {
@@ -545,18 +547,23 @@ function flecksOf() {
   };
   const wave = (Math.PI * 2) / FLECK_WIDE;
   const spots = [];
-  for (let i = 0; i < 1600 && spots.length < 330; i += 1) {
+  for (let i = 0; i < 1600 && spots.length < 236; i += 1) {
     const [x, y] = [rnd() * FLECK_WIDE, rnd() * FLECK_WIDE];
     if (rnd() > 0.42 + 0.5 * Math.sin(wave * x + 1.1 * Math.sin(wave * y)) * Math.sin(wave * y + 0.9)) {
       continue;
     }
-    const big = rnd();
+    const big = 0.16 + 0.84 * rnd();
     const r = big < 0.5 ? 0.16 + 0.2 * rnd() : (big < 0.9 ? 0.35 + 0.4 * rnd() : 0.8 + 0.5 * rnd());
     const [long, turn] = [1 + 0.9 * rnd(), rnd() * Math.PI];
     const ring = [];
-    for (let k = 0; k < FLECK_SIDES; k += 1) {
-      const t = (k / FLECK_SIDES) * Math.PI * 2;
-      const out = r * (0.72 + 0.5 * rnd());
+    const sides = FLECK_SIDES[big < 0.5 ? 0 : (big < 0.9 ? 1 : 2)];
+    let lobe = 0.9;
+    for (let k = 0; k < sides; k += 1) {
+      const t = ((k + (sides > 8 ? 0.8 * (rnd() - 0.5) : 0)) / sides) * Math.PI * 2;
+      if (sides > 8) {
+        lobe += (0.97 - lobe) * 0.4 + (rnd() - 0.5) * 0.4;
+      }
+      const out = r * (sides > 8 ? lobe * (k % 2 ? 0.74 : 1.12) : 0.72 + 0.5 * rnd());
       const [u, v] = [Math.cos(t) * out * long, Math.sin(t) * out];
       ring.push([x + u * Math.cos(turn) - v * Math.sin(turn), y + u * Math.sin(turn) + v * Math.cos(turn)]);
     }
@@ -605,6 +612,12 @@ export function fleckMesh(from, plain) {
   for (const ring of flecksOf().spots) {
     const n = pos.length / 3;
     ring.forEach((q) => pos.push(...q, 0));
+    if (ring.length > 8) {
+      /* one with bites in it, from its middle */
+      pos.push(ring.reduce((a, q) => a + q[0], 0) / ring.length, ring.reduce((a, q) => a + q[1], 0) / ring.length, 0);
+      ring.forEach((q, k) => index.push(n + ring.length, n + k, n + ((k + 1) % ring.length)));
+      continue;
+    }
     for (let k = 1; k < ring.length - 1; k += 1) {
       index.push(n, n + k, n + k + 1);
     }
@@ -690,7 +703,14 @@ export function gradeOf(post, sky) {
          * corner: a hill of them was a page of hatching. A crest with a drop
          * past it is still drawn. */
         vec4 dhD = abs( dhR - ${DIRT_CODE.toFixed(2)} );
-        if ( abs( dhC - ${DIRT_CODE.toFixed(2)} ) + dhD.x + dhD.y + dhD.z + dhD.w < 0.02 ) {
+        float dhB = abs( dhC - ${DIRT_CODE.toFixed(2)} ) + dhD.x + dhD.y + dhD.z + dhD.w;
+        /* AND UNDER DUST IT IS STILL A TRAIL. A puff over it takes its share
+         * of the code, so the ground was no dirt that the pen knew of and a
+         * landing had a black line a bump, right across the trail: every tap
+         * under dirt's own number, and one that is neither dirt nor grass. */
+        vec4 dhO = min( dhD, abs( dhR - ${GRASS_CODE.toFixed(2)} ) );
+        bool dhU = max( dhC, max( max( dhR.x, dhR.y ), max( dhR.z, dhR.w ) ) ) < ${(DIRT_CODE + 0.01).toFixed(2)} && max( max( dhO.x, dhO.y ), max( dhO.z, dhO.w ) ) > 0.004;
+        if ( dhB < 0.02 || dhU ) {
           float gap = max( max( abs( dl - dc ), abs( dr - dc ) ), max( abs( du - dc ), abs( dd - dc ) ) ) / dc;
           edge *= mix( 0.0, 1.0, smoothstep( 0.16, 0.5, gap ) );
         }

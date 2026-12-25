@@ -141,6 +141,23 @@ function heardAt(people) {
   return [...cells.values()].map((c) => ({ x: c.x / c.n, z: c.z / c.n, n: c.n }));
 }
 
+/* And where each of them would hold a camera up: x, y, z of everybody. */
+function seatsOf(people, rows) {
+  const out = [];
+  for (const p of people) {
+    out.push(p.x, p.y + 1.6, p.z);
+  }
+  for (const f of rows) {
+    const z0 = f.z0 ?? f.z;
+    const z1 = f.z1 ?? f.z;
+    const n = Math.round(Math.hypot(f.x1 - f.x0, z1 - z0) / 2);
+    for (let i = 0; i < n; i += 1) {
+      out.push(f.x0 + (i + 0.5) * (f.x1 - f.x0) / n, f.y + 1.6, z0 + (i + 0.5) * (z1 - z0) / n);
+    }
+  }
+  return Float32Array.from(out);
+}
+
 /* The lap walked before anybody drives it, so what a first frame would
  * upload is uploaded under the loading screen: as ../downhill/index.js. */
 const WALK = [0.16, 0.6, 0.35, 0.8, 0.02, 0.48, 0.92];
@@ -286,7 +303,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const props = map.scene.getObjectByName('props');
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
   const anisotropy = tier === 'high' ? 8 : (low ? 2 : 4);
-  const skin = props ? skinOf(props, { low, anisotropy: tier === 'high' ? 4 : (low ? 1 : 2) }) : null;
+  /* who has a light on in a window after dark, at a place built by its own kit */
+  const rooms = V ? { value: 0 } : null;
+  const skin = props ? skinOf(props, { low, anisotropy: tier === 'high' ? 4 : (low ? 1 : 2), night: rooms }) : null;
   const paint = V ? V.paint({ low, anisotropy, sun: sky.sun.at }) : circuitPaint({ low, anisotropy, sun: sky.sun.at });
   const earth = new THREE.Group();
   earth.name = 'land';
@@ -462,6 +481,8 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   map.clearSmoke = () => cars.clear();
   map.carGap = (x, y, z, reach) => cars.gapAt(x, y, z, reach);
 
+  const afterDark = own ? own.meshes.filter((o) => o.name === 'lampPools' || o.name === 'town') : [];
+  const peaked = own ? own.meshes.filter((o) => o.name === 'peaks') : [];
   let hours = null;
   let lit = null;
   const ahead = new THREE.Vector3();
@@ -531,6 +552,23 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
         /* who has a light on in a window, and how the mountain stands */
         lit = hours.sky;
         fabric.night.value = lit.beam > 0 ? lit.night || 1 : 0;
+        if (rooms) {
+          rooms.value = fabric.night.value;
+        }
+        /* the lamps' light on the ground and the stars, where there are any */
+        for (const o of afterDark) {
+          o.visible = lit.beam > 0;
+        }
+        /* a drift place's mountain is painted in its own hour, and by night it
+         * was as blue as by day */
+        for (const o of peaked) {
+          const own = (dark || sky).hills;
+          if (lit.hills && own) {
+            const a = new THREE.Color(lit.hills.far);
+            const b = new THREE.Color(own.far);
+            o.material.color.setRGB(Math.min(1.1, a.r / b.r), Math.min(1.1, a.g / b.g), Math.min(1.1, a.b / b.b));
+          }
+        }
         if (keep && lit.hills) {
           keep.tone(sky.hills.near, lit.hills.near);
         }
@@ -656,11 +694,6 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       return V || this.wheels === 'drift' ? 'drift' : undefined;
     },
     play() {
-      /* the drift cars have no lamps out here: they have the circuit's own
-       * light, whatever the race was in */
-      if (this.wheels === 'drift' && this.hours) {
-        this.hours.set('own');
-      }
       return V || this.wheels === 'drift'
         ? import('../../game/drift/circuit.js').then((m) => m.circuitDrive(road))
         : import('../../game/gt/gt.js').then((m) => m.GtGame);
@@ -723,7 +756,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: V ? V.told : 'Fly and film the race, or press B to get in a car\nand race your friends.',
-    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, laps: set.laps, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, clear, lens: () => lensOf(B, clear), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
+    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, laps: set.laps, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, seats: seatsOf(people, B.fans), clear, lens: () => lensOf(B, clear), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
   /* and heard by whoever is filming them, while they do */
   map.downhill.past = new (V ? Flypast : Flyby)(map.downhill);
@@ -745,18 +778,14 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   await step(0.87, 'Setting the sun');
   const still = [props, dressed, woods, earth].filter(Boolean);
   light.bake(still);
-  /* and the other hours it can be raced at, for the garage (./hours.js) */
-  if (!V) {
-    hours = hoursOf({
-      map, light, cars, tier, base: sky, roots: still, windows: glass.mesh,
-    });
-    map.downhill.hours = hours;
-  } else if (dark) {
-    /* a drift place that is only ever driven after dark: turned to it once,
-     * under the loading screen */
-    hours = hoursOf({
-      map, light, cars: litCars(cars, () => map.downhill.wheel && map.downhill.wheel.drawn), tier, base: sky, roots: still, windows: glass.mesh,
-    });
+  /* and the other hours it can be driven at, for the garage (./hours.js). A
+   * drift place that is only ever driven after dark is turned to its own here,
+   * once, under the loading screen. */
+  hours = hoursOf({
+    map, light, cars: litCars(cars, () => map.downhill.wheel && map.downhill.wheel.drawn, () => map.downhill.drifters && map.downhill.drifters.guests.list), tier, base: sky, roots: still, windows: glass.mesh,
+  });
+  map.downhill.hours = hours;
+  if (dark) {
     hours.set(set.hour);
   }
   await step(0.9, 'Mixing the inks');

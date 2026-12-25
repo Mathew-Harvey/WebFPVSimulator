@@ -45,9 +45,11 @@ import { padDown, padExtras } from '../steam/pad.js';
  *   leave()  the way out: the page the game was picked on, and out of its
  *            room if it is in one
  *   pause()  the pause, as Escape and Start have it
- *   room()   whether friends are in it too. */
+ *   room()   whether friends are in it too
+ *   sound(k) the menus' own click, 'move', 'adjust', 'select' or 'back':
+ *            the pages over a game were silent where the title's clicked. */
 export const pageShell = {
-  leave: null, pause: null, room: () => false,
+  leave: null, pause: null, room: () => false, sound: () => {},
 };
 
 let source = null;
@@ -375,7 +377,11 @@ export function walkWay(panel, at, way, cls = 'is-pad') {
 }
 
 function step(way) {
+  const was = row.at;
   row.at = walkWay(row.panel, row.at, way, row.cls);
+  if (row.at !== was) {
+    pageShell.sound('move');
+  }
   if (row.onto && row.at) {
     row.onto(row.at);
   }
@@ -456,6 +462,7 @@ export function padRowKey(code, repeat = false, shift = false) {
   } else if (go) {
     pressLit();
   } else if (code === 'Escape' && row.back) {
+    pageShell.sound('back');
     row.back();
   } else if (row.own && row.own[code] && usable(row.own[code])) {
     row.own[code].click();
@@ -509,6 +516,7 @@ export function pollPadRow(now) {
   } else if (p.a) {
     pressLit();
   } else if (p.b && row.back) {
+    pageShell.sound('back');
     row.back();
   }
 }

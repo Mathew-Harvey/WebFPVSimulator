@@ -553,6 +553,20 @@ function sheetBox(axis) {
   return g;
 }
 
+/*
+ * A unit box without face `k` (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), for what
+ * is fixed flat to a wall, a door, a trim, a board of a shutter: the face in
+ * the wall is never seen, and it was two triangles of twelve. A part asks for
+ * it by `hug`, the face it lies against.
+ */
+function hugBox(k) {
+  const g = new THREE.BoxGeometry(1, 1, 1);
+  const idx = Array.from(g.index.array);
+  g.setIndex([...idx.slice(0, k * 6), ...idx.slice(k * 6 + 6)]);
+  g.clearGroups();
+  return g;
+}
+
 /* How thin paint is, at most, to be drawn as a sheet. */
 const SHEET = 0.03;
 
@@ -565,6 +579,7 @@ const UNIT = {
   box: new THREE.BoxGeometry(1, 1, 1),
   floorBox: floorBox(),
   sheet: [sheetBox(0), sheetBox(1), sheetBox(2)],
+  hug: [0, 1, 2, 3, 4, 5].map(hugBox),
   ball: roundSphere(new THREE.IcosahedronGeometry(1, 1)),
   blob: new THREE.IcosahedronGeometry(1, 0),
   leaf: roundBlob(),
@@ -1522,6 +1537,10 @@ export class PropKit {
           this.box(p.m, p.lo[0], p.lo[1], p.lo[2], p.hi[0], p.hi[1], p.hi[2], UNIT.sheet[axis]);
           return;
         }
+      }
+      if (p.hug >= 0) {
+        this.box(p.m, p.lo[0], p.lo[1], p.lo[2], p.hi[0], p.hi[1], p.hi[2], UNIT.hug[p.hug]);
+        return;
       }
       if (this.onFloor && this.onFloor(p)) {
         this.box(p.m, p.lo[0], p.lo[1], p.lo[2], p.hi[0], p.hi[1], p.hi[2], UNIT.floorBox);

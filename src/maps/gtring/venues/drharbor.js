@@ -194,7 +194,7 @@ function walls(K, half, L) {
  * with piers across them, a parapet, and what stands on a roof. `tall` is the
  * survey's, or a floor or two where it has none.
  */
-const SKIN = [['dhWhite', 'dhNavy'], ['dhPlaster', 'dhWindow'], ['dhPlasterBlue', 'dhNavy'], ['dhPlasterGreen', 'dhWindow'], ['dhPlasterPink', 'dhWindow'], ['dhPlasterRust', 'dhWindow'], ['dhWhite', 'dhWindow'], ['dhPlasterOchre', 'dhNavy']];
+const SKIN = [['dhWhite', 'dhCityNavy'], ['dhPlaster', 'dhCityGlass'], ['dhPlasterBlue', 'dhCityNavy'], ['dhPlasterGreen', 'dhCityGlass'], ['dhPlasterPink', 'dhCityGlass'], ['dhPlasterRust', 'dhCityGlass'], ['dhWhite', 'dhCityGlass'], ['dhPlasterOchre', 'dhCityNavy']];
 const TRIM = ['dhShutterBlue', 'dhRed', 'dhTeal', 'dhNavy', 'dhTileTerra', 'dhYellow'];
 /* what the survey has wrong or a pilot is better without: [id, how tall] */
 const TALL = { 1413556586: 16, 27525573: 46, 1499394620: 52, 222718032: 27, 27251869: 15, 441496866: 19 };
@@ -413,7 +413,7 @@ function city(K) {
       F.box(SKIN[n % SKIN.length][0], 0, -8, -d, w, tall, 0, { solid: false });
       const each = 6;
       for (let h = 5; h + 3.4 < tall; h += each) {
-        F.face('dhWindow', [[w - 0.9, h, 0.08], [0.9, h, 0.08], [0.9, h + 3.1, 0.08], [w - 0.9, h + 3.1, 0.08]]);
+        F.face('dhCityGlass', [[w - 0.9, h, 0.08], [0.9, h, 0.08], [0.9, h + 3.1, 0.08], [w - 0.9, h + 3.1, 0.08]]);
       }
       F.box(TRIM[n % TRIM.length], -0.1, tall - 1.6, -d - 0.1, w + 0.1, tall - 0.4, 0.12, { solid: false });
     }

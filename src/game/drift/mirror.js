@@ -27,6 +27,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import * as THREE from 'three';
+
 import { buildFar } from '../../car/body.js';
 import { roadBehind } from './cabin.js';
 
@@ -51,6 +53,19 @@ const ACROSS = 112;
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
+/* A canvas that stays off the graphics card. The rest here is drawn once and
+ * looked at, and the browser would keep each of them on the card, painted by
+ * the queue the game is painted by. The sheet is 2328 by 810 of it: with one
+ * made, seen or not, every picture of a battle took a tenth of a millisecond
+ * more of a real card (2026-12-25, measured on one; nothing else in a battle
+ * did). */
+export function offCard(w, h) {
+  const cv = document.createElement('canvas');
+  cv.width = w;
+  cv.height = h;
+  return [cv, cv.getContext('2d', { willReadFrequently: true })];
+}
+
 /*
  * The sheet. A plain painter of triangles with a depth to each pixel, on the
  * car as it is from far off (body.js buildFar), in three flat tones and with
@@ -68,10 +83,7 @@ function sheetOf(car) {
   const { data, width, height } = car.map.image;
   const u = car.material.userData.car;
   const dark = Math.min(1, u.uNight.value);
-  const cv = document.createElement('canvas');
-  cv.width = W * COLS;
-  cv.height = H * ROWS;
-  const c = cv.getContext('2d');
+  const [cv, c] = offCard(W * COLS, H * ROWS);
   const deep = new Float32Array(W * H);
   const pic = c.createImageData(W, H);
   const out = pic.data;
@@ -183,13 +195,10 @@ function sheetOf(car) {
 }
 
 /* What its tyres throw up, behind it: one heap, ink first and light last. */
-function heap(dark) {
-  const cv = document.createElement('canvas');
-  cv.width = 220;
-  cv.height = 96;
-  const c = cv.getContext('2d');
+function heap(dark, dye) {
+  const [cv, c] = offCard(220, 96);
   const B = [[34, 66, 24], [62, 48, 30], [100, 38, 34], [140, 44, 32], [172, 56, 28], [194, 70, 20], [112, 66, 30], [76, 72, 24], [150, 74, 22]];
-  const tone = (l) => { const q = Math.round(l * (1 - 0.45 * dark)); return `rgb(${q},${q},${Math.min(255, q + 8)})`; };
+  const tone = (l) => { const q = Math.round(l * (1 - 0.45 * dark)); return dye ? `rgb(${[dye.r, dye.g, dye.b].map((k) => Math.round(q * (0.18 + 0.82 * k))).join()})` : `rgb(${q},${q},${Math.min(255, q + 8)})`; };
   for (const [grow, up, fill] of [[2.5, 0, '#4b4660'], [0, 0, tone(206)], [-5, 5, tone(243)]]) {
     c.fillStyle = fill;
     for (const [x, y, r] of B) {
@@ -201,10 +210,72 @@ function heap(dark) {
   return cv;
 }
 
+/* where `them` is to somebody who looks back from `me`: how far off, m, how
+ * far round from straight behind, to the right, and which of the sheet's
+ * pictures of it that is */
+export function backTo(me, them, out) {
+  const c = me.hx;
+  const s = me.hz;
+  const dx = them.x - me.x;
+  const dz = them.z - me.z;
+  out.back = -(dx * c + dz * s);
+  out.off = Math.atan2(-dx * s + dz * c, out.back);
+  out.d = Math.sqrt(dx * dx + dz * dz);
+  out.a = Math.atan2(them.hx * dz - them.hz * dx, -them.hx * dx - them.hz * dz);
+  out.f = clamp(Math.round((out.a * 180) / Math.PI / STEP), -SIDE, SIDE) + SIDE;
+  return out;
+}
+
+/* THE SAME CAR IN THE GLASS OF A SEAT (./cabin.js), whose mirrors are one
+ * drawing of the road behind, 768 by 192 of it: the sheet is looked up over
+ * that drawing by the same few dots, so it is not one draw more. `them` is
+ * where it stands in the drawing, how large it is and how much of it there
+ * is, and `cell` which picture. */
+const ROAD = [768, 192];
+export const seen = () => ({ uSheet: { value: null }, uThem: { value: new Float32Array(4) }, uCell: { value: new Float32Array(2) } });
+export function inGlass(material, uniforms) {
+  material.onBeforeCompile = (S) => {
+    Object.assign(S.uniforms, uniforms);
+    S.fragmentShader = S.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform sampler2D uSheet;
+uniform vec4 uThem;
+uniform vec2 uCell;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if (uThem.w > 0.0) {
+  vec2 q = vec2((uThem.x - vMapUv.x) * ${ROAD[0]}.0, (1.0 - fract(vMapUv.y * 4.0)) * ${ROAD[1]}.0 - uThem.y) / uThem.z + vec2(${W / 2}.0, ${FOOT}.0);
+  if (q.x > 1.0 && q.y > 1.0 && q.x < ${W - 1}.0 && q.y < ${H - 1}.0) {
+    vec4 t = texture2D(uSheet, vec2((uCell.x + q.x) / ${W * COLS}.0, 1.0 - (uCell.y + q.y) / ${H * ROWS}.0));
+    diffuseColor.rgb = mix(diffuseColor.rgb, t.rgb, t.a * uThem.w);
+  }
+}`);
+  };
+  material.customProgramCacheKey = () => 'driftGlass';
+}
+
+const HERE = { back: 0, off: 0, d: 0, a: 0, f: 0 };
+/* `road` is how far across the drawing the glass has been moved, and `haze`
+ * how much of the driver's own smoke is over what is behind it */
+export function putInGlass(U, mirror, me, them, road, haze) {
+  const T = U.uThem.value;
+  const o = mirror && backTo(me, them, HERE);
+  if (!o || o.d > 60 || o.back < -1.5 || Math.abs(o.off) > 1.1) {
+    T[3] = 0;
+    return;
+  }
+  const near = 3.2 / Math.max(3.2, o.d);
+  T[0] = 0.5 - 0.43 * o.off + road;
+  T[1] = ROAD[1] * 0.54 + 62 * near ** 0.9;
+  T[2] = 1.29 * near ** 0.72;
+  T[3] = 1 - 0.4 * Math.min(1, haze * 1.6);
+  U.uCell.value[0] = (o.f % COLS) * W;
+  U.uCell.value[1] = Math.floor(o.f / COLS) * H;
+}
+
 export class Mirror {
   /* `box` is where it goes, `car` the rival's DrawnCar, `land` the place's own
    * leaves and turf, as the seat has them */
-  constructor(box, car, land) {
+  constructor(box, car, land, dye = null) {
     const el = (name, into) => {
       const d = document.createElement('div');
       d.className = name;
@@ -214,35 +285,30 @@ export class Mirror {
     this.box = box;
     box.replaceChildren();
     this.pane = el('dr-mir-in', box);
-    const road = document.createElement('canvas');
-    road.width = 512;
-    road.height = 128;
+    const [road, r] = offCard(512, 128);
     const L = land || {};
     const all = roadBehind(car.material.userData.car, { leaf: L.leaf || [0x2f5a35, 0x3c6d34, 0x274b3a], turf: L.turf || 0x5f7a35, kind: L.kind }, null, 1);
-    road.getContext('2d').drawImage(all, 0, 0, 768, 192, 0, 0, 512, 128);
+    r.drawImage(all, 0, 0, 768, 192, 0, 0, 512, 128);
     road.className = 'dr-mir-road';
     this.road = road;
     this.pane.append(road);
     this.them = el('dr-mir-car', this.pane);
-    this.puff = heap(Math.min(1, car.material.userData.car.uNight.value));
+    this.puff = heap(Math.min(1, car.material.userData.car.uNight.value), dye);
     this.them.append(this.puff);
     const cut = el('dr-mir-cut', this.them);
+    /* the sheet is only ever looked up: what is on the page is one picture of
+     * it, painted again when it is another */
     this.sheet = sheetOf(car);
-    cut.append(this.sheet);
+    [this.one, this.g] = offCard(W, H);
+    this.g.globalCompositeOperation = 'copy';
+    cut.append(this.one);
     el('dr-mir-shine', this.pane);
     this.last = { f: -1, road: null, car: '', puff: -1 };
   }
 
   /* `me` and `them` are the two cars: x, z, hx, hz, slip, speed */
   frame(me, them) {
-    const c = me.hx;
-    const s = me.hz;
-    const dx = them.x - me.x;
-    const dz = them.z - me.z;
-    /* behind me and to my right, m */
-    const back = -(dx * c + dz * s);
-    const right = -dx * s + dz * c;
-    const d = Math.hypot(dx, dz);
+    const { back, off, d, a, f } = backTo(me, them, HERE);
     const L = this.last;
     /* It looks half way between where the tail points and where the car has
      * come from: straight off the tail, a slide threw everything out of the
@@ -253,26 +319,23 @@ export class Mirror {
       L.road = road;
       this.road.style.transform = `translateX(${road}px)`;
     }
-    const at = Math.atan2(right, back) + half;
-    const seen = d < 60 && back > -1.5 && Math.abs(at) < 1.1;
+    const at = off + half;
+    const there = d < 60 && back > -1.5 && Math.abs(at) < 1.1;
     /* nearer than life when it is near: a mirror that is there to frighten */
-    const big = seen ? (0.86 * (3.2 / Math.max(3.2, d)) ** 0.72) : 0;
+    const big = there ? (0.86 * (3.2 / Math.max(3.2, d)) ** 0.72) : 0;
     const x = GLASS.w / 2 + at * ACROSS;
     const y = HOR + 44 * (3.2 / Math.max(3.2, d)) ** 0.9;
-    const pos = seen ? `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${big.toFixed(3)})` : 'scale(0)';
+    const pos = there ? `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${big.toFixed(3)})` : 'scale(0)';
     if (pos !== L.car) {
       L.car = pos;
       this.them.style.transform = pos;
     }
-    if (!seen) {
+    if (!there) {
       return;
     }
-    /* how its nose lies to the line from it to me */
-    const a = Math.atan2(them.hx * dz - them.hz * dx, -them.hx * dx - them.hz * dz);
-    const f = clamp(Math.round((a * 180) / Math.PI / STEP), -SIDE, SIDE) + SIDE;
     if (f !== L.f) {
       L.f = f;
-      this.sheet.style.transform = `translate(${-(f % COLS) * W}px,${-Math.floor(f / COLS) * H}px)`;
+      this.g.drawImage(this.sheet, (f % COLS) * W, Math.floor(f / COLS) * H, W, H, 0, 0, W, H);
     }
     const puff = Math.round(clamp((Math.abs(them.slip) * them.speed - 1.5) / 5, 0, 1) * 10) / 10;
     if (puff !== L.puff) {
@@ -282,9 +345,27 @@ export class Mirror {
     }
   }
 
+  /* The sheet as the seat's glass has it: half the size, two megabytes of the
+   * card's memory, for a glass that is a hand across. */
+  get texture() {
+    if (!this.tex) {
+      const [half, g] = offCard(this.sheet.width / 2, this.sheet.height / 2);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(this.sheet, 0, 0, half.width, half.height);
+      this.tex = new THREE.CanvasTexture(half);
+      this.tex.colorSpace = THREE.SRGBColorSpace;
+      this.tex.generateMipmaps = false;
+      this.tex.minFilter = THREE.LinearFilter;
+    }
+    return this.tex;
+  }
+
   dispose() {
+    if (this.tex) {
+      this.tex.dispose();
+    }
     this.box.replaceChildren();
-    for (const c of [this.road, this.sheet, this.puff]) {
+    for (const c of [this.road, this.sheet, this.one, this.puff]) {
       c.width = 0;
     }
   }
@@ -297,7 +378,7 @@ export const MIRROR_CSS = `
 .dr-mir canvas, .dr-mir-car, .dr-mir-cut, .dr-mir-shine { position: absolute; left: 0; top: 0; will-change: transform; }
 .dr-mir .dr-mir-road { left: ${GLASS.w / 2 - 256}px; top: ${Math.round(HOR - 128 * 0.54)}px; }
 .dr-mir-car { width: 0; height: 0; transform: scale(0); }
-.dr-mir-cut { left: ${-W / 2}px; top: ${-FOOT}px; width: ${W}px; height: ${H}px; overflow: hidden; }
+.dr-mir-cut { left: ${-W / 2}px; top: ${-FOOT}px; width: ${W}px; height: ${H}px; }
 .dr-mir-car > canvas { left: ${-W / 2}px; top: ${-FOOT}px; transform-origin: 50% 90%; }
 .dr-mir-shine { inset: 0; will-change: auto; background: linear-gradient(115deg, transparent 12%, rgba(255,255,255,.26) 12.5%, rgba(255,255,255,.26) 19%, transparent 19.5%, transparent 23%, rgba(255,255,255,.16) 23.5%, rgba(255,255,255,.16) 26%, transparent 26.5%); }
 /* on a phone it is most of the box: the name and the bar make way for it */

@@ -83,6 +83,8 @@ export class Take {
 
   clear() {
     this.D.dh.guests.hold(false);
+    /* a cup won: the win after it, whose end is the first picture of its page */
+    this.stand = null;
     this.n = 0;
     this.t = [];
     this.me = [];
@@ -90,7 +92,8 @@ export class Take {
     this.f = [];
     /* the friends in cars who were there, each look at it */
     this.g = [];
-    this.shots = [];
+    this.cutUp = [];
+    this.cutting = null;
     this.by.clear();
     this.edit = null;
   }
@@ -160,7 +163,7 @@ export class Take {
     this.edit = {
       t: 0, t0, end: this.t[this.n - 1] - t0, i: 0, shot: null, view: 0, rate: 1,
     };
-    this.plan();
+    this.cutting = this.planned();
     this.D.crashes.mend();
     this.edit.fine = this.finest();
     this.top();
@@ -181,7 +184,7 @@ export class Take {
       const s = Math.min(0.05, (this.t[i + 1] - this.t[i]) / 1000);
       D.fx.from(0, this.me[i], D.drawn.me.body, s, D.dye);
       if (this.them.length) {
-        D.fx.from(1, this.them[i], D.drawn.them.body, s);
+        D.fx.from(1, this.them[i], D.drawn.them.body, s, D.theirs);
       }
       D.clock += s * 1000;
       D.fx.frame(D.clock);
@@ -299,7 +302,7 @@ export class Take {
 
   /* One of them, `k`, as a canvas: the cars put there, a second and a half of
    * their smoke made unseen, a lens for it, and the frame that is drawn next. */
-  still(k) {
+  still(k, grab) {
     if (!this.edit) {
       return Promise.resolve(null);
     }
@@ -307,7 +310,7 @@ export class Take {
       this.stills = this.looks();
     }
     return new Promise((done) => {
-      this.snap = { k, i: this.stills[k], done };
+      this.snap = { k, i: this.stills[this.stand && k === 1 ? 0 : k], done, grab };
     });
   }
 
@@ -315,6 +318,10 @@ export class Take {
     const { snap, D } = this;
     this.snap = null;
     const { i, k } = snap;
+    if (this.stand && k === 0) {
+      this.podium(snap);
+      return;
+    }
     let from = i;
     while (from > 0 && this.t[i] - this.t[from] < FINE_LEAD) {
       from -= 1;
@@ -325,7 +332,7 @@ export class Take {
       const s = Math.min(0.05, (this.t[q + 1] - this.t[q]) / 1000);
       D.fx.from(0, this.me[q], D.drawn.me.body, s, D.dye);
       if (this.them.length) {
-        D.fx.from(1, this.them[q], D.drawn.them.body, s);
+        D.fx.from(1, this.them[q], D.drawn.them.body, s, D.theirs);
       }
       D.clock += s * 1000;
       D.fx.frame(D.clock);
@@ -353,19 +360,84 @@ export class Take {
     queueMicrotask(() => {
       mesh.visible = was;
       const from2 = D.env.canvas;
-      const c = document.createElement('canvas');
-      /* (as much of it as a panel can show, or a wide screen's is mostly not) */
-      const h = from2.height;
-      const w = Math.min(from2.width, Math.round(h * 2));
-      const u = Math.min(1, 1300 / w);
-      c.width = Math.round(w * u);
-      c.height = Math.round(h * u);
-      c.getContext('2d').drawImage(from2, (from2.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
+      const c = snap.grab(from2);
       if (mark) {
         /* where the other car is in it and where this one is, 0 to 1 across
          * and down */
-        c.marks = mark.map((m) => m && [0.5 + (m[0] * from2.height) / w, 0.5 + m[1]]);
+        c.marks = mark.map((m) => m && [0.5 + (m[0] * c.height) / c.width, 0.5 + m[1]]);
       }
+      snap.done(c);
+    });
+  }
+
+  /* A phone held upright has the height and not the width: a panel is as wide
+   * all the same, and is cut from the middle of it. */
+  across(fov, wide) {
+    const shape = this.D.env.canvas.width / this.D.env.canvas.height;
+    if (shape >= wide) {
+      return fov;
+    }
+    return Math.min(112, (Math.atan(Math.tan((fov * Math.PI) / 360) * (wide / shape)) * 360) / Math.PI);
+  }
+
+  /* A cup won: the car where it stopped, the cup on its roof, whoever it beat
+   * behind it, and four fireworks open over them. */
+  podium(snap) {
+    const { D, stand } = this;
+    const [p, q] = stand.rest();
+    this.seek(0);
+    D.drawn.me.put(p, D.sway);
+    D.drawn.them.put(q, D.sway);
+    D.crown(D.cupWon);
+    D.posts.frame(0);
+    D.tell(p);
+    D.inside(false, p, 0);
+    const { cams, dh } = D;
+    const { cam } = cams;
+    const go = Math.atan2(p[P.hz], p[P.hx]);
+    const at = [p[0], p[1] + 1.55, p[2]];
+    const eye = (a) => [p[0] + Math.cos(a) * 6.4, p[1] + 0.7, p[2] + Math.sin(a) * 6.4];
+    /* off its nose, with the other car clear of it and well inside the frame */
+    let a = go + 0.55;
+    let least = Infinity;
+    for (let k = -8; k <= 8; k += 1) {
+      const v = go + k * 0.13;
+      const e = eye(v);
+      const o = Math.atan2(q[2] - e[2], q[0] - e[0]) - v - Math.PI;
+      const off = Math.abs(Math.atan2(Math.sin(o), Math.cos(o)));
+      const cost = Math.abs(off - 0.38) * 2 + Math.abs(Math.abs(k * 0.13) - 0.55)
+        + (dh.clear([p[0], p[1] + 1, p[2]], e) ? 0 : 9);
+      if (cost < least) {
+        least = cost;
+        a = v;
+      }
+    }
+    cam[0] = p[0] + Math.cos(a) * 6.4;
+    cam[2] = p[2] + Math.sin(a) * 6.4;
+    cam[1] = Math.max(D.floor(cam[0], cam[2]), p[1] - 0.6) + 0.55;
+    [cam[3], cam[4], cam[5]] = at;
+    cams.useQuat = false;
+    cams.roll = 0;
+    cams.fov = this.across(50, 1.9);
+    const wait = (s) => {
+      for (let t = 0; t < s - 1e-6; t += 0.05) {
+        D.clock += 50;
+        D.fx.frame(D.clock);
+        D.paper.frame(0.05, cam);
+      }
+    };
+    D.paper.rain(p[0], p[1], p[2]);
+    wait(0.5);
+    stand.sky().still([p[0], p[1], p[2]], a + Math.PI, wait);
+    const mesh = D.posts.mesh;
+    const was = mesh.visible;
+    mesh.visible = false;
+    queueMicrotask(() => {
+      const c = snap.grab(D.env.canvas);
+      mesh.visible = was;
+      D.paper.clear();
+      D.fx.clear();
+      D.crown(0);
       snap.done(c);
     });
   }
@@ -382,7 +454,7 @@ export class Take {
     const at = [p[0], p[1] + 0.55, p[2]];
     let tries;
     let fov = 40;
-    if (k === 1) {
+    if (k === 1 && !this.stand) {
       /* the wheel on the side it is going to */
       const s = -out;
       at[0] += -hx * 0.95 - hz * s * 0.6;
@@ -403,15 +475,12 @@ export class Take {
       }
       fov = 44;
     } else {
-      tries = [[go + out * 0.5, 5.4, 0.25], [go + out * 0.95, 5.2, 0.35], [go - out * 0.5, 5.4, 0.35], [go + out * 0.3, 5.6, 1.6]];
+      /* (and after a cup it is the small one, the car stood where it won) */
+      const r = k === 1 ? 7 : 5.4;
+      tries = [[go + out * 0.5, r, 0.25], [go + out * 0.95, r - 0.2, 0.35], [go - out * 0.5, r, 0.35], [go + out * 0.3, r + 0.2, 1.6]];
     }
-    /* a phone held upright has the height and not the width: a panel is as wide
-     * all the same, and is cut from the middle of it */
-    const shape = this.D.env.canvas.width / this.D.env.canvas.height;
     const wide = [1.9, 1.15, 1.6][k];
-    if (shape < wide) {
-      fov = Math.min(112, (Math.atan(Math.tan((fov * Math.PI) / 360) * (wide / shape)) * 360) / Math.PI);
-    }
+    fov = this.across(fov, wide);
     /* the first that sees them, and that cuts nobody's board in two at its
      * edge, or the one that cuts the least */
     let eye = null;
@@ -492,9 +561,29 @@ export class Take {
     this.eye = null;
   }
 
-  /* The film cut into shots: a friend's wherever they had the car, and the
-   * rest between lenses that stand by the road and lenses that move. */
-  plan() {
+  /* The film cut into shots, or what there is of it once somebody asks. */
+  get shots() {
+    if (this.cutting) {
+      this.plan(Infinity);
+    }
+    return this.cutUp;
+  }
+
+  /* So many ms of the cutting. Places to stand are looked for by the hundred,
+   * and all of them at once was a late picture of forty ms as the results
+   * opened, for a film nobody had asked for yet. */
+  plan(ms) {
+    const till = performance.now() + ms;
+    while (this.cutting && performance.now() < till) {
+      if (this.cutting.next().done) {
+        this.cutting = null;
+      }
+    }
+  }
+
+  /* A friend's wherever they had the car, and the rest between lenses that
+   * stand by the road and lenses that move. */
+  * planned() {
     const T = this.t;
     const { C } = this.D;
     const { clear } = this.D.dh;
@@ -505,6 +594,7 @@ export class Take {
       return f && clear([f.x, f.y, f.z], [p[0], p[1] + 1, p[2]]);
     };
     const shots = [];
+    this.cutUp = shots;
     let turn = 0;
     let road = 0;
     let rest = 0;
@@ -553,7 +643,7 @@ export class Take {
       }
       const S = { kind: want, i0: i, i1: j };
       if (want === 'stand') {
-        const spot = this.spot(i, j, on.s);
+        const spot = yield* this.spot(i, j, on.s);
         if (spot) {
           S.at = spot;
         } else {
@@ -568,8 +658,8 @@ export class Take {
       S.ahead = S.kind === 'high' && Boolean(last) && last.kind === 'high' && !last.ahead;
       shots.push(S);
       i = j;
+      yield;
     }
-    this.shots = shots;
   }
 
   /* A friend's car as it was at one look, or null. */
@@ -600,7 +690,7 @@ export class Take {
       const q = lerpPose(a, b, far ? 0 : u, this.b);
       car.put(q, 1);
       if (s > 0) {
-        D.fx.from(20 + n, q, car.body, s);
+        D.fx.from(20 + n, q, car.body, s, list[n].dye);
       }
     }
   }
@@ -649,7 +739,7 @@ export class Take {
    * off either edge of the road, kneeling or on a box, wherever the car is
    * in plain sight the whole way and comes toward the lens for most of it.
    */
-  spot(i, j, s) {
+  * spot(i, j, s) {
     const { C, dh } = this.D;
     const looks = [0, 0.12, 0.25, 0.37, 0.5, 0.62, 0.75, 0.87, 1].map((u) => this.me[Math.min(this.n - 1, Math.round(i + (j - 1 - i) * u))]);
     const p = {};
@@ -684,6 +774,7 @@ export class Take {
             if (near < 3) {
               continue;
             }
+            score -= this.behindPost(e, looks);
             score += up < 1 ? 0.35 : 0;
             if (score > most) {
               most = score;
@@ -691,9 +782,36 @@ export class Take {
             }
           }
         }
+        yield;
       }
     }
     return most > 3 ? best : null;
+  }
+
+  /* What is taken from a lens for the posts at the clips, which nothing in the
+   * way of a look knows of: one beside the lens is as tall as the picture, and
+   * one between it and the car stands on the car. */
+  behindPost(e, looks) {
+    let less = 0;
+    for (const { m } of this.D.posts.lean) {
+      const dx = m.x - e[0];
+      const dz = m.z - e[2];
+      const d = Math.sqrt(dx * dx + dz * dz);
+      if (d > 60) {
+        continue;
+      }
+      less += d < 6 ? 3 : 0;
+      for (const q of looks) {
+        const cx = q[0] - e[0];
+        const cz = q[2] - e[2];
+        const l = Math.sqrt(cx * cx + cz * cz) || 1;
+        const along = (dx * cx + dz * cz) / l;
+        if (along > 0 && along < l * 0.75 && Math.abs(dx * cz - dz * cx) / l < 1.4 * (along / l) + 0.5) {
+          less += 0.7;
+        }
+      }
+    }
+    return less;
   }
 
   /* ---------------------------------------------------------------- */
@@ -717,6 +835,9 @@ export class Take {
       }
       return;
     }
+    /* (a cup won is on the roof behind the results, and not in the film) */
+    D.crown(this.screen ? 0 : D.cupWon);
+    this.plan(2);
     const fine = !this.screen && !e.fined;
     const dt = dtMs * e.rate * (fine ? FINE_RATE : 1);
     e.t = Math.min(e.end + (this.screen ? 0 : 900), e.t + dt);
@@ -742,7 +863,7 @@ export class Take {
       const q = lerpPose(a, b, far ? 0 : u, this.b);
       D.drawn.them.put(q, D.sway);
       if (s > 0) {
-        D.fx.from(1, q, D.drawn.them.body, s);
+        D.fx.from(1, q, D.drawn.them.body, s, D.theirs);
       }
     }
     this.friends(i, k, u, s);
@@ -750,6 +871,8 @@ export class Take {
     D.posts.frame(s);
     D.crashes.play(now);
     D.loose.frame(s);
+    D.bulbs.frame(s, p, D.dh.self.show, D.dh.light.night > 0.5, D.cam);
+    D.fx.fall(s, D.cam, 0);
     D.tell(p);
     const by = this.shoot(p, i, k, u, s);
     /* after the lens: at a cut it is this lens's smoke and not the last's */
@@ -757,7 +880,8 @@ export class Take {
     this.hear(dtMs, p);
     if (this.screen) {
       this.screen.frame(e.t, by);
-      if (e.t >= e.end && e.rate > 0) {
+      /* a pad's B or Close is heard inside frame, and takes the screen */
+      if (this.screen && e.t >= e.end && e.rate > 0) {
         this.screen.over();
       }
     } else {
@@ -935,7 +1059,7 @@ export class Take {
         return;
       }
       this.paged = m.openPage(D.env.root || D.root, {
-        take: (k) => this.still(k), words, file, back: over,
+        take: (k, grab) => this.still(k, grab), words, file, back: over,
       });
     }).catch((e) => {
       console.warn('drift: the page did not load', e);
@@ -965,6 +1089,8 @@ export class Take {
       D.hud.text('credit', D.hud.credit, '');
       D.hud.box.classList.add('is-film');
     }
+    /* all of it cut, and so all who had a hand in it known */
+    this.plan(Infinity);
     const by = [...this.by];
     const names = by.length > 1 ? trf('{0} and {1}', by.slice(0, -1).join(', '), by[by.length - 1]) : by[0];
     this.screen = new FilmScreen(D.env.root || D.root, {

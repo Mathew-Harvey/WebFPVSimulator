@@ -28,9 +28,10 @@
 import { tr } from '../../i18n/i18n.js';
 import { rehearse } from '../../ui/rehearse.js';
 import { uiScale } from '../../ui/uiscale.js';
+import { MEET_CSS } from './meet.js';
 import { MIRROR_CSS } from './mirror.js';
 
-const CSS = `${MIRROR_CSS}
+const CSS = `${MIRROR_CSS}${MEET_CSS}
 .dr { --i: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); color: var(--i); z-index: 6; overflow: hidden; }
 .dr [hidden], .dr.is-paused > *, .dr.is-film > * { display: none !important; }
 .dr b, .dr i { font-style: normal; }
@@ -57,6 +58,9 @@ const CSS = `${MIRROR_CSS}
 .dr-needle { position: absolute; left: 50%; top: 50%; width: 88px; height: 8px; margin: -4px 0 0 0; background: var(--sakura); border: 3px solid var(--i); transform-origin: 0 50%; clip-path: polygon(0 0, 100% 38%, 100% 62%, 0 100%); }
 .dr-gear { position: absolute; left: 50%; top: 50%; width: 78px; height: 78px; margin: -39px 0 0 -39px; border-radius: 50%; background: var(--cream); border: 5px solid var(--i); display: grid; place-items: center; font: 900 italic 50px/1 var(--ui-font); }
 .dr.is-seat :is(.dr-dial svg, .dr-needle) { display: none; }
+/* over the line the picture is of the car, and there is nothing to read but
+ * what it came to */
+.dr.is-line > :not(.dr-flash, .dr-panel, .dr-credit) { opacity: 0; transition: opacity .18s; }
 .dr-dial.is-red .dr-gear { background: #ff5a4d; color: #fff; }
 .dr-kmh { position: absolute; right: 6px; bottom: 2px; text-align: right; font-size: 40px; line-height: .9; font-variant-numeric: tabular-nums; -webkit-text-stroke-width: 9px; }
 .dr-kmh small { font-size: 15px; -webkit-text-stroke-width: 5px; margin-left: 5px; }
@@ -69,13 +73,29 @@ const CSS = `${MIRROR_CSS}
 .dr-map i { position: absolute; will-change: transform; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--amber); border: 3px solid var(--i); }
 .dr-map i.is-them { background: var(--sakura); } .dr-map i.is-friend { background: var(--mint); }
 .dr-vs { position: absolute; right: 26px; top: 182px; padding: 9px 14px; background: var(--cream); border: 4px solid var(--i); box-shadow: 6px 6px 0 var(--i); transform: rotate(1.2deg); font: 800 14px/1.5 var(--ui-font); min-width: 168px; }
+/* what whoever is on the card says, in a balloon off it */
+.dr-quip { position: absolute; right: -4px; top: calc(100% + 20px); width: max-content; max-width: 210px; padding: 8px 14px 9px; quotes: none; color: var(--i); background: #fffdf6; border: 4px solid var(--i); border-radius: 22px; font: 900 italic 19px/1.12 var(--ui-font); text-align: center; transform: rotate(-2.4deg); transform-origin: 70% -16px; animation: dr-quip .24s cubic-bezier(.2,1.8,.4,1); }
+.dr-quip::before, .dr-quip::after { content: ''; position: absolute; right: 46px; bottom: 100%; width: 26px; height: 20px; background: var(--i); clip-path: polygon(0 100%, 100% 100%, 72% 0); }
+.dr-quip::after { right: 52px; width: 14px; height: 13px; margin-bottom: -4px; background: #fffdf6; }
+@keyframes dr-quip { 0% { transform: rotate(5deg) scale(.4); } 100% { transform: rotate(-2.4deg); } }
+/* THE GLASS IN IT STANDS STRAIGHT and only the card behind it leans: what
+ * moves in a box that leans is cut to it through a mask, a picture drawn to
+ * the side and laid back twice over, and straight it is cut by its edges. */
+.dr.is-led .dr-vs { z-index: 0; background: none; border-color: transparent; box-shadow: none; transform: none; }
+.dr.is-led .dr-vs::before { content: ''; position: absolute; z-index: -1; inset: -4px; background: var(--cream); border: 4px solid var(--i); box-shadow: 6px 6px 0 var(--i); transform: rotate(1.2deg); }
 .dr.is-room .dr-vs { top: 236px; } .dr-vs b { display: block; font: 900 italic 22px/1.05 var(--ui-font); }
 .dr-gap { height: 12px; margin-top: 6px; border: 3px solid var(--i); background: #fff; position: relative; }
 .dr-gap i { position: absolute; inset: 0; background: var(--mint); transform-origin: 0 50%; transform: scaleX(0); }
 .dr-flash { position: absolute; left: 0; right: 0; top: max(27.4%, 226px); text-align: center; font: 900 italic clamp(28px, 3.6vw, 64px)/1 var(--ui-font); color: var(--amber); -webkit-text-stroke: 12px var(--i); paint-order: stroke fill; text-shadow: 7px 7px 0 var(--i); transform: rotate(-4deg) scale(.7); opacity: 0; }
+/* (from high behind the car is where a word would be) */
+.dr.is-high:not(.is-line) .dr-flash { top: max(43%, 300px); }
+.dr.is-line .dr-flash { top: 9%; }
 .dr-flash.is-on { opacity: 1; transform: rotate(-4deg) scale(1); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
 .dr-flash.is-bad { color: #ff6a5c; } .dr-flash.is-good { color: var(--mint); }
 .dr-flash small { display: inline-block; margin: 0 0 0 .5em; font-size: .5em; color: var(--cream); -webkit-text-stroke-width: 8px; }
+/* beside a rival's card there is that much less room, and a long line of small
+ * words goes under the big ones and not over it */
+@media (min-width: 701px) and (min-height: 481px) { .dr-vs:not([hidden]) ~ .dr-flash { left: 286px; right: 286px; } .dr-vs:not([hidden]) ~ .dr-flash small { margin-inline: .25em; } }
 .dr-tip { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: max-content; max-width: min(640px, 56vw); padding: 11px 18px; background: var(--cream); border: 4px solid var(--i); box-shadow: 6px 6px 0 var(--i); font: 800 15px/1.45 var(--ui-font); text-align: center; white-space: pre-line; }
 .dr-credit { position: absolute; right: 26px; bottom: 24px; font-size: 19px; }
 .gs.dr-panel { --ri: #1d1a2b; width: min(520px, calc(100vw - 36px)); }
@@ -83,10 +103,12 @@ const CSS = `${MIRROR_CSS}
 .gs.dr-panel .gs-foot.is-results .gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; } @media (max-width: 480px) { .gs.dr-panel .gs-foot.is-results .gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .dr-touch button { font: 900 15px/1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); padding: 9px 8px; cursor: pointer; box-shadow: 3px 3px 0 var(--i); }
 .dr-two > div { display: contents; }
-.gs.dr-panel .is-won, .gs.dr-panel .is-lost { width: max-content; margin: 10px 0 8px -10px; padding: 7px 16px 8px 12px; background: var(--mint); border: 4px solid var(--i); transform: rotate(-1.5deg); } .gs.dr-panel .is-lost { background: var(--sakura); }
+.gs.dr-panel .is-won, .gs.dr-panel .is-lost { width: max-content; margin: 10px 0 8px -10px; padding: 7px 16px 8px 12px; background: var(--mint); border: 4px solid var(--i); transform: rotate(-1.5deg); } .gs.dr-panel .is-won { transform-origin: 30% 50%; animation: gs-stamp .3s .35s cubic-bezier(.3,1.5,.5,1) both; } .gs.dr-panel .is-lost { background: var(--sakura); }
 .dr-grade { display: grid; place-items: center; width: 66px; height: 66px; font: 900 italic 44px/1 var(--ui-font); background: var(--mint); border: 5px solid var(--i); transform: rotate(5deg); }
 .dr-grade:is(.is-b, .is-c) { background: var(--amber); } .dr-grade:is(.is-d, .is-e) { background: var(--sakura); }
 .gs.dr-panel .ride-b-tabs button.is-on:not(.is-pick) { outline: none; }
+/* a 720 window, in the longer languages: the third bar stood under the buttons */
+@media (max-height: 760px) { .gs.dr-panel .is-won, .gs.dr-panel .is-lost { margin-block: 4px; } .dr-said { margin: 4px 0 2px; } .dr-bars div { line-height: 1.65; } }
 .dr-bars[hidden] { display: none; }
 .dr-bars .dr-bends { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 10px 0 2px; font: 900 13px/1 var(--ui-font); } .dr-bends span { width: 88px; margin-right: 3px; }
 .dr-bends b { --c: var(--amber); display: grid; place-items: center; min-width: 27px; height: 27px; border: 3px solid var(--i); background: linear-gradient(0deg, var(--c) var(--q), #fff var(--q)); font: 900 14px/1 var(--ui-font); }
@@ -100,10 +122,18 @@ const CSS = `${MIRROR_CSS}
 .dr-said { display: flex; align-items: center; gap: 16px; margin: 8px 0 4px; } .dr-said svg { flex: none; width: 58px; height: 54px; overflow: visible; transform: rotate(-5deg); }
 .dr-said q { quotes: none; position: relative; flex: 1; padding: 9px 13px 10px; background: #fff; border: 4px solid var(--i); border-radius: 16px 14px 18px 13px; font: 900 italic 15px/1.3 var(--ui-font); }
 .dr-said q::before, .dr-said q::after { content: ''; position: absolute; left: 100%; top: 50%; border: solid transparent; border-width: 9px 0 9px 15px; margin-top: -10px; border-left-color: var(--i); } .dr-said q::after { border-width: 5px 0 5px 9px; margin: -6px 0 0 -2px; border-left-color: #fff; }
+.gs.dr-panel .dr-call { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; margin: 12px 0 6px; padding: 7px 10px 7px 12px; text-align: left; color: var(--i); background: #fff; border: 4px solid var(--i); border-radius: 17px 13px 18px 12px; box-shadow: 4px 4px 0 var(--i); transform: rotate(-1deg); cursor: pointer; animation: dr-call .34s 1.1s cubic-bezier(.3,1.5,.5,1) both; }
+.dr-call svg { flex: none; width: 46px; height: 43px; overflow: visible; transform: rotate(-5deg); } .dr-call q { quotes: none; flex: 1; min-width: 0; font: 900 italic 15px/1.25 var(--ui-font); text-wrap: balance; }
+.dr-call b { flex: none; max-width: 42%; padding: 6px 10px; background: var(--amber); border: 3px solid var(--i); font: 900 italic 14px/1.15 var(--ui-font); text-align: center; }
+/* where there is no room for both, what to do better waits for a run nobody saw */
+@media (max-height: 860px) { .gs-line.is-told:has(+ .dr-call) { display: none; } }
+@media (max-width: 480px) { .gs.dr-panel .dr-call { gap: 8px; padding: 6px 8px; } .dr-call svg { width: 36px; height: 34px; } .dr-call q { font-size: 14px; } .dr-call b { max-width: 34%; padding: 5px 6px; font-size: 13px; } }
+@keyframes dr-call { 0% { transform: rotate(-1deg) translateX(-112%); } 100% { transform: rotate(-1deg); } }
 .dr-wins { display: flex; gap: 8px; margin: 8px 0 2px; } .dr-wins span { padding: 4px 10px; border: 3px solid var(--i); background: #fff; font: 900 13px/1.3 var(--ui-font); opacity: .55; } .dr-wins .is-beat { background: var(--mint); opacity: 1; }
 .dr-bars em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
 .dr-duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px 12px; align-items: center; font: 900 15px/1.5 var(--ui-font); margin: 6px 0 4px; } .dr-duel > :nth-child(3n) { text-align: right; } .dr-duel b { font: 900 italic 40px/1 var(--ui-font); } .dr-duel em { font-style: normal; font-size: 12px; opacity: .75; }
 .dr-room { margin: 10px 0 2px; font: 900 14px/1.3 var(--ui-font); } .dr-room-t { margin: 0 0 3px; font-size: 12px; text-transform: uppercase; }
+.gs .gs-line.dr-gift { margin-top: 6px; padding: 4px 9px; text-align: center; color: var(--i); font-weight: 900; border: 3px solid var(--i); background: linear-gradient(90deg, #ff8f8f, #ffd066, #86efb4, #86c5ff, #cf9cf5); }
 .dr-room div { display: grid; grid-template-columns: 20px 1fr auto auto; gap: 8px; align-items: baseline; padding: 4px 8px; border-top: 2px solid rgba(42,36,56,.2); } .dr-room .is-me { background: var(--amber); }
 .dr-room span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dr-room i { font-size: 12px; opacity: .7; font-style: normal; } .dr-room em { font-size: 17px; }
 .dr-touch { position: absolute; inset: 0; }
@@ -115,6 +145,14 @@ const CSS = `${MIRROR_CSS}
 @media (pointer: coarse) { .dr-map { bottom: auto; top: 130px; } .dr-dial { left: 50%; right: auto; margin-left: -104px; bottom: 12px; transform: scale(.62); transform-origin: 50% 100%; } .dr-tip { bottom: auto; top: 86px; } .dr-vs { top: 14px; } }
 /* a phone on its side: the verdict is two columns, and what is over the road is smaller */
 @media (max-height: 480px), (max-width: 560px) { .dr-score { --news: 1.3; } }
+/* in a low window the dial comes up to the card, and what was said lay over the
+ * top of it, and over the mirror of whoever sits: there it is said on the card
+ * itself, over how far off they are */
+@media (min-height: 481px) and (max-height: 640px) and (min-width: 701px) { .dr-quip { left: 5px; right: 5px; top: auto; bottom: 5px; width: auto; max-width: none; min-height: 36px; box-sizing: border-box; padding: 5px 8px 6px; display: grid; place-items: center; font-size: 16px; border-width: 3px; border-radius: 16px; } .dr-quip::before, .dr-quip::after { display: none; } }
+/* and under the card with the mirror in it, a dial with its top showing */
+@media (min-height: 481px) and (max-height: 590px) and (min-width: 701px) { .dr.is-led .dr-dial { transform: scale(.78); transform-origin: 100% 100%; } }
+/* the card is on the left of a small screen, and so is what it says */
+@media (max-height: 480px), (pointer: coarse) and (orientation: portrait) and (max-width: 560px) { .dr-quip { right: auto; left: -4px; top: calc(100% + 11px); max-width: none; white-space: nowrap; padding: 4px 10px 5px; border-width: 3px; font-size: 14px; } .dr-quip::before { right: auto; left: 34px; height: 13px; } .dr-quip::after { display: none; } }
 @media (max-height: 480px) {
   .gs.dr-panel { width: min(780px, calc(100vw - 130px)); }
   .dr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; align-items: start; } .dr-two > div { display: block; min-width: 0; }
@@ -131,7 +169,7 @@ const CSS = `${MIRROR_CSS}
 }
 /* (what the slide is worth goes on the left of it here: on the right it stood
    under Restart) */
-@media (max-height: 480px) and (pointer: coarse) { .dr-tip { left: calc(50% - 37px); max-width: calc(100vw - 340px); box-sizing: border-box; } .dr-x { left: 0; margin-left: 24px; } .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } /* (over the score, where nothing is touched: under the assists it had the handbrake on it) */
+@media (max-height: 480px) and (pointer: coarse) { .dr-tip { left: calc(50% - 37px); max-width: calc(100vw - 340px); box-sizing: border-box; } .dr-x { left: 0; margin-left: 24px; } .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { left: max(31%, 230px); transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } /* (between the thumb and the car: in the middle it stood on the car's own boot) */ /* (over the score, where nothing is touched: under the assists it had the handbrake on it) */
   .dr-vs, .dr.is-room .dr-vs { top: 5px; right: auto; left: max(24px, env(safe-area-inset-left)); padding: 1px 9px 3px; line-height: 1.25; box-shadow: 4px 4px 0 var(--i); transform: none; } .dr-vs b { font-size: 14px; } .dr-gap { height: 9px; margin-top: 2px; border-width: 2px; } .dr-score { top: 58px; } .dr-map { top: 122px; } .dr.is-led .dr-score { top: 86px; } .dr.is-led .dr-map { top: 150px; } .dr-flash { top: 37%; }
   /* (and clear of the notch at either end: Pause steps in from it, on to Camera) */
   .dr-touch { left: env(safe-area-inset-left); right: env(safe-area-inset-right); } .dr-score { left: max(24px, env(safe-area-inset-left)); } .dr-map { left: max(22px, env(safe-area-inset-left)); } }
@@ -141,7 +179,7 @@ const CSS = `${MIRROR_CSS}
 @media (pointer: coarse) and (orientation: portrait) and (max-width: 560px) {
   .dr-dial { left: auto; right: 14px; bottom: auto; top: 64px; margin-left: 0; transform: scale(.52); transform-origin: 100% 0; }
   .dr-tip { top: 268px; max-width: calc(100vw - 44px); box-sizing: border-box; }
-  .dr-vs, .dr.is-room .dr-vs { top: 180px; right: 14px; }
+  .dr-vs, .dr.is-room .dr-vs { top: 180px; right: 14px; } .dr-quip { left: auto; right: -4px; } .dr-quip::before { left: auto; right: 34px; }
   .dr-map { transform: scale(.68); transform-origin: 0 0; } .dr-score { min-width: 96px; }
   .dr-slide { width: 100%; margin-left: 0; left: 0; top: 30%; transform: scale(.8); } .dr.is-led .dr-slide { top: 36%; } .dr-x { left: 50%; margin-left: 74px; }
   .dr-flash { top: 44%; }
@@ -149,7 +187,11 @@ const CSS = `${MIRROR_CSS}
 /* taller than 1080 it grows with the window (src/ui/uiscale.js); the sheets
  * grow by their own --z (src/ui/gamesheet.js) */
 .dr > :not(.gs, .is-rehearsal), .dr > .is-rehearsal > * { zoom: var(--ui-k, 1); }
-@media (prefers-reduced-motion: reduce) { .dr-x.is-pop { animation: none; } .dr-flash.is-on { transition: none; } }
+.gs .gs-line.dr-gift.is-one { background: var(--cream); }
+/* the sticker itself, slapped on to the corner of the words */
+.gs.dr-panel .is-won { position: relative; } .dr-stuck { position: absolute; right: -56px; top: 50%; width: 66px; height: 66px; margin-top: -36px; transform: rotate(11deg); animation: gs-stamp .24s .95s cubic-bezier(.2, 1.6, .4, 1) backwards; } .dr-stuck svg { display: block; width: 100%; height: 100%; }
+@media (max-height: 480px), (max-width: 560px) { .dr-stuck { right: -43px; width: 50px; height: 50px; margin-top: -27px; } }
+@media (prefers-reduced-motion: reduce) { .dr-stuck, .gs.dr-panel .dr-call { animation: none; } .dr-x.is-pop { animation: none; } .gs.dr-panel .is-won { animation: none; } .dr-flash.is-on { transition: none; } }
 `;
 
 export const el = (tag, cls, text) => {
@@ -162,7 +204,10 @@ export const el = (tag, cls, text) => {
   }
   return e;
 };
-export const big = (n) => Math.round(n).toLocaleString('en-US');
+/* 14720 is 14,720. By hand: the first time a page asks the browser for it, the
+ * browser wakes all it knows of every language's numbers, and that was a late
+ * picture of 14 ms on the word GO. */
+export const big = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',');
 
 /* Rewritten where it stands. Another text node in the place of the first has
  * the browser work the whole page's style out again, for the page has rules
@@ -229,7 +274,10 @@ export class DriveHud {
     gap.append(this.gapFill);
     this.mir = el('div', 'dr-mir');
     this.mir.hidden = true;
-    this.vs.append(this.vsName, this.vsLine, this.mir, gap);
+    /* what they say to you (./banter.js) */
+    this.quip = el('q', 'dr-quip');
+    this.quip.hidden = true;
+    this.vs.append(this.vsName, this.vsLine, this.mir, gap, this.quip);
     this.gapBar = gap;
     this.vs.hidden = true;
 
@@ -341,6 +389,15 @@ export class DriveHud {
     this.lit = 0;
   }
 
+  /* The same on its own, to be put somewhere else (./meet.js). */
+  picture() {
+    const c = document.createElement('canvas');
+    c.width = this.mapBare.width;
+    c.height = this.mapBare.height;
+    c.getContext('2d').drawImage(this.mapBare, 0, 0);
+    return c;
+  }
+
   /* A post or a painted zone went by: on the map it is lit if it was met, and
    * a ring if it was not, till the lap is new. */
   mark(i, q) {
@@ -412,6 +469,18 @@ export class DriveHud {
       /* the page's own translator does not hear a word that is changed while
        * somebody drives (src/i18n/i18n.js, flightText) */
       write(node, tr(text));
+    }
+  }
+
+  /* What the rival says, and nothing where they say nothing. */
+  says(line) {
+    if (this.last.quip !== line) {
+      this.last.quip = line;
+      this.quip.hidden = true;
+      if (line) {
+        write(this.quip, tr(line));
+        this.quip.hidden = false;
+      }
     }
   }
 

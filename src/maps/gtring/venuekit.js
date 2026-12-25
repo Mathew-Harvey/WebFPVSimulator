@@ -323,7 +323,7 @@ class Frame {
   }
 
   window(wall, off, s, y, w, h, o = {}) {
-    return this.inset(wall, off, s, y, w, h, 'dhWindow', { bars: Math.max(0, Math.round(w / 0.95) - 1), ...o });
+    return this.inset(wall, off, s, y, w, h, 'dhPane', { bars: Math.max(0, Math.round(w / 0.95) - 1), ...o });
   }
 
   door(wall, off, s, y, w, h, m = 'dhMetal', o = {}) {

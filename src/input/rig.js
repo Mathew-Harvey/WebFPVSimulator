@@ -58,6 +58,7 @@ const KEPT = { ride: 'fpv.ride.v1', surf: 'fpv.surf.v1' };
  * standard pad, `usual` on a joystick. `only` where one game has it and the
  * other does not; `names` where they call it by different names.
  */
+const SETS = ['tcDown', 'tcUp', 'bbBack', 'bbFront'];
 export const ACTIONS = [
   {
     id: 'left', group: 'Driving', name: 'Steer left', keys: ['KeyA', 'ArrowLeft'], for: ['keys', 'mouse'],
@@ -93,6 +94,9 @@ export const ACTIONS = [
     id: 'back', group: 'On the road', name: 'Look back', code: 'KeyC', keys: ['KeyC'], pad: [{ button: 2 }], usual: { button: 1 }, only: 'gt',
   },
   {
+    id: 'horn', group: 'On the road', name: 'Horn', code: 'KeyH', keys: ['KeyH'], pad: [{ button: 12 }], only: 'drift',
+  },
+  {
     id: 'restart', group: 'On the road', name: 'Start again', names: { gt: 'Back on the track' }, code: 'KeyR', keys: ['KeyR'], pad: [{ button: 8 }], padGt: [{ button: 12 }], usual: { button: 5 },
   },
   {
@@ -113,6 +117,10 @@ export const ACTIONS = [
   {
     id: 'near', group: 'On the road', name: 'See less from the seat', code: 'Minus', keys: ['Minus', 'NumpadSubtract'],
   },
+  /* what a race car's driver sets while driving, on the car as it is */
+  ...[['tcDown', 'Less traction control', 'Digit1'], ['tcUp', 'More traction control', 'Digit2'], ['bbBack', 'Brake balance back', 'Digit3'], ['bbFront', 'Brake balance forward', 'Digit4']].map(([id, name, code]) => ({
+    id, group: 'Race car only', name, code, keys: [code], only: 'gt',
+  })),
   {
     id: 'pause', group: 'On the road', name: 'Pause', for: ['wheel', 'pad', 'stick'], pad: [{ button: 9 }], usual: { button: 6 },
   },
@@ -761,7 +769,7 @@ export class Rig {
       o[id] = this.value(this.padBinds(id), L) > 0.5;
       any = any || o[id];
     }
-    for (const id of ['up', 'down', 'view', 'restart', 'help', 'less', 'steady', 'ghost', 'wide', 'near', 'pause']) {
+    for (const id of ['up', 'down', 'view', 'restart', 'help', 'less', 'steady', 'ghost', 'wide', 'near', ...SETS, 'pause']) {
       const on = this.value(this.padBinds(id), L) > 0.5;
       if (id === 'view') {
         o.view = on;
@@ -805,7 +813,7 @@ export class Rig {
       o[id] = valueOf(B[id], L) > 0.5;
       any = any || o[id];
     }
-    for (const id of ['up', 'down', 'view', 'restart', 'help', 'less', 'steady', 'ghost', 'wide', 'near', 'pause', 'mUp', 'mDown', 'mLeft', 'mRight', 'mOk', 'mBack']) {
+    for (const id of ['up', 'down', 'view', 'restart', 'help', 'less', 'steady', 'ghost', 'wide', 'near', ...SETS, 'pause', 'mUp', 'mDown', 'mLeft', 'mRight', 'mOk', 'mBack']) {
       this.edge('stick', id, valueOf(B[id], L) > 0.5);
     }
     o.moved = any;

@@ -38,6 +38,17 @@ const WORDS = {
   find: 'Find a pair', smoke: 'Big smoke!', inShot: 'Car in shot', tandem: 'Both in frame', smokeLabel: 'Sideways', lost: 'Find a pair', tip: '\nYou are the camera. Chase the drift cars round the track for a minute.',
 };
 
+/* What a car's paint sees over it at an hour of ./hours.js. `lamps`: its beam
+ * is that file's, on everything in front of it, and not a patch of its own.
+ * `coat` is what an hour says a car is to have over it in place of its own
+ * dark air, and more of it: there is no light on the back of a car but what
+ * is given to it here, and it is what the one behind has to follow. */
+export const carsAt = (T) => (T.beam > 0 ? {
+  sky: T.coat || T.fog.color, low: 0x3a3c5c, sun: 0xc4cef4, night: T.night * (T.coat ? 2.2 : 1), lamps: true,
+} : {
+  sky: T.sky.mid, low: 0x5d5a74, sun: 0xfff0cf, night: T.night, lamps: true,
+});
+
 export function venueWorks(set, L, {
   low, tier, sky, dark = null,
 }) {
@@ -45,14 +56,7 @@ export function venueWorks(set, L, {
   const { dress } = circuit().data;
   const { wide = 1 } = set;
   const [yx, yz] = set.yard || [0, 0];
-  /* what a car's paint sees over it, by day and after dark. `lamps`: its beam
-   * is ./hours.js's, on everything in front of it, and not a patch of its own.
-   * `coat` is what an hour says a car is to have over it in place of its own
-   * dark air, and more of it: there is no light on the back of a car but what
-   * is given to it here, and it is what the one behind has to follow. */
-  const light = dark ? {
-    sky: dark.coat || dark.fog.color, low: 0x3a3c5c, sun: 0xc4cef4, night: dark.night * (dark.coat ? 2.2 : 1), lamps: true,
-  } : { sky: sky.sky.mid, low: 0x5d5a74, sun: 0xfff0cf };
+  const light = dark ? carsAt(dark) : { sky: sky.sky.mid, low: 0x5d5a74, sun: 0xfff0cf };
   const square = (x, z, size) => `${Math.floor((x - yx) / size + 0.5)}_${Math.floor((z - yz) / size + 0.5)}`;
   return {
     /* the woods', unless the place says for each preset (`woods.reach`) */

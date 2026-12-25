@@ -86817,3 +86817,11 @@ up page reads Nobody, Your best run or a rider's name. It says the same now.
 The four pause menus were seen side by side mid run: same rows, same order.
 Checked: minigames-check ride all passed (the one expected string updated).
 Latency: none (a menu value).
+
+## 2026-12-25: more achievements on an upright phone
+
+Menus thread. The Achievements page head and tabs took most of a phone
+screen. Back now sits beside the title (in German it still wraps) and the
+tabs are two rows, so six cards show where four did (src/ui/minipage.js,
+under 480 px wide only). Checked: minigames-check achievements all passed.
+Latency: none (menu styles).

@@ -88470,6 +88470,25 @@ set up page rule for 661 to 700 wide (6f2cf2d4) set 11.5px over the bikes' 10.5p
 on the same button. Now 11px, a shade tighter. ridewords and words pass. CSS
 only, no latency change.
 
+### GT list 25: tablets upright, a zoomed page, and a card given back (2026-12-25, 19:00Z)
+
+- **The shadows after a closed lid.** When the graphics card is taken from the page and given back (a laptop that slept, a
+  driver that restarted), the game goes on, but the far shadow map is drawn once and was empty from then on: no stand, tree
+  or rock had a shadow for the rest of the visit, in GT, drift, the bikes and the surf. `lightOf`
+  (`src/maps/downhill/light.js`) draws it again in the next frame, as the quad's own light (`sunworld.js`) has always done.
+  New scene `cardback` takes the card and gives it back on three maps, on Low; without the mend it fails on all three.
+- **A tablet upright** (701 to 960 wide) had the rules of neither a phone nor a wide screen: the first tip lay on the
+  clock and on the minus of the help, the lamps on the order. Same places as on a phone now.
+- **A page zoomed to 125, 150 or 175 percent**, and a window 1000 wide: a big call lay on the order or ran into the note.
+- **The picture of the tyres** was under the first tip on every window up to 1300 wide, for whoever drives with less than
+  all of the help. **Went wrong:** the picture showed it and the new check did not. The race's title card was up in the
+  check, which hides the tip, so on keys the check had never looked at a tip at all. It takes the card down first, and
+  puts it back after, because two later checks read it.
+
+`GT_LIES` is asked at twelve sizes on keys, 500 by 850 to 4K and 21:9, and at eight by touch, in English and Russian.
+
+Latency: no change. One look at a flag in a frame in `aim`, and the map is drawn again only in the first frame after the
+card comes back.
 ### A gap fallen short of, and the helmet at a narrow alley (2026-12-25, whole runs, seeds 81 to 107)
 
 New riders over the ten tracks found two faults that the first thirty odd had not.

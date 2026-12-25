@@ -84766,3 +84766,7 @@ WHAT WENT WRONG. The first films were at the pace of a rival, 24 degrees at Hosh
 THE CHECK THAT CHANGED. check:filmed held cars to a quarter of a metre apart, which is what the sums kept; two who drive door to door touch, so it is now that nobody is IN anybody (by more than the 10 cm by which the box is wider than what they met as), and it asks more: that it is a tandem (angle, how near, not the same), and that the join is no jump. `drivesound` holds the tyres to the recordings.
 
 LATENCY: fewer draws in flight, never more (counted from the code: one for shade and marks, against one a car). Placing the pairs is a curve through four places, as GT's are. Low has 1,500 pieces of line, the others 3,000. No GPU here, so this is by count and not by a clock.
+
+## 2026-12-25 03:20Z: the bike's and the surf's real results pages, and jump names that were cut (menus)
+
+The pictures behind the 02:30Z entry did not have the bike's results page in any language (its "results" was mid run: a first run's lesson holds the clock until it is restarted) and had the surf's between waves marks, not the heat's results. Taken again properly, all nine. The surf's fit. On the bike's, long jump names were cut off in Spanish, Portuguese and Russian; all 31 names of the ten tracks measured in every language at 960x600, and 24 shortened in es, pt-BR, fr and ru. All fit now. lint:i18n passes. Steam words only: no latency effect.

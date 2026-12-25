@@ -54,22 +54,46 @@ export class Sheet {
   }
 
   bin(mat) {
+    /* the one asked for last, most often: a wall is one paint */
+    const l = this.last;
+    if (l && l.mat === mat && l.fine === this.fine && l.shy === this.shy && l.lod === this.lod && l.keep === this.keep && l.of === (this.fine ? this.near : this.chunk)) {
+      return l.b;
+    }
     const chunk = this.fine ? this.near : (this.keep ? '' : this.lod) + this.chunk;
     const key = `${this.fine ? 1 : 0}|${chunk}|${mat}${this.shy ? '|' : ''}`;
     let b = this.bins.get(key);
     if (!b) {
-      b = { mat, chunk, fine: this.fine, far: !this.fine && !this.keep && this.lod === 'ff', shy: this.shy, pos: [] };
+      b = { mat, chunk, fine: this.fine, far: !this.fine && !this.keep && this.lod === 'ff', shy: this.shy, a: new Float64Array(576), n: 0, get pos() { return this.a.subarray(0, this.n); } };
       this.bins.set(key, b);
     }
-    return b.pos;
+    this.last = { mat, fine: this.fine, shy: this.shy, lod: this.lod, keep: this.keep, of: this.fine ? this.near : this.chunk, b };
+    return b;
   }
 
   quad(mat, a, b, c, d) {
-    this.bin(mat).push(...a, ...b, ...c, ...a, ...c, ...d);
+    this.tri(mat, a, b, c);
+    this.tri(mat, a, c, d);
   }
 
   tri(mat, a, b, c) {
-    this.bin(mat).push(...a, ...b, ...c);
+    const to = this.bin(mat);
+    const k = to.n;
+    if (k + 9 > to.a.length) {
+      const more = new Float64Array(to.a.length * 3);
+      more.set(to.a);
+      to.a = more;
+    }
+    const q = to.a;
+    q[k] = a[0];
+    q[k + 1] = a[1];
+    q[k + 2] = a[2];
+    q[k + 3] = b[0];
+    q[k + 4] = b[1];
+    q[k + 5] = b[2];
+    q[k + 6] = c[0];
+    q[k + 7] = c[1];
+    q[k + 8] = c[2];
+    to.n = k + 9;
   }
 
   detail(fn) {

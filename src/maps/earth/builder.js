@@ -70,8 +70,12 @@ const untold = (list) => {
  */
 const HURRY = 2000;
 const LONG = 5000;
+/* and just off the ground, with the far half of a city still bare, it waits
+ * this long, for so long: ms */
+const SOON = 700;
+const FIRST = 6000;
 let began = 0;
-let flying = false;
+let flying = 0;
 const late = [];
 /* how long each took to come, for whoever wants to know: ms */
 const took = { file: [], traced: [], above: [], crowns: [] };
@@ -109,7 +113,7 @@ const tile = async (i, j) => {
     layers[name] = v;
   });
   const done = Promise.all(all);
-  await Promise.race([done, new Promise((yes) => setTimeout(yes, flying ? LONG : Math.max(0, began + HURRY - performance.now())))]);
+  await Promise.race([done, new Promise((yes) => setTimeout(yes, flying ? (performance.now() - flying > FIRST ? LONG : SOON) : Math.max(0, began + HURRY - performance.now())))]);
   if (here === all.length) {
     return layers;
   }
@@ -187,7 +191,7 @@ async function start({ lat, lon, look, gfx: g }) {
 
 self.onmessage = async ({ data }) => {
   if (data.flying) {
-    flying = true;
+    flying = performance.now();
     self.postMessage({ took, late: late.length });
     mend();
     return;

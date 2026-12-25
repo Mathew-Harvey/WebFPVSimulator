@@ -118,24 +118,42 @@ function rounds(I, far) {
     b.pos.push(...p);
     b.nor.push(...n);
   };
+  /* the crowns, much the most of it: room for each paint's is made at once,
+   * since a list grown a number at a time is half its cost again */
+  const room = new Map();
+  for (const o of I.balls) {
+    room.set(o.m, (room.get(o.m) || 0) + ball.length);
+  }
+  for (const [m, n] of room) {
+    Object.assign(bins.of(`${m}.`), { mat: m, pos: new Float64Array(n * 9), nor: new Float64Array(n * 9), code: new Uint8Array(n), at: 0 });
+  }
   for (const o of I.balls) {
     const b = bins.of(`${o.m}.`);
-    b.mat = o.m;
-    b.code ||= [];
+    const { pos, nor } = b;
     /* which lump it is, so the pen leaves its facets alone */
-    const code = 64 + Math.abs(Math.round(o.x * 37 + o.y * 53 + o.z * 71)) % 128;
+    b.code.fill(64 + Math.abs(Math.round(o.x * 37 + o.y * 53 + o.z * 71)) % 128, b.at / 9, b.at / 9 + ball.length);
     const c = o.crown || [o.x, o.y, o.z];
     const sy = o.crownSy || o.sy;
+    let k = b.at;
     for (const tri of ball) {
-      b.code.push(code);
-      for (const [x, y, z] of tri) {
-        const p = [o.x + x * o.r, o.y + y * o.r * o.sy, o.z + z * o.r];
+      for (let j = 0; j < 3; j += 1) {
+        const v = tri[j];
+        const x = o.x + v[0] * o.r;
+        const y = o.y + v[1] * o.r * o.sy;
+        const z = o.z + v[2] * o.r;
         /* a lump is lit as part of its crown, as the kit's are */
-        const n = [p[0] - c[0], (p[1] - c[1]) / (sy * sy), p[2] - c[2]];
-        const l = Math.hypot(...n) || 1;
-        put(b, p, n.map((v) => v / l));
+        const [nx, ny, nz] = [x - c[0], (y - c[1]) / (sy * sy), z - c[2]];
+        const l = Math.hypot(nx, ny, nz) || 1;
+        pos[k] = x;
+        pos[k + 1] = y;
+        pos[k + 2] = z;
+        nor[k] = nx / l;
+        nor[k + 1] = ny / l;
+        nor[k + 2] = nz / l;
+        k += 3;
       }
     }
+    b.at = k;
   }
   const tube = (mat, a, c, r0, r1, seg) => {
     const d = c.map((v, i) => v - a[i]);
@@ -202,7 +220,8 @@ export function pack(all, [ox, oz]) {
   let at = 0;
   for (const b of bins) {
     const m = MATERIALS[b.mat];
-    const [c, t] = [bytes(m.c), bytes(m.tint)];
+    const [r, g, l] = bytes(m.c);
+    const [tr, tg, tl] = bytes(m.tint);
     const p = b.pos;
     const q = b.nor;
     for (let i = 0; i < p.length; i += 9) {
@@ -217,31 +236,36 @@ export function pack(all, [ox, oz]) {
       const x = uy * vz - uz * vy;
       const y = uz * vx - ux * vz;
       const z = ux * vy - uy * vx;
-      const k = 127 / (Math.hypot(x, y, z) || 1);
+      const k = 127 / (Math.sqrt(x * x + y * y + z * z) || 1);
+      /* the land itself, or a lump of leaves, for the pen (./anywhere.js) */
+      const lump = b.land ? 0 : b.code ? b.code[i / 9] : 255;
       for (let j = 0; j < 3; j += 1) {
         const o = (at + i / 3 + j) * 4;
         normal[o] = q ? q[i + j * 3] * 127 : x * k;
         normal[o + 1] = q ? q[i + j * 3 + 1] * 127 : y * k;
         normal[o + 2] = q ? q[i + j * 3 + 2] * 127 : z * k;
-        color[o] = c[0];
-        color[o + 1] = c[1];
-        color[o + 2] = c[2];
-        tint[o] = t[0];
-        tint[o + 1] = t[1];
-        tint[o + 2] = t[2];
-        /* the land itself, or a lump of leaves, for the pen (./anywhere.js) */
-        tint[o + 3] = b.land ? 0 : b.code ? b.code[i / 9] : 255;
+        color[o] = r;
+        color[o + 1] = g;
+        color[o + 2] = l;
+        tint[o] = tr;
+        tint[o + 1] = tg;
+        tint[o + 2] = tl;
+        tint[o + 3] = lump;
       }
     }
     at += p.length / 3;
   }
   /* the box it stands in, so it is not drawn when that is out of sight */
   const box = n ? [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] : [0, 0, 0, 0, 0, 0];
-  for (let i = 0; i < pos.length; i += 3) {
-    for (let k = 0; k < 3; k += 1) {
-      box[k] = Math.min(box[k], pos[i + k]);
-      box[k + 3] = Math.max(box[k + 3], pos[i + k]);
+  for (let k = 0; k < 3; k += 1) {
+    let [lo, hi] = [box[k], box[k + 3]];
+    for (let i = k; i < pos.length; i += 3) {
+      const v = pos[i];
+      lo = v < lo ? v : lo;
+      hi = v > hi ? v : hi;
     }
+    box[k] = lo;
+    box[k + 3] = hi;
   }
   return { n, cast, pos, normal, color, tint, box };
 }

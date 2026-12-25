@@ -1004,10 +1004,11 @@ export class World {
    * hold is cut by the edge between them: the larger piece is it. */
   mapped(box, slack = 0) {
     const seen = new Map();
-    for (const [i, j] of this.tilesOf(grown(box, 60))) {
+    const round = grown(box, 60);
+    for (const [i, j] of this.tilesOf(round)) {
       const T = this.tiles.get(`${i},${j}`);
       for (const b of T ? T.buildings : []) {
-        if (!meet(b.box, grown(box, 60)) || (b.own && !this.mine(T, (b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2))) {
+        if (!meet(b.box, round) || (b.own && !this.mine(T, (b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2))) {
           continue;
         }
         const was = seen.get(b.id);
@@ -1382,7 +1383,7 @@ export class World {
     const houses = this.buildings(box, 30).map((b) => grown(b.box, 1.6));
     const ways = this.find('ways', box);
     const free = (x, y) => !houses.some((b) => holds(b, x, y));
-    const open = (x, y) => free(x, y) && !ways.some((w) => near(w, x, y, 1));
+    const open = (x, y) => free(x, y) && !ways.some((w) => holds(grown(w.box, 1), x, y) && near(w, x, y, 1));
     const home = this.block(Math.floor(box[0] / BLOCK), Math.floor(box[1] / BLOCK)).built > 0.015;
     /* a third full, and nose in */
     for (const b of this.bays(box)) {
@@ -1503,11 +1504,12 @@ export class World {
 
 /* Is a point on a line as wide as it is, and `by` more? */
 function near(w, x, y, by = 1.6) {
+  const r2 = (w.w / 2 + by) ** 2;
   for (let i = 0; i + 1 < w.line.length; i += 1) {
     const [p, q] = [w.line[i], w.line[i + 1]];
     const l2 = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 || 1;
     const t = Math.max(0, Math.min(1, ((x - p[0]) * (q[0] - p[0]) + (y - p[1]) * (q[1] - p[1])) / l2));
-    if (Math.hypot(p[0] + (q[0] - p[0]) * t - x, p[1] + (q[1] - p[1]) * t - y) < w.w / 2 + by) {
+    if ((p[0] + (q[0] - p[0]) * t - x) ** 2 + (p[1] + (q[1] - p[1]) * t - y) ** 2 < r2) {
       return true;
     }
   }

@@ -5522,6 +5522,23 @@ async function sceneDrive() {
     await shot('pause');
     await page.evaluate("(() => { window.__ui.act('ride-stop'); return 1; })()");
     check('out of the car, the friend hears a quad again', await until(() => hearing() && !me.ride, 20000));
+    /* and a friend who is gone from one second to the next, in the middle of a
+     * tandem: their car, their card and their camera go with them, and the
+     * driving goes on */
+    await page.evaluate("(() => { window.__ui.onRide('start'); return 1; })()");
+    await page.until(`${R} && ${R}.state`, 20000);
+    await page.evaluate(`(() => { const r = ${R}; r.begin('free'); r.me.seat(r.C.startS, 0, 0); r.held = false; return 1; })()`);
+    s = C.startS + 14;
+    hands = 'lead';
+    await page.evaluate("(() => { window.__input.keys.add('KeyW'); return 1; })()");
+    const paired = await page.until(`${R}.mate && ${R}.hud.vs.hidden === false`, 30000).then(() => true, () => false);
+    await page.evaluate(`(() => { const r = ${R}; r.camFriend = true; r.friend = r.mate ? r.mate.id : 0; return 1; })()`);
+    clearInterval(timer);
+    kite.s.leave();
+    const gone = await page.until(`!(${R}.mate) && ${R}.hud.vs.hidden && ${R}.live().length === 0 && ${G}.every((g) => !g.on && !g.car.visible)`, 20000).then(() => true, () => false);
+    const on = await page.evaluate(`(() => { const r = ${R}; return new Promise((f) => { const a = r.runMs; setTimeout(() => f(JSON.stringify({ state: r.state, ms: r.runMs - a, speed: r.me.car.speed, mate: Boolean(r.mate), card: !r.hud.vs.hidden, live: r.live().length, cars: ${G}.filter((g) => g.on || g.car.visible).length, cam: r.cams.cam.every(Number.isFinite), near: Math.hypot(r.cams.cam[0] - r.me.car.x, r.cams.cam[2] - r.me.car.z) })), 1500); }); })()`).then(JSON.parse);
+    check('a friend gone in the middle of a tandem takes their card, their car and their camera along, and the driving goes on', paired && gone && on.state === 'run' && on.ms > 200 && on.cam && on.near < 14, JSON.stringify([paired, gone, on]));
+    await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
     endChecks(page, /thumbs\/drift\.jpg/);
   } catch (e) {
     failures += 1;

@@ -221,6 +221,11 @@ function grab(from) {
   const c = document.createElement('canvas');
   c.width = Math.round(w * u);
   c.height = Math.round(h * u);
+  if (from.missed) {
+    /* this frame was not drawn: what is there is the one before, of something
+     * else, and an empty picture is asked for again below */
+    return c;
+  }
   c.getContext('2d').drawImage(from, (from.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
   c.tall = h;
   return c;
@@ -460,7 +465,8 @@ export function openPage(root, {
     for (let k = 0; k < panels && open; k += 1) {
       let pic = await take(k, grab);
       /* A frame cap, or a card that is behind, leaves out a frame's drawing,
-       * and a picture taken of that one is black: another, then. */
+       * and a picture taken of that one is black, or grab() leaves it empty:
+       * another, then. */
       for (let n = 0; n < 20 && open && pic && blank(pic); n += 1) {
         pic = await take(k, grab);
       }

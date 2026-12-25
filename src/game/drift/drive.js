@@ -153,6 +153,10 @@ const DOWN_MS = 9000;
  * a car is put back on it as well. */
 const DITCH = 2;
 const DITCH_MS = 5000;
+/* the last of a road that ends, m, and how long a car stands there before it is
+ * put on the start line, ms: long enough to turn round and drive back up */
+const FOOT = 60;
+const FOOT_MS = 6000;
 /* How loud the cars are: over a quad by enough to be the star and not by so
  * much that a pilot reaches for the volume, with the music under it still
  * heard. All four games on the ground are held to that beside each other by
@@ -2012,7 +2016,7 @@ export class Drive {
       this.putBack();
       return;
     }
-    if (this.mode === 'free' && this.state === 'run') {
+    if (this.mode === 'free' && this.state === 'run' && !this.spent()) {
       /* put back on the road where it is, pointing along it */
       const s = this.me.on.s;
       this.me.seat(s, 0, 0);
@@ -2034,6 +2038,14 @@ export class Drive {
       return;
     }
     this.grid();
+  }
+
+  /* At the foot of a road that does not come round again there is a barrier and
+   * nothing to do: put back where it was, a car had its nose to that barrier
+   * for good. From there it is the top again, by R or by standing about. */
+  spent() {
+    const { C, me } = this;
+    return !C.closed && !C.none && !this.dh.back && me.on.s > C.length - FOOT;
   }
 
   /* On a map with no edge to it: back on the last place that was good to
@@ -2080,6 +2092,12 @@ export class Drive {
     }
     this.ditchMs += dt * 1000;
     const ditched = this.ditchMs > DITCH_MS;
+    this.footMs = this.mode === 'free' && this.state === 'run' && car.speed < 3 && this.spent() ? (this.footMs || 0) + dt * 1000 : 0;
+    if (this.footMs > FOOT_MS && !this.friends()) {
+      this.footMs = 0;
+      this.grid();
+      return;
+    }
     if (this.stuckMs > LIES_MS || this.overMs > DOWN_MS || ditched || (dh.gone && dh.gone(car))) {
       if (this.mode === 'free' && dh.back) {
         this.putBack();

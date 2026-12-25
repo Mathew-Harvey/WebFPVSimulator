@@ -49,6 +49,10 @@ const ROAD = ['low', 'high', 'nose', 'chase'];
 const FINE_MS = 2500;
 const FINE_RATE = 0.4;
 const FINE_LEAD = 1500;
+/* and then it all stands still, smoke and all, and the lens goes up over what
+ * was drawn on the road: so many ms of that, the last of them at the top */
+const RISE_MS = 4200;
+const RISE_UP = 0.55;
 const VIEWS = ['The edit', 'Chase cam', 'In car'];
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
@@ -195,6 +199,8 @@ export class Take {
     const e = this.edit;
     e.t = t;
     e.i = 0;
+    e.rise = 0;
+    e.from = null;
     while (e.i + 1 < this.n && this.t[e.i + 1] <= e.t0 + t) {
       e.i += 1;
     }
@@ -839,7 +845,10 @@ export class Take {
     D.crown(this.screen ? 0 : D.cupWon);
     this.plan(2);
     const fine = !this.screen && !e.fined;
-    const dt = dtMs * e.rate * (fine ? FINE_RATE : 1);
+    if (fine && e.t >= e.fine.t1) {
+      e.rise += dtMs;
+    }
+    const dt = e.rise ? 0 : dtMs * e.rate * (fine ? FINE_RATE : 1);
     e.t = Math.min(e.end + (this.screen ? 0 : 900), e.t + dt);
     const now = e.t0 + e.t;
     while (e.i + 1 < this.n && this.t[e.i + 1] <= now) {
@@ -888,7 +897,7 @@ export class Take {
       if (D.hud) {
         D.hud.text('credit', D.hud.credit, fine ? 'Best slide' : (by.startsWith('Filmed by') ? by : ''));
       }
-      if (fine && e.t >= e.fine.t1) {
+      if (fine && e.t >= e.fine.t1 && (e.rise > RISE_MS || !this.over(e.fine))) {
         e.fined = true;
         this.seek(0);
       } else if (e.t >= e.end + 900) {
@@ -916,6 +925,12 @@ export class Take {
       e.shot = S;
       this.cut();
     }
+    if (e.rise && !this.screen) {
+      this.rise();
+      this.thin(p);
+      return '';
+    }
+    e.from = null;
     if (S.kind === 'friend') {
       const a = this.f[i];
       const b = this.f[k] && a && this.f[k].id === a.id && k < S.i1 ? this.f[k] : a;
@@ -948,6 +963,56 @@ export class Take {
     if (dh.guests && dh.guests.fx) {
       dh.guests.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], c, p[P.roll], p[P.pitch]);
     }
+  }
+
+  /* Where the lens goes up to: ahead of the car and over it, looking back at all
+   * it has drawn, as high as that is long. Null where something is in the way of
+   * it from everywhere tried. */
+  over(f) {
+    if (f.over === undefined) {
+      const { dh, cams } = this.D;
+      const { i0, i1 } = f.shot;
+      const a = this.me[i0];
+      const b = this.me[Math.min(i1, this.n - 1)];
+      const m = this.me[(i0 + i1) >> 1];
+      const c = [(a[0] + 2 * m[0] + 3 * b[0]) / 6, (m[1] + b[1]) / 2, (a[2] + 2 * m[2] + 3 * b[2]) / 6];
+      const long = Math.max(16, Math.hypot(b[0] - a[0], b[2] - a[2]));
+      const go = Math.atan2(b[2] - a[2], b[0] - a[0]);
+      const high = Math.min(34, long * 0.62) + 4;
+      f.over = null;
+      for (const off of [0.25, -0.25, 0.8, -0.8]) {
+        const eye = [b[0] + Math.cos(go + off) * high * 0.5, b[1] + high, b[2] + Math.sin(go + off) * high * 0.5];
+        if ([a, m, b].every((q) => dh.clear([q[0], q[1] + 1, q[2]], eye))) {
+          f.over = { eye, c };
+          break;
+        }
+      }
+    }
+    return f.over;
+  }
+
+  /* From where it stood beside the car to up there, the car held still. */
+  rise() {
+    const { edit: e } = this;
+    const { cam } = this.D.cams;
+    const O = this.over(e.fine);
+    if (!O) {
+      return;
+    }
+    const { cams } = this.D;
+    e.from = e.from || [cam[0], cam[1], cam[2], cam[3], cam[4], cam[5], cams.fov];
+    const w = clamp(e.rise / (RISE_MS * RISE_UP), 0, 1);
+    const k = w * w * (3 - 2 * w);
+    const F = e.from;
+    for (let i = 0; i < 3; i += 1) {
+      cam[i] = F[i] + (O.eye[i] - F[i]) * k;
+      cam[i + 3] = F[i + 3] + (O.c[i] - F[i + 3]) * k;
+    }
+    /* up first and across after, or it goes through what is beside the road */
+    cam[1] = F[1] + (O.eye[1] - F[1]) * Math.sin((k * Math.PI) / 2);
+    cams.useQuat = false;
+    cams.roll = 0;
+    cams.fov = F[6] + (46 - F[6]) * k;
   }
 
   /* The lenses that move with the car and are not behind it. */

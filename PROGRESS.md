@@ -88453,3 +88453,19 @@ once when the card's words change, nothing per frame, no latency change.
 Check: minigames-check --only=cardwords (new): 13 failures without the mend,
 all pass with it. Also run and passing: ridewords, drivetouch, surftouch,
 lesson-gt-touch, lesson-drift-touch, lint:i18n. Not flown, and no real phone.
+
+## 2026-12-25 18:20Z, tablets: the lesson card lay on the Assists chip
+
+On a touch screen 761 to 1100 wide the surf's tablet rule in index.html also
+places the drift and GT cards (the same class) and runs them to the right edge,
+over the Assists chip, in every language, English too. The chip now waits under
+the card while the lesson is up. minigames-check --only=cardwords now looks at
+768 by 1024 and 1024 by 768 too and counts the chip: 4 failures without the
+rule, all pass with it. CSS only, no latency change. Not flown, no real tablet.
+
+## 2026-12-25 18:30Z, a track's name cut by three pixels once two mends met
+
+ridewords failed on the joined build at 667 by 375 (Momijisawa Circuit): the
+set up page rule for 661 to 700 wide (6f2cf2d4) set 11.5px over the bikes' 10.5px
+on the same button. Now 11px, a shade tighter. ridewords and words pass. CSS
+only, no latency change.

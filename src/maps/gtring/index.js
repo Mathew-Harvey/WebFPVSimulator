@@ -373,7 +373,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   }
   map.scene.add(woods);
   map.scene.add(dressed);
-  const flags = flagMesh(B.pennants, cel, (m) => FAMILY_MATERIALS[m].c, low);
+  const flags = flagMesh(B.pennants, cel, (m) => FAMILY_MATERIALS[m].c, low, B.panels);
   const fence = fenceLines(B.fences);
   const lamps = startLights(B.lamps);
   if (C.east) {
@@ -552,6 +552,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
         /* who has a light on in a window, and how the mountain stands */
         lit = hours.sky;
         fabric.night.value = lit.beam > 0 ? lit.night || 1 : 0;
+        flags.panels.dusk(fabric.night.value);
         if (rooms) {
           rooms.value = fabric.night.value;
         }
@@ -756,7 +757,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: V ? V.told : 'Fly and film the race, or press B to get in a car\nand race your friends.',
-    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, laps: set.laps, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, seats: seatsOf(people, B.fans), clear, lens: () => lensOf(B, clear), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
+    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, laps: set.laps, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, seats: seatsOf(people, B.fans), clear, lens: () => lensOf(B, clear), lamps, panels: flags.panels, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
   /* and heard by whoever is filming them, while they do */
   map.downhill.past = new (V ? Flypast : Flyby)(map.downhill);

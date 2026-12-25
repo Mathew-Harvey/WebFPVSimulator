@@ -51,7 +51,7 @@ import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../src/car/specs-gt3.js';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { VOICES } from '../src/car/carsound.js';
 import {
-  Race, LEVELS, LEVELS_WERE, inOrder, slotIn, wallsOf, paceFor, stepAt, stepFor, gridOf,
+  Race, LEVELS, LEVELS_WERE, inOrder, slotIn, wallsOf, paceFor, stepAt, stepFor, gridOf, ROLL, GRID_GAP,
 } from '../src/game/gt/race.js';
 import { CUP_RACES, FLOOR, POINTS, TARGETS, Night, cupFoe, cupNeeds, cupNow, cupRun, cupTable, cupWon, newCup, ordinal, reached, targetsFor } from '../src/game/gt/keep.js';
 import { EVERY_MS, Heard, Teller, pairsOf } from '../src/game/gt/tell.js';
@@ -1240,6 +1240,44 @@ async function parked() {
   }
 }
 
+/* A rolling start: straight road for all of it, two rows that keep their
+ * places at one pace, nobody touched, and a first bend no worse than from the
+ * lights. */
+function rolls() {
+  const go = (rolling, seed) => {
+    const race = new Race({ laps: 3, level: 3, bots: 11, seed, rolling, player: { car: 'shiden', slot: 11 } });
+    let early = 0;
+    let hard = 0;
+    let apart = 0;
+    let at = null;
+    while (race.clock < 40) {
+      race.step(1 / 60, { throttle: 0.55, brake: 0, steer: 0, clutch: 0, hand: 0, shift: 0 });
+      const held = race.phase === 'grid';
+      if (held) {
+        apart = Math.max(apart, ...race.cars.map((c) => Math.abs(c.d - c.col)), ...race.cars.map((c) => (rolling ? Math.abs(c.speed - ROLL) / 4 : 0)));
+      } else if (!at) {
+        at = { v: Math.min(...race.cars.map((c) => c.speed)), first: Math.max(...race.cars.map((c) => c.dist)), gap: Math.max(...race.cars.map((c) => c.dist)) - Math.min(...race.cars.map((c) => c.dist)) };
+        race.cars.splice(race.cars.indexOf(race.player), 1);
+        race.order = null;
+        race.player = null;
+        race.rank();
+      }
+      for (const e of race.events) {
+        early += e.kind === 'hit' && held ? 1 : 0;
+        hard += e.kind === 'hit' && !held && e.hard > 4 ? 1 : 0;
+      }
+      race.events.length = 0;
+    }
+    return { early, hard, apart, at };
+  };
+  const all = [3, 4, 5, 6].map((seed) => go(true, seed));
+  const stood = [3, 4, 5, 6].map((seed) => go(false, seed));
+  const worst = Math.max(...all.map((q) => q.apart));
+  check('a rolling start keeps its two rows and its pace', worst < 0.3 && all.every((q) => !q.early && Math.abs(q.at.v - ROLL) < 1 && q.at.first < -4 && q.at.first > -25 && Math.abs(q.at.gap - 11 * GRID_GAP) < 2), `${worst.toFixed(2)} out at the most, the first ${(-all[0].at.first).toFixed(0)} m from the line at GO`);
+  const knocks = (list) => list.reduce((n, q) => n + q.hard, 0);
+  check('and the first bends after it are no worse than after the lights', knocks(all) <= knocks(stood) + 1, `${knocks(all)} hard knocks in four races, ${knocks(stood)} from the lights`);
+}
+
 /* Match me, while the race is on: a driver much too quick for the rivals picked,
  * or much too slow, has somebody to race before the end of a long one; and
  * without it the rivals are who they were. */
@@ -1320,6 +1358,107 @@ async function sore() {
   none.cross(none.cars[0], none.cars[1], 9);
   none.cross(none.cars[0], null, 9);
   check('with nobody driving, nobody minds', !none.player && none.cars.every((c) => !c.bot.sore));
+}
+
+/* The light panels before the bends: beside the road and not on it, one to a
+ * stretch, and lit for what has happened after them and for nothing else. */
+async function lit() {
+  const { Panels, SHOWS } = await import('../src/maps/gtring/panels.js');
+  const R = ring();
+  const { panels } = buildLayout().B;
+  const near = {};
+  const over = panels.filter((p) => nearest(p.x, p.z, -1, near) && Math.abs(near.d) < R.edge[near.d < 0 ? 0 : 1][near.i] + 0.2);
+  const gaps = panels.map((p, k) => (panels[(k + 1) % panels.length].s - p.s + R.length) % R.length);
+  check('light panels stand before the bends, off the road, one to a stretch', panels.length >= 5 && !over.length && Math.min(...gaps) > 120, `${panels.length} for ${R.corners.length} bends`);
+  const race = new Race({ laps: 9, level: 2, bots: 3, seed: 5, goIn: 0.1, player: { car: 'shiden', slot: 3 } });
+  const list = [];
+  const quiet = [race.troubles(list).length, race.panelFor(100, [], '', null)];
+  while (race.phase !== 'race' || race.clock < 9) {
+    race.step(1 / 60);
+  }
+  const o = race.cars.find((c) => c.bot);
+  race.cars.forEach((c) => {
+    c.on = c === o || c === race.player;
+  });
+  race.placeCar(o, 700, 0, 0);
+  race.placeCar(race.player, 200, 0, 30);
+  o.on = true;
+  o.free = 0;
+  const first = race.troubles(list).length;
+  race.clock += 1.6;
+  o.speed = 0;
+  const then = race.troubles(list).slice();
+  const at = (s, flag, was = null, phase = 0.1) => {
+    race.clock = Math.ceil(race.clock / 0.8) * 0.8 + phase;
+    return race.panelFor((s + R.length) % R.length, then, flag, was === null ? null : race.clock - was);
+  };
+  check('a car that has stopped is yellow on the ones before it, on and off, and nowhere else', first === 0 && then.length === 1 && at(500, '') === 'yellow' && at(500, '', null, 0.6) === 'off' && at(300, '') === 'off' && at(720, '') === 'off', `${quiet[0]} ${first} ${then.map((v) => v.toFixed(0))}`);
+  then.length = 0;
+  check('and green for a moment when it is over, and at the off', at(500, '', 2) === 'green' && at(500, '', 6) === 'off' && quiet[0] === 0 && quiet[1] === 'green');
+  check('blue is for who is to let somebody by, on the ones they come to', at(300, 'blue') === 'blue' && at(700, 'blue') === 'off' && at(100, 'blue') === 'off');
+  const sent = [];
+  const P = new Panels([{}, {}], [0, 4], { setXYZ: (i, r) => sent.push([i, r]) });
+  P.show(1, 'yellow');
+  P.show(1, 'yellow');
+  const once = sent.length;
+  P.dusk(1);
+  P.show(1, 'yellow');
+  check('a colour is sent when it changes and not again, and is a lamp in the dark', once === 4 && sent[0][0] === 4 && P.now.join() === 'off,yellow' && sent[sent.length - 1][1] > SHOWS.yellow[0] * 3);
+}
+
+/* The mirror: a rival on the brakes with somebody coming up on it who will not
+ * stop in time lets off for them, no further than its bend holds, and brakes
+ * as ever when nobody is there. */
+function mirror() {
+  const R = ring();
+  const go = (gap) => {
+    const race = new Race({ laps: 9, level: 1, bots: 11, seed: 5, goIn: 0.1, player: { car: 'shiden', slot: 11 } });
+    while (race.phase !== 'race') {
+      race.step(1 / 60);
+    }
+    const o = race.cars.find((c) => c.bot);
+    const p = race.player;
+    race.cars.forEach((c) => {
+      c.on = c === o || c === p;
+    });
+    const V = o.bot.speeds.v;
+    /* the bend that asks for the most */
+    let i = 0;
+    for (let k = 0, most = 0; k < R.n; k += 1) {
+      const d = V[k] - V[(k + Math.round(40 / R.step)) % R.n];
+      if (d > most) {
+        most = d;
+        i = k;
+      }
+    }
+    const e = Math.sqrt(o.bot.edge);
+    const s0 = (R.s ? R.s[i] : i * R.step) - 12;
+    const s = ((s0 % race.L) + race.L) % race.L;
+    race.placeCar(o, s, R.lineD[i], V[i] * e);
+    race.placeCar(p, (s - gap + race.L) % race.L, R.lineD[i], V[i] * e + 4);
+    const v = [];
+    let eased = 0;
+    let past = 0;
+    for (let k = 0; k < 45; k += 1) {
+      race.step(1 / 60, {
+        steer: 0, throttle: 0, brake: 0, clutch: 0, hand: 0, shift: 0,
+      });
+      if (p.hits + o.hits) {
+        break;
+      }
+      eased += o.bot.near > 0 ? 1 : 0;
+      past = Math.max(past, o.speed - V[o.at.i]);
+      v.push(o.speed);
+    }
+    return { v, eased, past };
+  };
+  const alone = go(200);
+  const seen = go(11);
+  /* (sampled where the two are furthest apart: alone it is done braking
+   * sooner, and comes back to the same speed) */
+  const more = Math.max(...seen.v.map((v, k) => v - alone.v[k]));
+  check('a rival about to be run into on the brakes lets off a little', alone.eased === 0 && seen.eased > 5 && more > 0.3 && more < 6, `${more.toFixed(1)} m/s`);
+  check('and no more than its bend holds', seen.past < Math.max(1.5, alone.past + 1.5), `${seen.past.toFixed(1)}, ${alone.past.toFixed(1)}`);
 }
 
 /* Somebody in the wrong place altogether, as anybody is who has just spun:
@@ -3262,7 +3401,7 @@ async function wear() {
 }
 
 const PARTS = {
-  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, sore, settle, astray, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, sore, mirror, lit, rolls, settle, astray, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

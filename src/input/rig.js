@@ -479,6 +479,9 @@ export class Rig {
     this.rev = 0;
     this.keys = asks();
     this.pad = asks();
+    /* what was being driven with, and how long it has not been there: gone() */
+    this.had = '';
+    this.without = 0;
     this.stick = asks();
     this.wheel = null;
     this.hits = [];
@@ -902,6 +905,30 @@ export class Rig {
       return on[use] ? use : keys;
     }
     return was;
+  }
+
+  /*
+   * GONE, once: the pad, joystick or wheel that was being driven with has not
+   * been there for half a second. A lead pulled out or a battery run down used
+   * to leave the car rolling on with nobody's hands on it and nobody told.
+   * `who` as whose() has just said it; whoever takes up the keys while it is
+   * still plugged in has only changed their mind. A browser leaves a pad out
+   * for a frame now and then, so one frame is nothing.
+   */
+  gone(who, W, dt) {
+    const on = { wheel: Boolean(W && W.on), pad: this.pad.on, stick: this.stick.on };
+    if (who in on && on[who]) {
+      this.had = who;
+    } else if (this.had && on[this.had]) {
+      this.had = '';
+    }
+    this.without = this.had && !on[this.had] ? this.without + dt : 0;
+    if (this.without < 0.5) {
+      return false;
+    }
+    this.had = '';
+    this.without = 0;
+    return true;
   }
 
   /* ---------------------------------------------------------- the mouse */

@@ -2313,6 +2313,29 @@ console.log('how it is drawn');
     check('nobody comes flying in to the start of a wave', off < 0.5, `${off.toFixed(2)} m from where they are at the most`);
   }
   {
+    /* ANOTHER SIZE OF WAVE PICKED, AND STRAIGHT OUT WITH THE QUAD: there was
+     * nobody on it for the whole round (2026-12-25). */
+    const at = { brk: makeBreak('heavy', RYUJIN), spray: null, now: () => 0, eye: null };
+    const people = buildSurfers(at, true);
+    people.self.on = false;
+    people.learn();
+    at.brk = makeBreak('giant', RYUJIN);
+    const out = () => {
+      let n = 0;
+      for (let i = 0; i < 40; i += 1) {
+        people.frame(100 + i);
+        n += people.all.some((f, j) => j < people.SELF && f && f.on) ? 1 : 0;
+      }
+      return n;
+    };
+    const none = out();
+    people.learnRest();
+    for (let i = 0; i < 2000 && !people.learnt(); i += 1) await new Promise((go) => { setTimeout(go, 2); });
+    const some = out();
+    people.dispose();
+    check('a new size of wave has surfers on it for whoever films it', none === 0 && some > 30, `somebody up in ${some} of 40 seconds, ${none} before they had learnt it`);
+  }
+  {
     /*
      * A GULL LANDS ON WHOEVER HAS RIDDEN ONE, while the ski comes: on their
      * head and nowhere near it, for long enough to be laughed at, and gone when
@@ -2630,6 +2653,38 @@ console.log('how it is drawn');
     check('a fall and a wave of the hand are caught on film, once, by whoever has them in the picture', only(fell, 'fell') && only(hail, 'hail') && hail.got[0].name === 'Tama' && Math.abs(fell.score - plain.score - FELL_POINTS) < 1 && Math.abs(hail.score - plain.score - HAIL_POINTS) < 1 && !missed.got.length && !missed.score, `${(fell.score - plain.score).toFixed(0)} and ${(hail.score - plain.score).toFixed(0)} points`);
     const wall = shoot((p, ms) => { fall(p, ms); wave(p, ms); }, false, () => false);
     check('and nothing is filmed of somebody with the wave in the way', !wall.got.length && wall.score === 0);
+    /* A LIP IN THE WAY IS A WALL, and an open shoulder is not: a quad outside a
+     * barrel made four hundred points of paint (2026-12-25). */
+    {
+      const { sees } = await import('../src/maps/surf/wave.js');
+      const { takeAt, takeSteps } = await import('../src/maps/surf/takes.js');
+      let open = 0;
+      let openOf = 0;
+      let shut = 0;
+      let shutOf = 0;
+      for (const id of ['surf', ...Object.keys(SPOTS)]) {
+        const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+        const T = [];
+        for (const step of takeSteps(B, T, [0, 1, 2, 3, 4, 5])) void step;
+        const q = {};
+        for (let k = 0; k < 6; k += 1) {
+          for (let s = 0; s < 22; s += 0.25) {
+            const at = k * B.period + T[k].go + s;
+            takeAt(T[k], B, k, at, q);
+            if (!q.on || q.state === 3 || q.state === 4) continue;
+            const by = { x: q.x + 6, y: q.y + 2, z: q.z + 6 * B.dir };
+            openOf += 1;
+            open += sees(B, by, q, at) ? 1 : 0;
+            const over = { x: q.x - 9, y: q.y + 8, z: q.z };
+            if (q.tube && !B.depth(over.x, over.y, over.z, at).wet) {
+              shutOf += 1;
+              shut += sees(B, over, q, at) ? 1 : 0;
+            }
+          }
+        }
+      }
+      check('a lens sees them from the shoulder, and not through the roof of a barrel', open > 0.98 * openOf && shutOf > 300 && shut < 0.02 * shutOf, `${open} of ${openOf} from beside them, ${shut} of ${shutOf} through the roof`);
+    }
     check('and a ride that is over is not a shot that was lost', only(gone, 'lost') && gone.got[0].over === true);
   }
 

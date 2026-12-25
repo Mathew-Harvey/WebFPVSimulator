@@ -92,6 +92,7 @@ const CSS = `${MIRROR_CSS}${MEET_CSS}
 .dr.is-line .dr-flash { top: 9%; }
 .dr-flash.is-on { opacity: 1; transform: rotate(-4deg) scale(1); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
 .dr-flash.is-bad { color: #ff6a5c; } .dr-flash.is-good { color: var(--mint); }
+.dr-flash.is-told { font-size: clamp(17px, 2vw, 36px); line-height: 1.15; padding-inline: 12%; color: var(--cream); -webkit-text-stroke-width: 9px; }
 .dr-flash small { display: inline-block; margin: 0 0 0 .5em; font-size: .5em; color: var(--cream); -webkit-text-stroke-width: 8px; }
 /* beside a rival's card there is that much less room, and a long line of small
  * words goes under the big ones and not over it */

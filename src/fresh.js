@@ -225,6 +225,7 @@
     'src/game/drift/trophy.js',
     'src/game/drift/tryout.js',
     'src/game/drift/win.js',
+    'src/game/drift/wingman.js',
     'src/game/drift/wits.js',
     'src/game/driftroom.js',
     'src/game/driftround.js',

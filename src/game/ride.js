@@ -2952,6 +2952,9 @@ export class Ride {
     cam[0] = p.x + (this.camPos[0] - p.x) * this.pull;
     cam[1] = p.y + 1.35 + (this.camPos[1] - p.y - 1.35) * this.pull - L.sag * jar;
     cam[2] = p.z + (this.camPos[2] - p.z) * this.pull;
+    /* in close behind somebody who only just made the deck, it is over the deck
+     * too: it came up through the edge of it */
+    cam[1] = Math.max(cam[1], this.dh.ground.floor(cam[0], cam[2]) + 0.3);
     cam[3] = p.x + bx * 2.5;
     cam[4] = p.y + 1.05 + L.fall * 1.3 - L.sag * jar * 0.5;
     cam[5] = p.z + bz * 2.5;

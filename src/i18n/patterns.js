@@ -430,6 +430,8 @@ export default [
 "{0}, the next",
 "{0}, less",
 "{0}, more",
+"{0} has not forgotten that: no door will be open",
+"{0} wants none of that: go by on the inside",
 "Opened the board's copy of \"{0}\". Publish updates it.",
 "A lap of {0} passes is as long as this builder will make one.",
 "{0} is not something the lap flies through or round.",

@@ -1463,6 +1463,16 @@ async function sceneRideDay() {
     await until("return window.__ui.screen === 'flight'", 20000);
     await ev("window.__ui.onRide('start'); return 1;");
     check('the bike is out', await until('return Boolean(window.__ride())', 60000));
+    /* THE FAN WHO RUNS ALONG: found on the set up page, off when a rider comes
+     * by, out in front of them, and back where they stood once they are gone */
+    check('the places for a fan to run along are found on the set up page', await until(`${R} const q = r.dh.runner; return q.lanes.length > 2 && q.look(0);`, 30000), await ev(`${R} return r.dh.runner.lanes.length;`));
+    const ran = await ev(`${R} const q = r.dh.runner; const l = q.lanes[1]; const [a, b] = [l.pts[0], l.pts[3]]; const n = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      const h = [(b[0] - a[0]) / n, (b[2] - a[2]) / n]; const bike = { on: true, v: 9, x: 0, z: 0, fell: null }; const at = () => q.group.children[0];
+      let on = 0; let ahead = 0; let far = 0; let big = 0; let was = null;
+      for (let k = 0; k < 1200; k += 1) { const s = -40 + k * 0.15; bike.x = a[0] + h[0] * s; bike.z = a[2] + h[1] * s; q.frame(bike, 1e7 + k * 16.667); const t = q.stats();
+        if (t.on) { on += 1; far = Math.max(far, t.d); ahead += (t.at[0] - bike.x) * h[0] + (t.at[2] - bike.z) * h[1] > 0 && t.v > 1 ? 1 : 0; if (was) big = Math.max(big, Math.hypot(t.at[0] - was[0], t.at[1] - was[1], t.at[2] - was[2])); was = t.at; } }
+      const e = q.stats(); return [e.started, on, ahead, +far.toFixed(1), +big.toFixed(3), e.on, at() ? at().visible : null];`);
+    check('one runs along in front of a rider at thirty, the whole way and in steps, and is home again after', ran[0] >= 1 && ran[2] > 120 && ran[3] > 16 && ran[4] < 0.16 && !ran[5] && ran[6] === false, JSON.stringify(ran));
     await ev(`${R} if (!r.sheet) r.setUp(); return 1;`);
     await sleep(400);
     check('the set up page offers a race day', await press('Race day'));

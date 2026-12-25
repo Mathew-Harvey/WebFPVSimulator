@@ -881,7 +881,17 @@ export class GtGame {
       this.env.toTrack(r.id);
       return;
     }
-    this.start(false, null, c);
+    /* a lap to qualify for each of its races, for whoever starts by one; and
+     * the one that has been done stands for as long as the race has not */
+    this.qualify = p.grid === QUALIFY && !this.cupSlot(c);
+    this.start(this.qualify, null, c);
+  }
+
+  /* Where the lap that was done for this race of the cup has put the player,
+   * from 1; or 0. */
+  cupSlot(cup) {
+    const Q = this.cupLap;
+    return Q && Q.on === `${cup.seed} ${cup.at}` ? Q.place : 0;
   }
 
   /* The place on a grid with `n` rivals of `level`, from 0. Whoever is to
@@ -1352,7 +1362,7 @@ export class GtGame {
     /* a lap to qualify first; or the race one has just been done for, with
      * those who were on its board */
     const first = Boolean(this.qualify && practice);
-    const from = !practice && !room && !cup && this.quali && this.quali.place ? this.quali : null;
+    const from = !practice && !room && this.quali && this.quali.place && this.quali.cup === cup ? this.quali : null;
     this.qualify = false;
     this.quali = null;
     this.leaveRace();
@@ -1362,7 +1372,11 @@ export class GtGame {
     this.flagAt = 0;
     this.roundBy = 0;
     this.rockets = null;
-    this.cup = cup;
+    if (cup && from) {
+      this.cupLap = { on: `${cup.seed} ${cup.at}`, place: from.place };
+    }
+    /* (it is not a race of the cup until the lap for it is done) */
+    this.cup = first ? null : cup;
     this.cupOver = false;
     const p = this.prefs;
     this.level = cup ? cup.level : p.level;
@@ -1412,7 +1426,7 @@ export class GtGame {
       field: field.map((k, i) => ({ car: this.cars.entries[k].car, k, ...(room ? room.bots[i] : null) })),
       shuffle: seed % DRIVERS.length,
       player: {
-        car: p.car, slot: room ? room.slot : (cup ? Math.round((n - 1) * 0.65) : (from ? from.place - 1 : this.gridAt(n - 1))), livery: p.livery,
+        car: p.car, slot: room ? room.slot : (cup ? (this.cupSlot(cup) || Math.round((n - 1) * 0.65) + 1) - 1 : (from ? from.place - 1 : this.gridAt(n - 1))), livery: p.livery,
       },
       ...(room ? { goIn: Math.max(0.05, room.goIn), you: room.you } : null),
     });
@@ -1423,14 +1437,15 @@ export class GtGame {
     }
     this.player = this.race.player;
     this.player.k = this.me;
-    this.forCup(cup);
+    this.forCup(this.cup);
     if (first) {
-      const them = free.slice(0, this.many).map((k, i) => ({ k, name: DRIVERS[(i + (seed % DRIVERS.length)) % DRIVERS.length].name }));
+      const them = free.slice(0, cup ? cup.rivals : this.many).map((k, i) => ({ k, name: DRIVERS[(i + (seed % DRIVERS.length)) % DRIVERS.length].name }));
       this.quali = new Quali(them, {
         level: this.level, seed, ideal: idealOf(p.car), spec: this.player.spec,
       });
+      this.quali.cup = cup;
     }
-    if (from) {
+    if (from && !this.stakes) {
       this.stakes = from.lap ? `You start ${ordinal(from.place)}, with ${fmt(from.lap)}` : 'No lap that counts: you start last';
     }
     this.roundN = room ? room.n : -1;
@@ -1563,7 +1578,8 @@ export class GtGame {
     if (!this.foe) {
       return;
     }
-    const next = R.cars.find((c) => c.slot === me.slot - 1);
+    /* (not where the grid is by the laps that were done for it) */
+    const next = this.cupSlot(cup) ? null : R.cars.find((c) => c.slot === me.slot - 1);
     if (next && next !== this.foe) {
       [next.slot, this.foe.slot] = [this.foe.slot, next.slot];
       R.toGrid(next);
@@ -1920,7 +1936,7 @@ export class GtGame {
     if (!paused && this.raceAt && this.t > this.raceAt) {
       this.raceAt = 0;
       if (this.quali && this.state === 'race') {
-        this.start(false);
+        this.start(false, null, this.quali.cup);
         return;
       }
     }
@@ -4890,7 +4906,7 @@ export class GtGame {
     }
     /* (a lap to qualify is begun again, and not a practice) */
     this.qualify = Boolean(this.quali && this.race && this.race.practice);
-    this.start(this.race ? this.race.practice : false);
+    this.start(this.race ? this.race.practice : false, null, this.qualify ? this.quali.cup : null);
   }
 
   /* A button of a pad, a joystick, a rim or a mouse, by its name in the rig:

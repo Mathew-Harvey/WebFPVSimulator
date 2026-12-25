@@ -5887,6 +5887,20 @@ async function sceneGtQuali() {
     /* and what is picked next in the garage has nothing to do with it */
     await ev(`${GR} r.garage(); r.prefs.grid = 0; r.drive(false); return 1;`);
     check('and a race without one is as it was', await ev(`${GR} return !r.quali && !r.race.practice && r.player.slot === 7 && !r.stakes;`));
+    /* each race of a cup has its own, among the cup's rivals, and it stands for
+     * that race however often it is begun again */
+    await ev(`${GR} r.garage(); r.prefs.grid = 3; const names = new URLSearchParams(location.search).get('map'); r.env.toTrack = (id) => { window.__sentTo = id; }; r.startCup(); return 1;`);
+    const cup = await ev(`${GR} const C = JSON.parse(localStorage.getItem('webfpv.gt.cup') || 'null'); return { cup: Boolean(r.cup), q: Boolean(r.quali && r.quali.cup), n: r.quali ? r.quali.rivals.length : 0, sent: window.__sentTo || '' };`);
+    check('a race of the cup starts with a lap to qualify too', !cup.cup && cup.q && cup.n === 11, JSON.stringify(cup));
+    await ev(`${GR} r.restart(); return 1;`);
+    check('and that lap can be begun again', await ev(`${GR} return Boolean(r.quali && r.quali.cup) && r.race.practice && !r.quali.gone;`));
+    const board = await ev(`${GR} window.__stopAt = (g) => g.quali.place; await window.__lapAt(200, 0.97); return { place: r.quali.place, names: r.quali.rivals.map((q) => q.name).join() };`);
+    check('then the race of the cup', await until(`${GR} return r.state === 'race' && Boolean(r.cup) && !r.race.practice && r.race.cars.length === 12;`, 30000));
+    const slots = `${GR} const list = r.race.cars.slice().sort((a, b) => a.slot - b.slot); return { place: r.player.slot + 1, names: list.filter((c) => c !== r.player).map((c) => c.name).join() };`;
+    const first = await ev(slots);
+    await ev(`${GR} r.restart(); return 1;`);
+    const second = await ev(slots);
+    check('from the place it won, and again from there', JSON.stringify(first) === JSON.stringify(board) && JSON.stringify(second) === JSON.stringify(board), JSON.stringify([board, first, second]));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {

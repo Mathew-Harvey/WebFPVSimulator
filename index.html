@@ -284,6 +284,10 @@
         .screen.screen-paused .menu.is-game .row.row-primary { padding-top: 9px; padding-bottom: 9px; }
         .screen.screen-paused .menu.is-game .menu-section { margin-top: 8px; }
       }
+      /* half as wide on a sideways phone, a row gives its words the margins */
+      @media (max-height: 480px) {
+        .screen.screen-paused .menu.is-game .row { padding-left: 13px; padding-right: 11px; }
+      }
       .screen.screen-paused .menu.is-game .row.on { background: #fff; box-shadow: inset 0 0 0 3px var(--i); }
       .screen.screen-paused .menu.is-game :is(.row-value, .row-link::after) { color: #b3221f; font-style: italic; font-weight: 900; }
       .screen.screen-paused .menu.is-game .row-grey { color: rgba(29, 26, 43, 0.5); }
@@ -3174,7 +3178,7 @@
       .surf-flow i { position: absolute; inset: 0; background: #2bc3a4; transform: scaleX(0); transform-origin: 0 50%; }
       .surf-flow.is-full i { background: var(--amber); }
       .surf-flow span, .surf-flow b { position: absolute; top: 0; font: 900 italic 12px/12px var(--ui-font); } .surf-flow span { left: 5px; } .surf-flow b { right: 5px; }
-      .surf-goals { margin: 2px 0 12px; font: 800 14px/1.3 var(--ui-font); } .surf-goals > b { display: block; margin-bottom: 3px; font: 900 italic 14px/1.3 var(--ui-font); }
+      .gs .surf-page:not(.is-pick) { background: var(--mint); } .gs.surf-res .gs-foot.is-results .gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; } @media (max-width: 520px) { .gs.surf-res .gs-foot.is-results .gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } } .surf-goals { margin: 2px 0 12px; font: 800 14px/1.3 var(--ui-font); } .surf-goals > b { display: block; margin-bottom: 3px; font: 900 italic 14px/1.3 var(--ui-font); }
       .surf-goal { position: relative; padding: 2px 0 2px 22px; } .surf-goal::before { content: ''; position: absolute; left: 1px; top: 4px; width: 11px; height: 11px; border: 3px solid var(--ri); box-sizing: border-box; }
       .surf-goal.is-done::before { background: #2bc3a4; } .surf-heat .surf-goal { margin: 5px 8px 0; padding-left: 20px; font: 900 italic 14px/1.3 var(--ui-font); }
       .surf-hud .ride-tip { bottom: 84px; font-size: 16px; max-width: min(600px, 44vw); text-wrap: balance; }
@@ -3288,6 +3292,9 @@
       /* the bike's: Restart, Camera and the shell's own Pause in a row at the
          top right, and on a phone held upright nothing over anything else */
       .is-bike .ride-t-again { left: auto; right: 194px; top: 8px; transform: none; } .is-bike .ride-t-cam { right: 98px; top: 8px; padding: 9px 12px; } .is-bike .ride-t-again, .is-bike .ride-t-cam { min-height: 44px; font-size: 15px; }
+      .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; } .ride-done .ride-page:not(.is-pick) { background: var(--mint); }
+      @media (max-width: 480px), (max-height: 480px) { .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { gap: 6px; } .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) button { font-size: 11.5px; line-height: 1.1; padding-inline: 1px; } }
+      @media (max-width: 480px) { .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { gap: 5px; } .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) button { font-size: 10.5px; letter-spacing: -.03em; padding-inline: 0; } }
       .ride-done { width: min(468px, calc(100vw - 40px)); } .ride-done .gs-facts { margin-bottom: 6px; } .ride-done .ride-b-tabs { margin-top: 8px; }
       /* a phone on its side: the list goes beside the time and not under it,
          so the buttons are never below the fold */

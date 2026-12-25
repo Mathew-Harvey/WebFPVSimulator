@@ -59,6 +59,11 @@ const CSS = `
 .gs-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0 4px; font: 900 italic 44px/1 var(--ui-font); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .gs-title.is-big { font-size: 62px; }
 .gs-badge { padding: 7px 10px; font: 900 italic 16px/1 var(--ui-font); letter-spacing: 0; background: var(--mint); border: 3px solid var(--i); transform: rotate(2deg); }
+/* and it is stamped on, a beat after the page: the one thing on a results page
+   the player did that they had not done before */
+.gs-badge { animation: gs-stamp .3s .35s cubic-bezier(.3,1.5,.5,1) both; }
+@keyframes gs-stamp { from { transform: rotate(-9deg) scale(2.6); opacity: 0; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gs-badge { animation: none; } }
 .gs-line { margin: 0 0 10px; font: 800 14px/1.4 var(--ui-font); }
 .gs-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 8px 0 12px; font: 800 12px/1.25 var(--ui-font); }
 .gs-facts b { display: block; font: 900 italic 21px/1.1 var(--ui-font); font-variant-numeric: tabular-nums; }

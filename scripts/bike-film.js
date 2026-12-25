@@ -238,7 +238,7 @@ export async function picked(id, say = () => {}) {
     return best;
   };
   await falls(all.flat());
-  for (let more = SEEDS + 1; more < SEEDS * 5 && !(pair() || {}).unlike; more += SEEDS) {
+  for (let more = SEEDS + 1; more < SEEDS * 12 && !(pair() || {}).unlike; more += SEEDS) {
     /* a track where most of them ended down the bank, or all the same way: the
      * ones who fall go again */
     await falls([0, 2, 3, 4].flatMap((w) => Array.from({ length: SEEDS }, (_, i) => recorded(course, w, more + i))));

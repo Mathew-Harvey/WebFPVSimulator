@@ -116,6 +116,15 @@ try {
   const lost = await ev(`${RIDE} const f = window.fetch; window.fetch = () => Promise.reject(new Error('gone')); const out = await ride([{ x: 4, z: -30, n: 24 }], 2, 14, (i, s) => { s.shot = () => {}; }, false).finally(() => { window.fetch = f; }); return out;`);
   check('without the file a ride goes on', lost.ready === false && lost.l.length === 8, `${lost.l.join(' ')}`);
 
+  /* a rider who comes off in front of them at two seconds and is up at five,
+   * beside one who only stops there */
+  const fall = (down) => ev(`${RIDE} return ride([{ x: 6, z: 0, n: 24 }], 7, 0, async (i, s) => { if (i === 0) { const f = s.side.frame.bind(s.side); let n = 0; s.side.frame = (dt, ear, d, th) => { n += 1; return f(dt, ear, ${down} && n > 120 && n < 300, th); }; } });`);
+  const [off, stood] = await Promise.all([fall(true), fall(false)]);
+  const mean = (o, a, z) => { let t = 0; for (let i = a * 4; i < z * 4; i += 1) { t += Math.max(o.l[i], o.r[i]); } return t / ((z - a) * 4); };
+  check('they cry out when somebody comes off in front of them', mean(off, 2, 2.75) > mean(stood, 2, 2.75) + 2, `${mean(off, 2, 2.75).toFixed(1)} against ${mean(stood, 2, 2.75).toFixed(1)} dB`);
+  check('and go quiet for the fall', mean(off, 4, 5) < mean(stood, 4, 5) - 4, `${mean(off, 4, 5).toFixed(1)} against ${mean(stood, 4, 5).toFixed(1)} dB`);
+  check('and are heard again when the rider is up', mean(off, 5.5, 6.5) > mean(off, 4, 5) + 5 && off.peak < 0.95, `${mean(off, 5.5, 6.5).toFixed(1)} dB, peak ${off.peak.toFixed(2)}`);
+
   console.log('crowd: the stands beside a drift track');
   const stand = (slip, more = '', others = 5) => ev(`const { Stands } = await import('/src/game/drift/stands.js'); const { showOf } = await import('/src/car/drawncar.js');
     const SR = 44100; const S = 8; const ctx = new OfflineAudioContext(2, S * SR, SR);
@@ -147,6 +156,20 @@ try {
       out[k] = Math.round(top * 1000) / 1000; c.dispose();
     } return out;`);
   check('they jump for a car that is sideways, and hardly for one that drives by', up.side > 0.12 && up.by < up.side * 0.6 && up.bike > 0.12 && up.gone < 0.06, JSON.stringify(up));
+
+  /* A FALL IN FRONT OF THEM, three metres to the side of the row's middle:
+   * hands to heads, everybody turned to it, nobody jumping, and the row back
+   * as it was when the rider is up. */
+  const hurt = await ev(`const THREE = await import('three'); const { buildCrowd } = await import('/src/maps/downhill/crowd.js');
+    const people = Array.from({ length: 24 }, (_, i) => ({ x: i * 0.8 - 9, y: 0, z: 0, face: 0 }));
+    const out = []; const M = new THREE.Matrix4(); const eye = new THREE.Vector3(0, 1, 12); const ahead = new THREE.Vector3(0, 0, -1);
+    const c = buildCrowd(people, { points: [{ x: 0, z: 6, hx: 1, hz: 0 }] }); const rider = { on: true, x: 3, z: 6, fell: null };
+    const look = () => { const o = { n: 0, aghast: 0, draws: 0, high: 0, off: 0 }; c.group.traverse((m) => { if (m.isInstancedMesh && m.visible) { o.draws += 1; for (let i = 0; i < m.count; i += 1) { m.getMatrixAt(i, M); const e = M.elements; o.n += 1; o.aghast += m.name === 'crowd:6' || m.name === 'crowd:13' ? 1 : 0; o.high = Math.max(o.high, e[13]); const l = Math.hypot(e[0], e[2]); const dx = 3 - e[12]; const dz = 6 - e[14]; o.off += 1 - (e[0] * dx + e[2] * dz) / (l * Math.hypot(dx, dz)); } } }); o.off = Math.round(1000 * o.off / o.n) / 1000; o.high = Math.round(1000 * o.high) / 1000; return o; };
+    let t = 1e5; for (const fell of [null, {}, null]) { rider.fell = fell; let high = 0; for (let k = 0; k < 40; k += 1) { t += 90; c.frame(eye, [rider], t, ahead); if (k > 9) { high = Math.max(high, look().high); } } out.push({ ...look(), high }); }
+    c.dispose(); return out;`);
+  check('a fall in front of them: hands to their heads, and all of them turned to it', hurt[1].aghast > hurt[1].n * 0.4 && hurt[1].off < 0.03 && hurt[1].off < hurt[0].off && hurt[0].aghast === 0, JSON.stringify(hurt));
+  check('nobody jumps for it, and it draws no more than before', hurt[1].high < 0.03 && hurt[1].draws <= hurt[0].draws, JSON.stringify(hurt));
+  check('and when the rider is up again they are too', hurt[2].aghast === 0 && hurt[2].high > 0.12, JSON.stringify(hurt[2]));
 } catch (e) {
   check('the crowd check ran through', false, String((e && e.stack) || e).slice(0, 600));
 } finally {

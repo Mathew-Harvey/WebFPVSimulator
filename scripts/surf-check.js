@@ -44,7 +44,7 @@ import {
   SurfModel, SURF_STEP, TOW_FROM, WHY, keyHand, seenOut,
 } from '../src/game/surfmodel.js';
 import { STYLES, SurfBot } from '../src/game/surfbot.js';
-import { SHOUTS, WaveCard, heatOf } from '../src/game/surfjudge.js';
+import { SHOUTS, WaveCard, heatOf, judgesOf } from '../src/game/surfjudge.js';
 import { Field } from '../src/game/surfheat.js';
 import { GOALS, SurfGoals } from '../src/game/surfgoals.js';
 import { SHOTS, planEdit } from '../src/game/surfedit.js';
@@ -1638,6 +1638,26 @@ console.log('the picture');
   check('a map with a sky of its own has its shade read one texel, so no stripes', asks && bring.length === 3, bring.join(', '));
 }
 
+console.log('the judges');
+{
+  /* Five cards for a big wave, the highest and the lowest struck out: what is
+   * left of them is the mark, for every mark there is, or the sum on the card
+   * is wrong in front of everybody. */
+  let wrong = 0;
+  let same = 0;
+  for (let v = 60; v <= 100; v += 1) {
+    for (let n = 0; n < 60; n += 1) {
+      const { marks, out } = judgesOf(v / 10, n * 1.37);
+      const left = marks.filter((q, i) => !out.includes(i));
+      const sum = left.reduce((a, b) => a + Math.round(b * 10), 0);
+      const fair = marks[out[0]] === Math.min(...marks) && marks[out[1]] === Math.max(...marks);
+      wrong += marks.length !== 5 || left.length !== 3 || sum !== 3 * v || !fair || Math.max(...marks) > 10 ? 1 : 0;
+      same += new Set(marks).size === 1 ? 1 : 0;
+    }
+  }
+  check('five cards less the best and the worst come to the mark, whatever it is', !wrong && !same, `${wrong} of 2460 do not, ${same} all alike`);
+}
+
 console.log('the words');
 {
   /* The Steam edition speaks nine more languages, and a line with nothing
@@ -1862,6 +1882,42 @@ console.log('how it is drawn');
       }
     }
     check('whoever goes over the falls is seen to, for most of it', fall > 1000 && has > 0.7 * fall, `${Math.round((100 * has) / fall)}% of ${(fall / 60).toFixed(0)} s, ${from} of them from in front, ${least.toFixed(2)} s at the least`);
+  }
+  /*
+   * AND A RIDE THAT IS OVER ENDS ON TOP OF THE WATER. The wave goes by under
+   * whoever has ridden it out, arms up, while the judges are holding up their
+   * cards: it went through them, three metres of it over their heads, and the
+   * lens was on the wrong side of it for most of a second.
+   */
+  {
+    let after = 0;
+    let has = 0;
+    let deep = 0;
+    let high2 = 0;
+    for (const size of ['heavy', 'giant']) {
+      for (const id of ['surf', ...Object.keys(SPOTS)]) {
+        const B = makeBreak(size, id === 'surf' ? RYUJIN : SPOTS[id]);
+        for (let n = 0; n < 4; n += 1) {
+          const bot = new SurfBot(0.9, n + 3, STYLES[n % STYLES.length], 0.7);
+          drawn(B, n, (m, t) => bot.think(m, SURF_STEP, t), (e, s, cam, m, t, G) => {
+            if (m.state !== 'out') return m.state === 'down';
+            const S = G.people.self;
+            const Q = [S.x + S.nx, S.y + S.ny, S.z + S.nz];
+            const D = B.depth(...Q, t);
+            deep = Math.max(deep, D.wet ? D.top - Q[1] : 0);
+            high2 = Math.max(high2, D.wet ? 0 : Q[1] - D.under);
+            let water = 0;
+            for (let i = 0; i < 18; i += 1) {
+              water += B.depth(...cam.slice(0, 3).map((v, j) => v + ((Q[j] - v) * i) / 20), t).wet ? 1 : 0;
+            }
+            after += 1;
+            has += water < 2 ? 1 : 0;
+            return false;
+          }, 'chase', 3);
+        }
+      }
+    }
+    check('a wave that has been ridden goes by under them, and they are seen to celebrate', after > 6000 && deep < 1.2 && has > 0.985 * after, `${deep.toFixed(1)} m of it over them at the most, ${high2.toFixed(1)} m up in the air, in sight for ${((100 * has) / after).toFixed(1)}%`);
   }
   /*
    * COMING UP IS SEEN. The lens stayed in front of the wave, and all there was

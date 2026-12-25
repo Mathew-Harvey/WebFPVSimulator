@@ -228,6 +228,25 @@ export class WaveCard {
   }
 }
 
+/*
+ * FIVE JUDGES, as a heat has: the highest and the lowest are struck out and the
+ * mark is what the other three come to. The mark is worked out already, so this
+ * is that the other way about: five cards that come to `v` and nothing else,
+ * the same ones for the same `seed`. In tenths, none over ten; `out` are the two
+ * that do not count.
+ */
+export function judgesOf(v, seed) {
+  const mid = Math.round(v * 10);
+  const n = Math.abs(Math.floor(seed * 7919));
+  const a = Math.min(n % 3, 100 - mid);
+  const low = Math.max(0, mid - a - 1 - ((n >> 2) % 3));
+  const top = Math.min(100, mid + a + ((n >> 4) % 3));
+  const cards = [mid - a, low, mid + a, mid, top];
+  const turn = (n >> 6) % 5;
+  const marks = cards.map((q, k) => cards[(k * 2 + turn) % 5] / 10);
+  const lows = marks.indexOf(low / 10);
+  return { marks, out: [lows, marks.lastIndexOf(top / 10)] };
+}
 /* A heat's waves in marks: the total of the best two, and which they are. */
 export function heatOf(marks) {
   const order = marks.map((m, i) => [m, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, COUNT);

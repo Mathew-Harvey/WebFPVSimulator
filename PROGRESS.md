@@ -85423,3 +85423,16 @@ A barrel that has shut keeps the view it had, for from in front it was as white.
 **Latency.** Nothing while riding: no draw, no program, no work. In a fall, nine to twenty looks at the wave a picture, on the script's side, while nobody has a hand on anything; the slow motion is only then too, so no stick is ever read later. By reading and counting, no GPU here.
 
 **Checks.** check:surf 152 of 152, with a new one: for 86% of 48 s of falls they are in the picture with no water between, and on the tree before it was 63%, which fails. minigames-check surf and surffilm, ride-monkey surf, lints. Pictures at all nine spots, and two clips. Not flown.
+
+## 2026-12-25: judges, and a wave that goes by under you
+
+A nine was watched as a player sees it, and all it had was a sum, a louder cheer and advice on doing better.
+
+- **Five judges** hold up their cards for a wave of six or more, one at a time; the highest and the lowest are struck out, and then the mark comes down with the beach (`judgesOf` in `src/game/surfjudge.js`, `cardUp` in `surf.js`, `.surf-judges` in `index.html`). The other three always come to the mark: checked for every mark there is. No advice under one of those. Three quarters of a second longer on the page, and a press still skips on.
+- **The end of a ride.** The wave went through whoever had ridden it: `glide1` held everybody to five metres a second going up, which is for white water, and a clean wave goes up at ten. So it was up to 5.2 m over their heads, and then they hung in the air behind it. They ride up it and over the back now, board laid to the water. And the lens goes up over it with them, and in on them as it does.
+
+**What went wrong.** The lens was mended first, for a surfer who was out of sight, and it went twelve metres up to look for them; they were inside the wave. Measured, then mended where it was. The card's knock threw it off the left of the page, where it is placed another way: `translate` and `rotate` of their own now. One more name in `surf.js` that was already taken (`held`) stopped the game at the first card; the class was looked through for others and there are none.
+
+**Latency.** Nothing while riding. After a wave, a few looks at the sea a picture from the script, and an animation of a transform on a card of the page. By reading and counting, no GPU here.
+
+**Checks.** check:surf 154 of 154, with two new ones; the one for the end of a ride fails on the tree before (5.2 m, in sight for 96.1%, now 0.6 m and 99.4%). minigames-check surf. Pictures at 1280 x 720, 844 x 390 and 390 x 844. Not flown.

@@ -109,6 +109,11 @@ export class Judge {
     /* backing up: from reverse being taken until it rolls forwards again */
     this.backing = false;
     this.open = -1;
+    /* the boxes down a straight (`sways`): the one it is over and how much of
+     * it was met, and how many were in a row, and since where */
+    this.box = -1;
+    this.boxed = 0;
+    this.row = 0;
     /* sums over the corners only, where a slide is wanted */
     this.cornerT = 0;
     this.angleT = 0;
@@ -229,6 +234,7 @@ export class Judge {
       }
     }
     this.marks(dt, car, on, a);
+    this.boxes(dt, car, on, good);
 
     /* the corners, for the hundred */
     const c = this.cornerAt(on.s);
@@ -369,6 +375,47 @@ export class Judge {
         } else if (this.met[i] === 1) {
           this.close(i, clamp(this.now[i] * 1.15, 0, 1));
         }
+      }
+    }
+  }
+
+  /*
+   * The boxes down a straight, a side at a time. Swung through, each is worth
+   * more than the one before it, for as long as none is missed; only steered
+   * over, it is a few points and the row goes on from nothing.
+   */
+  boxes(dt, car, on, good) {
+    const { C } = this;
+    let at = -1;
+    for (let i = 0; i < (C.sways ? C.sways.length : 0); i += 1) {
+      const m = C.sways[i];
+      let t = on.s - m.s0;
+      t += C.closed && t < -C.length / 2 ? C.length : 0;
+      if (t >= 0 && t <= m.len) {
+        at = i;
+        const sx = -(car.hx * on.hz) + car.hz * on.hx;
+        /* the tail of a car that slides, the middle of one that does not */
+        const d = on.d - (good ? sx * car.spec.length * 0.4 : 0);
+        const deep = Math.abs(d - m.d) < m.wide / 2 + 0.7 ? 1 : 0;
+        if (this.box !== i) {
+          this.box = i;
+          this.boxed = 0;
+          this.boxGood = 0;
+        }
+        const met = ((dt * Math.max(1, car.speed)) / m.len) * deep;
+        this.boxed += met;
+        this.boxGood += good ? met : 0;
+      }
+    }
+    if (at < 0 && this.box >= 0) {
+      const i = this.box;
+      this.box = -1;
+      const swung = this.boxGood > 0.2;
+      this.row = swung ? this.row + 1 : 0;
+      if (swung || this.boxed > 0.35) {
+        const n = swung ? 100 * Math.min(8, this.row) : 50;
+        this.points += n;
+        this.say('box', { i, n, row: this.row });
       }
     }
   }

@@ -7533,5 +7533,6 @@ export default {
 "1atvyys": "高速右！",
 "ognntn": "高速左！",
 "1iqjhud": "早めに振り込んでアクセル維持",
-"juhfcs": "時速{0}kmで横向き"
+"juhfcs": "時速{0}kmで横向き",
+"2myd6n": "スタート位置"
 };

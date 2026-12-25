@@ -842,8 +842,11 @@ export class RideModel {
   cornerSpeed(s, reach = 45, share = 0.86, decel = 5) {
     let best = Infinity;
     if (this.course.open) {
-      const i0 = Math.max(0, Math.floor(s));
-      const i1 = Math.min(this.holdV2.length - 1, i0 + Math.ceil(reach));
+      /* a look ahead can be past the end of the hill: rolling on out of the
+       * finish it was, and the game stopped (the monkey's find) */
+      const end = this.holdV2.length - 1;
+      const i0 = Math.max(0, Math.min(end, Math.floor(s)));
+      const i1 = Math.min(end, i0 + Math.ceil(reach));
       const h0 = this.course.points[i0].base;
       for (let i = i0; i <= i1; i += 1) {
         /* what the brakes can take off by there, less what the hill gives

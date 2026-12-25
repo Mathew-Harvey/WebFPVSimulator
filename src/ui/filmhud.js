@@ -41,6 +41,7 @@ import {
   INKS, callSize, letterCanvas, paintCall, sideRoom,
 } from './lettering.js';
 import { tr, translating } from '../i18n/i18n.js';
+import { uiScale } from './uiscale.js';
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -117,8 +118,8 @@ export class FilmHud {
     this.focus = el('div', 'film-focus is-off');
     this.finder.append(this.focus);
 
-    /* REC and the timecode. */
-    this.rec = el('div', 'film-rec score-cut');
+    /* REC and the timecode: the strip along the slate's head. */
+    this.rec = el('div', 'film-rec');
     this.dot = el('span', 'film-rec-dot');
     this.recWord = el('span', 'film-rec-word', 'STBY');
     this.tc = el('span', 'film-tc', timecode(0));
@@ -126,7 +127,7 @@ export class FilmHud {
     this.rec.append(this.dot, this.recWord, this.tc);
 
     /* The slate. */
-    this.slate = el('div', 'film-slate score-cut');
+    this.slate = el('div', 'film-slate');
     this.subject = el('div', 'film-subject', '');
     this.bars = [bar(shotWord('Frame')), bar(shotWord('Close')), bar('Steady')];
     const bars = el('div', 'film-bars');
@@ -139,10 +140,10 @@ export class FilmHud {
     this.chips.append(this.tandem, this.zone);
     this.points = el('div', 'film-points', '0');
     this.best = el('div', 'film-best', '');
-    this.slate.append(this.take, this.subject, bars, this.chips, this.points, this.best);
+    this.slate.append(this.rec, this.take, this.subject, bars, this.chips, this.points, this.best);
 
     this.calls = el('div', 'chase-calls film-calls');
-    this.root.append(this.finder, this.rec, this.slate, this.calls);
+    this.root.append(this.finder, this.slate, this.calls);
     root.append(this.root);
     this.visible = false;
     this.last = {};
@@ -188,6 +189,7 @@ export class FilmHud {
       L.state = state;
       this.recWord.textContent = tr(state === 'rec' ? 'REC' : (state === 'done' ? 'CUT' : 'STBY'));
       this.rec.classList.toggle('is-rec', state === 'rec');
+      this.slate.classList.toggle('is-cut', state === 'done');
     }
     const frames = Math.floor(v.timeMs / (1000 / 30));
     if (frames !== L.frames) {
@@ -279,7 +281,7 @@ export class FilmHud {
       fill: t.fill,
       line: t.line,
       lineFill: t.lost ? INKS.slate : INKS.mint,
-      size: callSize(1.25),
+      size: callSize(1.25 * uiScale()),
       align: 'right',
       maxW: sideRoom(COLUMN_RIGHT),
     });

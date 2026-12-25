@@ -7533,5 +7533,6 @@ export default {
 "1atvyys": "Droite rapide !",
 "ognntn": "Gauche rapide !",
 "1iqjhud": "Lance-la tôt et garde les gaz",
-"juhfcs": "En travers à {0} km/h"
+"juhfcs": "En travers à {0} km/h",
+"2myd6n": "Grille de départ"
 };

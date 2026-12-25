@@ -63,25 +63,28 @@ const WALL = 45;
 const EVERY = 33;
 const SOUND = 343;
 
-let kept = null;
+const kept = new Map();
 
-/* The file, decoded once for the page's one clock. */
-function voices(ctx) {
-  if (!kept || kept.ctx !== ctx) {
-    const mine = { ctx, buf: null };
-    kept = mine;
-    mine.ready = fetch(FILE).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => ctx.decodeAudioData(b)).then((b) => {
-      mine.buf = b;
-      return b;
-    }).catch(() => {
-      /* asked for again by the next ride */
-      if (kept === mine) {
-        kept = null;
-      }
-      return null;
-    });
+/* One file of pieces, decoded once for the page's one clock: { buf, ready }.
+ * The bike's own are had by it too (./ridesound.js). */
+export function voices(ctx, file) {
+  const had = kept.get(file);
+  if (had && had.ctx === ctx) {
+    return had;
   }
-  return kept;
+  const mine = { ctx, buf: null };
+  kept.set(file, mine);
+  mine.ready = fetch(file).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => ctx.decodeAudioData(b)).then((b) => {
+    mine.buf = b;
+    return b;
+  }).catch(() => {
+    /* asked for again by the next ride */
+    if (kept.get(file) === mine) {
+      kept.delete(file);
+    }
+    return null;
+  });
+  return mine;
 }
 
 /* A number from a place, 0 to 1, a different one for each `k`. */
@@ -149,7 +152,7 @@ export class Trackside {
     this.shots = new Set();
     this.wait = 0;
     this.mood = 0;
-    this.v = voices(ctx);
+    this.v = voices(ctx, FILE);
   }
 
   get ready() {
@@ -291,7 +294,9 @@ export class Trackside {
       /* they see the rider and go up at once, and take their time coming down */
       const seen = down ? 0.12 : (L.close > 1.5 && L.d < 48 ? 1 : (L.d < 14 ? 0.8 : 0.3));
       L.up += (Math.min(1, seen + this.mood) - L.up) * Math.min(1, dt * (seen > L.up ? 3.6 : 0.7));
-      const near = 1 / (1 + (L.d / 11) ** 2);
+      /* a crowd goes by: at nine metres it is half what it is at the tape, or
+       * one after another down a race track they are a din and nobody passes */
+      const near = 1 / (1 + (L.d / 9) ** 2);
       /* and nobody shouts on one breath */
       L.breath += dt;
       const swell = 0.8 + 0.2 * Math.sin(L.breath * 2.3 + g.at * 40) * Math.sin(L.breath * 0.9 + g.at * 17);
@@ -356,7 +361,7 @@ export class Trackside {
 }
 
 /* The pieces beside the bike, which has tyres and wind of its own. */
-const CHEER = 1.9;
+const CHEER = 1.5;
 const BELLS = 2.1;
 const HORN = 1.5;
 const ROAR = 2.2;

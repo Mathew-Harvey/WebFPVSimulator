@@ -1,15 +1,24 @@
 /*
- * ridesound.js: what the downhill bike sounds of, made in code from noise
- * and a few clicks, so nothing downloads: the tyres on cobble, stone, dirt
- * or timber, the wind in the helmet, the freewheel's buzz when the rider
- * stops pedalling, the brakes, the knock of a landing and a crash. The people
- * beside the track are recordings (./ridecrowd.js), and a crowd made of noise
- * stands in for them until those are in.
+ * ridesound.js: what the downhill bike sounds of. The tyres, a held wheel, the
+ * brakes, the hub and the chain are cut from recordings of real bikes
+ * (assets/bike/ride.mp3, made by scripts/bike-sound.py, named in NOTICE), the
+ * people beside the track from others (./ridecrowd.js). The wind in the helmet,
+ * the frame's own drumming and the thud of a landing are made here.
+ *
+ * WHAT IS TRUE OF IT, off those recordings and what is known of tyres:
+ *   a tyre is not a hiss. It is thousands of small knocks a second, and its
+ *     level goes with about the one and a half power of the speed
+ *   off the ground there is no tyre at all, only the hub and the wind, and that
+ *     silence is what a jump sounds of
+ *   the hub's clicks go with the wheel: a tick at a walk and a buzz at a race's
+ *     speed. It is silent while the cranks drive
+ *   the chain is thrown when the springs are, and not by the clock
  *
  * It hangs on the simulator's own audio (../render/audio.js): the one
  * context, the one master and its soft clip, and the pilot's Effects and
- * Wind levels. Built when the first ride starts, stopped and taken apart
- * when it ends. Per frame it sets a handful of gains, and nothing in the
+ * Wind levels. The recordings are fetched when the first ride is set up, and
+ * until they are in, or if they never come, noise stands in for them. Per frame
+ * it sets a handful of gains, and only those that have moved. Nothing in the
  * flight's own graph is touched.
  *
  * This file is part of WebFPVSimulator.
@@ -28,23 +37,58 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { Trackside } from './ridecrowd.js';
+import { Trackside, voices } from './ridecrowd.js';
 
-/* How each surface sounds: the rumble's cut, its level, and how much of it
- * is separate knocks. */
+const FILE = new URL('../../assets/bike/ride.mp3', import.meta.url).href;
+
+/* Where each piece is in the file, and how long, s: printed by
+ * scripts/bike-sound.py. All but the slaps go round. */
+export const PIECES = {
+  loose: [0.2, 7],
+  earth: [7.52, 7],
+  cobble: [14.84, 5.8],
+  skid: [20.96, 1.25],
+  brake: [22.53, 2.8],
+  hub0: [25.65, 1.59676],
+  hub1: [27.56676, 1.60293],
+  hub2: [29.48968, 1.59927],
+  slap0: [31.289, 0.13],
+  slap1: [31.499, 0.13],
+  slap2: [31.709, 0.13],
+  slap3: [31.919, 0.13],
+};
+
+/* How each surface sounds: how much of each of the three there is in it, how
+ * dull it is, how much the frame drums, and how much of it is separate knocks.
+ * `hz`, `q` and `level` are the noise that stands in for them. */
 const SURF = {
-  cobble: { hz: 420, q: 0.8, level: 0.34, knock: 0.5 },
-  stone: { hz: 900, q: 0.5, level: 0.17, knock: 0.1 },
-  stairs: { hz: 240, q: 1.1, level: 0.5, knock: 1 },
-  wood: { hz: 300, q: 1.6, level: 0.4, knock: 0.25 },
-  dirt: { hz: 520, q: 0.5, level: 0.27, knock: 0.2 },
-  rock: { hz: 340, q: 0.9, level: 0.38, knock: 0.7 },
+  cobble: { loose: 0, earth: 0.1, cobble: 1, dull: 6500, drum: 0.5, hz: 420, q: 0.8, level: 0.34, knock: 0.5 },
+  /* paving, and a roof: smooth, a tyre's hum and the joints of it */
+  stone: { loose: 0, earth: 0.32, cobble: 0.28, dull: 7500, drum: 0.15, hz: 900, q: 0.5, level: 0.17, knock: 0.1 },
+  stairs: { loose: 0, earth: 0.1, cobble: 0.7, dull: 5000, drum: 0.9, hz: 240, q: 1.1, level: 0.5, knock: 1 },
+  /* boards are a box: nothing sharp and a lot of drum */
+  wood: { loose: 0, earth: 0.12, cobble: 0.6, dull: 1100, drum: 1.1, hz: 300, q: 1.6, level: 0.4, knock: 0.25 },
+  dirt: { loose: 0.34, earth: 0.62, cobble: 0, dull: 7000, drum: 0.3, hz: 520, q: 0.5, level: 0.27, knock: 0.2 },
+  rock: { loose: 0.6, earth: 0, cobble: 0.7, dull: 7500, drum: 0.7, hz: 340, q: 0.9, level: 0.38, knock: 0.7 },
   /* earth packed hard, earth that is soft, and grass, which all sounded of
    * paving for want of their own */
-  hard: { hz: 640, q: 0.5, level: 0.22, knock: 0.12 },
-  loam: { hz: 430, q: 0.5, level: 0.22, knock: 0.12 },
-  grass: { hz: 760, q: 0.4, level: 0.17, knock: 0.06 },
+  hard: { loose: 0.12, earth: 0.72, cobble: 0, dull: 8000, drum: 0.2, hz: 640, q: 0.5, level: 0.22, knock: 0.12 },
+  loam: { loose: 0, earth: 0.85, cobble: 0, dull: 1500, drum: 0.35, hz: 430, q: 0.5, level: 0.22, knock: 0.12 },
+  grass: { loose: 0.1, earth: 0.5, cobble: 0, dull: 3600, drum: 0.2, hz: 760, q: 0.4, level: 0.17, knock: 0.06 },
 };
+/* The pieces beside each other, in one ear. */
+const TYRE = 1.25;
+const DRUM = 0.55;
+const SKID = 1.1;
+const RUB = 0.75;
+const HUB = 0.7;
+const SLAP = 0.8;
+/* A wheel's clicks a metre, and a second in each of the hub's pieces. */
+const TEETH = 48 / 2.3;
+const HUBS = [62, 136, 282];
+const TYRES = ['loose', 'earth', 'cobble'];
+/* How fast an end goes in before it is a knock, in travels a second. */
+const JOLT = 7;
 
 /* The whole bike, beside a quad and the other games: scripts/loud-check.js. */
 const LOUD = 0.42;
@@ -57,6 +101,9 @@ export class RideSound {
     this.side = null;
     this.on = false;
     this.nodes = [];
+    this.said = new Map();
+    this.real = null;
+    this.slapAt = 0;
     this.tick = 0;
     this.knockAt = 0;
     this.build();
@@ -131,7 +178,107 @@ export class RideSound {
     back.connect(slap);
     wall.connect(A.preMaster);
     this.side = this.crowds ? new Trackside(ctx, this.out, this.crowds) : null;
+    this.v = voices(ctx, FILE);
     this.on = true;
+  }
+
+  /* The recordings are in: every one of them going round, silent. */
+  hang() {
+    const c = this.ctx;
+    const keep = (n) => {
+      this.nodes.push(n);
+      return n;
+    };
+    const dull = keep(c.createBiquadFilter());
+    dull.type = 'lowpass';
+    dull.frequency.value = 5000;
+    dull.connect(this.out);
+    const round = (name, to, at) => {
+      const [t, d] = PIECES[name];
+      const n = keep(c.createBufferSource());
+      n.buffer = this.v.buf;
+      n.loop = true;
+      n.loopStart = t;
+      n.loopEnd = t + d;
+      const g = keep(c.createGain());
+      g.gain.value = 0;
+      n.connect(g);
+      g.connect(to);
+      n.start(0, t + at * d);
+      return { n, g };
+    };
+    this.real = {
+      dull, loose: round('loose', dull, 0.1), earth: round('earth', dull, 0.4), cobble: round('cobble', dull, 0.7), skid: round('skid', this.out, 0), brake: round('brake', this.out, 0.3), hubs: HUBS.map((h, i) => round(`hub${i}`, this.out, 0.2 * i)),
+    };
+    /* the noise that stood in for the tyres is the frame's drumming now */
+    this.tyre.f.frequency.setTargetAtTime(105, c.currentTime, 0.1);
+    this.tyre.f.Q.setTargetAtTime(0.9, c.currentTime, 0.1);
+    this.brake.g.gain.setTargetAtTime(0, c.currentTime, 0.05);
+  }
+
+  /* A level sent only when it has moved: every one sent is kept until the
+   * audio's clock has passed it. */
+  to(p, v, tau) {
+    const was = this.said.get(p);
+    if (was !== undefined && Math.abs(was - v) <= 0.003 * (1 + Math.abs(v) + Math.abs(was)) && (v !== 0 || was === 0)) {
+      return;
+    }
+    this.said.set(p, v);
+    p.setTargetAtTime(v, this.ctx.currentTime, tau);
+  }
+
+  /* The tyres, a held wheel, the brakes and the hub, off the recordings. */
+  ride(r, S, u, ground) {
+    const R = this.real;
+    const loud = ground * u ** 1.4 * (1 + 0.35 * (r.lean || 0)) * TYRE;
+    /* more of them a second the faster it goes, and a little higher for it */
+    const fast = 0.74 + 0.5 * u;
+    for (const k of TYRES) {
+      this.to(R[k].g.gain, loud * S[k], 0.03);
+      this.to(R[k].n.playbackRate, fast, 0.08);
+    }
+    this.to(R.dull.frequency, S.dull * (0.45 + 0.75 * u), 0.06);
+    this.to(this.tyre.g.gain, ground * S.drum * u * DRUM, 0.03);
+    const held = Math.min(1, (r.slip || 0) * 1.2);
+    this.to(R.skid.g.gain, ground * held * Math.min(1, u * 1.6) * SKID, 0.04);
+    this.to(R.skid.n.playbackRate, 0.8 + 0.35 * u, 0.08);
+    this.to(R.brake.g.gain, Math.min(1, r.braking) * Math.min(1, u * 2) * (r.down ? 0 : 1) * RUB, 0.05);
+    this.to(R.brake.n.playbackRate, 0.6 + 0.75 * u, 0.08);
+    /* between two of the hub's three, by how near the wheel's own rate is */
+    const rate = Math.max(8, r.v * TEETH);
+    const runs = r.pedalling < 0.1 && !r.down && r.v > 0.7;
+    const x = Math.log(rate / HUBS[0]) / Math.log(HUBS[2] / HUBS[0]) * 2;
+    for (let i = 0; i < 3; i += 1) {
+      const near = i === 0 && x < 0 ? 1 : (i === 2 && x > 2 ? 1 : Math.max(0, 1 - Math.abs(x - i)));
+      this.to(R.hubs[i].g.gain, runs ? Math.sqrt(near) * HUB * (0.55 + 0.45 * u) : 0, runs ? 0.03 : 0.012);
+      this.to(R.hubs[i].n.playbackRate, Math.max(0.45, Math.min(1.6, rate / HUBS[i])), 0.05);
+    }
+  }
+
+  /* The springs thrown in: the frame knocks, and the chain is thrown at it. */
+  jolted(jolt, u) {
+    /* and more than any spring does is a film that was cut */
+    if (this.slapAt > 0 || jolt < JOLT || jolt > 60) {
+      return;
+    }
+    this.slapAt = 120;
+    const hard = Math.min(1, (jolt - JOLT) / 16);
+    this.shot(130 + 90 * hard, 1.1, 0.35 + 0.75 * hard, 60 + 30 * hard);
+    const c = this.ctx;
+    this.nth = ((this.nth || 0) + 1 + Math.floor(jolt * 7) % 3) % 4;
+    const [t, d] = PIECES[`slap${this.nth}`];
+    const n = c.createBufferSource();
+    const g = c.createGain();
+    n.buffer = this.v.buf;
+    n.playbackRate.value = 0.86 + 0.22 * ((jolt * 5.3) % 1);
+    g.gain.value = SLAP * (0.18 + 0.82 * hard) * (0.5 + 0.5 * u);
+    n.connect(g);
+    g.connect(this.out);
+    n.start(0, t, d);
+    n.onended = () => {
+      n.disconnect();
+      g.disconnect();
+    };
   }
 
   /* One short shot of filtered noise: a knock, a click, a thump. */
@@ -252,8 +399,10 @@ export class RideSound {
 
   /*
    * Once a frame. `r` is { v, air, surface, braking, pedalling, scrape,
-   * slip, down, crowd, walls, ear } with crowd 0..1, how much of one is near,
-   * walls 0..1, how closed in the place is, and ear where it is heard from.
+   * slip, lean, jolt, down, crowd, walls, ear } with pedalling whether the
+   * cranks go round, lean 0..1 how far over, jolt how fast a spring is going
+   * in, travels a second, crowd 0..1, how much of one is near, walls 0..1, how
+   * closed in the place is, and ear where it is heard from.
    */
   frame(dtMs, r, quiet) {
     if (!this.on) {
@@ -269,7 +418,10 @@ export class RideSound {
     const A = this.audio;
     const t = this.ctx.currentTime;
     const fx = A.enabled ? A.mix.effects : 0;
-    const to = (p, v, tau = 0.05) => p.setTargetAtTime(v, t, tau);
+    const to = (p, v, tau = 0.05) => this.to(p, v, tau);
+    if (!this.real && this.v.buf) {
+      this.hang();
+    }
     /* The levels go about thirty times a second whatever the screen does, and
      * at once when the wheels leave the ground or meet it: the audio's own
      * clock smooths what is between. */
@@ -289,14 +441,18 @@ export class RideSound {
     const ground = r.air || r.down ? 0 : 1;
     if (send) {
       to(this.echo.gain, 0.5 * (r.walls || 0), 0.05);
-      to(this.tyre.f.frequency, S.hz * (0.55 + 0.9 * u), 0.06);
-      to(this.tyre.f.Q, S.q, 0.06);
-      to(this.tyre.g.gain, ground * S.level * u * 2.6, 0.03);
+      if (this.real) {
+        this.ride(r, S, u, ground);
+      } else {
+        to(this.tyre.f.frequency, S.hz * (0.55 + 0.9 * u), 0.06);
+        to(this.tyre.f.Q, S.q, 0.06);
+        to(this.tyre.g.gain, ground * S.level * u * 2.6, 0.03);
+        to(this.brake.f.frequency, 1900 + 700 * u, 0.05);
+        to(this.brake.g.gain, ground * Math.min(1, r.braking) * u * 0.22, 0.04);
+      }
       to(this.wind.f.frequency, 300 + 1500 * u, 0.1);
       to(this.wind.g.gain, (0.03 + 0.25 * u * u) * (A.mix.wind > 0 ? 0.35 + A.mix.wind : 0), 0.1);
-      to(this.brake.f.frequency, 1900 + 700 * u, 0.05);
-      to(this.brake.g.gain, ground * Math.min(1, r.braking) * u * 0.22, 0.04);
-      to(this.scrape.g.gain, ground * (r.scrape ? 0.5 : r.slip * 0.3) * u, 0.03);
+      to(this.scrape.g.gain, ground * (r.scrape ? 0.5 : (this.real ? 0 : r.slip * 0.3)) * u, 0.03);
     }
     this.swell = Math.max(0, (this.swell || 0) - dtMs / 2600);
     const real = this.side && r.ear && this.side.ready;
@@ -312,10 +468,14 @@ export class RideSound {
     }
     /* the freewheel: clicks, faster with the wheel, only off the pedals */
     this.tick -= dtMs;
-    if (this.tick <= 0 && r.v > 1.2 && r.pedalling < 0.1 && !r.down) {
+    if (!this.real && this.tick <= 0 && r.v > 1.2 && r.pedalling < 0.1 && !r.down) {
       const gap = Math.max(26, 260 / Math.max(1, r.v));
       this.tick = this.tick < -120 ? gap : this.tick + gap;
       this.shot(3900, 9, 0.16, 12);
+    }
+    this.slapAt -= dtMs;
+    if (this.real && ground) {
+      this.jolted(r.jolt || 0, u);
     }
     /* the knocks: a stair's edge, a cobble, a rock */
     this.knockAt -= dtMs * r.v;

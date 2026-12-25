@@ -1615,8 +1615,17 @@ export class Surf {
   }
 
   /* From the pause the wave is picked already (Ui.changeTrack), and the set
-   * up page comes with it chosen. From the results it is asked over it. */
+   * up page comes with it chosen. From the results it is asked over them, so
+   * Back is the results, and only another wave ends them. */
   changeTrack(picked = null) {
+    if (!picked && this.state === 'done') {
+      this.env.pickTrack('surf', { at: this.course.id, sheet: {} }).then((to) => {
+        if (to && to.map !== this.course.id && this.state === 'done') {
+          this.changeTrack(to);
+        }
+      });
+      return;
+    }
     this.setUp();
     if (!this.setup) {
       return;
@@ -1722,7 +1731,11 @@ export class Surf {
         this.teach();
         this.surf();
       },
-      skip: null,
+      /* as the other three games offer it, while there is a card to come */
+      skip: this.shared || !this.lesson || this.lesson.over ? null : () => {
+        this.lesson.skip();
+        this.learnt();
+      },
       change: this.hasTouch && !pad ? null : () => this.controls(),
     };
   }
@@ -2389,8 +2402,8 @@ export class Surf {
     this.water(dtMs);
     this.padPress(dtMs, paused || Boolean(this.edit || this.setup) || this.busy());
     if (this.edit) {
-      if (this.still) {
-        this.still.snapped();
+      if (this.snap) {
+        this.snap.snapped();
       } else {
         this.playEdit(paused ? 0 : dt);
       }

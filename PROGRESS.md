@@ -86030,3 +86030,129 @@ Checks: check:surf 155 of 155 (before the mark and the words), minigames-check s
 check:surfsolids, lints frame, preload, boot and i18n. Latency: nothing in a frame of riding but one division for each
 near mark; nine numbers copied thirty times a second while somebody is falling; the film plays after the heat. Not
 timed on a GPU.
+
+## 2026-12-25: list fifteen, Change track from the results, and Back
+
+- From the results, Change track took the run away for the set up page and laid the track page over that, so Back landed on set up. It asks over the results now, in all four games, as the pause and a filming round's table do: Back or the same track is the results as they were, another one is its set up page.
+- Leaving a won battle's donuts by set up, Change track and the next round: nothing stays behind.
+- One new drift line of advice in nine languages.
+
+Checked: minigames-check ride, surf, pausetrack, gt, gttrack, drive, with a new step in ride that fails before the change; a throwaway that opens the list from the results, backs out by pad and Escape and picks another, in all four games. lint:i18n, lint:preload. Latency: none.
+
+## 2026-12-25: list sixteen, ending a GT cup asks first
+
+- "End the cup" sat among the results buttons and dropped a five race cup on one press. It says "Sure? End it" first, and goes on the second; left alone for five seconds it is itself again.
+- The GT cup walked to its end in German: fits, the trophy and the cover are right.
+
+Checked: minigames-check gtcup with a new step, lint:i18n, lint:preload. Latency: none.
+
+## 2026-12-25 The surf page of manga points at the surfer, and the film plays for whoever asks for less movement
+
+- **One name, two things.** `still` was whether the computer asks for less movement, and since this morning also the
+  picture the manga page is having taken. With less movement asked for it was `true`, so the film at the end of a heat
+  called `true.snapped()` every frame, stopped at the error, and never played. The picture is `snap` now, as it is in the
+  bikes. minigames-check surf holds the film going with it on. That is the fourth name taken twice in that class today.
+- **The balloon pointed at the floor.** The page takes `marks`, who says it and who it must keep off, since the bikes'
+  rounds came in; surf still sent one `mark` and the tail went across the surfer to a corner. Surf sends both ends of
+  them, and a page with only a `mark` (the bikes') is read again.
+- **The middle picture was of somebody low over flat water**, off the back of the wave, whenever that was their longest
+  time in the air. It is taken with the wave behind them, or it is a turn. No rope lies across the first one, and whoever
+  fell is in the last with their board flying off.
+
+Looked at on Low, 24 pictures of a first wave at Niho Nui by hands that have never surfed: nothing to mend.
+
+Checks: minigames-check surf, all passed, with the new one. Latency: none, it is all after the heat.
+
+## 2026-12-25: GT's notes about rivals stayed English in every language
+
+- "Marek brakes late: cover the inside" and its five sisters, and "Lap 2 did not count", are built with a name in them and written straight to the page. The words were in all nine languages and nothing matched the line with a name in it: they are patterns now. GT's new "{0} knows your move here" added with them.
+
+Checked: lint:i18n (7552 strings, 671 patterns); each line looked up in German with a name. Latency: none.
+
+## 2026-12-25 08:20Z, the release: a cup's cover, and two room checks
+
+- The cup's cover wrote "Pundefined" under a race with no place kept, which a cup begun before today's version has. It
+  leaves the place out. Seen on a picture of the check's own cup, which skips to the last race.
+- together-shots, rooms drive and drivecircuit: the friend's car was looked at once after a set wait, and on a busy
+  machine it was still getting up to speed. It is looked at until it slides, twelve seconds at most; same numbers.
+- Joining surf's page: `G.still` in the heat's page was also the game's own word for reduced motion, so a page opened by
+  whoever asks for less movement never came. Surf had mended it as `G.snap`; both sides kept.
+
+Checked: minigames-check gtcup, together-shots drive and drivecircuit. Latency: none.
+
+## 2026-12-25 08:08Z, drift, Christmas round 14: what the hands feel, and rainbow smoke
+
+- THE PAD. Its shake went by how fast a tyre slides, which in a drift is always a lot: measured, on for 76 to 99 of every
+  100 looks and the same 0.40 from one end of a slide to the other. `felt.js`: a thump as the tail lets go and as it comes
+  back, a tremble that grows with the angle, a purr over the pink paint, strong as it starts to go round, and the triggers
+  for a locked front wheel and for more wheelspin than a drift needs. GT's thread pointed at it.
+- WHEELS. The spokes run together over 61 km/h, GT's wheel, in the colour of the spokes (`pale`), or a cream wheel went grey
+  and back six times a lap. Same draw, fewer triangles.
+- SMOKE (`smokes.js`). A friend in a room was drawn with white smoke whatever they chose. The colour goes in the hundreds
+  of a number the room already passes on, so the board is as it was. Pro has mint and Legend violet, and another when that
+  is what you have. Beat Legend on any track and rainbow smoke is yours: it is on the car at once, for the donuts behind the
+  results, and on the set up page from then on.
+- THE GLASS in the battle box leaned with its box, and two boxes that hide what is over their edges, with moving layers in
+  them, lean at the price of a mask and a picture on the side each. The card leans now and the glass is straight. The release
+  thread's card has a battle at 0.1 ms a picture more since the merge that brought it; whether this was it is being timed.
+- Went wrong: the shake's gear thump was lost for looks it did not take (kept until said); the first words of the prize were
+  cut off on a phone on its side; the rival's smoke was about to be thinned for that 0.1 ms and the card said it costs nothing.
+- Checked: check:swing 19 (four of them new), together-shots drive with the colour in it, the results at 1280x720, 667x375
+  and 390x844. verify not run: no quad physics here.
+- LATENCY: nothing more in a picture of driving. Fewer triangles in a wheel at speed and two masks fewer while you lead.
+
+## 2026-12-25: the four games for somebody who has played a hundred times
+
+- The Mini games shelf still said "New!" on a game after you had a time in it. It drops the word once there is a time or a score on any of that game's tracks.
+- The small cards on Pick your track show your medal or, without one, your time or score, so what has been done is read at a glance.
+- Surf's How to play had no "Skip the lesson" while the other three games had it.
+- Drift's three new rainbow smoke strings added in nine languages ahead of the join.
+
+Checked: minigames-check menu, fit, tracks, surf, gt, drive, ride all passed; lint:i18n 7556 strings; screenshots at 1280x720 and 1920x1080 with seeded times. Latency: none, menu pages only.
+
+## 2026-12-25 08:23Z: drift, Christmas Day, the battle's tenth of a millisecond
+
+The release thread timed 0.1 ms more a picture on a real card in every battle
+since the mirror came (d575f0a7), and took it down to one thing: the mirror
+having been MADE, not anything it does each picture. Script time is the same
+before and after, measured here on a quiet machine (0.09 to 0.15 ms a frame
+late in a run on both), so nothing in our own loops was looked for further.
+
+The mirror kept a sheet of 27 pictures of the rival, 2328 by 810, as a canvas
+on the page, a layer of its own on the card. Now the sheet is plain memory
+(mirror.js, offCard), and the page has one picture of it, 388 by 162, painted
+again when it is another, a few times a second. The road, the smoke, the seat's
+drawing of the road behind and its dials are kept off the card the same way.
+The picture on the page is the same: looked at beside the old one.
+
+What went wrong: I measured script for an hour with other checks running, and
+the readings were noise twice as large as what I was looking for.
+
+## 2026-12-25, the bikes, round 8 of Christmas Day: lines under the dust, and a friend's hands
+
+- **Black lines right across the trail on a landing**, thin and dotted, one a
+  bump, on the eight real hills at Medium and High. The pen leaves out the
+  small crests of a trail by a number the dirt writes in the picture's alpha
+  (`DIRT_CODE`, light.js), and a puff of dust over it takes its share of that
+  number, so under every cloud the ground was dirt no more. It goes by "dirt's
+  number or less, and somewhere neither dirt's nor grass's" there now. Found
+  by looking at one landing twice as big, and then by taking the hill's parts
+  off one kind at a time until the lines went.
+- **A friend in a room sees a hand or a foot come off.** In the air and down
+  at once is nobody's bike, so the two bits that were sent already say it, and
+  the friend's own page works out which from how far over the bike is. Not a
+  byte more, and `main.js` is as it was. rumble-ride has both ends of it.
+- **Looked for and not there**: what a long evening leaves behind. Nine rides in
+  a row on one track end with the pictures, the shapes, the listeners and the
+  page's parts of the second, and five changes of track end with 29, 28, 30, 28 and
+  30 pictures held by the card itself. three.js counts one or two more each
+  time and is wrong.
+- Looked at a filmed rider with both hands off from three metres: up, wide, and
+  back on the bars before the ground.
+
+What went wrong: took the lines for the dust itself first, as they went when it
+was hidden.
+
+Latency: a few sums more on a pixel that the pen was going to draw a line on
+near dirt, none anywhere else, Medium and High only. Not timed on a graphics
+card: a rise by reading, a very small one.

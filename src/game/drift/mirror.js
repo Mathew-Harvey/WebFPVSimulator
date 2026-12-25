@@ -53,6 +53,19 @@ const ACROSS = 112;
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
+/* A canvas that stays off the graphics card. The rest here is drawn once and
+ * looked at, and the browser would keep each of them on the card, painted by
+ * the queue the game is painted by. The sheet is 2328 by 810 of it: with one
+ * made, seen or not, every picture of a battle took a tenth of a millisecond
+ * more of a real card (2026-12-25, measured on one; nothing else in a battle
+ * did). */
+export function offCard(w, h) {
+  const cv = document.createElement('canvas');
+  cv.width = w;
+  cv.height = h;
+  return [cv, cv.getContext('2d', { willReadFrequently: true })];
+}
+
 /*
  * The sheet. A plain painter of triangles with a depth to each pixel, on the
  * car as it is from far off (body.js buildFar), in three flat tones and with
@@ -70,10 +83,7 @@ function sheetOf(car) {
   const { data, width, height } = car.map.image;
   const u = car.material.userData.car;
   const dark = Math.min(1, u.uNight.value);
-  const cv = document.createElement('canvas');
-  cv.width = W * COLS;
-  cv.height = H * ROWS;
-  const c = cv.getContext('2d');
+  const [cv, c] = offCard(W * COLS, H * ROWS);
   const deep = new Float32Array(W * H);
   const pic = c.createImageData(W, H);
   const out = pic.data;
@@ -185,13 +195,10 @@ function sheetOf(car) {
 }
 
 /* What its tyres throw up, behind it: one heap, ink first and light last. */
-function heap(dark) {
-  const cv = document.createElement('canvas');
-  cv.width = 220;
-  cv.height = 96;
-  const c = cv.getContext('2d');
+function heap(dark, dye) {
+  const [cv, c] = offCard(220, 96);
   const B = [[34, 66, 24], [62, 48, 30], [100, 38, 34], [140, 44, 32], [172, 56, 28], [194, 70, 20], [112, 66, 30], [76, 72, 24], [150, 74, 22]];
-  const tone = (l) => { const q = Math.round(l * (1 - 0.45 * dark)); return `rgb(${q},${q},${Math.min(255, q + 8)})`; };
+  const tone = (l) => { const q = Math.round(l * (1 - 0.45 * dark)); return dye ? `rgb(${[dye.r, dye.g, dye.b].map((k) => Math.round(q * (0.18 + 0.82 * k))).join()})` : `rgb(${q},${q},${Math.min(255, q + 8)})`; };
   for (const [grow, up, fill] of [[2.5, 0, '#4b4660'], [0, 0, tone(206)], [-5, 5, tone(243)]]) {
     c.fillStyle = fill;
     for (const [x, y, r] of B) {
@@ -268,7 +275,7 @@ export function putInGlass(U, mirror, me, them, road, haze) {
 export class Mirror {
   /* `box` is where it goes, `car` the rival's DrawnCar, `land` the place's own
    * leaves and turf, as the seat has them */
-  constructor(box, car, land) {
+  constructor(box, car, land, dye = null) {
     const el = (name, into) => {
       const d = document.createElement('div');
       d.className = name;
@@ -278,21 +285,23 @@ export class Mirror {
     this.box = box;
     box.replaceChildren();
     this.pane = el('dr-mir-in', box);
-    const road = document.createElement('canvas');
-    road.width = 512;
-    road.height = 128;
+    const [road, r] = offCard(512, 128);
     const L = land || {};
     const all = roadBehind(car.material.userData.car, { leaf: L.leaf || [0x2f5a35, 0x3c6d34, 0x274b3a], turf: L.turf || 0x5f7a35, kind: L.kind }, null, 1);
-    road.getContext('2d').drawImage(all, 0, 0, 768, 192, 0, 0, 512, 128);
+    r.drawImage(all, 0, 0, 768, 192, 0, 0, 512, 128);
     road.className = 'dr-mir-road';
     this.road = road;
     this.pane.append(road);
     this.them = el('dr-mir-car', this.pane);
-    this.puff = heap(Math.min(1, car.material.userData.car.uNight.value));
+    this.puff = heap(Math.min(1, car.material.userData.car.uNight.value), dye);
     this.them.append(this.puff);
     const cut = el('dr-mir-cut', this.them);
+    /* the sheet is only ever looked up: what is on the page is one picture of
+     * it, painted again when it is another */
     this.sheet = sheetOf(car);
-    cut.append(this.sheet);
+    [this.one, this.g] = offCard(W, H);
+    this.g.globalCompositeOperation = 'copy';
+    cut.append(this.one);
     el('dr-mir-shine', this.pane);
     this.last = { f: -1, road: null, car: '', puff: -1 };
   }
@@ -326,7 +335,7 @@ export class Mirror {
     }
     if (f !== L.f) {
       L.f = f;
-      this.sheet.style.transform = `translate(${-(f % COLS) * W}px,${-Math.floor(f / COLS) * H}px)`;
+      this.g.drawImage(this.sheet, (f % COLS) * W, Math.floor(f / COLS) * H, W, H, 0, 0, W, H);
     }
     const puff = Math.round(clamp((Math.abs(them.slip) * them.speed - 1.5) / 5, 0, 1) * 10) / 10;
     if (puff !== L.puff) {
@@ -340,10 +349,7 @@ export class Mirror {
    * card's memory, for a glass that is a hand across. */
   get texture() {
     if (!this.tex) {
-      const half = document.createElement('canvas');
-      half.width = this.sheet.width / 2;
-      half.height = this.sheet.height / 2;
-      const g = half.getContext('2d');
+      const [half, g] = offCard(this.sheet.width / 2, this.sheet.height / 2);
       g.imageSmoothingQuality = 'high';
       g.drawImage(this.sheet, 0, 0, half.width, half.height);
       this.tex = new THREE.CanvasTexture(half);
@@ -359,7 +365,7 @@ export class Mirror {
       this.tex.dispose();
     }
     this.box.replaceChildren();
-    for (const c of [this.road, this.sheet, this.puff]) {
+    for (const c of [this.road, this.sheet, this.one, this.puff]) {
       c.width = 0;
     }
   }
@@ -372,7 +378,7 @@ export const MIRROR_CSS = `
 .dr-mir canvas, .dr-mir-car, .dr-mir-cut, .dr-mir-shine { position: absolute; left: 0; top: 0; will-change: transform; }
 .dr-mir .dr-mir-road { left: ${GLASS.w / 2 - 256}px; top: ${Math.round(HOR - 128 * 0.54)}px; }
 .dr-mir-car { width: 0; height: 0; transform: scale(0); }
-.dr-mir-cut { left: ${-W / 2}px; top: ${-FOOT}px; width: ${W}px; height: ${H}px; overflow: hidden; }
+.dr-mir-cut { left: ${-W / 2}px; top: ${-FOOT}px; width: ${W}px; height: ${H}px; }
 .dr-mir-car > canvas { left: ${-W / 2}px; top: ${-FOOT}px; transform-origin: 50% 90%; }
 .dr-mir-shine { inset: 0; will-change: auto; background: linear-gradient(115deg, transparent 12%, rgba(255,255,255,.26) 12.5%, rgba(255,255,255,.26) 19%, transparent 19.5%, transparent 23%, rgba(255,255,255,.16) 23.5%, rgba(255,255,255,.16) 26%, transparent 26.5%); }
 /* on a phone it is most of the box: the name and the bar make way for it */

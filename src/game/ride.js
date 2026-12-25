@@ -1169,8 +1169,17 @@ export class Ride {
   }
 
   /* From the pause the track is picked already (Ui.changeTrack), and the set
-   * up page comes with it chosen. From the results it is asked over it. */
+   * up page comes with it chosen. From the results it is asked over them, so
+   * Back is the results, and only another track ends them. */
   changeTrack(picked = null) {
+    if (!picked && this.state === 'done') {
+      this.env.pickTrack('bike', { at: this.course.id, sheet: {} }).then((to) => {
+        if (to && to.map !== this.course.id && this.state === 'done') {
+          this.changeTrack(to);
+        }
+      });
+      return;
+    }
     this.setUp();
     if (!this.sheet) {
       return;
@@ -2036,8 +2045,11 @@ export class Ride {
     w.qy = this.fq.y;
     w.qz = this.fq.z;
     w.qw = this.fq.w;
+    /* in the air AND down is nobody's bike, so the two together are how the
+     * room is told of a hand or a foot off: not a byte more is sent for it */
+    const off = m.air && m.stunt > 0.35;
     w.air = Boolean(m.air);
-    w.down = m.down > 0;
+    w.down = m.down > 0 || off;
     const S = this.dh.self;
     S.on = true;
     S.x = p.x;

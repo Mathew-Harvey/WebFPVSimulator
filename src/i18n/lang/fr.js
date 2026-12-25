@@ -7574,5 +7574,12 @@ export default {
 "1ro1uk1": "Tente un donut",
 "1oeklcb": "Les gaz, braque à fond, tire le frein à main",
 "ebkaps": "À l’arrêt : les gaz, braquage à fond et frein à main, et c’est un donut.",
-"1939c8f": "au total"
+"1939c8f": "au total",
+"f1llo7": "Braque un peu plus tôt à chaque virage, et tiens jusqu’à la ligne droite.",
+"4em7gx": "Sûr ? Arrêter",
+"9lbcbx": "{0} connaît ton coup ici : passe dehors ou croise dessous",
+"17ssthc": "Prends le volant",
+"pjt6q1": "Arc-en-ciel",
+"81xcbj": "La fumée arc-en-ciel est à toi !",
+"tnxunp": "Bats Légende et ta fumée devient arc-en-ciel."
 };

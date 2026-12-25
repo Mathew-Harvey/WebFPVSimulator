@@ -110,6 +110,7 @@ function gtBest(t) {
 const DRIFT_BEST = 'webfpv.drive.best.v1.';
 const DRIFT_PREFS = 'webfpv.drive.prefs.v1';
 const RIVALS = ['Rookie', 'Pro', 'Legend'];
+let fitting = null; /* what sizes the names of the page that is up */
 /* each card's medal as the page last had it, by game and track, for as long
  * as the tab is up */
 const medalsSeen = new Map();
@@ -1040,7 +1041,10 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       }
     };
     requestAnimationFrame(fitNames);
-    window.addEventListener('resize', fitNames);
+    /* one page listens at a time, or the window keeps every one there was */
+    window.removeEventListener('resize', fitting);
+    fitting = fitNames;
+    window.addEventListener('resize', fitting);
   });
 }
 

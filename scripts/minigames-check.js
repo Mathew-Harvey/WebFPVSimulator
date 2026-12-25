@@ -1598,6 +1598,18 @@ async function sceneRideEdges() {
       try { for (let i = 0; i < 380; i += 1) r.frame(16, null, false); const beeps = heard.join(' '); const stood = r.state; pedal = 1; for (let i = 0; i < 9000 && tags.length < 2 && r.state !== 'done'; i += 1) { const n = r.splits.length; if (n === 1 && tags.length === 1) r.clockMs = 90000; r.frame(16, null, false); if (r.splits.length > n) tags.push([...r.hud.split.classList].join(' ')); if (tags.length === 1 && r.splits.length === 1) r.clockMs = 90000; } return { beeps, stood, tags }; } finally { r.read = real; r.sound = ear; r.restart(); if (page) r.setUp(); }`);
     check('four beeps and a long one at the gate, and nobody is held by them', race.beeps === 'beep0 beep0 beep0 beep0 beep1' && race.stood === 'wait', JSON.stringify(race));
     check('and a split is a tag in green or in red', race.tags.length === 2 && /is-(up|down)/.test(race.tags[0]) && /is-down/.test(race.tags[1]) && /is-even/.test(race.tags[0]) && /is-odd/.test(race.tags[1]), JSON.stringify(race.tags));
+    /* A HAND OUT TO THE TAPE: past three people who stand within reach the hand
+     * on their side comes off the bars, each is a clap and said, the film has it
+     * too, and the bike rides as it would have */
+    const five = await ev(`${R} const page = Boolean(r.sheet); const real = r.read; const ear = r.sound; const all = r.five.hands; const go = (some) => {
+        r.setDown(); r.restart(); r.held = false; const heard = []; r.sound = { event: (k) => heard.push(k), frame() {}, cheer() {} }; r.five.hands = [];
+        let most = 0; let said = ''; let put = false;
+        for (let i = 0; i < 700; i += 1) { r.frame(16, null, false); if (!put && some && r.state === 'run' && r.model.v > 5) { put = true; r.five.hands = [6, 8, 10].map((n) => ({ s: r.model.s + n, d: r.model.d - 1, y: r.course.surf(r.model.s + n) })); } if (Math.abs(r.pose.slap) > Math.abs(most)) most = r.pose.slap; if (/five/i.test(r.flash)) said = r.flash; }
+        return { claps: heard.filter((k) => k === 'five').length, most, said, film: r.take.some((f) => f.slap < -0.5), mud: r.take[0].mud < 0.15 && r.take[r.take.length - 1].mud > r.take[0].mud, end: [r.model.s, r.model.d, r.model.v].join(' ') }; };
+      r.read = () => Object.assign(r.sticks, { pedal: r.model.v < 7 ? 1 : 0, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false });
+      try { const a = go(true); const b = go(false); return { ...a, same: a.end === b.end, none: b.claps + Math.abs(b.most) }; } finally { r.read = real; r.sound = ear; r.five.hands = all; r.restart(); if (page) r.setUp(); }`);
+    check('and the kit is clean at the gate and gathers mud from there, in the film too', five.mud, JSON.stringify(five.mud));
+    check('a hand goes out to people at the tape, once for each, it is in the film, and the bike rides the same', five.claps === 3 && five.most < -0.9 && five.said && five.film && five.same && five.none === 0, JSON.stringify(five));
     await ev('window.__ride().setDown(); return 1;');
 
     /* A SCREEN AT ANY RATE rides the same run. */
@@ -1652,7 +1664,7 @@ async function sceneRideEdges() {
     }
     check('and Ride again is one of them', await pick() === 'Ride again', await pick());
     /* the shared page's order: Ride again, Film it, Set up, the film */
-    for (let k = 0; k < 3 && await pick() !== 'Watch your film'; k += 1) {
+    for (let k = 0; k < 9 && await pick() !== 'Watch your film'; k += 1) {
       await hold({ steer: 1 });
     }
     check('the bars over again and again come to the film', await pick() === 'Watch your film', await pick());
@@ -1661,7 +1673,7 @@ async function sceneRideEdges() {
     await sleep(300);
     await hold({ brake: 1 });
     check('the brake is back out of it', await until(`${R} return !r.screen && !r.hud.panel.hidden;`, 5000));
-    for (let k = 0; k < 7 && await pick() !== 'Set up'; k += 1) {
+    for (let k = 0; k < 14 && await pick() !== 'Set up'; k += 1) {
       await hold({ steer: k < 2 ? -1 : 1 });
     }
     check('and the bars come to Set up', await pick() === 'Set up', await pick());
@@ -1833,6 +1845,8 @@ async function sceneRideEdges() {
     for (const [w, h] of [[640, 360], [2560, 1080], [500, 900], [1280, 720]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
       await sleep(350);
+      /* (once it is laid out for it, which on a crowded machine is some frames after) */
+      await until(`${R} const b = r.hud.panel.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth;`, 4000);
       const fit = await ev(`${R} const b = r.hud.panel.getBoundingClientRect(); return { fit: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight, b: [b.left, b.top, b.right, b.bottom].map(Math.round) };`);
       check(`the results fit a window ${w} by ${h}`, fit.fit, JSON.stringify(fit.b));
     }
@@ -1885,7 +1899,7 @@ async function sceneRideEdges() {
  * wanted on the way down.
  */
 async function sceneRideLoads() {
-  for (const [map, gfx] of [['dhsteps', 'high'], ['dhridge', 'low'], ['dhedel', 'high']]) {
+  for (const [map, gfx] of [['dhsteps', 'high'], ['dhridge', 'low'], ['dhkaiser', 'low'], ['dhedel', 'high']]) {
     console.log(`rideloads: ${map} on ${gfx}`);
     const page = await openPage({
       root: ROOT,
@@ -2309,6 +2323,127 @@ const RIDE_WORDS = `const r = window.__ride(); const H = r.hud; const was = [H.b
       if (!b.width || b.left < 0 || b.bottom > h) bad.push('not on the screen ' + L(b));
       for (const [n, o] of on) if (o.width !== 0 && b.left < o.right && b.right > o.left && b.top + Math.max(0, b.right - o.right) * 0.035 < o.bottom - 3 && b.bottom > o.top + 3) bad.push((taught ? 'taught ' : '') + H.flash.textContent + ' ' + L(b) + ' on ' + n + ' ' + L(o)); } } }
   H.box.classList.toggle('is-taught', was[0]); H.split.textContent = was[1]; H.split.className = was[2]; r.state = was[3]; r.flashMs = 0; return bad.slice(0, 4).join(' | ');`;
+
+/* The lesson's card on a phone, every tip in every language: in Russian the
+ * word for Skip was wider than the card had left and lay over Restart, and an
+ * English page can never show that. A word's own box is measured, not its
+ * button's, since a button may be tight and its word still run out of it. */
+const CARD_WORDS = `const bad = []; const r = window.__ride(); const L = r.lesson; const I = await import('/src/i18n/i18n.js'); let seen = 0;
+  const box = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+  const over = (a, b, by) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > by && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > by;
+  L.look = () => false; const was = I.currentLanguage();
+  for (const lang of I.SHIPPED) { await I.setLanguage(lang, false); const skip = document.querySelector('.surf-learn.is-lesson .surf-skip'); skip.textContent = I.tr('Skip');
+    for (const [c, w] of [['.ride-t-again', 'Restart'], ['.ride-t-cam', 'Camera']]) { const e = document.querySelector(c); if (e) e.textContent = I.tr(w); }
+    for (const m of L.moves) { if (!L.has(m, r)) continue; L.now = m; L.who = lang + m.id; L.said = true; await new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q))); seen += 1;
+      const card = document.querySelector('.surf-learn.is-lesson'); const c = card.getBoundingClientRect(); const k = box(skip); const says = box(card.querySelector('.surf-learn-says')); const cap = box(card.querySelector('.surf-ring b')); const lip = card.querySelector('.surf-ring b').getBoundingClientRect(); const tall = parseFloat(getComputedStyle(card.querySelector('.surf-ring b')).fontSize) * 0.2;
+      const dots = [...card.querySelectorAll('.surf-dots i')].filter((e) => !e.hidden).map((e) => e.getBoundingClientRect()); const at = lang + ' ' + m.id + ': ';
+      for (const [n, b] of [['Skip', k], ['the words', says], ['the key', cap]]) if (b.left < c.left - 1 || b.right > c.right + 1 || b.top < c.top - 1 || b.bottom > c.bottom + 1) bad.push(at + n + ' out of the card');
+      if (cap.top < lip.top - tall || cap.bottom > lip.bottom + tall || cap.left < lip.left || cap.right > lip.right) bad.push(at + 'the key out of its ring'); if (over(k, says, 2)) bad.push(at + 'Skip on the words'); if (dots.some((d) => over(k, d, 1))) bad.push(at + 'Skip on the dots'); if (over(cap, says, 1)) bad.push(at + 'the key on the words');
+      for (const q of ['.ride-t-again', '.ride-t-cam', '.touch-pause', '.ride-time']) { const e = document.querySelector(q); if (e && e.getClientRects().length && over(c, e.getBoundingClientRect(), 4)) bad.push(at + 'the card on ' + q); }
+      if (c.left < 0 || c.right > innerWidth || c.top < 0) bad.push(at + 'off the screen'); } }
+  await I.setLanguage(was, false); return JSON.stringify([seen, bad.length, bad.slice(0, 5).join(' | ')]);`;
+
+async function sceneRideWords() {
+  const page = await openPage({ root: ROOT, width: 844, height: 390, touch: true, url: '/index.html?map=dhsteps&fly=1&unlock=1', seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false, realPhysicsTold: true }));`] });
+  const { ev, until } = asks(page);
+  try {
+    await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'dhsteps');", 150000);
+    await answerQuadPicker(page, 60000).catch(() => {});
+    await until("return window.__ui.screen === 'flight'", 20000);
+    await ev("window.__ui.onRide('start'); return 1;");
+    await until('return Boolean(window.__ride())', 20000);
+    await sleep(600);
+    /* the longest of the ten names was cut at the button's edge */
+    for (const [w, h] of [[390, 844], [360, 640], [844, 390], [667, 375]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+      await sleep(300);
+      const cut = await ev(`const { TRACKS } = await import('/src/maps/tracks.js'); const names = Object.entries(TRACKS).flatMap(([k, v]) => (Array.isArray(v) ? v : (v.list || [v]))).map((t) => t.name).filter(Boolean); const e = [...document.querySelectorAll('.gs.is-setup .gs-open')].find((b) => /Sakamichi/.test(b.textContent)); if (!e) return 'no button'; const was = e.textContent; const bad = names.filter((n) => { e.textContent = n; return e.scrollWidth > e.clientWidth; }); e.textContent = was; return names.length < 30 ? 'only ' + names.length : bad.join(', ');`);
+      check(`every track's name fits its button on the set up page ${w} by ${h}`, cut === '', cut);
+    }
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+    await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+    await until('return !window.__ride().sheet', 5000);
+    for (const [w, h] of [[844, 390], [740, 360], [667, 375], [390, 844], [360, 640]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+      await sleep(300);
+      const [seen, n, what] = JSON.parse(await ev(CARD_WORDS));
+      check(`every tip in ten languages keeps to its card on a phone ${w} by ${h}`, seen >= 60 && n === 0, `${seen} tips, ${n} wrong: ${what}`);
+      /* and the speed under a thumb is no speed at all */
+      const under = await ev("const H = window.__ride().hud; H.box.classList.remove('is-wait'); const was = [H.speed.textContent, H.style.textContent]; H.speed.textContent = '58'; H.style.textContent = 'Style 16,332, x5'; const bad = []; for (const e of [H.speed, H.speed.nextSibling, H.style]) { const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(); for (const p of document.querySelectorAll('.ride-touch button, .ride-top, .surf-learn')) { const o = p.getBoundingClientRect(); if (o.width && Math.min(b.right, o.right) - Math.max(b.left, o.left) > 8 && Math.min(b.bottom, o.bottom) - Math.max(b.top, o.top) > 8) bad.push(e.textContent + ' on ' + p.className); } } H.speed.textContent = was[0]; H.style.textContent = was[1]; return bad.join(', ');");
+      check('and the speed and the style are clear of the pads', under === '', under);
+    }
+  } finally {
+    await page.close();
+  }
+}
+
+/* The first lesson's card in the drift, GT and surf games, on phones both ways up: every move of it, in all ten languages, with
+ * the game's own buttons beside it. Long German and French words ran out of it, over Restart, and took Skip under Restart. */
+const PHONES = [[640, 360], [667, 375], [844, 390], [375, 667], [390, 844]];
+/* every word of the card inside it, Skip to be hit and on no word or dot, and no button under the card */
+const CARD_FITS = `const card = [...document.querySelectorAll('.surf-learn')].find((c) => !c.hidden && c.getBoundingClientRect().width); if (!card) return 'no card';
+  const b = card.getBoundingClientRect(); const bad = [];
+  const rects = (e) => [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).flatMap((n) => { const g = document.createRange(); g.selectNodeContents(n); return [...g.getClientRects()]; });
+  const over = (p, q, by) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > by && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > by;
+  const parts = [...card.querySelectorAll('.surf-learn-says, .surf-ring b, .surf-dots i, .surf-skip')].filter((e) => !e.hidden);
+  for (const e of parts) for (const q of [e.getBoundingClientRect(), ...rects(e)]) if (q.right > b.right + 2 || q.left < b.left - 2 || q.bottom > b.bottom + 2 || q.top < b.top - 2) { bad.push(e.className + ' out of the card'); break; }
+  const skip = card.querySelector('.surf-skip'); const k = skip.getBoundingClientRect(); const hit = document.elementFromPoint(k.left + k.width / 2, k.top + k.height / 2);
+  if (hit !== skip) bad.push('Skip is under ' + (hit && (hit.className || hit.tagName)));
+  const t = rects(skip)[0]; for (const e of parts.filter((q) => q !== skip)) if ((e.matches('.surf-dots i, .surf-ring b') ? [e.getBoundingClientRect()] : rects(e)).some((q) => over(t, q, 2))) { bad.push('Skip on ' + (e.className || 'the dots')); break; }
+  for (const e of document.querySelectorAll('.dr-t-again, .dr-t-cam, .gt-t-back, .gt-t-cam, .ride-t-again, .ride-t-cam, .touch-pause')) { const q = e.getBoundingClientRect(); if (q.width && over(b, q, 2)) bad.push('the card on ' + e.className); }
+  if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1) bad.push('off the screen');
+  return bad.join(', ');`;
+
+async function sceneCardWords() {
+  for (const [game, map] of [['drift', 'drift'], ['gt', 'gtring'], ['surf', 'surf']]) {
+    console.log(`cardwords: the ${game} lesson's card on phones, in ten languages`);
+    const page = await openPage({ root: ROOT, width: 667, height: 375, touch: true, url: `/index.html?map=${map}&fly=1&unlock=1&edition=steam&lang=fr` });
+    const { ev, until } = asks(page);
+    try {
+      await until(`const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === '${map}');`, 150000);
+      await answerQuadPicker(page, 60000).catch(() => {});
+      await until("return window.__ui.screen === 'flight'", 60000);
+      await ev("window.__ui.onRide('start'); return 1;");
+      await until('return Boolean(window.__ride())', 40000);
+      await sleep(600);
+      await ev(game === 'drift' ? "window.__ride().begin('run'); return 1;" : (game === 'gt' ? 'window.__ride().start(false); return 1;' : 'window.__ride().restart(); return 1;'));
+      await until("return Boolean(document.querySelector('.surf-learn:not([hidden])'))", 40000);
+      await sleep(600);
+      /* the game's own drawing of its first card, on a small phone */
+      const first = await ev(CARD_FITS);
+      check(`${game}: the first card as the game draws it, in French at 667 by 375`, first === '', first);
+      await ev(game === 'surf' ? 'const r = window.__ride(); r.frame = () => {}; return 1;'
+        : "const r = window.__ride(); const L = await import('/src/game/lesson.js'); window.__moves = r.card.moves; r.frame = () => {}; return 1;");
+      for (const [w, h] of PHONES) {
+        await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+        await until(`return innerWidth === ${w};`, 8000);
+        await sleep(400);
+        const [seen, bad] = JSON.parse(await ev(`const r = window.__ride(); const I = await import('/src/i18n/i18n.js'); const L = await import('/src/game/lesson.js'); const was = I.currentLanguage(); const out = []; let seen = 0;
+          const fits = async () => { ${CARD_FITS} };
+          const { MOVES } = await import('/src/game/surflesson.js');
+          for (const lang of I.SHIPPED) { await I.setLanguage(lang, false);
+            const skip = [...document.querySelectorAll('.surf-learn .surf-skip')]; for (const e of skip) e.textContent = I.tr('Skip');
+            for (const [c, word] of [['.dr-t-again', 'Restart'], ['.gt-t-back', 'Reset'], ['.ride-t-again', 'Restart'], ['.dr-t-cam', 'Camera'], ['.gt-t-cam', 'Camera'], ['.ride-t-cam', 'Camera']]) { const e = document.querySelector(c); if (e) e.textContent = I.tr(word); }
+            if ('${game}' === 'surf') {
+              const H = r.hud;
+              for (const [key, then, says] of MOVES.flatMap((m) => [[m.key, m.then, m.says], ...(m.hand ? [[m.key, '', m.hand]] : []), ...(m.first ? [[m.first.key, m.first.then, m.first.says]] : []), ...(m.far ? [[m.far.key, '', m.far.says]] : [])])) {
+                H.learn.hidden = false; H.box.classList.add('is-taught'); H.cap.textContent = r.said(key) + (then ? ' + ' + r.said(then) : ''); H.words.textContent = I.tr(says); if (r.clearOfRestart) r.clearOfRestart();
+                const got = await fits(); seen += 1; if (got) out.push(lang + ' ' + says.slice(0, 16) + ': ' + got); }
+            } else {
+              for (const m of window.__moves) for (const bye of m.bye ? [false, true] : [false]) {
+                const K = { said: true, now: m, who: 'touch', easy: seen % 2 === 0, waiting: false, bye, ring: 0.5, tick: 0, done: new Set(), has: () => true };
+                r.card.clear(); r.card.show(K, r, (key) => L.capOf(r.rig, '${game}', 'touch', key));
+                const got = await fits(); seen += 1; if (got) out.push(lang + ' ' + m.id + ': ' + got); }
+            } }
+          await I.setLanguage(was, false); return JSON.stringify([seen, out.slice(0, 5).concat(out.length > 5 ? ['and ' + (out.length - 5) + ' more'] : [])]);`));
+        check(`${game}: every card in ten languages keeps its words and Skip clear at ${w} by ${h}`, seen >= 60 && bad.length === 0, `${seen} cards: ${bad.join(' | ')}`);
+      }
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 
 /* The ride on the glass: the drag that steers and the two pads. */
 async function sceneRideTouch() {
@@ -4572,6 +4707,20 @@ async function sceneSurf() {
     await row('ride-size');
     check('Change the waves is a new heat on the next size', await ev(`${R} return r.wave === 0 && r.marks.length === 0 && r.at.brk.size.id !== 'heavy';`));
     await ev(`${R} r.setSize('heavy'); return 1;`);
+    /* a small window, in the words a Spanish pilot reads: what is said on a wave
+     * lay on the score, and a shout on the tip under it */
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 600, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(150);
+    const long = await ev(`${R} const H = r.hud; const was = [H.best, H.split, H.tip, H.note, H.words, H.flash].map((e) => [e, e.textContent, e.hidden]); const had = H.box.className; const off = H.learn.hidden; const how = H.flash.className;
+      H.best.textContent = 'Ola 3 de 3, El bowl del oeste'; H.split.textContent = 'Bodhi va en cabeza. Necesitas 4.8'; H.words.textContent = 'Salta otra vez del labio y échate hacia atrás en el aire'; H.note.textContent = 'Empieza el giro en cuanto dejes el labio, y suelta Freno cuando hayas dado la vuelta.'; H.tip.textContent = 'Estás en el tubo. Velocidad si se cierra, Freno si te estás saliendo por delante.'; H.tip.hidden = false; H.learn.hidden = false;
+      H.flash.textContent = '¡Se cierra!'; H.flash.append(Object.assign(document.createElement('small'), { textContent: 'Sal por delante' })); H.flash.classList.add('is-on'); H.flash.style.transition = 'none';
+      for (const [c, on] of [['is-busy', true], ['is-over', false], ['is-rival', false], ['is-taught', true], ['is-eyes', false]]) H.box.classList.toggle(c, on);
+      const at = (e) => { const g = document.createRange(); g.selectNodeContents(e); const q = e === H.flash ? g.getBoundingClientRect() : e.getBoundingClientRect(); return { left: q.left + 5, right: q.right - 5, top: q.top + 5, bottom: q.bottom - 5 }; };
+      const all = ['.surf-learn', '.ride-top', '.surf-note', '.ride-tip', '.ride-flash'].map((c) => [c, at(document.querySelector('.surf-hud ' + c))]); const out = [];
+      for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [m, p] = [all[i][1], all[j][1]]; if (m.left < p.right && p.left < m.right && m.top < p.bottom && p.top < m.bottom) out.push(all[i][0] + ' and ' + all[j][0]); }
+      H.box.className = had; H.learn.hidden = off; H.flash.className = how; H.flash.style.transition = ''; for (const [e, t, h] of was) { e.textContent = t; e.hidden = h; } r.hud.last = {}; return out;`);
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 450, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    check('and in a small window, in long words, nothing said on a wave lies on anything else', long.length === 0, long.join(', '));
     /* a whole heat, by the ride's own frames and a bot's hands */
     const done = await ev(`${R} const { SurfBot } = await import('/src/game/surfbot.js'); const b = new SurfBot(0.9, 5); const real = r.read;
       r.read = () => b.think(r.model, 1 / 60, r.t); let n = 0; window.__seen = [];
@@ -4583,6 +4732,50 @@ async function sceneSurf() {
     check('with the heat on them, and the way to the film', /Watch your film/.test(panel) && /Surf again/.test(panel), panel.slice(0, 200));
     const acts = await ev("return [...document.querySelectorAll('.surf-res .gs-acts button')].map((b) => b.textContent).join();");
     check('and the buttons every game has, in their order', acts === 'Surf again,Film it,Set up,Watch your film,Change track,Manga page,Leave', acts);
+    /* a sitting is many heats, and each page of it was kept by the window until
+     * somebody next sized it: 142 pieces for every look at Change track */
+    const hears = async () => {
+      await page.cdp.send('HeapProfiler.collectGarbage', {}, page.sessionId);
+      await page.cdp.send('HeapProfiler.collectGarbage', {}, page.sessionId);
+      return (await page.cdp.send('Memory.getDOMCounters', {}, page.sessionId)).jsEventListeners;
+    };
+    const pages = async (n) => {
+      for (let i = 0; i < n; i += 1) {
+        await ev(`${R} r.showPanel(); r.changeTrack(); return 1;`);
+        await until("return Boolean(document.querySelector('.tp-card'));", 5000);
+        /* a page just up takes no press */
+        await sleep(700);
+        await page.tap('Escape');
+        await until("return !document.querySelector('.tp-card');", 5000);
+      }
+      await sleep(200);
+      return hears();
+    };
+    await page.cdp.send('HeapProfiler.enable', {}, page.sessionId);
+    const kept = [await pages(2), await pages(4)];
+    check('results and Change track pages that are gone are let go of', kept[1] - kept[0] < 11, kept.join(' then '));
+    /* A ROOM THAT IS FULL. Thirty of them on one wave: the card between two
+     * waves ran off the top of the picture, and the results went on saying Best
+     * in the water after a friend still out there had beaten it. */
+    const full = await ev(`${R} const env = r.env; const had = { mates: env.mates, tell: env.tellMarks, was: r.mates, shared: r.shared, marks: r.marks, last: r.result }; const now = r.t; r.shared = () => now; env.tellMarks = () => {};
+      let them = Array.from({ length: 29 }, (x, i) => ({ id: 'p' + i, name: 'Kite Runner the Third of Bells ' + i, marks: [80 - i, 31, 40] })); env.mates = () => them.map((m) => ({ ...m }));
+      r.mates = env.mates(); r.marks = [4, 7.2, 8.8]; r.result = { ...r.result, pb: false, place: 1 }; r.showPanel(); const said = () => [r.badge.textContent, r.rows.children.length, (r.rows.querySelector('.is-me b') || {}).textContent].join(' / '); const out = [said()];
+      const beat = (n) => { them = them.map((m, i) => (i < n ? { ...m, marks: [100, 98, 90] } : m)); r.askMs = 0; r.water(1); out.push(said()); }; beat(1); beat(21);
+      const H = r.hud; H.panel.hidden = true; const state = r.state; r.state = 'sit'; r.showHeat(true); H.box.classList.remove('is-over', 'is-edit');
+      return JSON.stringify(out) + (window.__put = () => { env.mates = had.mates; env.tellMarks = had.tell; r.mates = had.was; r.shared = had.shared; r.marks = had.marks; r.result = had.last; H.heat.hidden = true; r.state = state; r.hud.last = {}; r.showPanel(); }, '');`);
+    const over = [];
+    for (const [width, height] of [[1280, 720], [1366, 650], [844, 390], [390, 844]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await sleep(400);
+      const q = await ev(`${R} const h = r.hud.heat; h.style.animation = 'none'; h.style.visibility = 'visible'; const b = h.getBoundingClientRect(); return [h.offsetParent ? 1 : 0, b.top, b.bottom, h.querySelectorAll('.surf-rows > div').length];`);
+      if (!q[0] || q[1] < 0 || q[2] > height || q[3] !== 5) {
+        over.push(`${width}x${height}: ${q.map(Math.round).join()}`);
+      }
+    }
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 450, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await ev('window.__put(); return 1;');
+    check('in a full room the results follow a friend who beats them', full === '["Best in the water / 8 / 1","Second in the water / 8 / 2","Place 22 / 8 / 22"]', full);
+    check('and between two waves the best of thirty and the player are on the picture', over.length === 0, over.join(', '));
     /* all of what the heat did over the buttons, in the window of a small
      * laptop and on a phone on its side: it was under them, and nothing said so */
     const under = [];
@@ -4656,6 +4849,15 @@ async function sceneSurf() {
     await ev("const b = window.__pad.buttons[3]; b.pressed = false; b.value = 0; return 1;");
     await page.tap('KeyR');
     check('R is a fresh heat, with no page before it', await until(`${R} return ['tow', 'sit'].includes(r.state) && r.wave === 0 && r.hud.panel.hidden && !r.setup;`, 5000));
+    /* A SETTING CHANGED IN THE MIDDLE OF A HEAT. The map is built again for it,
+     * and two good waves were gone, with the set up page in their place. */
+    await ev(`${R} window.__was = r; r.marks = [6.1]; r.wave = 1; window.__who = r.field.all.map((q) => q.name).join(); window.__ui.act('pause'); window.__ui.show('paused'); const s = window.__ui.settings; s.graphicsAuto = false; s.graphics = s.graphics === 'low' ? 'medium' : 'low'; window.__ui.onSettings(s); return 1;`);
+    await until("const m = window.__map(); return m && m.ready && window.__ride() !== window.__was;", 90000);
+    await sleep(1000);
+    await ev("window.__ui.act('resume'); return 1;");
+    await until(`${R} return Boolean(r);`, 30000);
+    const after = await ev(`${R} return r ? [r.state, r.wave, r.marks.join(), r.field.all.map((q) => q.name).join() === window.__who, Boolean(r.setup), r.k - r.at.brk.set.length].join(' ') : 'nobody';`);
+    check('a graphics setting changed in a heat goes on with it: the same wave, marks and rivals', /^(tow|sit) 1 6.1 true false 1$/.test(after), after);
     await row('ride-stop');
     check('Film it is off the board', await until('return window.__ride() === null && !document.body.classList.contains("is-riding")', 5000));
     /* what a quad can and cannot do out there */
@@ -5046,6 +5248,35 @@ async function garaged({ unlock = false, ...opts }) {
   await until(`${GR} return Boolean(r && r.state === 'garage');`, 60000);
   await ev(`${DRIVE} return 1;`);
   return { page, ev, until };
+}
+
+/* A browser told to keep nothing (cookies off for the site) throws at the very
+ * name of its storage. One read of it outside a `try` in what boot runs, and
+ * the whole site did not open there (2026-12-25): so it is opened with none,
+ * and each of the four games is set up and gone out in. */
+async function sceneNoStore() {
+  const NONE = "for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('kept from here', 'SecurityError'); } });";
+  for (const [map, out] of [['gtring', 'race'], ['drhoshi', 'wait'], ['dhsteps', 'wait'], ['surf', 'tow']]) {
+    const page = await openPage({ root: ROOT, width: 960, height: 540, url: `/index.html?map=${map}&fly=1&unlock=1`, seed: [NONE] });
+    const { ev, until } = asks(page);
+    try {
+      const open = await until(`const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === '${map}');`, 90000);
+      check(`with nothing kept, the site opens on ${map}`, open, page.errors.slice(0, 2).join(' | ').slice(0, 200));
+      if (!open) {
+        continue;
+      }
+      await answerQuadPicker(page, 60000).catch(() => {});
+      await until("return window.__ui.screen === 'flight'", 20000);
+      await ev("window.__ui.onRide('start'); return 1;");
+      check('and its game does', await until("const r = window.__ride(); return Boolean(r && document.querySelector('.gs.is-setup .gs-go'));", 60000));
+      await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+      check('and goes', await until(`const r = window.__ride(); return r.state === '${out}' || (r.state !== 'garage' && r.state !== 'page' && !document.querySelector('.gs.is-setup'));`, 30000), await ev('return window.__ride().state;'));
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
 }
 
 /* Alone on a quad, B gets in: the pause's own row and the line under the
@@ -5538,7 +5769,7 @@ async function sceneGtShots() {
      * the way through its sway */
     const clear = [];
     let hidden = 0;
-    for (const [w, h] of [[1280, 720], [1720, 720], [2580, 1080], [1900, 900]]) {
+    for (const [w, h] of [[1280, 720], [1366, 768], [1280, 800], [1720, 720], [2580, 1080], [1900, 900]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
       await sleep(400);
       const q = await ev(`${GR} const b = document.querySelector('.gt-plan').getBoundingClientRect(); const p = r.cars.bikes[r.me].pose; for (let i = 0; i < 90; i += 1) r.frame(1000 / 30, null, false); const was = r.spinAt; let worst = 1e9;
@@ -6541,6 +6772,12 @@ async function sceneGtTouch() {
       check('the results are on the glass too', f.on && f.scroll && !f.small, JSON.stringify(f));
       const mine = "const [a, b] = ['b', 'span:last-child'].map((q) => document.querySelector(`.gt-table .is-me ${q}`).getBoundingClientRect()); return [a, b].every((r) => document.elementFromPoint(r.left + 4, r.top + r.height / 2)?.closest('.is-me'));";
       check('and one\'s own line in them is not left behind the buttons', await until(mine, 9000), await ev("return document.querySelector('.gt-res .gs-title').textContent;"));
+      /* on the smallest there is on its side, where it read Add your ... */
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 667, height: 375, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+      await sleep(700);
+      check('and the button for a flag says all it has to', await ev("const b = document.querySelector('.gt-res .ride-b-flag'); return !b || (b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1);"), await ev("const b = document.querySelector('.gt-res .ride-b-flag'); return b ? [b.textContent, b.scrollWidth, b.clientWidth].join(' ') : 'none';"));
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+      await sleep(400);
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {
@@ -7947,6 +8184,36 @@ async function sceneWords() {
       await p.close();
     }
   }
+  console.log('words: a set up page and the Controls page keep their words in their buttons on small phones');
+  for (const [map, lang] of [['gtring', 'en'], ['gtring', 'ru'], ['drhoshi', 'en']]) {
+    const p = await openPage({ root: ROOT, width: 667, height: 375, url: `/index.html?map=${map}&fly=1&unlock=1${lang === 'en' ? '' : `&edition=steam&lang=${lang}`}` });
+    const q = asks(p);
+    try {
+      await q.until(`const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === '${map}');`, 150000);
+      await answerQuadPicker(p, 60000).catch(() => {});
+      await q.until("return window.__ui.screen === 'flight'", 20000);
+      await q.ev("window.__ui.onRide('start'); return 1;");
+      await q.until("return Boolean(document.querySelector('.gs.is-setup .gs-go'));", 60000);
+      const at = async (sel, sizes, what) => {
+        const out = [];
+        for (const [w, h] of sizes) {
+          await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, p.sessionId);
+          await sleep(900);
+          out.push(...(await q.ev(OUT(sel).replaceAll('+ 3', '+ 1').replaceAll('- 3', '- 1'))).map((t) => `${w} by ${h}: ${t.slice(0, 24)}`));
+        }
+        check(`${what} (${map}, ${lang})`, out.length === 0, out.join(', '));
+      };
+      const all = [[667, 375], [640, 360], [390, 664], [360, 640]];
+      await at('.gs.is-setup button', all, 'the set up page keeps its words in its buttons');
+      if (map === 'gtring') {
+        await q.ev('window.__ride().controls(); return 1;');
+        await q.until("return Boolean(document.querySelector('.ct .ct-kind'));", 30000);
+        await at('.ct .ct-kind', all, 'and the Controls page in its tiles');
+      }
+    } finally {
+      await p.close();
+    }
+  }
   console.log('words: a medal on a tile does not lie across its name, on a small phone on its side');
   const seed = `(() => { for (const id of ['drhoshi','drkiri','drbowl','drfuta','drmomi','drharbor','drclay','drtoge']) localStorage.setItem('webfpv.drive.best.v1.' + id + ':0', JSON.stringify({ total: 98.7, grade: 'S', beat: 2 })); })();`;
   const m = await openPage({ root: ROOT, width: 667, height: 375, url: '/index.html?unlock=1&edition=steam', seed: [seed] });
@@ -8031,6 +8298,8 @@ try {
   if (wanted('pausetrack')) await scenePauseTrack();
   if (wanted('fit')) await sceneFit();
   if (wanted('ridetouch')) await sceneRideTouch();
+  if (wanted('ridewords')) await sceneRideWords();
+  if (wanted('cardwords')) await sceneCardWords();
   if (wanted('ridetrack')) await sceneRideTrack();
   if (wanted('drive')) await sceneDrive();
   if (wanted('drivetouch')) await sceneDriveTouch();
@@ -8060,6 +8329,7 @@ try {
   for (const g of ['car', 'drift', 'bike', 'surf']) {
     if (wanted(`achievements-${g}`) || prizes) await sceneAchievements([g]);
   }
+  if (wanted('nostore')) await sceneNoStore();
   if (wanted('gt')) await sceneGt();
   if (wanted('gtsound')) await sceneGtSound();
   if (wanted('away')) await sceneAway();

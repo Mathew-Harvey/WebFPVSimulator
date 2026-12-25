@@ -88224,6 +88224,21 @@ menu under it only asks for that row while the page is up (src/ui/ui.js pollPad)
 a pad's press open the store's tab, which a fake pad cannot tell. Checks: minigames-check steampage, new, two lines fail
 before and pass after. Latency: none, title pages only.
 
+## 2026-12-25, the site did not open in a browser that keeps nothing
+
+A browser told to keep nothing for a site (cookies off) throws at the very name of `localStorage`. The keeper of the games'
+own achievements (src/share/minikeep.js, since 24 December) asked for it as a parameter's default, outside every `try`,
+at the top of main.js: there the whole site stopped at "could not start". Main does not have the keeper and opens. It asks
+inside a `try` now. The same in src/input/rig.js, where `typeof localStorage` throws as well, so none of the three driving
+and riding games opened; and in the career's record and its title (src/career/progress.js, titles.js), which main has too.
+Every other use of the storage in src was read for the same and is inside a `try`.
+
+minigames-check has a scene for it, `nostore`: both storages throw, and each of the four games is opened, set up and gone out
+in. Without the mend the site opens on none of the four, with it all sixteen lines pass. Also driven: a whole race and a lap to
+qualify with nothing kept, a race with every one of GT's saved settings damaged, and one with the disk full: nothing found.
+Latency: none, once at boot.
+
+And in GT's garage the plan of the track is the small one in a window 768 or 800 high too, clear of the car's wing.
 ## 2026-12-25, the check on the bikes' edges takes its pad out of the rider's hand first
 
 `minigames-check rideedges` failed two times in three beside other browsers, at Enter on "Watch your film", and passed
@@ -88232,3 +88247,191 @@ pad is taken away just before a whole run is stepped in one go, the game pauses 
 play later, as it should (`BodyHands.pulled`, with its own check), and on a slow machine that half second fell inside the
 stepped run, so the pause lay over the results. The check puts the pad down first now, and waits as briefly as before.
 Three at once beside the rest: all passed. No game code. Latency: none.
+
+## 2026-12-25, words that ran out of their buttons on the smallest phones
+
+Looked at with a phone in mind, 640x360, 667x375, 390x664 and 360x640: Leaderboard ran out of its button on drift's set up page
+on its side and on GT's with six buttons, a paint's and a track's name was cut between its arrows (src/ui/gamesheet.js, GT's
+own in hud.js), and the Controls page's five tiles were a fifth of an upright phone each, so the Russian for Keyboard ran
+over the next one (src/ui/controlspage.js): each is as wide as its longest word now. Styles only. minigames-check `words` has
+five new lines at those four sizes, in English and Russian; all five fail on the sheets as they were and pass now.
+drivetouch and gttouch pass on it. And on the results Add your flag read Add your ... at 667x375 while the board was away: two
+lines now, with a line in gttouch that fails without it. Latency: none.
+
+Also driven, nothing found: a whole race with a frame every 4 ms and one every 100 ms (the car and the rivals hold; the
+robot at the wheel, who sees ten times a second then, does not).
+
+Known, on main as well, and not touched: a page framed on another site without leave to use a gamepad does not start,
+because `navigator.getGamepads` throws there (listGamepads in src/input/input.js).
+## 2026-12-25, surf round seventeen: a long sitting, full rooms and long words
+
+Faults only. Found and mended:
+
+- Every results page and every Change track page of a sitting was kept by the window until somebody next sized it: 11
+  buttons and 88 pieces a results page, 48 and 142 for each look at Change track, in all four games. `resultActs` in
+  `src/ui/gamesheet.js` and `src/ui/trackpage.js` each added a resize listener that took itself off at the next resize and
+  not before. One listens at a time now. Four heats on, the page holds what it held after one.
+- A full room. The card between two waves listed everybody, so with thirty it ran 118 pixels off the top at 1280 by 720
+  and 1,400 on a phone on its side. It lists the best and always the player with the place they have: five there, eight on
+  the results. A long name ends in dots and not on a second line. On a tablet the card stands over what is said of the
+  next wave, which lay on the totals.
+- The results in a room said "Best in the water" for good. A friend still surfing could beat it, the list under it said so
+  and the badge did not. It follows the list. And there is no 21th.
+- In a window 1024 wide, in Spanish, Russian and the rest, what is said on a wave lay on the corner of the score, and a
+  shout touched the tip under it at every size. Both have room.
+
+Looked at and nothing found: the Set up, how to, results, Change track and film pages in all nine languages at four
+sizes (no word cut, none out of its button, no English but the spots' names, which are names); eight monkeys over eight
+spots with the results in it; the film, the manga page and Set up opened and shut again and again (nothing kept).
+
+What went wrong: my check first shut the Change track page before it takes a press, which it does not for a moment after it
+opens, and then blamed the light the pad is on. And my room of thirty handed the game the same marks it had, changed
+under it, so nothing had moved.
+
+Four new checks in minigames-check (surf), each failing on the page as it was. Latency: nothing in a frame. Less for the
+collector in a long sitting, and thirty rows fewer built between two waves.
+
+### 2026-12-25, bikes, round 28: hands at the tape, and mud
+
+A rider who comes close along the tape holds a hand out to whoever stands there, one after another along a row
+(`src/game/highfive.js`): between 3 and 15 m/s, on the ground, within two arms' reach. It is drawn (`slap` in `rig.js`),
+heard, felt in the pad and said ("High five!", the one new word), it is in the film of the run, and the bike knows
+nothing of it. The kit is clean at the gate and gathers the hill's mud on the way down, more for each fall: a number the
+rider's paint had already (`uMud`), which until now was the same from the first metre to the last. In a narrow window
+with a mouse the progress line stood under the first run's tips; it stands below them.
+
+Went wrong: the first reach was the same up and down, and at Raijin Ridge the people stand a metre under the trail, so
+there were two hands on the whole hill; an arm that is up reaches that. The check of it in the game put three people
+beside the bike at the height the bike had then, and it was on a flight of stairs. Checks: two lines a track in
+`check:downhill`, two in minigames-check rideedges. Latency: no change to a draw, a pass or a shader; one more number
+sent with the paint and a walk along a sorted list, too little to read on this machine, which has no graphics card.
+
+### 2026-12-25, bikes: whole runs, by hands that are not sure
+
+The owner, 15:25Z: "ensure the new mini games are bug free, production ready". `scripts/ride-whole.js`
+(`npm run check:wholerun`) rides a track from its set up page to the end of the film of the run, on the keys, a pad or the
+glass, in any light, with or without the assists: a rider from a seed who leans late and too far, hops where there is
+nothing to hop, changes the camera and falls. Every frame is held to what a stranger would call broken (the list is at
+the head of the file) and the writing on the screen twice a second. A run is about a minute here.
+
+**What it found, all of it there before today:**
+
+- **A fall put the rider back up to 613 m up the hill** (Mont Renard; 491 m at Edelweiss Park, 340 m at Mont Boreal). The
+  places to be put back at were only ever on a straight, and a hill that winds has none for half a kilometre. There are
+  others now at the easiest metre on the way, never more than 72 m apart (`openHill`), and `check:ride` rides on from
+  every one of them on all ten tracks, in both modes. No physics of the bike is different, so no filmed run is either.
+- The set up page of the two made up tracks, the free one among them: a post of the start hut slid across the rider for
+  some seconds of every turn of the camera. It stands where it can see them (`standAt`).
+- The model puts a few things right at once: a rider at the edge where a street runs into stairs, a landing a hand short,
+  a heading straightened by the tape. Up to half a metre sideways, a metre and a half down, or forty degrees, in one
+  picture. The run is right and is not touched; what is drawn is paid in over a fifth of a second (`owe`), in the film too.
+- From the helmet, coming in under a landing: the eye was lifted onto the deck, a metre up in one picture.
+- The film: a lens through a pole; and after a fall it flew to where the rider was put back. It cuts there.
+- A fall's lens going round to where it can see: up to 40 m/s. No quicker than an eye can follow.
+- The results: the stretch with the most to find had its name cut short by the number beside it, which the line above
+  says already.
+
+**Went wrong on the way:** the first rider of it was the one the other checks use, which on Assisted never touches the
+bars, so keys, pad and glass gave one time to the millisecond and found almost nothing. And four of its first finds were its
+own: letters measured by the line they stand on, a wipe not known to be over the picture, a turn of the head read as a
+compass bearing while looking straight down, and a film's cut. Latency: no draw, pass or shader; `owe` is a dozen sums a
+step of the model, too little to read here, on a machine with no graphics card.
+
+**The same on phones, in the nine languages (`ride-whole --size --lang`, and a scene of its own, `minigames-check
+--only=ridewords`: every tip in ten languages, every track's name and the speed, on five sizes of phone).** The first
+rounds had been ridden in English on one size of glass, and this is what that could not show, all of it older than today:
+
+- Skip in Russian ran out of the lesson's card and lay over Restart; in German and French other words did. On its side the
+  small phone's card had less than the words needed in English too (667 by 375). Skip stands beside the dots there now.
+- Held upright on a phone 390 wide or less, the speed and the style lay under the Hop button. They stand over it.
+- "Kaiserhang" was cut at the edge of its button on the set up page, 360 wide; six names were at 667 by 375.
+- The results on a small phone: half of each split's name, over an empty half page, and the badge over the first of them.
+- "Finish!" and the time under it, over the clock that says the same.
+- A split's name past the edge of the screen while it was large.
+- Off the ground again in the very step it touched, with a whip still in the bike: it stood straight in one picture (a
+  third of a radian, Kaiserhang). Drawn over a fifth of a second, with the rest of what is owed (`owe`).
+- A fall's lens is turned on step by step and no faster than an eye can follow, and the two made up tracks have places to
+  be put back at on their plain streets as well (88 m apart at the most in Sakamichi Steps, 134 m on Raijin Ridge).
+
+- From the helmet, three steps of a third of a metre or more in one picture: kept back from a wall of steps, let out where
+  one street runs into a wider one, and up off a landing's edge. Each is gone to over a tenth of a second, and the wall is
+  looked for that much ahead. A landing caught by its edge is drawn coming up no faster than a hard one throws anybody.
+
+Looked at and found nothing in: the set up page, the run, the results and the film in English on ten tracks by keys, pad
+and glass in five lights, and on phones in all nine other languages but Korean. The film's own page and its buttons fit in
+each. **Went wrong:** `rideedges` failed at Enter on Watch your film beside other browsers, and was first put down to the
+moment the results do not answer Enter for. It was not that: the check pulls a pad out a few lines above, the game pauses
+for it as it should, and on a slow machine the pause came up over the results and took the Enter. (The release thread found
+the same on the same evening, and its mend of the check is the one kept: the pad is put down first.)
+Shared files touched: `src/game/lesson.js` (its rules), `src/ui/gamesheet.js` (a set up page 400 wide or less, or on its side
+700 or less), `index.html` (the bikes' own rules).
+
+### The fan who runs beside you, loaded in the middle of a run (2026-12-25)
+
+Every track was put through the load check, one at a time, not only the three it rides by itself. Three failed on
+Low: Timber Hollow, Kaiserhang and Pic de l'Ours. The four strides of the fan who runs along the tape are each drawn
+once, as nothing, while a rider stands on the set up page. That counted the times they had been shown and not the
+times they had been drawn, and a page before a ride does not draw every frame, so a quick press of Ride on a slow
+machine left up to three strides to be loaded in the run, the first time that somebody ran.
+
+Now a stride counts when the card has it (`onUpload`), and nobody runs until all four are there. A rider who presses
+Ride before that has no fan running beside them in that run, which is the smaller loss. My first two tries (waiting
+for the count, then leaving the last stride up one frame longer) still failed, because both went on trusting the count.
+
+`rideloads` now rides Kaiserhang on Low as well. It failed there before this and passes with it, and so do Timber
+Hollow and Pic de l'Ours. Latency: no change in a run, and up to three loads fewer in the middle of one.
+
+## 2026-12-25, surf round eighteen: what happens round a heat, and not in it
+
+Faults only. Found and mended:
+
+- A graphics setting changed on the pause, in the middle of a heat, threw the heat away: the map is built again for it,
+  and the surfer was on the Set up page with no marks. `main.js` says so to the game that comes up (`env.again`, the same
+  flag that already kept the page away in the other games) and `surf.js` goes on with the heat it left: the marks, the
+  rivals with theirs, the film so far, and the wave they were on from its start. Any other way into the game drops it.
+- A wave with a single moment of film in it stopped the results from coming up: `planEdit` found no shot for it and threw.
+  It took a wave left half way to get one, which the Set up page in a room does. It gets a shot now, and a wave that is
+  surfed again from its start is in the film once and not twice.
+
+Looked at and nothing found: whole heats as sheets of pictures at all nine spots, three sizes, both cameras, hands from
+poor to good, on Low, Medium and High; another tab and back; a phone turned round on a wave; a lost and restored picture;
+a browser that refuses to save anything; no sounds, no pictures and no manga page from the server. In each the heat goes
+on, and nothing is thrown.
+
+Seen and left alone: from the surfer's own eyes the nose of the board is in the picture for 3 to 13 in a hundred of a
+ride. It was chosen (a drop was a picture of a lap, with the wave off the top of it), and it is a question of taste for
+the owner and not a fault.
+
+What went wrong: the odd film was found by a robot that ends a heat in a way no player does, and I nearly put it down to
+the robot. Two new checks (one in check:surf over 72 cut waves, 9 of which stopped it before; one in minigames-check).
+Latency: nothing in a frame; one look through the film so far at the start of a wave.
+
+## 2026-12-25 18:15Z, the first lesson's card on phones in drift, GT and surf
+
+The bikes' thread found its own lesson card cut and covered in long languages
+and said nobody had looked at the other three. A scan of every move in ten
+languages at five phone sizes found:
+
+- surf: in French, Recommencer lay over the card and Skip was under it (a dead
+  button on every phone held sideways). German and Russian Skip ran off the
+  card, held upright too.
+- GT: long Reset words (Zurücksetzen, Réinitialiser, Restablecer, Redefinir)
+  lay under the card on every phone held sideways. German and Russian Skip ran
+  out of the card under it.
+- drift: Skip ran out of the card in German, Russian, French, Spanish and
+  Portuguese, and in English at 640 by 360.
+
+The bikes' mend (2c1321b7), built on here, held for bikes but broke the drift
+and GT cards in English too: its least width for the words (200 and 180 px)
+reached all four games while only the bikes' card was widened, so the words ran
+out over Restart. That least width is now the bikes' alone.
+
+Mended: the card ends where a car's Restart or Reset begins (src/game/lesson.js
+clearOfRestart, src/game/surf.js clearOfRestart), Skip stands beside the dots,
+and where that leaves it crowded the score or clock moves down under the card
+and the map or tower waits for the lesson to end. Card layout only: it is read
+once when the card's words change, nothing per frame, no latency change.
+
+Check: minigames-check --only=cardwords (new): 13 failures without the mend,
+all pass with it. Also run and passing: ridewords, drivetouch, surftouch,
+lesson-gt-touch, lesson-drift-touch, lint:i18n. Not flown, and no real phone.

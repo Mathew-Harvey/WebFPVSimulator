@@ -2595,6 +2595,7 @@ export default {
 "l9kin3": "Fahr im Qualifying die schnellste Runde, mit mindestens drei Gegnern.",
 "hfroxq": "Pole-Position",
 "1uaeuui": "Um eine Nasenlänge",
+"1cmpo2f": "High five",
 "2o1ydj": "Gewinne ein GT-Rennen per Fotofinish.",
 "rma91y": "Gewinne ein GT-Rennen mit den Fahrhilfen auf „Nur das Rennauto“.",
 "xj69me": "Heckflügel",

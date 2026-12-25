@@ -251,11 +251,13 @@ const TRAIL = (T) => (I, low) => `
     m.z *= 1.0 - face;
     c = rlMark( c, uv, m );`;
 
+/* The small read is turned and bent by the wide one: square on, a mountain two
+ * kilometres off showed the tile it is made of as a weave. */
 const FAR = (T) => (I, low) => `
     float ny = max( 0.05, normalize( vDhN ).y );
     float st = sqrt( max( 0.0, 1.0 - ny * ny ) ) / ny;
     vec4 a = texture( uDhLand, vDhP.xz / 610.0 );
-    vec4 b = ${low ? 'a.grba' : 'texture( uDhLand, vDhP.xz / 143.0 + 0.3 )'};
+    vec4 b = ${low ? 'a.grba' : 'texture( uDhLand, mat2( 0.0056, 0.0042, -0.0042, 0.0056 ) * vDhP.xz + ( a.gb - 0.5 ) * 1.3 )'};
     float y = vDhP.y + ( a.r - 0.5 ) * 260.0 + ( b.g - 0.5 ) * 90.0;
     vec3 grass = mix( ${col(T.grass[0])}, ${col(T.grass[1])}, dhE( a.g * 0.6 + b.r * 0.4 - 0.5, 0.02 ) );
     grass = mix( grass, ${col(T.dry)}, clamp( ( y - ${f(T.line)} ) / 500.0, 0.0, 0.7 ) );

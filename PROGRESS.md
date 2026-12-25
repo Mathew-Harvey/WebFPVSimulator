@@ -86947,6 +86947,8 @@ read as marble. Rows of rounded crowns now, light on top and dark at the foot, e
 (`FAR` in `real/paint.js`), and one tone where they are too small to tell apart.
 **The wheel tracks curve.** Where they wander was read off the paint once a metre and they went in straight pieces with
 corners. It is four long waves (`land.js`).
+**A mountain two kilometres off showed the tile it is painted with**, a faint weave behind Edelweiss Park. The small read is
+turned and bent by the wide one, for nothing.
 
 What went wrong: the crowns took five tries. Noise by height was marble again, and one even row of them was fish scales:
 it is the uneven sizes and the patches of light that make it a wood. A hill seen along its side still streaks a little.

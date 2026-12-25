@@ -2595,6 +2595,7 @@ export default {
 "l9kin3": "Faça a volta mais rápida na classificação, com pelo menos três rivais.",
 "hfroxq": "Pole position",
 "1uaeuui": "Por um triz",
+"1cmpo2f": "Toca aqui",
 "2o1ydj": "Vença uma corrida GT na foto finish.",
 "rma91y": "Vença uma corrida GT com as Assistências em Só o carro.",
 "xj69me": "Asa traseira",

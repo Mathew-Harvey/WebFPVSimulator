@@ -533,6 +533,10 @@ export class RideSound {
       this.thud(52, 0.55 * hard, 520);
       this.shot(420, 0.5, 0.5 * hard, 300, 'lowpass');
       this.shot(5200, 0.8, 0.07 * hard, 700);
+    } else if (kind === 'five') {
+      /* two palms, one of them in a glove */
+      this.shot(1350, 0.9, 0.5, 34);
+      this.shot(420, 0.8, 0.28, 48, 'lowpass');
     } else if (kind === 'beep') {
       this.beep(hard > 0.5 ? 1180 : 780, hard > 0.5 ? 420 : 110, 0.13);
     } else if (kind === 'go') {

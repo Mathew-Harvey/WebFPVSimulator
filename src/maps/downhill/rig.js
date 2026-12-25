@@ -351,6 +351,14 @@ export function stand(M, p, steer = 0, roll = 0) {
       M[H + 1] += (2.0 + 0.05 * Math.sin(p.idle * 11) - M[H + 1]) * p.fist;
       M[H + 2] += (0.33 - M[H + 2]) * p.fist;
     }
+    if (p.slap && (p.slap < 0) === (i === 0)) {
+      /* out to the side, flat, for a hand that is held out to it */
+      const H = at(BONE.handR + i) + 12;
+      const k = Math.abs(p.slap);
+      M[H] += (0.34 - M[H]) * k;
+      M[H + 1] += (1.42 - M[H + 1]) * k;
+      M[H + 2] += (s * 0.86 - M[H + 2]) * k;
+    }
     over(M, at(BONE.handR + i), WRIST[0], WRIST[1], s * WRIST[2], wri[i]);
   }
 
@@ -361,7 +369,7 @@ export function stand(M, p, steer = 0, roll = 0) {
   const hz = p.hipZ * (1 - (p.park || 0));
   let cx = SHOULDER[0] + p.chestX;
   let cy = SHOULDER[1] + p.chestY;
-  const cz = p.chestZ;
+  const cz = p.chestZ - 0.1 * (p.slap || 0);
   if (p.park) {
     /* in front of the saddle, straight up on both legs, a hand or two still on
      * the bars */
@@ -407,7 +415,7 @@ export function stand(M, p, steer = 0, roll = 0) {
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       const soft = (UPPER + FORE) * 0.86;
       if (d > soft) {
-        const k = (1 - outTo(d, soft, (UPPER + FORE) * 0.975) / d) * (p.free > 0 ? 1 - p.free : (p.fist > 0 && !i ? 1 - p.fist : 1));
+        const k = (1 - outTo(d, soft, (UPPER + FORE) * 0.975) / d) * (p.free > 0 ? 1 - p.free : (p.fist > 0 && !i ? 1 - p.fist : (p.slap && (p.slap < 0) === (i === 0) ? 1 - Math.abs(p.slap) : 1)));
         cx += dx * k;
         cy += dy * k;
       } else if (d < 0.25) {

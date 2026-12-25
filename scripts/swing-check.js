@@ -28,7 +28,12 @@
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import { at, find, room, wrapS } from '../src/game/drift/course.js';
+import { Banter, SAID } from '../src/game/drift/banter.js';
+import { DriftBot, planOf } from '../src/game/drift/bot.js';
+import { bodied, newHit } from '../src/game/drift/contact.js';
+import { Donut } from '../src/game/drift/donut.js';
 import { Help, eased } from '../src/game/drift/help.js';
+import { Win } from '../src/game/drift/win.js';
 import { Judge, seatMarks } from '../src/game/drift/judge.js';
 import { circuitCourse, circuitWalls } from '../src/game/drift/stretches.js';
 import { CIRCUITS } from '../src/maps/gtring/circuits.js';
@@ -111,20 +116,187 @@ function one(C, s0, id) {
   return { past, links: judge.links, spins: judge.spins, lies: car.tumble && car.tumble.on ? 1 : 0 };
 }
 
+/*
+ * THE BOXES painted down a straight (`sways` in course.js), by somebody who only
+ * steers for them on Assisted, a fifth of a second late: how many of a row they
+ * get over, which is what they were moved in from the road's edge for.
+ */
+function boxed(C, m0, id) {
+  const car = new CarModel(DRIFT_CARS[id], { ground: tyreGround() });
+  car.auto = true;
+  if (car.world.ground.forget) {
+    car.world.ground.forget();
+  }
+  car.reset({ ...at(C, wrapS(C, C.sways[m0].s0 - 60), 0, {}), speed: 24 + roll() * 6 });
+  const help = new Help(C);
+  const judge = new Judge(C);
+  const on = { i: -1, s: 0, d: 0 };
+  const ask = {
+    throttle: 1, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
+  };
+  const late = [];
+  let input = ask;
+  const row = C.sways.filter((m) => wrapS(C, m.s0 - C.sways[m0].s0) < 5.5 * 62).length;
+  let met = 0;
+  let gone = 0;
+  for (let n = 0; n < 480 * 25 && gone < 60 + (row - 1) * 62 + 25; n += 1) {
+    if (n % 2 === 0) {
+      const dt = CAR_STEP * 2;
+      find(C, car.x, car.z, on);
+      let next = null;
+      let far = 70;
+      for (const m of C.sways) {
+        const to = wrapS(C, m.s0 + 6 - on.s);
+        if (to < far) {
+          far = to;
+          next = m;
+        }
+      }
+      late.push(next && next.d * next.side > on.d * next.side ? next.side : 0);
+      const key = late.length > 0.2 / dt ? late.shift() : 0;
+      const to = eased(car, key);
+      const rate = to === 0 || to * ask.steer < 0 ? 9 : 4.6;
+      ask.steer += clamp(to - ask.steer, -rate * dt, rate * dt);
+      input = help.step(dt, car, ask);
+    }
+    car.step(CAR_STEP, input);
+    gone += car.speed * CAR_STEP;
+    if (n % 8 === 7) {
+      judge.step(CAR_STEP * 8, car, on, null, 9, null, gone);
+      met += judge.events.filter((q) => q.kind === 'box').length;
+      judge.events.length = 0;
+    }
+  }
+  return met / row;
+}
+
+/* A rival round a whole lap: how far round it hung in each of the fast bends
+ * (`fast` in course.js), rad, and how quick it was there, m/s. */
+function round(C, id) {
+  const car = new CarModel(DRIFT_CARS[id], { ground: tyreGround() });
+  car.auto = true;
+  if (car.world.ground.forget) {
+    car.world.ground.forget();
+  }
+  car.reset(at(C, C.startS, 0, {}));
+  const bot = new DriftBot(C, planOf(C, 1), 3);
+  const on = { i: -1, s: 0, d: 0 };
+  const got = new Map();
+  let gone = 0;
+  for (let n = 0; n < 480 * 260 && gone < C.runLength; n += 1) {
+    if (n % 2 === 0) {
+      bot.drive(CAR_STEP * 2, car, null);
+    }
+    car.step(CAR_STEP, bot.input);
+    gone += car.speed * CAR_STEP;
+    if (n % 16 === 0) {
+      find(C, car.x, car.z, on);
+      for (const c of C.corners) {
+        if (c.fast && on.s > c.s0 && on.s < c.s1) {
+          const w = got.get(c) || { a: 0, v: 0 };
+          w.a = Math.max(w.a, Math.abs(car.slip));
+          w.v = Math.max(w.v, car.speed);
+          got.set(c, w);
+        }
+      }
+    }
+  }
+  return C.corners.filter((c) => c.fast).map((c) => got.get(c) || { a: 0, v: 0 });
+}
+
+/*
+ * A LAP BY SOMEBODY WHO ONLY TOUCHES THE KEY: a quarter of it, for each bend and
+ * nothing more, on Assisted. How far round the car was in each bend, rad. With
+ * `against`, halfway round a bend of any length they steer the other way for a
+ * second and more, as everybody does who sees the nose point at the inside: how far round
+ * it still is at the end of that, for each time.
+ */
+function leaning(C, id, against) {
+  const car = new CarModel(DRIFT_CARS[id], { ground: tyreGround() });
+  car.auto = true;
+  if (car.world.ground.forget) {
+    car.world.ground.forget();
+  }
+  car.reset(at(C, C.startS, 0, {}));
+  const help = new Help(C);
+  const on = { i: -1, s: 0, d: 0 };
+  const got = new Map();
+  const kept = [];
+  const ask = {
+    throttle: 1, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
+  };
+  let input = ask;
+  let gone = 0;
+  let other = 0;
+  let last = null;
+  for (let n = 0; n < 480 * 200 && gone < C.runLength - 10; n += 1) {
+    if (n % 2 === 0) {
+      const dt = CAR_STEP * 2;
+      find(C, car.x, car.z, on);
+      const c = C.corners.find((q) => wrapS(C, on.s - q.s0 + 12) < q.length + 12);
+      let to = c ? 0.25 * c.dir : 0;
+      if (c) {
+        got.set(c, Math.max(got.get(c) || 0, -car.slip * c.dir));
+        if (against && c !== last && c.length > 45 && wrapS(C, on.s - c.s0) < c.length && wrapS(C, on.s - c.s0) > c.length * 0.35 && -car.slip * c.dir > 0.4) {
+          last = c;
+          other = 1.3;
+        }
+      }
+      if (other > 0) {
+        other -= dt;
+        to = -last.dir * 0.8;
+        if (other <= 0) {
+          kept.push(-car.slip * last.dir);
+        }
+      }
+      ask.steer += clamp(to - ask.steer, -6 * dt, 6 * dt);
+      input = help.step(dt, car, ask);
+    }
+    car.step(CAR_STEP, input);
+    gone += car.speed * CAR_STEP;
+  }
+  return against ? kept : [...got.values()];
+}
+
+const leant = [];
+const stood = [];
 const all = [];
-for (const id of ['drclay', 'drharbor', 'drfuta', 'drmomi']) {
+const boxes = [];
+const fast = {};
+let laid = true;
+for (const id of ['drclay', 'drharbor', 'drfuta', 'drmomi', 'drtoge']) {
   const S = CIRCUITS[id];
   pick(id, S.real ? (await S.real()).default : null);
   const C = circuitCourse(id, S.name, 0);
   room(C, circuitWalls(C));
   seatMarks(C, at);
+  fast[id] = C.corners.some((c) => c.fast) ? round(C, 'r32') : [];
+  /* none in a bend, over a mark or over each other, and one side then the other */
+  C.sways.forEach((m, k) => {
+    const o = C.sways[k + 1];
+    const clear = (s) => [...C.corners].every((c) => wrapS(C, s - c.s0) > c.length && wrapS(C, c.s0 - s) > 40);
+    laid = laid && clear(m.s0) && clear(m.s0 + m.len) && Math.abs(m.d) + m.wide / 2 < C.half && (!o || wrapS(C, o.s0 - m.s0) > m.len + 20);
+  });
+  C.sways.forEach((m, k) => {
+    /* the first of a row: nothing painted in the 80 m before it */
+    if (C.sways.every((o) => o === m || wrapS(C, m.s0 - o.s0) > 80)) {
+      boxes.push(boxed(C, k, Object.keys(DRIFT_CARS)[boxes.length % 3]));
+    }
+  });
+  if (id === 'drtoge') {
+    continue;
+  }
+  leant.push(...leaning(C, 'r32', false));
+  stood.push(...leaning(C, 'e82', true));
   const s0 = straight(C);
   for (let q = 0; q < 60; q += 1) {
     all.push(one(C, s0, Object.keys(DRIFT_CARS)[q % 3]));
   }
 }
 let bad = 0;
+let run = 0;
 const say = (ok, what) => {
+  run += 1;
   bad += ok ? 0 : 1;
   console.log(`  ${ok ? 'pass' : 'FAIL'}  ${what}`);
 };
@@ -135,5 +307,151 @@ say(mean > 2.2, `side to side, ${all.length} pairs of hands: swung over ${mean.t
 say(none < 0.1, `next to nobody is not swung over at all: ${(100 * none).toFixed(0)} in a hundred`);
 say(off < 0.06, `and next to nobody is off the road for it: ${(100 * off).toFixed(0)} in a hundred, the worst by ${Math.max(...all.map((q) => q.past)).toFixed(1)} m`);
 say(all.every((q) => !q.spins && !q.lies), 'nobody spins, or rolls it');
-console.log(`\n${4 - bad} passed, ${bad} failed`);
+say(laid && boxes.length > 3, 'the boxes down the straights are clear of the bends and of each other, and on the road');
+const share = boxes.reduce((a, q) => a + q, 0) / boxes.length;
+say(share > 0.7, `somebody who only steers for them on Assisted gets over ${(100 * share).toFixed(0)} in a hundred, a row at a time: ${boxes.map((q) => q.toFixed(1)).join(', ')}`);
+for (const [id, want] of [['drclay', 4], ['drfuta', 1], ['drtoge', 3]]) {
+  const F = fast[id];
+  say(F.length >= want && F.every((q) => q.a > 0.2 && q.v > 23), `the fast bends of ${id} are bends, and a rival is sideways in each: ${F.map((q) => `${Math.round(q.a * 57.3)} degrees, up to ${Math.round(q.v * 3.6)} km/h`).join('; ')}`);
+}
+const mid = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] * 57.3;
+say(mid(leant) > 28 && leant.filter((a) => a > 0.35).length > 0.75 * leant.length, `somebody who only touches the key is sideways in most bends: ${mid(leant).toFixed(0)} degrees in the middle one of ${leant.length}, ${Math.round((100 * leant.filter((a) => a > 0.35).length) / leant.length)} in a hundred past twenty`);
+say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length, `and a second of the other way is not the end of a slide: ${stood.filter((a) => a > 0.2).length} of ${stood.length} still there`);
+
+/* ROUND ON THE SPOT (../src/game/drift/donut.js): every car, both ways, from a
+ * stop and rolling, with the lever let go again: three times round and more in
+ * twelve seconds, and in no more room than a road has. And with its nose in a
+ * wall it is given up. */
+{
+  let least = 99;
+  let room1 = 0;
+  for (const id of Object.keys(DRIFT_CARS)) {
+    for (const way of [1, -1]) {
+      for (const speed of [0, 6]) {
+        const car = new CarModel(DRIFT_CARS[id], {});
+        car.auto = true;
+        car.reset({
+          x: 0, y: 0, z: 0, hx: 0, hz: 1, speed,
+        });
+        const D = new Donut();
+        const ask = { throttle: 1, brake: 0, steer: way, hand: 1 };
+        const I = {
+          throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, most: 1,
+        };
+        for (let n = 0; n < 480 * 12; n += 1) {
+          if (n % 2 === 0) {
+            ask.hand = n < 240 ? 1 : 0;
+            D.step(CAR_STEP * 2, car, ask, I);
+          }
+          car.step(CAR_STEP, I);
+          room1 = Math.max(room1, Math.abs(car.x), Math.abs(car.z));
+        }
+        least = Math.min(least, D.on ? D.turned / (2 * Math.PI) : 0);
+      }
+    }
+  }
+  say(least > 2.7 && room1 < 8, `a donut in every car, either way: ${least.toFixed(1)} times round in twelve seconds at the least, never ${room1.toFixed(1)} m from where it began`);
+  const D = new Donut();
+  const held = { speed: 0.1, slip: 0, yawRate: 0 };
+  const ask = { throttle: 1, brake: 0, steer: 1, hand: 1 };
+  let t = 0;
+  while (D.step(0.004, held, ask, {}) && t < 10) {
+    t += 0.004;
+  }
+  say(t > 1 && t < 3 && !D.step(0.004, held, ask, {}), `and with its nose in a wall it is given up, after ${t.toFixed(1)} s, till the lever is pulled again`);
+}
+
+/* A BATTLE WON (../src/game/drift/win.js): on every road with the room for it,
+ * in every car, the whole ten seconds are gone round and nobody is touched. A
+ * mountain pass has no room, and there there is none. */
+{
+  const nil = () => {};
+  const without = [];
+  let least = 9;
+  let near = 99;
+  let all = true;
+  for (const id of Object.keys(CIRCUITS).filter((k) => k.startsWith('dr'))) {
+    const S = CIRCUITS[id];
+    pick(id, S.real ? (await S.real()).default : null);
+    const C = circuitCourse(id, S.name, 0);
+    const walls = circuitWalls(C);
+    room(C, walls);
+    for (const kind of Object.keys(DRIFT_CARS)) {
+      const w = new Win({
+        C,
+        prefs: { car: kind },
+        them: { id: 'v8' },
+        clock: 0,
+        take: { thin: nil, hear: nil },
+        cams: { cam: [] },
+        drawn: { me: { put: nil }, them: { put: nil } },
+        posts: { frame: nil },
+        fx: { clear: nil, from: nil, frame: nil },
+        tell: nil,
+        inside: nil,
+        spare(as) {
+          const car = new CarModel(DRIFT_CARS[as], { ground: tyreGround() });
+          return {
+            car,
+            hit: newHit(),
+            contact: bodied(car, walls),
+            pose: [0, 0, 0],
+            input: {
+              throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, most: 0,
+            },
+            posed() {
+              this.pose = [car.x, car.y, car.z];
+            },
+            seat(s, d, speed = 0, where = null) {
+              if (car.world.ground.forget) {
+                car.world.ground.forget();
+              }
+              car.reset({ ...(where || at(C, s, d, {})), speed });
+            },
+          };
+        },
+      });
+      if (!w.car) {
+        without.push(id);
+        break;
+      }
+      let t = 0;
+      while (w.play(1000 / 30) && t < 20) {
+        t += 1 / 30;
+        near = Math.min(near, Math.hypot(w.car.car.x - w.other.car.x, w.car.car.z - w.other.car.z));
+      }
+      all = all && w.ok && t > 9.5;
+      least = Math.min(least, w.donut.turned / (2 * Math.PI));
+    }
+  }
+  say(all && least > 3 && near > 5 && without.join() === 'drtoge', `a battle won is ten seconds of donuts on every road with the room: ${least.toFixed(1)} times round at the least, never nearer than ${near.toFixed(1)} m to the rival's car`);
+}
+
+/* what a rival says (../src/game/drift/banter.js): seldom, never twice, and
+ * about what has happened */
+{
+  const B = new Banter('late');
+  const heard = [];
+  let was = '';
+  const run1 = (ms, ...a) => {
+    for (let t = 0; t < ms; t += 16) {
+      const l = B.frame(16, ...a);
+      if (l && l !== was) {
+        heard.push(l);
+      }
+      was = l;
+    }
+  };
+  run1(3000, true, 1, 1, 0);
+  const early = heard.length;
+  run1(20000, true, 0.9, 1, 0);
+  run1(2000, true, 0.2, 9, 1);
+  B.hear('yours');
+  run1(9000, true, 0.2, 9, 1);
+  run1(9000, true, 0, 40, 1);
+  run1(9000, true, 0, 40, 1);
+  say(early === 0 && heard.join() === 'Boo!,Too late, even for me.,I will get you in the next bend!', `a rival talks, each thing once and with a rest between: ${heard.join(' ')}`);
+  say(SAID.length === 24 && new Set(SAID).size === 24 && SAID.every((l) => l.length < 36), 'and every line is short enough to read at speed');
+}
+console.log(`\n${run - bad} passed, ${bad} failed`);
 process.exitCode = bad ? 1 : 0;

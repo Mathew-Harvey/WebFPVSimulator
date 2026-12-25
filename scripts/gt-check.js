@@ -57,7 +57,7 @@ import { LapWire } from '../src/net/lapwire.js';
 import { createRoomBots } from '../src/net/roombots.js';
 import { Driver, DRIVERS, habitOf, laned } from '../src/game/gt/driver.js';
 import { Hands } from '../src/game/gt/hands.js';
-import {
+import { BIAS_MOST, SET, setCar,
   AIDS, HELP_WERE, MANUAL, Nowhere, assist, mind, Wheel, LEAD, FEET,
 } from '../src/game/gt/help.js';
 import { racePath, speedsFor } from '../src/game/gt/line.js';
@@ -536,6 +536,35 @@ async function cars() {
       }
       holds.push(most);
     }
+    /* what its driver sets for themselves on Race car only, and that a car
+     * nobody has set is the car it was, to the last digit */
+    const stopWith = (q, turned = 0) => {
+      m.reset({ x: 0, z: 0, hx: 1, hz: 0, speed: 55.56 });
+      Object.assign(m.aids, AIDS[MANUAL]);
+      setCar(m, q);
+      Object.assign(I, { throttle: turned ? 0.35 : 0, brake: 0, steer: turned });
+      for (let k = 0; turned && k * CAR_STEP < 1.2; k += 1) {
+        m.step(CAR_STEP, I);
+      }
+      Object.assign(I, { throttle: 0, brake: turned ? 0.6 : 1 });
+      let far = 0;
+      let yaw = 0;
+      for (let k = 0; m.speed > 0.5 && k * CAR_STEP < 12; k += 1) {
+        m.step(CAR_STEP, I);
+        far += m.speed * CAR_STEP;
+        yaw += k * CAR_STEP < 1.5 ? m.yawRate * CAR_STEP * 57.3 : 0;
+      }
+      return [far, Math.abs(yaw)];
+    };
+    const own = stopWith(null);
+    const locked = stopWith({ ...SET, abs: false });
+    const back = stopWith({ ...SET, bias: -BIAS_MOST }, 0.25);
+    const front = stopWith({ ...SET, bias: BIAS_MOST }, 0.25);
+    check(`${spec.name} as it comes is what its driver's settings start from`, stopWith(SET)[0] === own[0], `${own[0].toFixed(2)} m`);
+    check('with no ABS a stamp on the pedal locks it up and is longer', locked[0] > own[0] * 1.08, `${locked[0].toFixed(0)} m against ${own[0].toFixed(0)}`);
+    check('and the brakes further back turn it in more', back[1] > front[1] + 3, `${back[1].toFixed(1)} degrees in a second and a half, ${front[1].toFixed(1)} with them forward`);
+    setCar(m, null);
+    Object.assign(m.aids, AIDS[2]);
     check(`${spec.name} goes and stops like a race car`, hundred > 2.6 && hundred < 4.6 && two00 > 7.5 && two00 < 13 && top > 235 && top < 300 && stop > 70 && stop < 110,
       `0 to 100 in ${hundred.toFixed(2)} s, 200 in ${two00.toFixed(1)}, ${top.toFixed(0)} km/h flat out, ${stop.toFixed(0)} m from 200 to a stop`);
     check(`${spec.name} holds more the faster it goes`, holds[0] > 1.2 && holds[0] < 1.9 && holds[1] > holds[0] + 0.15 && holds[1] < 2.7, `${holds.map(two).join(' g, then ')} g`);
@@ -1307,6 +1336,24 @@ function steps() {
     check('a middling lap is the middle of the field it is middling in', [2, 4, 7].every((l) => Math.abs(gridOf(l, 11, LEVELS[l].mid * 1.013) - 5.5) <= 1), [2, 4, 7].map((l) => gridOf(l, 11, LEVELS[l].mid * 1.013)).join());
   }
   check('and being left behind is a step or two down, and never off the end', stepFor(5, 108, 100) === 3 && stepFor(0, 130, 100) === 0);
+  /* the garage runs a race that nobody sees, to have the code quick by the
+   * time the lights go out: no race may know of another */
+  const alone = (beside) => {
+    const r = new Race({ laps: 3, bots: 5, level: 5, seed: 4, goIn: 0.3 });
+    const o = beside ? new Race({ laps: 3, bots: 11, level: 7, seed: 1, goIn: 0.3 }) : null;
+    let h = 0;
+    for (let k = 0; k < 60 * 14; k += 1) {
+      r.step(1 / 60, null);
+      if (o) {
+        o.step(1 / 60, null);
+      }
+      for (const c of r.cars) {
+        h = (Math.imul(h, 31) + Math.round(c.s * 1e6) + Math.round(c.d * 1e6)) | 0;
+      }
+    }
+    return h;
+  };
+  check('a race with another beside it is the race it would have been', alone(false) === alone(true));
 }
 
 /* ------------------------------------------------------------------ */

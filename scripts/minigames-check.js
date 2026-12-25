@@ -33,6 +33,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -952,12 +953,28 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
   console.log(`${{ drift: 'driftbots', gtring: 'gtquad' }[map] || 'downhill'}: ${label} with bots`);
   const { page, ev, until } = await flying(map, '5inch', seed);
   try {
+    if (map === 'surf' || map.startsWith('dh')) {
+      /* flown alone: a sea has no battles and no zones, which is what it said
+       * to film, and first of one is no place (2026-12-25) */
+      await ev("window.__ui.dogfight = { game: 'drift', bots: 0, skill: 'ace' }; return 1;");
+      const said = "const b = document.querySelector('.df-hud .df-banner'); return b && !b.classList.contains('is-off') ? b.textContent : '';";
+      await until(`${G} if (!(g && g.film && g.driftRules && g.driftRules.bots === 0)) return false; ${said}`, 30000);
+      const words = await ev(said);
+      check('alone, it says to take off and what to film', /^Take off to start your take\.\nYou are the camera\./.test(words), words);
+      check('and nobody is first of one', await ev("return document.querySelector('.df-hud .df-me-panel').offsetWidth === 0;"));
+    }
     await ev("window.__ui.dogfight = { game: 'drift', bots: 3, skill: 'ace' }; return 1;");
     check('the round is built on the map\'s judge', await until(`${G} return Boolean(g && g.film && g.driftRules && g.driftRules.bots === 3);`, 30000));
     check('nothing is fired in Drift Matsuri', await ev('return window.__input.weaponsLive === false'));
     await ev('window.__stick(0, 0, 0, 0.62); return 1;');
     check('taking off starts the round', await until(`${G} return g.startedMs >= 0;`, 20000));
+    check('and where the pilot stands is up, with bots to stand among', await until("return document.querySelector('.df-hud .df-me-panel').offsetWidth > 0;", 5000));
     check('the viewfinder stays up under the round\'s HUD', await until("return !document.querySelector('.df-hud').classList.contains('is-off') && !document.querySelector('.film-hud').classList.contains('is-off')", 5000));
+    /* the slate is a card clear of the song's name, with every tag on it to
+     * be read: ink on ink and under the song, both were once */
+    const slate = await ev(`const q = (e) => document.querySelector(e); const r = q('.film-slate').getBoundingClientRect(); const d = q('.music-dock').getBoundingClientRect(); const chips = [...document.querySelectorAll('.film-chip')].map((c) => getComputedStyle(c));
+      return { clear: d.width === 0 || r.top >= d.bottom - 1 || r.left >= d.right, on: r.width > 100 && q('.film-slate').contains(q('.film-tc')), plain: chips.every((c) => c.textShadow === 'none' && c.color !== c.backgroundColor), place: q('.df-me-panel').offsetWidth > 0 };`);
+    check('its slate is clear of the song, its tags are plain, and with bots there is a place to have', slate.clear && slate.on && slate.plain && slate.place, JSON.stringify(slate));
     /* Twenty seconds of the round's own clock: the bots on their cars. */
     await until(`${G} return g.clockMs - g.startedMs > 20000;`, 400000);
     const nearest = () => ev(`${G} const P = g.pen.poses(); const out = []; for (let i = 1; i <= 3; i += 1) { const c = g.dCar[i]; if (c < 0) { out.push(-1); continue; } const p = P[g.film.cars[c].slot]; out.push(Math.hypot(p.x - g.x[i], p.z - g.z[i])); } return out;`);
@@ -1013,6 +1030,32 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     check('and no new round starts on its own', await ev(`${G} return g.over;`));
     await page.tap('KeyF');
     check('F opens it again', await until("return !document.querySelector('.df-result').classList.contains('is-off')", 3000));
+    {
+      /* A pad works the table: the D-pad walks it, B puts it away, and the
+       * sticks are left to the quad. The button is held until it is seen,
+       * however long this machine takes to draw a frame. */
+      const off = "document.querySelector('.df-result').classList.contains('is-off')";
+      const lit = "document.querySelector('.df-result .df-btn.is-pad')";
+      const hold = async (i, done) => {
+        await ev(`window.__pad.buttons[${i}] = { pressed: true, touched: true, value: 1 }; window.__pad.timestamp = performance.now(); return 1;`);
+        const ok = await until(done, 8000);
+        await ev(`window.__pad.buttons[${i}] = { pressed: false, touched: false, value: 0 }; window.__pad.timestamp = performance.now(); return 1;`);
+        await sleep(600);
+        return ok;
+      };
+      await page.tap('KeyF');
+      await until(`return ${off}`, 3000);
+      await ev(`${readFileSync(new URL('./fakepad-page.js', import.meta.url), 'utf8')}; window.__plugPad(); return 1;`);
+      await sleep(600);
+      await page.tap('KeyF');
+      check('with a pad the table lights Film again', await until(`return Boolean(${lit}) && ${lit}.textContent === 'Film again'`, 8000));
+      await sleep(600);
+      check('and the D-pad walks its buttons', await hold(15, `return Boolean(${lit}) && ${lit}.textContent !== 'Film again'`));
+      check('and B puts it away', await hold(1, `return ${off}`));
+      await ev("Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [null, null, null, null] }); return 1;");
+      await page.tap('KeyF');
+      await until(`return !${off}`, 3000);
+    }
     await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Film again').click(); return 1;");
     check('Film again starts a fresh take', await until(`${G} return !g.over && g.pops[1] === 0 && !g.film.done;`, 5000));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
@@ -2678,7 +2721,7 @@ async function sceneDrive() {
      * held into each bend, which is all the line on the screen says to do. */
     const first = JSON.parse(await ev(`${R} const K = window.__input.keys; r.begin('run'); r.held = false; let n = 0; const saw = [];
       const say = r.say; r.say = function (t, ...a) { saw.push(t); return say.call(this, t, ...a); };
-      while (r.state !== 'done' && n < 7000) { K.add('KeyW'); const b = r.aid.bot.bendAt(r.me.car); for (const [k, w] of [['KeyA', -1], ['KeyD', 1]]) { if (b === w) K.add(k); else K.delete(k); } r.frame(16.7, null, false); n += 1; if (n % 400 === 0) await new Promise((f) => setTimeout(f, 0)); }
+      while (r.state !== 'done' && n < 8000) { K.add('KeyW'); const b = r.aid.bot.bendAt(r.me.car); for (const [k, w] of [['KeyA', -1], ['KeyD', 1]]) { if (b === w) K.add(k); else K.delete(k); } r.frame(16.7, null, false); n += 1; if (n % 400 === 0) await new Promise((f) => setTimeout(f, 0)); }
       for (const k of ['KeyW', 'KeyA', 'KeyD']) K.delete(k); delete r.say; r.held = true;
       return JSON.stringify({ help: r.prefs.help, state: r.state, tag: (r.hud.panel.querySelector('.gs-tag') || {}).textContent, v: r.result && r.result.v, saw: [...new Set(saw)].join(' ') });`));
     check('Help is on for somebody new, and four keys are a drift and a grade', first.help && first.state === 'done' && first.v.spins === 0 && first.v.total >= 40 && !/Spun|Wall!/.test(first.saw), JSON.stringify(first));
@@ -4298,6 +4341,16 @@ async function sceneFilm() {
       }
       await page.tap('Escape');
       check('Escape is back on the results, not the pause', await until(`${R} return !r.screen && !document.querySelector('.fs') && !r.hud.panel.hidden && window.__ui.screen === 'flight' && !document.body.classList.contains('is-film');`, 5000));
+      /* THE END CARD PUT AWAY FROM THE PAD: the press is heard inside the
+       * film's own frame, which then asked the screen it had just taken down
+       * whether the film had run out, and the game stopped */
+      await ev(press('Watch your film'));
+      await until("return Boolean(document.querySelector('.fs'))", 5000);
+      await ev(`${R} r.screen.seek(r.edit.end - 200); r.screen.setPlaying(true); return 1;`);
+      check('the film runs out again', await until("const e = document.querySelector('.fs-end'); return Boolean(e) && !e.hidden;", 20000));
+      await sleep(500);
+      await hit(1);
+      check('and B on its end card is the results, with the game still up', await until(`${R} return Boolean(r) && !r.screen && !r.hud.panel.hidden && !document.querySelector('.fs');`, 5000) && pageErrors(page).length === 0, pageErrors(page).slice(0, 2).join(' | '));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {
@@ -4441,10 +4494,10 @@ async function sceneGt() {
     await ev(`${GR} const at = r.sheet.at; document.querySelector('.gs.is-setup .is-more button').click(); r.sheet.at = at; r.sheet.draw(); return 1;`);
     const said = await ev(labels);
     check('the wheel and the pedals are set up from here, in words', /Wheel, pad, joystick or keys/.test(await ev("return document.querySelector('.gs.is-setup').textContent;")));
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Grid, Light, Assists, Gears, Controls, Driver\u2019s view, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Starting grid, Light, Assists, Gears, Controls, Driver\u2019s view, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', said);
     /* a lap of your own is a place on the grid, and none is the back of it */
     const grids = await ev(`${GR} const p = r.prefs; const at = 'webfpv.gt.best.v1.' + p.car + (p.help >= 3 ? '.raw' : ''); const own = localStorage.getItem(at); const was = p.grid; const said = [];
-      const at0 = r.sheet.at; const look = () => { r.sheet.draw(); const L = [...document.querySelectorAll('.gs.is-setup .gs-row')]; r.sheet.at = L.findIndex((e) => e.firstElementChild.textContent === 'Grid'); r.sheet.draw(); said.push([r.gridAt(11), document.querySelector('.gs.is-setup').textContent]); };
+      const at0 = r.sheet.at; const look = () => { r.sheet.draw(); const L = [...document.querySelectorAll('.gs.is-setup .gs-row')]; r.sheet.at = L.findIndex((e) => e.firstElementChild.textContent === 'Starting grid'); r.sheet.draw(); said.push([r.gridAt(11), document.querySelector('.gs.is-setup').textContent]); };
       localStorage.removeItem(at); p.grid = 0; look(); p.grid = 1; look();
       for (const t of [62, 72, 90]) { localStorage.setItem(at, JSON.stringify({ t, splits: [t * 0.3, t * 0.65] })); look(); }
       p.grid = 2; look(); p.grid = was; r.sheet.at = at0; if (own) { localStorage.setItem(at, own); } else { localStorage.removeItem(at); } r.sheet.draw(); return said;`);
@@ -4622,6 +4675,14 @@ async function sceneGt() {
     check('the race is a page of manga when it is asked for', await until(`${GR} return Boolean(r.paged && r.paged.ready);`, 20000));
     const page1 = JSON.parse(await ev(`${GR} const c = r.paged.canvas; const x = c.getContext('2d'); const z = c.width / 1080; const seen = [[80, 120, 900, 440], [60, 720, 300, 280], [500, 700, 480, 300]].map(([a, b, w, h]) => { const d = x.getImageData(a * z, b * z, w * z, h * z).data; const has = new Set(); for (let i = 0; i < d.length; i += 4 * 97) has.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return has.size; }); return JSON.stringify({ seen, says: c.getAttribute('aria-label') });`));
     check('three pictures of it, with the place on them', page1.seen.every((n) => n > 60) && page1.says.includes(`P${res.place}`), JSON.stringify(page1));
+    /* two cars abreast a hand from the wall, all the way round and on both
+     * sides: a panel was once nothing but the wall between them and the lens */
+    const eyes = JSON.parse(await ev(`${GR} return (async () => { const P = await import('/src/game/gt/page.js'); const { wallsOf } = await import('/src/game/gt/race.js'); const C = await import('/src/maps/gtring/course.js'); const R = C.ring(); const walls = wallsOf(); const o = { d: 0 }; let n = 0; const bad = [];
+      for (let i = 0; i < R.n; i += Math.floor(R.n / 40)) for (const side of [0, 1]) { const g = side ? 1 : -1; const d = g * (R.edge[side][i] - 1.4);
+        const put = (e, u) => [R.x[i] - R.hz[i] * e + R.hx[i] * u, R.y[i], R.z[i] + R.hx[i] * e + R.hz[i] * u, R.hx[i], R.hz[i]];
+        for (const [me, them] of [[put(d, 0), put(d - g * 5, 2)], [put(d - g * 5, 0), put(d, 2)]]) for (let k = 0; k < 3; k += 1) { const [e] = P.lensOf(r, k, me, k === 1 ? null : them); n += 1; if (!walls(e[0], e[2], o) || o.d < 0.5) bad.push([i, side, k, o.d.toFixed(1)].join('/')); } }
+      return JSON.stringify({ n, bad }); })();`));
+    check('no lens of a page is the other side of a wall', eyes.n > 200 && eyes.bad.length === 0, `${eyes.bad.length} of ${eyes.n}: ${eyes.bad.slice(0, 8).join(' ')}`);
     await snap(page, 'gt-manga');
     await ev("[...document.querySelectorAll('.rp button')].at(-1).click(); return 1;");
     check('and Back is the results, with their film going on', await until(`${GR} return !r.paged && !document.querySelector('.rp') && Boolean(document.querySelector('.gt-res')) && r.reel.rate > 0;`, 5000));
@@ -4655,11 +4716,28 @@ async function sceneGt() {
     /* the arrow for a car alongside: for one that is not in the picture, on the
      * side it is on, and not over one that is */
     const arrows = JSON.parse(await ev(`${GR} r.start(false); r.lesson = null; const f = r.frame; r.frame = () => {}; const c = r.player; const q = r.race.cars.find((e) => e !== c); const cam = r.prefs.cam; const out = [];
-      for (const [view, ahead] of [['cockpit', 4], ['cockpit', 0], ['cockpit', -4], ['chase', 1], ['chase', -4]]) for (const side of [2.6, -2.6]) {
+      for (const [view, ahead] of [['cockpit', 4], ['cockpit', 1.6], ['cockpit', 0], ['cockpit', -4], ['chase', 1], ['chase', -4]]) for (const side of [2.6, -2.6]) {
         r.prefs.cam = view; for (const e of r.race.cars) if (e !== c && e !== q) r.race.placeCar(e, c.s + 200 + e.slot * 12, 0, 0);
         r.race.placeCar(c, 400, 0, 30); r.race.placeCar(q, 400 + ahead, side, 30); r.slowAt = 0; r.paint(16, performance.now(), false); out.push([view, ahead, side, r.hud.sideL.classList.contains('on'), r.hud.sideR.classList.contains('on')]);
       } r.prefs.cam = cam; r.frame = f; return JSON.stringify(out);`));
     check('an arrow for a car alongside, unless it is there to be seen', arrows.every(([view, ahead, side, l, rr]) => (view === 'cockpit' ? ahead < 1 : ahead < -3) ? (side < 0 ? l && !rr : rr && !l) : !l && !rr), JSON.stringify(arrows));
+    /* what a race car's driver sets with the car moving, and only of a race car */
+    const set = await ev(`${GR} const was = [r.prefs.help, JSON.stringify(r.prefs.sets)]; r.start(false); r.lesson = null; const m = r.player.model; const own = m.spec.bias; const out = [];
+      const look = () => { r.helpWith(m); out.push([Math.round((m.bias - own) * 100), Math.round(m.aids.tc * 100), document.querySelector('.gt-note').textContent]); };
+      r.prefs.sets = {}; r.prefs.help = 3; look(); r.does('Digit3'); r.does('Digit3'); look(); r.does('Digit2'); look(); for (let i = 0; i < 12; i += 1) r.does('Digit1'); look();
+      r.prefs.help = 1; look(); r.does('Digit4'); look(); r.prefs.help = was[0]; r.prefs.sets = JSON.parse(was[1]); r.save(); r.garage(); return out;`);
+    check('traction control and brake balance are set from the wheel, on the car itself', set[0][0] === 0 && set[0][1] === 55 && set[1][0] === -2 && /^Brake balance: \d\d% front$/.test(set[1][2]) && set[2][1] === 66 && set[3][1] === 0 && /Off$/.test(set[3][2]), JSON.stringify(set));
+    check('and with help on the car is its own again, and says why', set[4][0] === 0 && set[4][1] === 100 && set[5][0] === 0 && /Race car only/.test(set[5][2]), JSON.stringify(set.slice(4)));
+    /* what was turned is on the dash as well, and a gap that is closing is told of */
+    const dashed = await ev(`${GR} const was = r.prefs.help; const cam = r.prefs.cam; r.prefs.help = 3; r.prefs.cam = 'cockpit'; r.start(false); const out = [];
+      for (let i = 0; i < 900 && !r.cockpit.says; i += 1) { r.cockpit.drawn = 0; r.frame(1000 / 60, null, false); }
+      out.push(r.dashSet); r.does('Digit2'); out.push(r.dashSet); r.cockpit.drawn = 0; r.frame(1000 / 60, null, false); out.push(r.cockpit.says); r.does('Digit4'); out.push(r.dashSet); r.setTill = 0; out.push(r.dashSet);
+      const R = r.race; const gaps = R.gapOf; const c = r.player; const [a, b] = R.cars.filter((q) => q !== c); const g = new Map([[a, -4], [b, 3]]); R.gapOf = (x, y) => g.get(y);
+      const line = (n, ga, gb) => { c.sector = n; g.set(a, ga); g.set(b, gb); r.trends(c, a, b, 0); return r.news; };
+      const sector = c.sector; const news = [line(0, -4, 3), line(1, -3.9, 2.9), line(2, -3.1, 2.9), line(0, -3.1, 1.6), line(1, -3.4, 1.9), line(1, -1, 0.9)];
+      delete R.gapOf; c.sector = sector; r.prefs.help = was; r.prefs.cam = cam; r.prefs.sets = {}; r.save(); r.garage(); return { out, news, names: [a.name, b.name], same: R.gapOf === gaps };`);
+    check('what is turned comes up on the dash, and goes again', dashed.out[0] === null && dashed.out[1][0] === 'TC' && /TC,\d/.test(dashed.out[2]) && dashed.out[3][0] === 'BB' && /^\d\d$/.test(dashed.out[3][1]) && dashed.out[4] === null, JSON.stringify(dashed.out));
+    check('a gap that is closing is told of, and one that is not is let be', dashed.news.join('|') === ['', '', `Catching ${dashed.names[0]}: 3.1 s to go`, `${dashed.names[1]} is catching you: 1.6 s behind`, '', ''].join('|'), JSON.stringify(dashed.news));
     /* A race called before it was over, as a room's is when everybody else is
      * home: with the car stood still, which once stopped the game on every
      * frame of the film, and with next to nothing driven. The film goes, the
@@ -5155,6 +5233,13 @@ async function sceneGtLoad() {
       r.start(false); go(120); await new Promise((ok) => setTimeout(ok, 1500)); const b = window.__gpuMemory(); return { left, more, same: seat === r.cockpit, programs: [a.programs, b.programs], pictures: [a.textures, b.textures] };`);
     check('looked at for two seconds, a car is all made', made.left === 0 && !made.more, JSON.stringify(made));
     check('and Race then makes no program and no picture', made.same && made.programs[0] === made.programs[1] && made.pictures[0] === made.pictures[1]);
+    /* and then a race that nobody sees is run, so that the first one that is
+     * seen is not the browser's first: its worst frame was twelve times the
+     * second's */
+    const tried = await ev(`${GR} const { rehearse } = await import('/src/game/gt/gt.js'); r.garage(); for (let i = 0; i < 40; i += 1) r.frame(1000 / 60, null, false); const more = rehearse(0);
+      const was = [r.state, r.race && r.race.t, r.cars.bikes.length].join(); let n = 0; const t = performance.now(); while (performance.now() - t < 9000 && rehearse(0)) { r.frame(1000 / 60, null, false); n += 1; }
+      return { more, done: !rehearse(0), n, same: was === [r.state, r.race && r.race.t, r.cars.bikes.length].join() };`);
+    check('a race nobody sees is run in the garage and ends, and shows nowhere', tried.done && tried.same, JSON.stringify(tried));
     /* Race pressed before the card has made what draws the seat waits for it
      * in the garage, and never for long; and another car's seat is drawn by
      * the programs this one's was. */

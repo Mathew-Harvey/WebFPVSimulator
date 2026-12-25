@@ -138,7 +138,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-find { margin-top: 14px; padding: 8px 12px 9px; border: 3px solid var(--k); background: #fff; box-shadow: 4px 4px 0 var(--k); }
 .gt-find > b { display: block; font: 800 12px/1.3 var(--ui-font); }
 .gt-find p { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; margin: 4px 0 0; }
-.gt-find p b { font: 900 italic 17px/1.15 var(--ui-font); } .gt-find p i { font: 900 italic 17px/1.15 var(--ui-font); font-variant-numeric: tabular-nums; } .gt-find p span { grid-column: 1 / span 2; font: 700 12.5px/1.25 var(--ui-font); }
+.gt-find p b { font: 900 italic 17px/1.15 var(--ui-font); } .gt-find p i { font: 900 italic 17px/1.15 var(--ui-font); font-variant-numeric: tabular-nums; } .gt-find p span { grid-column: 1 / span 2; font: 700 12.5px/1.25 var(--ui-font); text-wrap: balance; }
 @media (min-width: 1101px) and (min-height: 681px) { .gt-find { padding: 10px 16px 12px; border-width: 4px; } .gt-find > b { font: 900 italic 16px/1.2 var(--ui-font); } .gt-find p { margin-top: 7px; } .gt-find p b, .gt-find p i { font-size: 21px; line-height: 1.05; } .gt-find p i { color: #d9302c; } .gt-find p span { font-size: 15px; } }
 @media (min-width: 1101px) and (min-height: 811px) { .gt-find p b, .gt-find p i { font-size: 25px; } .gt-find p span { font-size: 16.5px; } }
 @media (min-width: 521px) and (min-height: 811px) { .gt-res .gt-table div { height: 25px; } }

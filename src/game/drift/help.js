@@ -65,10 +65,24 @@ const EDGE = 0.6;
 const LINGER = 0.55;
 /* how long the other way is pressed in a slide before it is meant, s */
 const OTHER = 0.5;
+/* IN A SLIDE WHOSE BEND GOES ON the other way is what everybody does, looking at
+ * where the nose points: it was the end of the slide half way round. It is a
+ * shallower one now, by TRIM of it, till it has been held for ENDS, s. SLID is
+ * how far round is a slide, rad, and ONWARD how far ahead the bend has to go on, s */
+const TRIM = 0.45;
+const ENDS = 1.5;
+const SLID = 0.2;
+const ONWARD = 0.6;
 /* on a road that asks for nothing, what steering is worth beside the help's,
  * and what it takes off it */
 const GIVE = 0.1;
 const PULL = 0.2;
+/* and with no bend for OPEN s, m of road to spare on that side and all of the
+ * car's grip in hand, it is worth YOURS: a key held down a straight moved the car
+ * half a metre in a second, and somebody steering for something painted there
+ * had gone by it before they were across */
+const OPEN = 0.9;
+const YOURS = 0.42;
 /* on a drive that nobody marks, how long the other way is held before it is
  * all the driver's, s */
 const OWN = 3;
@@ -79,18 +93,20 @@ const ASIDE = 6;
 /* how much further round than a Rookie a whole stick hangs it out, a share, how
  * much of the stick is only a slide, and how fast what was once asked for goes
  * again, a second: somebody new taps, and looks, and taps */
-const FULLER = 0.9;
+const FULLER = 0.25;
 const ASKS = 0.1;
 const EASES = 0.15;
 /* THAT IS WHERE THERE IS SOMEWHERE TO GO. The further round, the wider it runs,
  * and with a wall close behind the road's outside edge a heavy car leaned on it
- * lap after lap: there it is WALLED, and all of it with ROOMY more metres
- * between edge and wall than the CLOSE there are at the tightest. How far
- * ahead that is looked for, m */
-const WALLED = 0.5;
+ * lap after lap: there it is shallower by WALLED, however hard it is asked for,
+ * and all of it with ROOMY more metres between edge and wall than the CLOSE
+ * there are at the tightest. How far ahead that is looked for, m */
+const WALLED = 0.16;
 const CLOSE = 3.4;
 const ROOMY = 3;
 const AHEAD = 45;
+/* and in a chase, where the slide it starts from is as deep as the car ahead's */
+const CHASED = [0.5, 0.9];
 /* how much of the gas is held back with wheels off the road and no slide on */
 const OVERRUN = 0.7;
 /* Halfway: how much too fast for the bend is left to the driver before the gas
@@ -115,8 +131,10 @@ const LESS = 0.35;
 /* Halfway: how far round is not a slide yet, rad */
 const GRIPS = 0.4;
 /* with all of the help, how far inside the road's edge going over it is seen, m,
- * and how much brake that is worth */
+ * and how much brake that is worth; and going out over it by as much again, how
+ * far round is not much of a slide yet, rad */
 const VERGE = 1.2;
+const LATE = 0.36;
 const SAVES = 0.3;
 /* how long a bend is asked for before it is thrown in for them, s, and how
  * long the lever is pulled */
@@ -234,6 +252,7 @@ export class Help {
     this.loose = 0;
     this.ready = true;
     this.deep = 0;
+    this.trim = 0;
     this.home = false;
     this.sways = false;
     this.spent = false;
@@ -250,7 +269,7 @@ export class Help {
     } else if (this.behind !== plan) {
       this.behind = plan;
       this.after = planOf(this.C, {
-        ...H, angle: clamp(plan.skill.angle, HELPER.angle, 0.72), pace: Math.min(0.95, plan.skill.pace + 0.15), top: plan.skill.top + 7, gap: 1.6, wander: 0.2,
+        ...H, angle: clamp(plan.skill.angle, 0.46, 0.72), least: 0, pace: Math.min(0.95, plan.skill.pace + 0.15), top: plan.skill.top + 7, gap: 1.6, wander: 0.2,
       });
     }
     if (plan) {
@@ -258,14 +277,14 @@ export class Help {
     }
   }
 
-  /* How much further round a slide may be hung out at each metre of the road,
-   * by the room outside the bend from there on. */
+  /* How much of FULLER a slide may be hung out by at each metre of the road, 0 to
+   * 1, by the room outside the bend from there on. */
   fuller() {
     if (!this.more) {
       const { C } = this;
       const { n } = C;
       const far = Math.round(AHEAD / C.ds);
-      this.more = new Float32Array(n).fill(FULLER);
+      this.more = new Float32Array(n).fill(1);
       for (let i = 0; C.roomL && i < n; i += 1) {
         let out = 99;
         for (let q = 0; q <= far; q += 1) {
@@ -274,7 +293,7 @@ export class Help {
             out = Math.min(out, C.k[j] > 0 ? C.roomL[j] : C.roomR[j]);
           }
         }
-        this.more[i] = WALLED + (FULLER - WALLED) * clamp((out - C.half - CLOSE) / ROOMY, 0, 1);
+        this.more[i] = clamp((out - C.half - CLOSE) / ROOMY, 0, 1);
       }
     }
     return this.more;
@@ -531,7 +550,8 @@ export class Help {
      * way, held and not tapped, or no gas, is the end of it */
     this.since = way || (bend !== 0 && bend === this.dir) ? 0 : this.since + dt;
     this.other = way && way !== this.dir ? this.other + dt : 0;
-    if (way && !this.lent && (this.other > OTHER || bend === way || bend === 0)) {
+    const on = bend !== 0 && this.dir === bend && -car.slip * bend > SLID && bot.plan.want[C.wrap(Math.round((bot.on.s + car.speed * ONWARD) / C.ds))] * bend > 0.1;
+    if (way && !this.lent && (this.other > (on ? ENDS : OTHER) || bend === way || bend === 0)) {
       this.dir = way;
       this.other = 0;
     }
@@ -540,7 +560,10 @@ export class Help {
      * steered like a car, or the slide starts against the wall */
     const w = at(C, bot.on.s, 0, this.w);
     const run = bend * (bot.on.d + (-car.vx * w.hz + car.vz * w.hx) * RUN);
-    const wide = into && -bend * car.slip < 0.3 && run > C.half - EDGE;
+    /* and so is one that is hardly sideways and already going out over the
+     * outside: thrown in late out of the bend before, a car hung out turns in by
+     * less than one that is not, and the heavy one slid off the road with it */
+    const wide = into && ((-bend * car.slip < 0.3 && run > C.half - EDGE) || (-bend * car.slip < LATE && -run > C.half + VERGE));
     bot.grip = !into || wide;
     /* where on the road, by the hands, when it is not a slide they ask for */
     const to = into || this.free ? 0 : ask * Math.max(0, C.half - KERB);
@@ -548,7 +571,12 @@ export class Help {
     /* and how far round, by how hard they ask */
     const full = this.lent ? 1 : clamp((Math.abs(ask) - ASKS) / (1 - ASKS), 0, 1) * (way === bend ? 1 : 0);
     this.deep = into ? Math.max(full, this.deep - EASES * dt) : 0;
-    bot.more = this.deep > 0 ? this.fuller()[C.wrap(Math.round(bot.on.s / C.ds))] * this.deep : 0;
+    this.trim += clamp((into && way === -bend ? Math.abs(ask) : 0) - this.trim, -4 * dt, 4 * dt);
+    const room = into ? this.fuller()[C.wrap(Math.round(bot.on.s / C.ds))] : 0;
+    const more = bot.plan === this.plan
+      ? FULLER * room * this.deep - (into ? WALLED * (1 - room) : 0)
+      : (CHASED[0] + (CHASED[1] - CHASED[0]) * room) * this.deep;
+    bot.more = more * (1 - this.trim) - TRIM * this.trim;
     const q = bot.drive(dt, car, lead);
     const off = Math.abs(bot.on.d) - C.half;
     /* facing back up the road, or off it, it is the driver's to sort out */
@@ -556,7 +584,17 @@ export class Help {
     const against = way !== 0 && !into;
     this.own = clamp(this.own + (against ? dt / OWN : -dt / 0.4), 0, 1);
     const theirs = lost ? 1 : clamp((off - 2) / 3, this.free ? this.own : 0, 1);
-    out.steer = into ? q.steer : q.steer * (1 - theirs) * (1 - PULL * Math.abs(ask)) + ask * (GIVE + (1 - GIVE) * theirs);
+    let give = GIVE;
+    let less = PULL;
+    if (way && !into && !bend) {
+      const v = car.speed;
+      const spare = clamp((C.half - 1.3 - way * (bot.on.d + (-car.vx * w.hz + car.vz * w.hx) * 0.55)) / 1.4, 0, 1);
+      const open = clamp((Math.min(this.till(1, v), this.till(-1, v)) - OPEN) / 0.7, 0, 1) * spare * clamp((0.12 - Math.abs(car.slip)) / 0.05, 0, 1);
+      /* less of the wheel the faster it goes, or it is a lane at a touch */
+      give += (YOURS - GIVE) * open * Math.min(1, 20 / Math.max(1, v));
+      less += (0.75 - PULL) * open;
+    }
+    out.steer = into ? q.steer : q.steer * (1 - theirs) * (1 - less * Math.abs(ask)) + ask * (give + (1 - give) * theirs);
     out.hand = Math.max(I.hand, into && I.throttle > 0.1 ? q.hand : 0);
     out.brake = Math.max(I.brake, q.brake * (1 - theirs) * (I.throttle > 0.1 ? 1 : 0.5));
     let gas = I.throttle * (q.throttle + (1 - q.throttle) * theirs);

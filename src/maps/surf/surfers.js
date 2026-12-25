@@ -1634,6 +1634,25 @@ export function buildSurfers(at, low = false) {
       }
       return out;
     },
+    /* What the pilot's own surfer has on, and is on. */
+    get wearing() {
+      return KITS[all[SELF].kit % KITS.length];
+    },
+    /*
+     * WHAT THEY SEE OVER THEM, held under: into `out` three places in the world,
+     * as drawn, the ankle with the leash on it and the board's tail and nose at
+     * the other end of that. The picture is the shell's (../../render/splash.js).
+     */
+    leash(out) {
+      const f = all[SELF];
+      const { F } = f.moves;
+      const a = (FEET + 1) * FW;
+      const M = f.loose.visible ? f.loose.matrix : f.mesh.matrix;
+      P.set(F[a] + F[a + 6] * 0.09, F[a + 1] + F[a + 7] * 0.09, (F[a + 2] + F[a + 8] * 0.09) * f.hung.side).applyMatrix4(f.mesh.matrix).toArray(out, 0);
+      P.set(-1.1, 0, 0).applyMatrix4(M).toArray(out, 3);
+      P.set(1.1, 0, 0).applyMatrix4(M).toArray(out, 6);
+      return out;
+    },
     /*
      * AND KEPT OUT OF THEIR OWN LIMBS. Crouched as far as they go they have a
      * knee by each ear, and a lens in there is in a sleeve or has a shin cut

@@ -777,7 +777,8 @@ export class Take {
     this.hear(dtMs, p);
     if (this.screen) {
       this.screen.frame(e.t, by);
-      if (e.t >= e.end && e.rate > 0) {
+      /* a pad's B or Close is heard inside frame, and takes the screen */
+      if (this.screen && e.t >= e.end && e.rate > 0) {
         this.screen.over();
       }
     } else {

@@ -191,6 +191,9 @@ const FRAG = /* glsl */ `
   }
 `;
 
+/* Nearer the lens than this there is nothing to look at, m. */
+const NEAR = 0.16;
+
 const LENS_VERT = /* glsl */ `
   varying vec2 vN;
   void main() { vN = position.xy; gl_Position = vec4( position.xy, 0.0, 1.0 ); }
@@ -215,6 +218,40 @@ const LENS_FRAG = /* glsl */ `
     shine = step( length( c - vec2( -0.35, 0.35 ) * r ), r * 0.3 );
     return r - length( c );
   }
+  #ifdef SELF
+  /* THEIR OWN ARMS, reaching for the way up, and over them the board on its
+   * leash: each a line in the picture, so fat at one end and so at the other. */
+  uniform vec4 uArm[ 2 ];   /* elbow and wrist */
+  uniform vec4 uCord, uDeck;
+  uniform vec4 uFat;        /* the leash at each end, the board at each: 0 is none */
+  uniform float uGrip;      /* how far the hands are shut */
+  uniform vec3 uSkin, uSleeve, uBoard, uTrim;
+  /* how far inside it; and s, which side of the middle of it */
+  float limb( vec2 p, vec2 a, vec2 b, float ra, float rb, out float s ) {
+    p -= a; b -= a;
+    float t = clamp( dot( p, b ) / max( dot( b, b ), 1e-5 ), 0.0, 1.0 );
+    s = dot( p - b * t, vec2( -b.y, b.x ) ) / max( length( b ), 1e-3 );
+    return mix( ra, rb, t ) - length( p - b * t );
+  }
+  /* a hand as a comic has one: in p the wrist is nought and the fingers go up,
+   * and the thumb is on the side that q is */
+  float hand( vec2 p, float grip, out float line ) {
+    float s;
+    float d = limb( p, vec2( 0.0, 0.02 ), vec2( 0.01, 0.13 ), 0.062, 0.088, s );
+    line = 1.0;
+    for ( int i = 0; i < 4; i ++ ) {
+      float n = float( i ) - 1.5;
+      vec2 a = vec2( n * 0.046, 0.18 - 0.012 * n * n );
+      vec2 b = a + vec2( n * 0.028 * ( 1.0 - 0.6 * grip ), ( 0.145 - 0.014 * n * n ) * ( 1.0 - 0.55 * grip ) );
+      float f = limb( p, a, b, 0.027, 0.021, s );
+      if ( f > 0.0 ) line = min( line, f );
+      d = max( d, f );
+    }
+    float f = limb( p, vec2( 0.05, 0.06 ), vec2( 0.135 - 0.05 * grip, 0.165 ), 0.034, 0.024, s );
+    if ( f > 0.0 ) line = min( line, f );
+    return max( d, f );
+  }
+  #endif
   void main() {
     vec3 dir = normalize( uTurn * vec3( vN * uTan, -1.0 ) );
     vec2 sc = vN * vec2( uTan.x / uTan.y, 1.0 );
@@ -245,6 +282,48 @@ const LENS_FRAG = /* glsl */ `
     float ray = n2( vec2( sc.x * 3.4 + sc.y * 1.3 + 0.2 * uT, 2.0 ) );
     if ( ray > 0.6 && dir.y > -0.5 + 0.5 * n2( vec2( sc.x * 8.0, 5.0 ) ) ) col = mix( col, uLight, 0.16 );
     col = mix( col, uDeep, 0.72 * ( 1.0 - exp( -0.75 * deep ) ) );
+    #ifdef SELF
+    {
+      float s, d;
+      if ( uFat.z > 0.0 ) {
+        /* the board first, against the light, broad in the middle */
+        vec2 b = uDeck.zw - uDeck.xy;
+        float t = clamp( dot( sc - uDeck.xy, b ) / max( dot( b, b ), 1e-5 ), 0.0, 1.0 );
+        float w = 0.14 + 0.86 * sqrt( max( 0.0, 1.0 - pow( abs( t * 1.9 - 0.9 ), 2.6 ) ) );
+        d = limb( sc, uDeck.xy, uDeck.zw, uFat.z * w, uFat.w * w, s );
+        if ( d > 0.0 ) {
+          col = mix( abs( s ) < 0.16 * uFat.z * w ? uTrim : ( s > 0.0 ? uBoard : uBoard * 0.72 ), uMid, 0.3 );
+          if ( d < 0.016 ) col = uInk;
+        }
+      }
+      if ( uFat.x > 0.0 ) {
+        vec2 go = uCord.zw - uCord.xy;
+        vec2 off = vec2( -go.y, go.x ) * 0.05 * sin( 9.0 * clamp( dot( sc - uCord.xy, go ) / max( dot( go, go ), 1e-5 ), 0.0, 1.0 ) + uT * 3.0 );
+        if ( limb( sc + off, uCord.xy, uCord.zw, uFat.x, uFat.y, s ) > 0.0 ) col = uInk;
+      }
+      for ( int i = 0; i < 2; i ++ ) {
+        vec2 a = uArm[ i ].xy, w = uArm[ i ].zw;
+        vec2 up = normalize( w - a );
+        float side = i == 0 ? 1.0 : -1.0;
+        /* (the thumb is on the inside) */
+        vec2 p = vec2( dot( sc - w, vec2( up.y, -up.x ) ) * side, dot( sc - w, up ) );
+        if ( p.y > 0.5 || abs( p.x ) > 0.3 ) continue;
+        float line;
+        d = hand( p, uGrip, line );
+        if ( d > 0.0 ) {
+          col = mix( p.x < -0.035 ? uSkin * 0.72 : uSkin, uMid, 0.16 );
+          if ( d < 0.013 || line < 0.009 ) col = uInk;
+        }
+        d = limb( sc, a, w, 0.15, 0.078, s );
+        if ( d > 0.0 ) {
+          col = mix( s * side > 0.03 ? uSleeve * 0.68 : uSleeve, uMid, 0.14 );
+          float cuff = -p.y;
+          if ( d < 0.015 || cuff < 0.012 || abs( cuff - 0.07 ) < 0.006 ) col = uInk;
+          else if ( cuff < 0.07 ) col = mix( uTrim, uMid, 0.14 );
+        }
+      }
+    }
+    #endif
     /* the air that went in with it, white, going up and coming apart. The dark
      * water is seen between it from the first: all of the picture white at once
      * was a flash and not water, and hard on the eyes */
@@ -305,7 +384,7 @@ function geometryOf(low) {
  * is what an opaque thing writes there in this map's pictures.
  */
 export class Splash {
-  constructor({ hue = null, sky = null, low = false, alpha = 1 } = {}) {
+  constructor({ hue = null, sky = null, low = false, alpha = 1, self = false } = {}) {
     const water = new THREE.Color(hue ?? 0x4f9cc8);
     const air = new THREE.Color(sky ?? 0xe8eef4);
     const day = Math.min(1, Math.max(0, 0.2126 * air.r + 0.7152 * air.g + 0.0722 * air.b) * 1.6);
@@ -362,6 +441,18 @@ export class Splash {
         uLight: { value: lit }, uMid: { value: mid }, uDeep: { value: sea.clone().multiplyScalar(0.2).lerp(ink, 0.35) }, uFoam: { value: foam }, uInk: { value: ink },
       },
     });
+    if (self) {
+      this.lens.defines = { SELF: '' };
+      this.self = {
+        uArm: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uCord: { value: new THREE.Vector4() }, uDeck: { value: new THREE.Vector4() },
+        uFat: { value: new THREE.Vector4() }, uGrip: { value: 0 },
+        uSkin: { value: C(0xf0b98c) }, uSleeve: { value: C(0xe04a30) }, uBoard: { value: C(0xffc53d) }, uTrim: { value: C(0xe8432e) },
+      };
+      Object.assign(this.lens.uniforms, this.self);
+      this.kit = null;
+      this.light = 0.5 + 0.5 * day;
+      this.ends = [new THREE.Vector4(), new THREE.Vector4()];
+    }
     const sheet = new THREE.BufferGeometry();
     sheet.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     this.over = new THREE.Scene();
@@ -485,7 +576,7 @@ export class Splash {
    * Over the finished picture: `level` is the water's height for a lens that is
    * in it, and null for one that has been put back. True when it drew.
    */
-  drawLens(renderer, camera, level) {
+  drawLens(renderer, camera, level, seen = null) {
     const U = this.lens.uniforms;
     if (level === null) {
       if (!(this.drain < DRAIN_S)) {
@@ -502,6 +593,9 @@ export class Splash {
     const t = Math.tan((camera.fov * Math.PI) / 360);
     U.uTan.value.set(t * camera.aspect, t);
     U.uTurn.value.setFromMatrix4(camera.matrixWorld);
+    if (this.self) {
+      this.look(camera, t, seen);
+    }
     const was = renderer.getRenderTarget();
     const { autoClear } = renderer;
     renderer.setRenderTarget(null);
@@ -509,6 +603,73 @@ export class Splash {
     renderer.render(this.over, this.eye);
     renderer.autoClear = autoClear;
     renderer.setRenderTarget(was);
+    return true;
+  }
+
+  /*
+   * Where their arms and the board over them are in the picture (`lensSees` in
+   * ../game/surf.js); `t` is the tangent of half the lens. The board and its
+   * leash are where they are. The arms are what anybody does down there: they
+   * come up into it, one and then the other, and pull at the water toward it.
+   */
+  look(camera, t, seen) {
+    const S = this.self;
+    const fat = S.uFat.value.set(0, 0, 0, 0);
+    if (!seen) {
+      S.uArm.value[0].set(-2, -4, -1, -3);
+      S.uArm.value[1].set(2, -4, 1, -3);
+      return;
+    }
+    if (this.kit !== seen.kit && seen.kit) {
+      this.kit = seen.kit;
+      const { skin, suit, board, stripe } = seen.kit;
+      [[S.uSkin, skin], [S.uSleeve, suit], [S.uBoard, board], [S.uTrim, stripe]].forEach(([u, hex]) => u.value.setHex(hex).multiplyScalar(this.light));
+    }
+    let bx = 0;
+    let by = 0.2;
+    if (seen.tied) {
+      if (this.line(S.uCord.value, camera, t, seen.at, 0)) {
+        fat.x = Math.max(0.006, 0.02 * this.ends[0].w);
+        fat.y = Math.max(0.006, 0.02 * this.ends[1].w);
+      }
+      if (this.line(S.uDeck.value, camera, t, seen.at, 3)) {
+        fat.z = 0.25 * this.ends[0].w;
+        fat.w = 0.25 * this.ends[1].w;
+        bx = Math.max(-0.7, Math.min(0.7, (S.uDeck.value.x + S.uDeck.value.z) / 2));
+        by = Math.max(-0.3, Math.min(0.7, (S.uDeck.value.y + S.uDeck.value.w) / 2));
+      }
+    }
+    const { s } = seen;
+    for (let i = 0; i < 2; i += 1) {
+      const side = i ? 1 : -1;
+      /* up into the picture, and then a stroke and a half a second */
+      const come = Math.max(0, Math.min(1, (s - 0.12 - 0.16 * i) / 0.35));
+      const up = come * come * (3 - 2 * come);
+      const beat = Math.sin(s * 7.5 + i * Math.PI);
+      const wx = side * (0.42 + 0.1 * beat) + bx * 0.45;
+      const wy = -1.6 + up * (1.28 + 0.24 * beat + by * 0.3);
+      S.uArm.value[i].set(side * (0.95 + 0.06 * beat) + bx * 0.2, wy - 0.95, wx, wy);
+    }
+    S.uGrip.value = 0.35 + 0.35 * Math.sin(s * 7.5 + 1.2);
+  }
+
+  /* From one place to the next in `at`, on the picture; false if it is all
+   * behind the lens, and cut off where it goes there. */
+  line(out, camera, t, at, from) {
+    const [A, B] = this.ends;
+    A.set(at[from], at[from + 1], at[from + 2], 1).applyMatrix4(camera.matrixWorldInverse);
+    B.set(at[from + 3], at[from + 4], at[from + 5], 1).applyMatrix4(camera.matrixWorldInverse);
+    if (A.z > -NEAR && B.z > -NEAR) {
+      return false;
+    }
+    if (A.z > -NEAR) {
+      A.lerp(B, (-NEAR - A.z) / (B.z - A.z));
+    } else if (B.z > -NEAR) {
+      B.lerp(A, (-NEAR - B.z) / (A.z - B.z));
+    }
+    A.w = 1 / (-A.z * t);
+    B.w = 1 / (-B.z * t);
+    out.set(A.x * A.w, A.y * A.w, B.x * B.w, B.y * B.w);
     return true;
   }
 

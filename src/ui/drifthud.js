@@ -27,6 +27,7 @@
  */
 
 import { DogfightHud, nameOf } from './dogfighthud.js';
+import { PadPresses, standardPad, walkWay } from './padkeys.js';
 import { MAX_PILOTS, ME } from '../game/dogfight.js';
 import { gradeOf } from '../game/film.js';
 import { tr, translating, trf } from '../i18n/i18n.js';
@@ -60,13 +61,17 @@ const NOTE_CSS = `
 .df-note .df-note-go { margin-left: auto; font: 900 12px/1.2 var(--ui-font); padding: 4px 10px; background: ${AMBER}; color: ${INK}; border: 2px solid ${INK}; cursor: pointer; }
 .df-note:not(.is-small) .df-note-go { display: none; }
 .df-medal span + span { display: block; }
+.df-result .df-btn.is-pad { outline: 4px solid #f0567f; outline-offset: 2px; }
 /* a phone on its side: the callouts and the right thumb are lower down */
-@media (max-height: 560px) { .df-note { top: 70px; max-width: min(300px, 46vw); } }
+@media (max-height: 560px) { .df-note { top: 70px; max-width: min(300px, 46vw); } .is-take.is-alone > .df-score { top: 10px; } }
 /* and on a phone, between Pause and the round's score */
 @media (pointer: coarse) and (max-height: 560px) { .df-note { top: 46px; } }
 /* the filming round's table and its note grow with a tall window, as the
  * games' own pages do (src/ui/uiscale.js); the other games' tables do not */
-.df-result.is-film, .df-note.is-film { zoom: var(--ui-k, 1); }
+.df-result.is-film, .df-note.is-film, .is-take > :is(.df-score, .df-me-panel, .df-feed) { zoom: var(--ui-k, 1); }
+.df-hud.is-take { font-family: var(--ui-font); }
+/* nobody to be ahead of: the clock, and the slate has the rest */
+.is-take.is-alone > .df-me-panel, .is-take.is-alone > .df-score > :not(.df-clock) { display: none; }
 /* six buttons on the table want one row, so the card is wider and they closer */
 .df-result:has(.df-row.is-many) { width: min(880px, 94vw); }
 .df-result .df-row.is-many { gap: 10px; }
@@ -109,7 +114,7 @@ function el(tag, cls, text) {
 export class DriftHud extends DogfightHud {
   constructor(root, opts = {}) {
     super(root, opts);
-    this.root.classList.add('rb-hud');
+    this.root.classList.add('rb-hud', 'is-take');
     /* Nothing to fire: the touch buttons never show. The pilot's own
      * score is the viewfinder's, so the panel here says where they stand. */
     this.touch.remove();
@@ -169,7 +174,7 @@ export class DriftHud extends DogfightHud {
     const place = rows.findIndex((r) => r.slot === ME);
     const mine = g.pops[ME];
     const out = [];
-    if (place >= 0) {
+    if (place >= 0 && rows.length > 1) {
       out.push(translating() ? trf('{0} of {1}, a place', place + 1, rows.length) : `${place + 1} of ${rows.length}`);
     }
     if (mine) {
@@ -230,7 +235,14 @@ export class DriftHud extends DogfightHud {
     const d = Math.sqrt(best);
     const p = this.project(near.x, near.y + 2.4, near.z, camera, this.onP);
     if (p.behind || p.x < 8 || p.x > this.w - 8 || p.y < 8 || p.y > this.h - 8) {
-      this.edgeArrow(ctx, p, MINT, tr('SURFER'), true);
+      /* and how far, which is what says it is the right way that they are
+       * going: by fives, for a number that never stands still is not read */
+      const far = Math.round(d / 5) * 5;
+      if (this.farAt !== far) {
+        this.farAt = far;
+        this.farSays = `${tr('SURFER')} ${far} m`;
+      }
+      this.edgeArrow(ctx, p, MINT, this.farSays, true);
       return;
     }
     if (d < 26) {
@@ -346,10 +358,17 @@ export class DriftHud extends DogfightHud {
       this.scoreBest.classList.toggle('is-off', !best);
     }
     let place = 1;
+    let rivals = 0;
     for (let i = 1; i < slots; i += 1) {
+      rivals += g.inFight[i] ? 1 : 0;
       if (g.inFight[i] && g.pops[i] > g.pops[ME]) {
         place += 1;
       }
+    }
+    const alone = !rivals && !g.room;
+    if (L.alone !== alone) {
+      L.alone = alone;
+      this.root.classList.toggle('is-alone', alone);
     }
     const mine = g.startedMs < 0 ? '-' : String(place);
     if (L.mine !== mine) {
@@ -368,11 +387,12 @@ export class DriftHud extends DogfightHud {
       const n = g.driftRules ? g.driftRules.bots : 0;
       banner = n
         ? `Take off to start your take. ${n === 1 ? 'One bot is' : `${n} bots are`} filming too. The best reel wins.`
-        : 'Take off to start your take. Film the battles close, smooth and in the zones.';
+        : (g.pen && g.pen.words ? 'Take off to start your take.' : 'Take off to start your take. Film the battles close, smooth and in the zones.');
     }
     if (L.banner !== banner) {
       L.banner = banner;
-      this.banner.textContent = tr(banner);
+      /* a sea and a hillside have no battles and no zones: their own words */
+      this.banner.textContent = tr(banner) + (banner === 'Take off to start your take.' ? tr(g.pen.words.tip) : '');
       this.banner.classList.toggle('is-off', !banner);
     }
 
@@ -391,9 +411,14 @@ export class DriftHud extends DogfightHud {
     if (L.showing !== showing) {
       L.showing = showing;
       this.result.classList.toggle('is-off', !showing);
+      this.pad = null;
       if (showing) {
         this.showResult(g, extra);
+        this.padOpen();
       }
+    }
+    if (showing) {
+      this.padWalk();
     }
     const noted = over && !this.tableOpen && !this.noteShut;
     if (L.noted !== noted) {
@@ -417,6 +442,38 @@ export class DriftHud extends DogfightHud {
     }
     if (!showing) {
       L.keys = null;
+    }
+  }
+
+  /*
+   * THE TABLE ON A PAD, over the flying: the D-pad walks its buttons, A
+   * presses the lit one and B puts it away. Its own reader, not the row the
+   * other games' pages open (padkeys.js): the sticks are flying the quad and
+   * the keys are too, so neither is taken.
+   */
+  padOpen() {
+    if (!standardPad()) {
+      return;
+    }
+    this.pad = { presses: new PadPresses(false), at: null };
+    this.pad.at = this.result.querySelector('.df-btn');
+    if (this.pad.at) {
+      this.pad.at.classList.add('is-pad');
+    }
+  }
+
+  padWalk() {
+    const p = this.pad && this.pad.presses.poll();
+    if (!p) {
+      return;
+    }
+    const way = ['up', 'down', 'left', 'right'].find((k) => p[k]);
+    if (way) {
+      this.pad.at = walkWay(this.result, this.pad.at, way, 'is-pad');
+    } else if (p.a && this.pad.at && this.pad.at.isConnected) {
+      this.pad.at.click();
+    } else if (p.b) {
+      this.closeResults();
     }
   }
 
@@ -458,7 +515,9 @@ export class DriftHud extends DogfightHud {
       acts.append(b);
       return b;
     };
-    act('Results', () => this.openResults(), 'F').classList.add('is-go');
+    /* F is a key. A pad's way to the table is Start, which lights it in the
+     * pause (padStartTick, src/main.js). */
+    act('Results', () => this.openResults(), standardPad() ? '\u2261' : 'F').classList.add('is-go');
     if (extra.film && extra.film()) {
       act('Watch your film', () => this.onWatch && this.onWatch());
     }
@@ -515,7 +574,7 @@ export class DriftHud extends DogfightHud {
       }
     }
     const place = rows.findIndex((r) => r.slot === ME);
-    if (place >= 0) {
+    if (place >= 0 && rows.length > 1) {
       /* A place in a table is not a page of a book: other languages say the
        * two differently, so the place is looked up under its own name. */
       medal('Your place', translating() ? trf('{0} of {1}, a place', place + 1, rows.length) : `${place + 1} of ${rows.length}`);

@@ -30,31 +30,39 @@ const PINK = '#f0709c';
 const CREAM = '#fff6e0';
 const INK = '#1d1a2b';
 
-/* The paint, one sheet: the zone's chevrons, the start line's squares. */
+const AMBER = '#ffb03a';
+
+/* The paint, one sheet: the zone's chevrons, the start line's squares, and the
+ * boxes down a straight. SHEET is how many rows of it there are, and `row` is
+ * where one of them is, from its top to its foot. */
+const SHEET = 3;
+const row = (k) => [1 - (k + 0.01) / SHEET, 1 - (k + 0.99) / SHEET];
 function sheet() {
   const c = document.createElement('canvas');
   c.width = 256;
-  c.height = 256;
+  c.height = 128 * SHEET;
   const g = c.getContext('2d');
-  g.clearRect(0, 0, 256, 256);
-  /* across: along the road; down: across it. The zone is the top half. */
-  g.fillStyle = 'rgba(240, 112, 156, 0.30)';
-  g.fillRect(0, 0, 256, 128);
-  g.fillStyle = PINK;
-  g.fillRect(0, 0, 256, 9);
-  g.fillRect(0, 119, 256, 9);
-  g.fillStyle = 'rgba(255, 246, 224, 0.92)';
-  for (let i = 0; i < 2; i += 1) {
-    const x = i * 128;
-    g.beginPath();
-    g.moveTo(x + 24, 26);
-    g.lineTo(x + 62, 26);
-    g.lineTo(x + 100, 64);
-    g.lineTo(x + 62, 102);
-    g.lineTo(x + 24, 102);
-    g.lineTo(x + 62, 64);
-    g.closePath();
-    g.fill();
+  g.clearRect(0, 0, 256, 128 * SHEET);
+  /* across: along the road; down: across it */
+  for (const [y, thin, full] of [[0, 'rgba(240, 112, 156, 0.30)', PINK], [256, 'rgba(255, 176, 58, 0.34)', AMBER]]) {
+    g.fillStyle = thin;
+    g.fillRect(0, y, 256, 128);
+    g.fillStyle = full;
+    g.fillRect(0, y, 256, 9);
+    g.fillRect(0, y + 119, 256, 9);
+    g.fillStyle = 'rgba(255, 246, 224, 0.92)';
+    for (let i = 0; i < 2; i += 1) {
+      const x = i * 128;
+      g.beginPath();
+      g.moveTo(x + 24, y + 26);
+      g.lineTo(x + 62, y + 26);
+      g.lineTo(x + 100, y + 64);
+      g.lineTo(x + 62, y + 102);
+      g.lineTo(x + 24, y + 102);
+      g.lineTo(x + 62, y + 64);
+      g.closePath();
+      g.fill();
+    }
   }
   for (let i = 0; i < 4; i += 1) {
     for (let j = 0; j < 8; j += 1) {
@@ -157,14 +165,17 @@ export class Posts {
     };
     for (const m of C.marks) {
       if (m.kind === 'zone') {
-        strip(m.s0, m.len, m.d - m.wide / 2, m.d + m.wide / 2, 0.995, 0.505, 5.2);
+        strip(m.s0, m.len, m.d - m.wide / 2, m.d + m.wide / 2, ...row(0), 5.2);
       }
+    }
+    for (const m of C.sways || []) {
+      strip(m.s0, m.len, m.d - m.wide / 2, m.d + m.wide / 2, ...row(2), 5.2);
     }
     /* the line everything is run from: squares, across the whole road */
     const n = Math.round(C.half * 2 / 1.7);
     for (let i = 0; i < n; i += 1) {
       const d0 = -C.half + (2 * C.half * i) / n;
-      strip(C.startS + 2.6, 1.7, d0, d0 + (2 * C.half) / n, 0.495, 0.005, 3.4);
+      strip(C.startS + 2.6, 1.7, d0, d0 + (2 * C.half) / n, ...row(1), 3.4);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

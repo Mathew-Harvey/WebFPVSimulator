@@ -48,8 +48,9 @@ export function palm(S, I, x, z, h, r) {
 const STREET = ['ewLeaf', 'ewLeafDeep', 'ewLeaf', 'ewLeafDeep', 'ewLeafGold'];
 
 /* A street tree: a mottled trunk that forks, and a full crown of many
- * lumps shaded as one round mass. */
-export function plane(I, x, z, h, r, tones = STREET) {
+ * lumps shaded as one round mass. In a `thick` wood, where one crown runs
+ * into the next and no limb is seen, it is a trunk and a few big lumps. */
+export function plane(I, x, z, h, r, tones = STREET, thick = false) {
   const tone = tones[r.int(0, tones.length - 1)];
   const top = h * 0.34;
   const tr = 0.12 + h * 0.017;
@@ -60,7 +61,7 @@ export function plane(I, x, z, h, r, tones = STREET) {
   const Rv = h * 0.33;
   const cy = h * 0.66;
   const a0 = r.range(0, 6.28);
-  for (let k = 0; k < 4; k += 1) {
+  for (let k = 0; k < (thick ? 0 : 4); k += 1) {
     const a = a0 + k * 1.57;
     const e = [x + Math.cos(a) * R * 0.55, cy - Rv * 0.15, z + Math.sin(a) * R * 0.55];
     I.cyl('ewBark', [x, top - 0.1, z], e, tr * 0.62, 6, tr * 0.3);
@@ -72,19 +73,20 @@ export function plane(I, x, z, h, r, tones = STREET) {
     I.P.cap('ewLeaf', [lx, ly - 0.05, lz], [lx, ly + 0.05, lz], lr * solid, { draw: false, kind: 'canopy', name: 'crown' });
   };
   lump(x, cy, z, R * 0.74, Rv / R, 0.7);
-  const n = 13;
+  const n = thick ? 5 : 13;
   for (let k = 0; k < n; k += 1) {
     /* evenly over the crown, golden angle by golden angle, low skirt first */
     const el = Math.asin(-0.45 + (1.35 * (k + 0.5)) / n);
     const az = a0 + k * 2.39996;
-    const lr = R * r.range(0.32, 0.42);
+    const lr = R * (thick ? r.range(0.5, 0.62) : r.range(0.32, 0.42));
     lump(x + Math.cos(az) * Math.cos(el) * (R - lr * 0.45), cy + Math.sin(el) * (Rv - lr * 0.35), z + Math.sin(az) * Math.cos(el) * (R - lr * 0.45), lr, 0.88, 0.62);
   }
 }
 
 /* A crown of a few flat clumps on bare limbs: a gum, an acacia, a stone
  * pine, by how high, how wide and how flat. */
-function clumped(I, x, z, h, r, { tone, bark, wide, flat, from, lumps }) {
+function clumped(I, x, z, h, r, { tone, bark, wide, flat, from, lumps }, thick) {
+  lumps = thick ? 4 : lumps;
   const lean = r.range(0, 6.28);
   const fork = [x + Math.cos(lean) * h * 0.05, h * from, z + Math.sin(lean) * h * 0.05];
   const tr = 0.1 + h * 0.013;
@@ -134,13 +136,13 @@ function cypress(I, x, z, h, r) {
 
 const GREEN = ['ewLeaf', 'ewLeafDeep'];
 const KINDS = {
-  street: (S, I, x, z, h, r) => plane(I, x, z, h, r),
-  green: (S, I, x, z, h, r) => plane(I, x, z, h, r, GREEN),
-  blossom: (S, I, x, z, h, r) => plane(I, x, z, h * 0.8, r, ['ewBlossom']),
+  street: (S, I, x, z, h, r, thick) => plane(I, x, z, h, r, STREET, thick),
+  green: (S, I, x, z, h, r, thick) => plane(I, x, z, h, r, GREEN, thick),
+  blossom: (S, I, x, z, h, r, thick) => plane(I, x, z, h * 0.8, r, ['ewBlossom'], thick),
   palm,
-  gum: (S, I, x, z, h, r) => clumped(I, x, z, h * 1.25, r, { tone: 'ewGum', bark: 'ewPale', wide: 0.3, flat: 0.62, from: 0.45, lumps: 6 }),
-  acacia: (S, I, x, z, h, r) => clumped(I, x, z, h * 0.85, r, { tone: r.next() < 0.5 ? 'ewGum' : 'ewLeaf', bark: 'ewBark', wide: 0.55, flat: 0.32, from: 0.42, lumps: 6 }),
-  stonepine: (S, I, x, z, h, r) => clumped(I, x, z, h * 1.2, r, { tone: 'ewPine', bark: 'ewBrown', wide: 0.38, flat: 0.5, from: 0.55, lumps: 5 }),
+  gum: (S, I, x, z, h, r, thick) => clumped(I, x, z, h * 1.25, r, { tone: 'ewGum', bark: 'ewPale', wide: 0.3, flat: 0.62, from: 0.45, lumps: 6 }, thick),
+  acacia: (S, I, x, z, h, r, thick) => clumped(I, x, z, h * 0.85, r, { tone: r.next() < 0.5 ? 'ewGum' : 'ewLeaf', bark: 'ewBark', wide: 0.55, flat: 0.32, from: 0.42, lumps: 6 }, thick),
+  stonepine: (S, I, x, z, h, r, thick) => clumped(I, x, z, h * 1.2, r, { tone: 'ewPine', bark: 'ewBrown', wide: 0.38, flat: 0.5, from: 0.55, lumps: 5 }, thick),
   fir: (S, I, x, z, h, r) => fir(I, x, z, h * 1.15, r, false),
   whitefir: (S, I, x, z, h, r) => fir(I, x, z, h, r, true),
   smallfir: (S, I, x, z, h, r) => fir(I, x, z, h * 0.55, r, false),
@@ -180,13 +182,13 @@ export function treesOf([lat, lon]) {
 }
 
 /* One tree of the place, chosen by where it stands. `white` is snow on the
- * ground there. */
-export function grow(S, I, x, z, h, r, mix, white) {
+ * ground there, `thick` a wood too full to draw every limb. */
+export function grow(S, I, x, z, h, r, mix, white, thick) {
   let k = r.next() * mix.reduce((t, m) => t + m[1], 0);
   for (const [kind, n] of mix) {
     k -= n;
     if (k <= 0) {
-      KINDS[white && /fir/.test(kind) ? 'whitefir' : kind](S, I, x, z, h, r);
+      KINDS[white && /fir/.test(kind) ? 'whitefir' : kind](S, I, x, z, h, r, thick);
       return;
     }
   }

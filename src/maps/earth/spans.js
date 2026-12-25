@@ -23,7 +23,6 @@
 
 
 import { boxesOf, earsOf } from './plan.js';
-import { ribbon } from './live.js';
 
 /* How high over the ground a bridge is where a tile's edge cuts it, and
  * where it meets another. The same number on both sides of the cut. */
@@ -63,6 +62,14 @@ function rise(world, b) {
   };
   return { at, long, spot, run };
 }
+
+/* Is the point nearer the line than `far`? */
+const by = (line, [x, y], far) => line.some(([ax, ay], i) => {
+  const [bx, by2] = line[Math.min(i + 1, line.length - 1)];
+  const [dx, dy] = [bx - ax, by2 - ay];
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(ax + dx * t - x, ay + dy * t - y) < far;
+});
 
 /* The bridges and jetties with a piece in the box, put down by a Mason. */
 export function spans(M, world, box) {
@@ -131,7 +138,7 @@ export function spans(M, world, box) {
       /* a pier every so often, and never in a road */
       if (cuts[k] - last > 26 && long - cuts[k] > 14 && M.level < 3) {
         const g = world.ground(...a.p);
-        const clear = !under.some((r) => ribbon(r.line, r.w + 2).some((q) => boxesOf(q, [], 2).some((z) => a.p[0] > z[0] && a.p[0] < z[2] && a.p[1] > z[1] && a.p[1] < z[3])));
+        const clear = !under.some((r) => by(r.line, a.p, r.w / 2 + 1.4));
         if (a.h - g > 2.6 && clear) {
           last = cuts[k];
           const { d } = spot(cuts[k]);

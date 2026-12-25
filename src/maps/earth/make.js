@@ -47,12 +47,13 @@ export const PARTS = 2;
 /* What each preset may spend: how far apart trees stand in a wood, how
  * small a building may be and still be seen from two squares off, how tall
  * one may be and still have windows cut into its walls and not laid on them
- * where a square is crowded (`flat`, past `crowd` triangles a part), and
+ * where a square is crowded (`flat`, past `crowd` triangles a part), how
+ * many trees in a part make it a thick wood of plainer ones, and
  * the most triangles the buildings of a larger square may come to. */
 const GFX = {
-  low: { wood: 15, small: 90, flat: 16, crowd: 4000, most: [0, 4000, 5000, 4000] },
-  medium: { wood: 12, small: 50, flat: 24, crowd: 11000, most: [0, 6500, 9000, 7000] },
-  high: { wood: 10, small: 30, flat: 30, crowd: 22000, most: [0, 10000, 14000, 11000] },
+  low: { wood: 15, small: 90, flat: 16, crowd: 4000, thick: 7, most: [0, 4000, 5000, 4000] },
+  medium: { wood: 12, small: 50, flat: 24, crowd: 11000, thick: 10, most: [0, 6500, 9000, 7000] },
+  high: { wood: 10, small: 30, flat: 30, crowd: 22000, thick: 14, most: [0, 10000, 14000, 11000] },
 };
 
 const bytes = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
@@ -640,11 +641,12 @@ function part(world, box, gfx, flat = Infinity) {
   const blocksHere = world.blocksOf(box);
   const kerbs = world.kerbs(box);
   const clear = (l) => l.filter(([x, y]) => inside(x, y) && world.off(x, y));
+  const woods = world.woods(box, gfx.wood);
   const place = {
-    live: true, at, buildings: all.map((b) => ({ ...b, far: b.h > flat, wide: b.h > flat ? 1.8 : 0 })), spawn: world.spawn, sea: world.sea, snow: world.snow(...mid),
+    live: true, thick: woods.length > gfx.thick, at, buildings: all.map((b) => ({ ...b, far: b.h > flat, wide: b.h > flat ? 1.8 : 0 })), spawn: world.spawn, sea: world.sea, snow: world.snow(...mid),
     land: { at: (x, y) => world.ground(x, y) },
     road: world.find('ways', wide).filter((w) => w.w >= 5).flatMap((w) => ribbon(w.line, w.w).map((q) => [q])),
-    trees: [...world.woods(box, gfx.wood), ...clear(kerbs.trees), ...clear(blocksHere.flatMap((b) => b.trees))],
+    trees: [...woods, ...clear(kerbs.trees), ...clear(blocksHere.flatMap((b) => b.trees))],
     lamps: clear(kerbs.lamps),
     fences: blocksHere.flatMap((b) => b.fences.filter((f) => inside(...f.a))),
     sheds: blocksHere.flatMap((b) => b.sheds.filter((s) => inside(...s.p[0]))),

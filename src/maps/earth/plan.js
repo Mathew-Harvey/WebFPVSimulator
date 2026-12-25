@@ -82,6 +82,31 @@ export function boxesOf(ring, cuts = [], step = STEP, holes = []) {
     xs.add(c[2]);
   }
   const cols = [...xs].sort((a, b) => a - b);
+  /* Where every wall crosses the middle of every strip. Each wall goes to
+   * the strips it spans and no others: a shopping centre has hundreds of
+   * both, and asking each strip of every wall took a second. */
+  const over = Array.from({ length: Math.max(0, cols.length - 1) }, () => []);
+  for (const [[xa, ya], [xb, yb]] of walls) {
+    const [lo, hi] = xa < xb ? [xa, xb] : [xb, xa];
+    let i = 0;
+    for (let j = cols.length - 1; i < j;) {
+      const k = (i + j) >> 1;
+      if ((cols[k] + cols[k + 1]) / 2 < lo) {
+        i = k + 1;
+      } else {
+        j = k;
+      }
+    }
+    for (; i + 1 < cols.length; i += 1) {
+      const m = (cols[i] + cols[i + 1]) / 2;
+      if (m >= hi) {
+        break;
+      }
+      if (xa > m !== xb > m) {
+        over[i].push(ya + ((yb - ya) * (m - xa)) / (xb - xa));
+      }
+    }
+  }
   const out = [];
   let live = [];
   for (let i = 0; i + 1 < cols.length; i += 1) {
@@ -90,13 +115,7 @@ export function boxesOf(ring, cuts = [], step = STEP, holes = []) {
       continue;
     }
     const m = (x0 + x1) / 2;
-    const ys = [];
-    for (const [[xa, ya], [xb, yb]] of walls) {
-      if (xa > m !== xb > m) {
-        ys.push(ya + ((yb - ya) * (m - xa)) / (xb - xa));
-      }
-    }
-    ys.sort((a, b) => a - b);
+    const ys = over[i].sort((a, b) => a - b);
     let runs = [];
     for (let k = 0; k + 1 < ys.length; k += 2) {
       runs.push([ys[k], ys[k + 1]]);
@@ -803,7 +822,7 @@ export function layout(place, looks, only = null) {
     lifted(S, I, land ? land.at(x, y) : 0, () => {
       if (size && mix) {
         if (mix.length && (!only || only(x, -y))) {
-          grow(S, I, x, -y, size, only ? rng(Math.round(x * 97 + y * 31) >>> 0) : r, mix, snowy && (land ? land.at(x, y) : 0) + place.sea > place.snow);
+          grow(S, I, x, -y, size, only ? rng(Math.round(x * 97 + y * 31) >>> 0) : r, mix, snowy && (land ? land.at(x, y) : 0) + place.sea > place.snow, place.thick);
         }
       } else if (size && (!only || only(x, -y))) {
         plane(I, x, -y, size, only ? rng(Math.round(x * 97 + y * 31) >>> 0) : r);

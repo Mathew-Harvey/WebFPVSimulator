@@ -301,7 +301,7 @@ const loadingSrc = await readFile(join(root, 'src/ui/loading.js'), 'utf8');
     const text = readFileSync(join(root, f), 'utf8');
     for (const m of text.matchAll(/(?<![\w.#-])(?:html|body|:root|#ui)(?::has\(|:not\([^)]*\):has\()[^{};]*/g)) {
       for (const one of m[0].split(/,(?![^(]*\))/)) {
-        if (/^\s*(html|body|:root|#ui):/.test(one) && !/\.screen-courses\.is-gamepick > \*\s*$/.test(one)) {
+        if (/^\s*(html|body|:root|#ui):/.test(one) && !/(?:\.screen-courses|:is\(\.screen-courses, \.screen-freestyle\))\.is-gamepick > \*\s*$/.test(one)) {
           bad.push(`${f}: ${one.trim().slice(0, 80)}`);
         }
       }

@@ -86303,3 +86303,37 @@ did. Not timed on a GPU.
 - On a phone held upright the medal on Pick your track lay over the track's name; it sits in the top corner.
 
 Checked: lint:i18n, lint:preload; minigames-check fit, menu, tracks, overpause, drive, gt, ride, surf, film all passed; practice pages read in German at 1280x720 and 844x390; held pad counted on all four set up pages. Latency: none.
+
+## 2026-12-25, bikes: Christmas Day rounds 10 and 11
+
+Mat, 2026-12-25 01:09Z: "use this time to polish and keep generating improvement lists and doing them".
+
+**Round 10, the riders you film no longer walk.** On five of the real tracks a filmed rider slowed to a walk before a
+jump with a corner after it, and was under 3.5 m/s for up to 15 seconds of a run. The plan of `scripts/lib/bikerider.js`
+took every flight for one flown flat out and nothing braked off in the air, so the lip had to be at the speed of the
+corner behind the landing. It tries each flight on the model now, at 3 to 17 m/s, sees where that comes down, and takes
+the lip as fast as can still be braked from there. It uses all the brakes there are on something steep. The eight real
+tracks were recorded again: 5 to 20 seconds quicker a run. `check:downhill` asks of every recording that nobody is under
+3.5 m/s for more than 2.5 seconds, but from the gate and after a fall.
+
+What went wrong: the slope was blamed first, and mending that was worth two seconds of 207. At Plan du Loup the quicker
+riders ran wide in the same six hairpins on every run, till one of the five had no clean run at all and the recorder
+fell over. They practise a track till they stay clean on it, and were stopped after 24 goes; they may have 70. The other
+tracks are learnt in fewer and are ridden as before. dhsteps and dhridge never had a walk in them and are not touched.
+
+**Round 11, the hands and the stones.** From the helmet the hands are in the middle of the picture for the whole run and
+were a muddle: a glove the colour of the sleeve, on a grip the colour of its own trim, a sleeve whose rounded end came
+through the cuff in a jagged edge, and a finger that hooked at nothing short of the lever. The glove is a dark one now,
+the grip is rubber black, the sleeve ends in a clean cuff, one finger lies over the brake and the thumb's root closes the
+hand. No point more than before: 39,416 triangles a rider against 39,496, on Low 11,476 against 11,484.
+The loose stones were lit triangle by triangle, which is a cut gem. Each is lit by the planes it was cut to, and shares
+its corners: the same triangles, a quarter of the points or less.
+
+Latency: nothing in the flight loop or the input path; no draw, pass or texture more, and fewer points. Proxies, counted
+here, not timed on a graphics card.
+
+### 2026-12-25 09:27Z, release thread: a check that still looked for an old word
+
+minigames-check --only=gt failed one line, the order of the pause's rows, which still asked for "Your best" where the row
+is "Beside you" since ca15c27d. The words in the check are the row's now; nothing it asks for is looser. Run again: all
+passed. Latency: none, a check.

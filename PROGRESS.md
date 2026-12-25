@@ -85763,4 +85763,6 @@ GT's thread found its first race three times dearer than its second. Drift's fir
 - Went wrong: the first paper flew 11 m up and past the car, and nobody would have seen it from behind; and a piece right
   before the lens was a yellow wall, so near ones are smaller. Half the colours went to the side behind the lens.
 - LATENCY: no change in a run: nothing of it is drawn or stepped before the line. After it, one draw of 1,360 corners
-  moved by hand, counted, 0.05 ms of script here.
+  moved by hand: 0.1 to 0.2 ms of script a picture here (0.3 before the ground was only asked after near the ground).
+- Checked: check:swing 16; minigames-check drive 81, drivetouch 19, anywhere 38; together-shots drive; ride-monkey Hoshizaka
+  seed 51; lint:preload; all passed (the last cut to paper.js came after them, and was looked at). verify not run.

@@ -84,6 +84,7 @@ export class Paper {
     this.at = new Float32Array(MANY * 10);
     this.down = new Uint8Array(MANY);
     this.live = false;
+    this.base = 0;
     this.seed = 9;
   }
 
@@ -101,6 +102,7 @@ export class Paper {
   /* `p` is where the road is and which way it goes, as ./course.js says it. */
   burst(p, wide) {
     const { hx, hz } = p;
+    this.base = this.floor(p.x, p.z);
     for (let k = 0; k < MANY; k += 1) {
       const side = k % 2 ? 1 : -1;
       const v = 0.45 + 0.6 * this.roll();
@@ -109,7 +111,7 @@ export class Paper {
       this.set(
         k,
         p.x - hz * side * wide,
-        this.floor(p.x, p.z) + 0.6,
+        this.base + 0.6,
         p.z + hx * side * wide,
         hx * on - hz * in1,
         UP * v,
@@ -121,6 +123,7 @@ export class Paper {
   }
 
   rain(x, y, z) {
+    this.base = y;
     for (let k = 0; k < MANY; k += 1) {
       const a = this.roll() * 6.28;
       const r = 9 * Math.sqrt(this.roll());
@@ -156,7 +159,8 @@ export class Paper {
         at[o] += at[o + 3] * h;
         at[o + 2] += at[o + 5] * h;
         y += at[o + 4] * h;
-        const low = this.floor(at[o], at[o + 2]) + 0.03;
+        /* the ground is dear to ask after, and up there it does not matter */
+        const low = y < this.base + 1 ? this.floor(at[o], at[o + 2]) + 0.03 : -1e9;
         if (y < low) {
           y = low;
           at[o + 7] = 0.12;

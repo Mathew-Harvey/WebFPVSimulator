@@ -87391,6 +87391,21 @@ tracks scene checks the card and both ways off it.
 
 Checks: minigames-check --only=tracks all passed. Latency: none.
 
+## 2026-12-25 13:49Z, drift, round 35: something on the mirror
+
+A little quad on a cord hangs from the mirror in the driver's seat, in the car's own colours, with a yellow tail. It
+is a weight on a string (`dangle()` in `src/game/drift/cabin.js`): pushed by what the car is doing, read from its pose
+as the needles are, so it hangs straight on a straight, stands out at forty five degrees in a bend taken at one g, and
+does the same in a film as it did in the run. It reads the pose and writes to nothing.
+
+It is one more thing to draw, so something had to go: the three needles of the dials were a draw each, of the same
+paint, and are one now, turned by hand in one small buffer. The seat draws one thing less than it did.
+
+Checked: a new check in the drive scene (still on a straight, out in a bend, still after, not thrown when the car is
+put down elsewhere, the needles one mesh), and pictures in all three cars, by day, dusk and moonlight, High and Low.
+
+Latency: one draw fewer from the seat, none anywhere else. Forty eight points and three steps of a pendulum a frame.
+
 The room switches' knob said ON and OFF in every language, because it is CSS text the catalogue cannot reach: a rule per
 language now. Seen in Russian at 844x390.
 
@@ -87426,3 +87441,19 @@ Latency: nothing in the input path. The gull is two draws in a paint that is the
 waves, when nobody is riding. The ink on the hand is 390 triangles, in the one draw of the pilot's own figure, from on
 the board, on High and Ultra: first in the list and left off the front of it for everybody else, so nothing on Low or Medium.
 Not timed on a GPU.
+
+## 2026-12-25, no flash of the maps menu on the way from a game's page
+
+The cards are how a one map game is flown, and between choosing Film it, Race with friends or Race it yourself and the
+next page they were drawn for about half a second (filmed: the Freestyle maps shelf with its Fly this button). They are
+hidden through that gap now, with the key hints, by a class that lets go by itself after three seconds, so a page that
+never comes still leaves them. A new block in the tracks scene watches from the press to the next page; it failed with
+the fix taken out, naming the pieces it saw, and passes with it.
+
+Checks: minigames-check --only=tracks and menu,overpause all passed; check:rooms 238 passed, 0 failed. Latency: none,
+a class on the root element while a menu is up.
+
+## 2026-12-25, words for the drift rivals' lines and GT's pulled controller
+
+The four lines a drift rival says on the results page and GT's "Controller unplugged. The keys drive now" are in the
+nine languages. lint:i18n ok (7746 strings). Latency: none.

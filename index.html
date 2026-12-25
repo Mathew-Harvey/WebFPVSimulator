@@ -3738,8 +3738,11 @@
          The class on html is there so that nothing on it is asked ":has()"
          the rest of the time: while one is, each number that changes on a
          flying quad's screen has the whole page's style worked out again. */
-      html:has(.name-dialog:not([hidden])) .screen-courses.is-gamepick > *,
-      html:has(#tg.has-modal) .screen-courses.is-gamepick > *,
+      html:has(.name-dialog:not([hidden])) :is(.screen-courses, .screen-freestyle).is-gamepick > *,
+      html:has(#tg.has-modal) :is(.screen-courses, .screen-freestyle).is-gamepick > *,
+      html.is-gamepassing :is(.screen-courses, .screen-freestyle).is-gamepick > *,
+      html.is-gamepassing.is-gamepicking .frame-top,
+      html.is-gamepassing.is-gamepicking .frame-bot,
       html.is-gamepicking:has(.name-dialog:not([hidden])) .frame-top,
       html.is-gamepicking:has(#tg.has-modal) .frame-top { visibility: hidden; }
       /* Picking where to drive (src/ui/ui.js pickToDrive): the quad's rows

@@ -88278,3 +88278,33 @@ for it as it should, and on a slow machine the pause came up over the results an
 the same on the same evening, and its mend of the check is the one kept: the pad is put down first.)
 Shared files touched: `src/game/lesson.js` (its rules), `src/ui/gamesheet.js` (a set up page 400 wide or less, or on its side
 700 or less), `index.html` (the bikes' own rules).
+
+## 2026-12-25 18:15Z, the first lesson's card on phones in drift, GT and surf
+
+The bikes' thread found its own lesson card cut and covered in long languages
+and said nobody had looked at the other three. A scan of every move in ten
+languages at five phone sizes found:
+
+- surf: in French, Recommencer lay over the card and Skip was under it (a dead
+  button on every phone held sideways). German and Russian Skip ran off the
+  card, held upright too.
+- GT: long Reset words (Zurücksetzen, Réinitialiser, Restablecer, Redefinir)
+  lay under the card on every phone held sideways. German and Russian Skip ran
+  out of the card under it.
+- drift: Skip ran out of the card in German, Russian, French, Spanish and
+  Portuguese, and in English at 640 by 360.
+
+The bikes' mend (2c1321b7), built on here, held for bikes but broke the drift
+and GT cards in English too: its least width for the words (200 and 180 px)
+reached all four games while only the bikes' card was widened, so the words ran
+out over Restart. That least width is now the bikes' alone.
+
+Mended: the card ends where a car's Restart or Reset begins (src/game/lesson.js
+clearOfRestart, src/game/surf.js clearOfRestart), Skip stands beside the dots,
+and where that leaves it crowded the score or clock moves down under the card
+and the map or tower waits for the lesson to end. Card layout only: it is read
+once when the card's words change, nothing per frame, no latency change.
+
+Check: minigames-check --only=cardwords (new): 13 failures without the mend,
+all pass with it. Also run and passing: ridewords, drivetouch, surftouch,
+lesson-gt-touch, lesson-drift-touch, lint:i18n. Not flown, and no real phone.

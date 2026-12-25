@@ -87705,3 +87705,8 @@ A friend's link pasted into Friend's code (a track page) or either room code box
 "https:/". The code out of the link goes in instead. A check in the tracks scene pastes one.
 
 Checks: minigames-check --only=tracks passed; check:rooms 238 passed, 0 failed; lint:preload ok. Latency: none.
+
+## 2026-12-25, GT's garage and achievement words
+
+"Rear wing" and its line, "Pole Position", "By a Nose" and the reworded No Aids line are in the nine languages.
+lint:i18n ok (7757). Latency: none.

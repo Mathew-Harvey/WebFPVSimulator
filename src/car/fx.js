@@ -127,6 +127,9 @@ const VERT = /* glsl */ `
       vUv = vec2( corner.x * 2.6 + 0.8 * uNow, corner.y * 2.2 - 0.6 * uNow );
       vAlpha = uVeil;
       vHigh = corner.y;
+      /* where across it is, and whether there is a car of their own in it */
+      vGlow = corner.x;
+      vPen = uSee > 0.0 ? 1.0 : 0.0;
       vHaze = 1.0;
       vSoft = 0.0;
       vCut = 0.0;
@@ -414,7 +417,14 @@ const FRAG = /* glsl */ `
     float a = vAlpha;
     if ( vKind > 2.5 ) {
       /* big soft rolls of it going by: the sheet's clouds this large are stairs */
-      col = mix( vDark, vFill, smoothstep( 0.1, 0.9, 0.52 + 0.2 * vHigh + 0.24 * sin( vUv.x + 1.4 * sin( vUv.y ) ) * sin( vUv.y + 0.7 * sin( vUv.x * 1.7 ) ) ) );
+      float roll = sin( vUv.x + 1.4 * sin( vUv.y ) ) * sin( vUv.y + 0.7 * sin( vUv.x * 1.7 ) );
+      col = mix( vDark, vFill, smoothstep( 0.1, 0.9, 0.52 + 0.2 * vHigh + 0.24 * roll ) );
+      /* and thick here and thin there. As thick all over it was a sheet of grey
+       * paper on the whole picture, and what most of all went flat in it was the
+       * driver's own car: that stands in the clear, and the edges close in */
+      vec2 q = vec2( vGlow * 1.25, vHigh * 1.5 + 0.42 );
+      float near = vPen * max( 0.0, 1.0 - 0.8 * dot( q, q ) );
+      a *= 1.06 + 0.62 * smoothstep( -0.55, 0.75, roll ) - 0.38 - 0.62 * near;
     } else if ( vKind > 0.5 && vKind < 1.5 ) {
       vec2 q = vUv * 2.0 - 1.0;
       if ( abs( q.y ) > 1.0 - abs( q.x ) ) discard;

@@ -84666,3 +84666,7 @@ Hindi (101 lines), Japanese (69), Korean (106) and Chinese (37) after the first 
 Then set up, play, pause and results of all four games pictured in every language at 1920x1080 and 960x600 (the desktop window's smallest). Found and mended: the surf's "Surf" button stayed English in Spanish and French, and French "Bonnet" (the camera on the car's bonnet) read as the beanie, because another line's translation is that very word and tr() takes it as already said; "Race" read as "races" in Spanish and Russian; in Portuguese "Assistências" ran into its minus button. Drift's four new battle lines (wits.js, on its way from the drift thread) are in the nine catalogues.
 
 Still machine drafts with no native reader, least sure of Korean, Hindi and Japanese. lint:i18n passes. Steam only but the one CSS line: no latency effect.
+
+## 2026-12-25 03:20Z: the bike's and the surf's real results pages, and jump names that were cut (menus)
+
+The pictures behind the 02:30Z entry did not have the bike's results page in any language (its "results" was mid run: a first run's lesson holds the clock until it is restarted) and had the surf's between waves marks, not the heat's results. Taken again properly, all nine. The surf's fit. On the bike's, long jump names were cut off in Spanish, Portuguese and Russian; all 31 names of the ten tracks measured in every language at 960x600, and 24 shortened in es, pt-BR, fr and ru. All fit now. lint:i18n passes. Steam words only: no latency effect.

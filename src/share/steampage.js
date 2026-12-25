@@ -45,6 +45,7 @@
 import { wishlistAllowed } from '../steam/edition.js';
 import { browserSteamLanguage, wishlistAnchor } from './patreon.js';
 import { LANGUAGES } from '../i18n/i18n.js';
+import { closePadRow, holdPadRow, openPadKeys } from '../ui/padkeys.js';
 
 /* The panels, in the order they are read. A heading a pilot can take in at
  * a glance, then one plain sentence. */
@@ -103,6 +104,8 @@ export function closeSteamPage() {
   const { page, onKey, back } = open;
   open = null;
   document.removeEventListener('keydown', onKey, true);
+  closePadRow(page);
+  holdPadRow(null);
   page.remove();
   if (back && typeof back.focus === 'function') {
     back.focus();
@@ -218,5 +221,22 @@ export function openSteamPage(from = 'about') {
   open = { page, onKey, back: document.activeElement };
   document.body.append(page);
   buy.focus();
+  /* A pad walks its three, the cross, the store's button and Keep flying
+   * free, and A presses the one it is on: A did nothing here, and the D-pad
+   * walked the menu behind the page (src/ui/ui.js pollPad asks for this
+   * row while the page is up). */
+  const stops = [close, buy, stay];
+  holdPadRow(() => openPadKeys(page, (code) => {
+    const at = stops.indexOf(document.activeElement);
+    if (code === 'Escape') {
+      closeSteamPage();
+    } else if (code === 'Enter') {
+      (stops[at] || buy).click();
+    } else {
+      const d = code === 'ArrowUp' || code === 'ArrowLeft' ? -1 : 1;
+      stops[(at + d + stops.length) % stops.length].focus();
+    }
+    return true;
+  }));
   return page;
 }

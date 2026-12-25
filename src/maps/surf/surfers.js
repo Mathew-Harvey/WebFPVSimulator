@@ -44,7 +44,7 @@ import { C_CREST } from './wave.js';
 import {
   Fall, LEASH_AT, WAIST, Waters,
 } from '../../game/surffall.js';
-import { OFF_SEA } from './wire.js';
+import { OFF_SEA, isSat, satAt } from './wire.js';
 
 /* The riders out there at once, and how many of a room's. */
 export const RIDERS = 3;
@@ -1705,8 +1705,28 @@ export function buildSurfers(at, low = false, inked = false) {
     Object.assign(gp, {
       x: g.x, y: g.y, z: g.z, fx: X.x, fy: X.y, fz: X.z, nx: Y.x, ny: Y.y, nz: Y.z, vx: g.vx, vy: g.vy, vz: g.vz, crouch: 0.3, lean: clamp(-g.turn / 2.2, -1, 1), want: clamp(-(g.turn + 0.18 * g.more) / 2.2, -1, 1), yaw: -g.turn, state: g.down ? DOING.down : (g.air ? DOING.air : DOING.ride), tube: false, grab: g.air && p.spinning ? 1 : 0, rel: 12, k: p.wave === undefined ? 0 : p.wave, u: undefined,
     });
+    /* WAITING FOR THEIR WAVE, sat on the board (./wire.js satWire()). Everybody
+     * waits where the ropes are, so each is moved along from the last, or a room
+     * of eight was one surfer with sixteen arms. And whoever only happens to
+     * point that way as they turn is where they were for a picture. */
+    const out = !g.down && !g.air && p.wave !== undefined && isSat(X.x, X.z);
+    g.still = out ? (g.still || 0) + 1 : 0;
+    if (out && !fresh && !g.sat && g.still < 3) {
+      return true;
+    }
+    g.sat = out;
+    gp.sat = out;
+    if (out) {
+      const n = guests.indexOf(g);
+      p.px = satAt(p, at.brk, t);
+      p.pz += (n % 2 ? -1 : 1) * 2.6 * (1 + Math.floor(n / 2));
+      p.py = at.brk.depth(p.px, 0, p.pz, t).top;
+      Object.assign(gp, {
+        x: p.px, y: p.py, z: p.pz, vx: 0, vy: 0, vz: 0, crouch: 0, lean: 0, want: 0, yaw: 0, state: DOING.out, rel: 0,
+      });
+    }
     pose(g.i, gp, t);
-    if (p.wave !== undefined) {
+    if (p.wave !== undefined && !gp.sat) {
       wet(g.i, gp, t);
     }
     return true;

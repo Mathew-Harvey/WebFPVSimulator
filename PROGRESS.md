@@ -87908,6 +87908,49 @@ asks whether the group is shown as well. Nothing drawn is different. Checks: min
 none.
 
 
+## 2026-12-25 15:33Z, drift, round 43: what you drew on the road
+
+Behind the results the best slide is played at under half speed from beside the car, and then it cut to the start of the
+film. Now it stands still at the end of the slide, smoke and all, and the lens goes up ahead of the car and looks back
+down at the whole of it: the car at the foot of the picture, its smoke and its black lines behind it round the bend. Two
+seconds up, two to look. `over()` finds the place once, tried from four sides against what is solid, and where none is
+clear it cuts to the film as before.
+
+It was first tried from beside the road, and the car went out of the picture behind nothing at all while the lens looked
+at an empty bend. From ahead the free half of the page, which is taller than wide, is the shape of the thing.
+
+Checked: a line in the drive scene (still, more than 8 m up, then the film from its start, and nothing left standing when
+the film is opened in the middle of it), the hands scene, and pictures at Hoshizaka, Copper Hollow and Port Calista.
+
+Latency: nothing in a drive. The results only.
+
+## 2026-12-25 16:10Z, drift: looking for faults, and the one that was found
+
+The owner, 15:25Z: "ensure the new mini games are bug free, production ready". A pretend player drove whole Cups, judged
+runs and free drives on every drift track while the page was watched on each step: who stands still, what is not a
+number, a car under or over the road, two cars in one place, a camera behind something solid or in the ground, a state
+that never ends. Keys, controller and wheel; Assisted, Halfway and Manual; day, dusk and night; all five views.
+
+**Found:** a free drive down Yamagiri Pass ended at its foot with nowhere to go. The road ends there, R put the car back
+where it stood, and the top is only reached by leaving. There R is the top of the road again, and so is standing there for
+six seconds with nobody else about (`spent()`, `FOOT_MS` in src/game/drift/drive.js). Line in the circuit scene, and it
+fails without it.
+
+**Looked at, and nothing found:** Cups at Hoshizaka, Kirigaoka, Yamagiri, Palmera, Futamine, Momijisawa, Port Calista,
+Copper Hollow, Drift Matsuri, Kamome Wharf and Ekimae; on four maps and a track of pilots' own (town, levels, main road,
+the 2023 GQ). Judged runs with no help at Hoshizaka, Futamine, Copper Hollow, Momijisawa, Matsuri and on the figure of
+eight. Free drives with somebody along at Hoshizaka, Port Calista, Palmera and the wharf. The scores' lists. A friend who
+is gone from one second to the next in the middle of a tandem: card, car and camera go too and the driving goes on, which
+is a line in together-shots now.
+
+**Left:** a car driven a hundred metres off the road at the wharf with no help on can be wedged in the stores there, and R
+is the way out. At one spot in Hoshizaka's infield, behind a building, the view from behind has the building in it.
+
+What went wrong: two of the first things "found" were the tool's own, a pretend player who could not back up on Assisted
+and one who was made to do a judged run in a hall that offers only a free drive.
+
+Latency: one comparison a step on a free drive.
+
 ## 2026-12-25, a whole run of each game with nothing to stop it, looked for on keys and on a pad
 
 For a quarter of an hour `test` held a surf heat whose second and third waves paused themselves half a second in, and none
@@ -88060,3 +88103,87 @@ them past); races by night on six tracks, from the seat and as films; whole race
 
 Checks: minigames-check gttouch, gtshots, gtquali, anywhere passed. Latency: none, styles and the words a phone shows.
 `npm run verify` was not run (no plant, ABI or build change).
+## 2026-12-25 16:26Z, the button presser drives the wharf and the station street
+
+`ride-monkey --end=1` runs each game to its results first, but Kamome Wharf and Ekimae were not in its list and were
+handed the surf game's driver, so it came to their results by luck or not at all (the same seed passed and then failed).
+They are drift's now. Checked: both, and Kirigaoka and Yamagiri, all passed. Latency: none, a tool.
+
+## 2026-12-25, a pad can walk a game's Controls from its pause
+
+Opened from the pause of any of the four games, the Controls page could be left with a held B and nothing else: the D-pad
+moved no light, because the menu's poll stood down for the page over it and nothing else read the pad for that page's row.
+The menu's poll now walks that row while such a page is up (src/ui/ui.js, pollPad; the same for GT's Best laps). Checks:
+minigames-check overpause, a new line that fails before and passes after; seen on GT and surf, B back to the pause and B
+again to the game. Latency: none, the row is polled only while that page is over the pause.
+
+## 2026-12-25 16:29Z, drift: the graphics changed in the middle of a Cup
+
+A graphics setting changed on the pause builds the place again and puts the driver back at the start line. In a Cup it put
+them in a battle that was not the Cup's: the race they had got to was still kept, and nothing on the road said so. It is
+the same race of the same Cup now. A line in the ring scene, which failed with the mend half made (the race lost).
+
+Also driven, and nothing found: whole Cups and a judged run by thumb alone on a page the size of a phone, with every
+assist, half of them and none. `npm run check:drive` whole after the join: 2,907 lines, 0 failed.
+
+Latency: none.
+
+## 2026-12-25 16:40Z, drift: the rival's words on a small laptop, and a correction
+
+In a window 481 to 640 px high what a rival says is said on their card, and it lay over half of "2 m ahead". It sits over
+the foot of the card now, where the bar is. A line in the drive scene at three sizes; it failed at the two low ones
+before the mend.
+
+**A correction to 16:10Z above.** The night there is called `moonlit` in src/game/drift/circuit.js, and the pretend
+players had been given `night`, which is no hour at all, so what was written down as "night" was driven by the track's
+own light (dusk was dusk). Driven again by moonlight: Cups at Kirigaoka, Port Calista, Palmera, Futamine and Kamome
+Wharf and a judged run with no help at Hoshizaka. Nothing found.
+
+Latency: none, one rule of the page.
+
+## 2026-12-25, a pad's B out of Career goes back one page
+
+B out of Career closed it and the menu under it, which had not been read while Career was up, took the same press and turned
+back again, past Fly solo to the cover. Escape and the Back button did not. The shell now rearms the menu's pad while
+Career has it, as it does for the Steam offer (src/main.js). Checks: career-ui-check, a new line that fails before and passes
+after, 104 and 105 passed (desktop, phone). Latency: none, one flag while Career is up.
+
+## 2026-12-25, surf round sixteen: whole heats by a robot, looking for what a stranger would call broken
+
+No new game in it, faults only. A robot on the page's own keys, pad and glass surfed 66 whole heats: all nine spots, all
+three sizes, Assisted and Manual, seen from behind and from the board, from 844 by 390 to 1920 by 1080, by hands from poor
+to good; then six by nobody, by one key held and by every button mashed; then ten more on phones held upright and on
+tablets. Every picture of every heat was asked: is the lens in the water, is the surfer in the picture, do they hang over
+the water, is anything not a number, is a word cut off or on top of another, has nothing happened for over a minute.
+Found and mended:
+
+- An achievement was said in the middle of a wave, over "Get out now". It waits for the wave to end, and is said with its
+  mark (`src/ui/minitoast.js`; no other game has the class it looks for).
+- What a fall was about could still be up on the next wave, on top of whoever was surfing it. It is up under the lesson.
+- On a phone on its side the lesson lay over the corner of the score; upright the tip lay over the wave's name; on a
+  tablet Restart lay over the lesson's Skip, and the tip over Restart and Camera; at 667 by 375 "Speed for the next wave"
+  lay over the marks. One check now says the longest there is to say at eight sizes and measures it. On the page as it was
+  that check fails at half of them or more.
+- In a room, a friend waiting for their wave was seen standing on it, far out at sea, all the while. They are sat in the
+  line up beside you. The wire carries metres off a crest and has room for 85, and half way between two waves is up to
+  170, so whoever is waiting is sent nearer to the nearest crest by a known share of it, with the nose straight out to
+  sea to be known by (`src/maps/surf/wire.js`).
+
+Looked at and nothing found: every heat ended, on its results, and the total is the best two waves; seven heats posted to
+a real board were on their own spot's list with the right mark, and Clean and Giant offer no post; a quad filming two whole
+rounds, on giants and on clean waves. The robot said "in the water" for up to a third of a second as a rival's wave comes
+over the lens and "over the water" of whoever is sat on the back of a giant, and the pictures of both are right.
+
+What went wrong: my robot surfs five times as fast as the clock, so its first list had an achievement over everything for
+a whole wave. And the first way of sending whoever waits was cut off at 85 m at seven of the nine spots, which the check
+said and I would not have seen at the spot I was looking at.
+
+Five new checks. Latency: one class put on and off at the ends of a wave. Nothing on the way from the hands to the board.
+
+## 2026-12-25, a pad works the web's Browser or Steam page
+
+With a pad, A did nothing on the page "Get it on Steam" opens, its button included, and the D-pad walked the gate behind it.
+The page now holds a pad row of its own (the cross, the store's button, Keep flying free; src/share/steampage.js) and the
+menu under it only asks for that row while the page is up (src/ui/ui.js pollPad). Not checked: whether a real browser lets
+a pad's press open the store's tab, which a fake pad cannot tell. Checks: minigames-check steampage, new, two lines fail
+before and pass after. Latency: none, title pages only.

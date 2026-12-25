@@ -86388,3 +86388,180 @@ What a player sees. Blossom at Hoshizaka and red and gold leaves at Momijisawa l
 - `src/car/pose.js`, new: where in a pose each thing is, out of `drawncar.js`, because check:swing runs with no picture and could not read `win.js` for wanting three.
 - Latency: petals are in the smoke's own draw. On Low and Medium they are there only while there is smoke, so never a draw more. **On High and above, on the four tracks with trees, there is one draw more at the moments with no smoke in the air. For Mat's word before main.** The smoke's depth pass is left out when there is no smoke, which is one draw less at a burnout's sparks. Counted, not timed: no GPU here.
 - What went wrong: the first petals came off the tail straight into the lens, and the second lot pushed smoke out of its ring.
+
+## 2026-12-25: the GT check follows the renamed pause row
+
+- GT's pause row "Your best" is "Beside you" since its medal cars; the gt scene still looked for the old words and failed on the joined tree. It accepts either, as the bikes' line does.
+
+Checked: minigames-check gt all passed.
+
+## 2026-12-25: GT's new best says by how much
+
+- "New best lap" was the only one of the four without the amount. It reads "New best, -0.42" when there was a best before, as the bikes' does; the first ever stays "New best lap".
+
+Checked: minigames-check gt all passed (its film check failed once on the first run and passed on the next two, one of them without this change); lint:i18n. Latency: none.
+
+## 2026-12-25, GT: Christmas Day, the ninth list
+
+Mat, 2026-12-25 01:09Z: "use this time to polish and keep generating improvement lists and doing them".
+
+- **A see through car on the next medal's time.** Practice had nothing to chase until there was a best lap. The pause row
+  "Beside you" picks nobody, your best, the next medal, or the next on the list (`src/game/gt/pacer.js`). The gap says whose
+  it is under it. The car fades out by the lens and by yours.
+- **A paint shop.** A fourth livery is the player's own: two of 14 colours, one of seven patterns, a number to 99
+  (`src/car/paintshop.js`, `ownpaint.js`). It is on the car, the dash, the film, the manga page and in friends' rooms. It
+  travels in the three marks a seat already carried, so the board is unchanged by it.
+- **The lap of whoever is one above you on the track's list.** A race car's lap brings its run along when it is posted, as
+  a bike's does (`src/share/ridetape.js`, a second kind; 2 to 6 KB). From the pause or from Best laps. "You beat NAME!" and
+  the one above them is next. Needs board f073ec0, and says plainly when the list has none.
+
+Latency: the see through car is the one there already was, one at a time, so no draw more. Paint is about 45 ms and is
+done only in the garage, or for a friend on the grid before the lights. The list's lap is read once, when asked for, and
+the tape is written when the list opens, never in a lap. Proxies, not timed on a graphics card.
+
+Checked on the joined tree: check:gt rules, drill, pace, tape and shop on all nine (42 each); minigames-check gt, gtcup,
+gtfilm, gtload, gtshots, gttouch, controls, fit, ride; together-shots gt; check:rides; ride-monkey 65 and 66;
+lint:preload; a seeded race without a player is the same as before, so the nine films stand. check:lists has two fails
+("moves no button", 15 pixels), the same two on the release branch without any of this. `npm run verify` not run: no
+change to the plant, the ABI or the build.
+
+What went wrong: a ghost a length behind filled the bottom of the picture as a green sheet; the paint shop's first
+name for painting a car took the place of the films' tyre wear; "Silver lap!" hid "You beat NAME!".
+
+## 2026-12-25: the locked track's Steam page clicks and pops in
+
+- The offer a locked track opens was the one page of the games still silent and still appearing with no movement. Its moves, choices and Back sound as on the other pages, and the card pops in (off for reduced motion).
+
+Checked: check:steamlock all pass; walked with keys at 1280x720 and 390x844 (sounds counted: select, move, move, back). Latency: none, the offer is a menu page.
+
+## 2026-12-25: GT's paint shop walked and put into nine languages
+
+- The new paint shop's words (rows, the 14 colours, the patterns), and the next medal ghost's two lines, are in all nine languages. German says Farbe 1 and Farbe 2: Hauptfarbe did not fit the column on a phone on its side.
+- On a phone held upright the sheet lay over the whole of the car being painted. The lens now goes back and tips, so the car stands whole under the page (gt.js, garage only).
+- The paint chips under a row's opening button were half under the button. There is room between them now.
+
+Checked: minigames-check gt, fit and menu all passed; lint:i18n; lint:preload; walked with keys at 1280x720 (de), 844x390 (de), 390x844. Latency: none (menu camera and styles only).
+
+## 2026-12-25: GT's rival words in nine languages
+
+- "Next on the list" and the lines around racing a lap off the track's list, with a pilot's name kept as typed, are in all nine languages (three patterns added).
+
+Checked: lint:i18n; lint:preload; the lines run through tr() in German and Japanese. Latency: none.
+
+## 2026-12-25 Surf, round seven: a barrel spits, a whale, and a rival who goes past you
+
+Out of "use this time to polish and keep generating improvement lists and doing them". What a player sees:
+
+- **A barrel spits.** Somebody who comes out of one they were in for over 1.1 s has the air of it blow past them in long
+  white lines for half a second, and the view shakes. Round puffs were drawn first and looked like popcorn. The lines
+  are three a go on Low and fourteen elsewhere.
+- **"Deep barrel!" is left up.** "Shutting down!" went over it a picture later: what held it back read `gain`, which is
+  cleared as soon as it is written up. `given` is kept with the words.
+- **A whale**, fourteen metres of it, leaps over the shoulder of the last wave of every other heat while the player is on
+  the rope, and is heard going back in (src/maps/surf/whale.js). The first place it was given, out in front of the wave,
+  was off the side of the picture; it was moved on what a picture showed. A check holds it in the picture at all nine spots.
+- **A phone.** On its side the big words were under the steering circle, and held upright they were over the surfer and
+  the marks were over their head. The words moved, and the lens tilts to keep the head out from under the marks. Very
+  high and very close it can still be behind them for a moment, since the board is kept over the meter first.
+- **A rival who goes past you** is the wave that is shown next, and it says so ("{0} passes you"). It was the best wave of
+  anybody not seen yet, under a table that said somebody else had just gone by.
+
+What went wrong on the way: the first whale check failed at two spots because it asked the stub scene whether the whale
+was visible, and a stub answers yes to anything; it asks the whale now. `nextRival` took a rival with no `seen` on them
+as seen, which stopped check:surf; a number is what says seen now.
+
+Latency: nothing in the input path. The spit goes into the pool of drops that is already drawn. The whale is one draw for
+three and a half seconds on the rope, in the place of the surfers who would be sat out there. The lens on a phone is a few
+sums a picture. Not timed on a GPU.
+
+## 2026-12-25: the four games read in Japanese for English left
+
+- Set up (every row turned), race, pause and results of all four games walked with the Steam collector. What is left in English is names (tracks, cars, riders, music) and the loading screen's jokes, which are puns and were never translated.
+- Added: drift's cup lines, the track length lines on a long drift track ("13 bends, 1.8 km", "3 laps, 1.2 km", gates counted on a player's map) and surf's "{0} passes you".
+
+Checked: lint:i18n; lint:preload; lines run through tr() in Japanese and German. Latency: none.
+
+## 2026-12-25: your best on the Mini games cards, on a laptop's screen too
+
+- Under 761 high the cards hid every chip, and with them the player's own best at each game. The best stays now; the other chips and the blurb still stand aside.
+- "Best lap", "Best heat" and "Best ride" on those cards were half English in the Steam languages (three patterns added).
+
+Checked: minigames-check menu, fit and tracks all passed; lint:i18n; lint:preload; seen at 1280x720 in English, German and Japanese. Latency: none (a menu page's styles).
+
+### 2026-12-25 10:01Z, release thread: another check behind its own game
+
+gthours failed "its seat is made in the garage, not when Race is pressed". The seat was made: what says whose it is has
+held the car and its paint since the paint shop, and the check compared it with the car alone. It asks the game's own
+seatFor now. Run again: all passed. Latency: none, a check.
+
+## 2026-12-25, bikes: Christmas Day round 12, the town's bare walls
+
+**Sakamichi Steps, looked at from top to bottom.** The front of a house by the track had always had its doors, shops and
+balconies. The side of it, and the house behind, had windows from the first floor up and under them four metres of one
+colour that met the paving in a line, which reads as a box. A side that somebody on the track can see (within 26 m, ahead
+of them, turned to them, no house between: `streets()` in `facade.js`) has a stone foot, a band over the ground floor, a
+door and windows now. The noodle hall and the ice house, one colour inside from end to end, have posts, a rail, and a
+race banner or the house's own picture in every bay. The nets and the shop curtains have what they sell on them.
+
+What went wrong: the first form was 25,000 triangles and two draws more in a frame on Medium for some 700 small boxes.
+Set dressing (`B.dress`) is filed by the sixty metre cell it stands in, and a door on a street behind made those cells
+twenty metres wider, so they came into view sooner with everything in them. The new boxes are filed with the house's own
+walls. And what is fixed flat on a wall is drawn without the face that lies in the wall now (`hug`, `src/props/kit.js`,
+which only the downhill town asks for), and a shutter has three boards where it had four. The script that measured it
+had looked at one place only, with a fault behind it; it was mended and measures four.
+
+Latency: none more. Proxies, counted at four places down the track on Medium, before and after: 692.6k and 692.5k
+triangles, 742.3k and 744.3k, 399.5k and 400.2k, 737.3k and 737.5k, the draws the same to one; the whole town holds
+23,000 triangles fewer. On Low 330.6k and 330.5k, 59 draws and 59. Not timed on a graphics card. No solid moved: the
+10,882 of them are the same to the last number, and so are the people.
+
+## 2026-12-25, GT: Christmas Day, the tenth list
+
+- **The lens rises where the road falls away.** From behind the car the player's own wing hid the whole bend at a crest
+  (Lookout and Goanna on Mount Banksia, The Laundry Chute on Golden Ridge): the lens stood so far over the car whatever the
+  road did. It goes up as far as it takes to see the road 14 to 38 m ahead over the roof, 1.5 m at the most, and not at all
+  on the level (`crest()` in gt.js). A twentieth to a quarter of a lap has more than 0.3 m of it.
+- **Match me.** At the wrong level a driver was alone from lap two: on Grande Nuit nobody was within 40 m for the whole of
+  it. The game has said the right level after a race for days, on a button. That is the first choice of How quick now, and
+  the rivals change by themselves, up for whoever comes in the first three and down for the back half, with "Same rivals" a
+  press away. Whoever won was measured against themselves, so a runaway win went up one level: against the quickest of the
+  others now, and three levels at the most. Four paces of driver over six races each on five tracks: from the third or
+  fourth race somebody was near for 80 to 100 in a hundred of laps two and three, bar one win on the straights of Reiho
+  Speedway (36). Cups, rooms and practice are as they were. The nine levels can still be picked by hand.
+- **A room keeps points from race to race**, the cup's, for as long as the player is in it (`Night` in keep.js). The
+  results show them from the second race on. Nothing is sent or stored.
+
+Latency: three look ups in an array a picture for the lens, nothing else in the drive. No draw more.
+
+Checked: gt-check rules, counts, wire, room and steps on Ryusei Ring; minigames-check gt, gtshots, gtcup, gttouch, gtload;
+together-shots gt; lint:preload; lint:i18n; ride-monkey 67 and 68. `npm run verify` not run: no change to the plant, the
+ABI or the build.
+
+What went wrong: a method called `changed` took the place of the garage's own of that name, and the arrows no longer
+stood the picked car there. The check of the keys caught it.
+
+## 2026-12-25: a new best is stamped onto its Mini games card
+
+- Beat your time, leave, and the card stamps it down as you watch. Only one that changed; nothing on the first look; off for reduced motion.
+
+Checked: walked with a stored best changed between visits (only that card is marked fresh); minigames-check menu all passed. Latency: none (a menu page's style).
+
+## 2026-12-25, bikes: Christmas Day round 13, Raijin Ridge's blocks
+
+**The square red blocks beside the jumps are rock.** Every hole a jump goes over at Raijin Ridge was walled with a row of
+boxes, dark red and flat on top, and they stood in the picture at each of the ten. The solids are where they were
+(`B.hidden`); what is drawn is `drawLedges` in `nature.js`, inside them and at most a metre from a corner of one: a face
+broken in courses, an edge worn off, a top that is not level, each block lit as one plane. All of it is painted with the
+hill, in the hill's own meshes, so the top is meadow where the hill behind it is and rock where that is cliff. The
+rock the waterfall comes over is drawn the same way.
+**Nothing is parked in the air.** The truck on the fire road and the lorry on the logging road stood sixteen metres down
+the slope from the jump, where the hill has gone from under the cut: four metres of nothing under the wheels. They stand
+on the uphill side beside the tent. `check:downhill` asks it of whatever is parked.
+**The square of road under a jump with no road through it** is the hill now, trodden bare in patches.
+
+What went wrong: the first turf was a flat green card, some of it on a cliff; it is the hill's paint and not a colour now,
+and there is none on a block that lies steep.
+
+Latency: none more. Proxies, counted at three places on each: Medium 679.0k and 679.6k triangles, 623.5k and 624.3k,
+604.8k and 605.3k, a tenth of one in a hundred, with the same draws; Low 171.9k and 172.0k, 207.6k and 207.6k, 137.9k and
+138.1k, the same draws. The shader is as it was. Not timed on a graphics card.

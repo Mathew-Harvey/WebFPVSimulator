@@ -45,13 +45,15 @@ import { sightOf } from '../src/maps/downhill/sight.js';
 import { moversOf } from '../src/maps/gtring/movers.js';
 import { filmedOf } from '../src/maps/gtring/filmed.js';
 import { inOneAnother } from './gt-film.js';
+import { lapPath, lapRows, lapWrong, tapeWrong } from '../src/share/ridetape.js';
+import { lapOn, tapeOfLap } from '../src/share/rideghosts.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../src/car/specs-gt3.js';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { VOICES } from '../src/car/carsound.js';
 import {
   Race, LEVELS, LEVELS_WERE, inOrder, slotIn, wallsOf, paceFor, stepFor, gridOf,
 } from '../src/game/gt/race.js';
-import { CUP_RACES, FLOOR, POINTS, TARGETS, cupRun, cupTable, newCup, ordinal, reached, targetsFor } from '../src/game/gt/keep.js';
+import { CUP_RACES, FLOOR, POINTS, TARGETS, Night, cupRun, cupTable, newCup, ordinal, reached, targetsFor } from '../src/game/gt/keep.js';
 import { EVERY_MS, Heard, Teller, pairsOf } from '../src/game/gt/tell.js';
 import { LapWire } from '../src/net/lapwire.js';
 import { createRoomBots } from '../src/net/roombots.js';
@@ -1012,6 +1014,43 @@ async function learnt() {
   check('what is known goes on into the next race', new Race({ laps: 3, bots: 2, seed: 1, known: all }).cars[0].bot.known === all);
 }
 
+/* A lap written down, for whoever is one below it on the list to race. */
+async function tape() {
+  const spec = GT3_CARS.shiden;
+  const R = ring();
+  const { ideal } = new Coach(spec);
+  const step = R.length > 9000 ? 250 : 100;
+  const T = targetsFor(ideal);
+  let far = 0;
+  let turn = 0;
+  let long = 0;
+  let bad = '';
+  let same = true;
+  for (const q of T) {
+    const { path } = pacer(spec, q.share, 0, R.length, q.t, step);
+    const ms = Math.round(q.t * 1000);
+    const text = tapeOfLap(path, step, R.length, ms);
+    long = Math.max(long, text.length);
+    bad = bad || lapWrong(text, ms);
+    const back = lapOn(text, R.length);
+    same = same && back && back.ms === step && back.path.length === path.length;
+    for (let i = 0; same && i < path.length; i += 4) {
+      far = Math.max(far, Math.hypot(back.path[i] - path[i], back.path[i + 1] - path[i + 1]));
+      turn = Math.max(turn, Math.hypot(back.path[i + 2] - path[i + 2], back.path[i + 3] - path[i + 3]));
+    }
+  }
+  check('a lap is written down and read again as it was driven', same && bad === '' && far <= 5 && turn < 14, `${bad} ${far.toFixed(1)} cm, ${turn.toFixed(0)} thousandths out, ${(long / 1024).toFixed(1)} KB`);
+  const { path } = pacer(spec, T[0].share, 0, R.length, T[0].t, step);
+  const ms = Math.round(T[0].t * 1000);
+  const text = tapeOfLap(path, step, R.length, ms);
+  const half = tapeOfLap(path.slice(0, Math.floor(path.length / 8) * 4), step, R.length, ms / 2);
+  const hop = path.slice();
+  for (let i = 400; i < 800; i += 4) {
+    hop[i] += 6000;
+  }
+  check('and one that is of another time, half of one, one with a hop in it or a bike\'s is not', text !== '' && lapWrong(text, ms - 4000) !== '' && half === '' && tapeOfLap(hop, step, R.length, ms) === '' && lapWrong(`${text}!`, ms) !== '' && tapeWrong(text, ms) !== '' && lapOn(text, R.length + 30) === null && lapPath(lapRows(text)).length === path.length);
+}
+
 /* A player's own paint and number, and how a friend is told of it. */
 async function shop() {
   let off = 0;
@@ -1575,7 +1614,7 @@ function steps() {
   const worst = Math.max(...LEVELS.map((l) => Math.abs(1 - paceFor('gtring', 1 + (l.lap - 1)) - (1 - paceFor('gtring', l.lap)))));
   check('a pace is a pace', worst === 0 && paceFor('gtring', 1) === 1 && paceFor('somewhere else', 1.1) < 1);
   check('winning is the next step up', stepFor(2, 100, 100) === 3 && stepFor(LEVELS.length - 1, 100, 100) === LEVELS.length - 1);
-  check('winning by a mile is two', stepFor(2, 95, 100) === 4);
+  check('winning by a mile is two, and by the length of a straight three', stepFor(2, 95, 100) === 4 && stepFor(2, 92, 100) === 5);
   check('a place in the middle is the right step', stepFor(3, 101.4, 100) === 3, String(stepFor(3, 101.4, 100)));
   {
     /* a lap no rival of the field does is the front of its grid and one they
@@ -2099,6 +2138,16 @@ async function counts() {
     cupRun(tie, ['a', 'me']);
     cupRun(tie, ['me', 'a']);
     check('level on points and wins, whoever was in front last is', cupTable(tie)[0].name === 'me' && cupTable(tie)[0].points === cupTable(tie)[1].points);
+    const night = new Night();
+    const [r1, r2] = [{}, {}];
+    const home = (...n) => n.map((name) => ({ key: name, name, me: name === 'me' }));
+    night.run('AB12', r1, home('a'));
+    night.run('AB12', r1, home('a', 'me', 'b'));
+    night.run('AB12', r2, home('me', 'b', 'a'));
+    const N = night.table().map((q) => `${q.name} ${q.points}`).join(', ');
+    check('a room\'s own points: a race told twice is one race, and the most of them is first', night.races.length === 2 && N === `me ${POINTS[0] + POINTS[1]}, a ${POINTS[0] + POINTS[2]}, b ${POINTS[1] + POINTS[2]}`, N);
+    night.run('CD34', {}, home('b'));
+    check('and another room starts afresh', night.races.length === 1 && night.table().length === 1);
     check('a place reads as one', [1, 2, 3, 4, 11, 12, 13, 21, 22, 63].map(ordinal).join(' ') === '1st 2nd 3rd 4th 11th 12th 13th 21st 22nd 63rd');
   }
   /* paints in every language */
@@ -2981,7 +3030,7 @@ async function wear() {
 }
 
 const PARTS = {
-  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, shop, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

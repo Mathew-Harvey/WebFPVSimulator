@@ -37,7 +37,7 @@ import { GT3_BODIES } from '../../car/cars-gt3.js';
 import { COLOURS, NUMBERS, PATTERNS, heardPaint, markOf, nextNumber, saidPaint } from '../../car/ownpaint.js';
 import { paintOf, takenBut } from '../../car/paintshop.js';
 import {
-  circuit, pointAt, ring,
+  circuit, nearest, pointAt, ring,
 } from '../../maps/gtring/course.js';
 import { HOURS } from '../../maps/gtring/hours.js';
 import { blink } from '../../maps/gtring/cars.js';
@@ -55,7 +55,7 @@ import {
   Race, LEVELS, LEVELS_WERE, gridOf, inOrder, slotIn, stepFor, wallsOf,
 } from './race.js';
 import {
-  CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor, trophies,
+  CUP_RACES, FLOOR, Night, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor, trophies,
 } from './keep.js';
 import { Heard, Teller } from './tell.js';
 import {
@@ -64,6 +64,9 @@ import {
 import { racePath, speedsFor } from './line.js';
 import { ADVICE, Coach } from './coach.js';
 import { Drill, bendsOf } from './drill.js';
+import {
+  ghostList, ghostRead, hasGhostList, keepGhost, lapOn, ownGhost, tapeOfLap,
+} from '../../share/rideghosts.js';
 import { pacer } from './pacer.js';
 import {
   AIDS, BIAS_MOST, HELP_WERE, MANUAL, Nowhere, SET, TC_MOST, Wheel, assist, mind, setCar, setOf,
@@ -84,7 +87,7 @@ import { TrackFx, smoking } from './trackfx.js';
 import { Knocks } from './knocks.js';
 import { PLANS } from './plans.js';
 import { trophy } from './trophy.js';
-import { tr } from '../../i18n/i18n.js';
+import { tr, trf } from '../../i18n/i18n.js';
 import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress,
 } from '../../input/rig.js';
@@ -143,6 +146,8 @@ const rideOf = (car) => {
   const i = Math.max(0, GT3_ORDER.indexOf(car));
   return 0x20 | ((i & 1) << 6) | ((i & 2) << 6);
 };
+/* (outlives the game: a room goes from one track to another) */
+const NIGHT = new Night();
 const CAMS = ['chase', 'far', 'bonnet', 'cockpit'];
 /* How the seat is set up, its height, its distance, its field of view, what
  * is drawn in front of it, is the shared ../../car/seatview.js. */
@@ -204,10 +209,14 @@ function readPrefs(id) {
     help: step(p.help, HELP_WERE, HELP.length),
     grid: int(p.grid, GRIDS.length, 0),
     next: old ? -1 : int(p.next, LEVELS.length, -1),
+    /* the rivals go with the driver: whoever the last race says, unless one of
+     * the nine is picked by hand */
+    match: p.match !== false,
     manual: p.manual === true,
     line: p.line !== false,
-    /* who is beside you in practice: nobody, your best lap, or the next medal */
-    ghost: p.ghost === 2 ? 2 : (p.ghost === false || p.ghost === 0 ? 0 : 1),
+    /* who is beside you in practice: nobody, your best lap, a car on the next
+     * medal's time, or whoever is one above you on the track's list */
+    ghost: p.ghost === 2 || p.ghost === 3 ? p.ghost : (p.ghost === false || p.ghost === 0 ? 0 : 1),
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
     hour: HOURS.includes(p.hour) ? p.hour : 'own',
     ...lessonPrefs(p),
@@ -271,7 +280,8 @@ const GHOST_BEND = 60;
 /* a paint in little, for a row that picks one */
 const half = (a, b) => `linear-gradient(90deg, ${[a, b].map((n) => `#${n.toString(16).padStart(6, '0')} 55%`).join(', ')})`;
 const OWN_GHOST = 0x5cf0b4;
-const GHOSTS = ['Nobody', 'Your best', 'Next medal'];
+const RIVAL_GHOST = 0xff7fb0;
+const GHOSTS = ['Nobody', 'Your best', 'Next medal', 'Next on the list'];
 
 /* What a friend's lens is given, and what it counts as having in frame:
  * as ../ride.js has it, for something longer and quicker than a bike. */
@@ -616,10 +626,16 @@ export class GtGame {
     if ((!seat || seat.host) && race) {
       rows.push({
         name: 'How quick',
-        value: LEVELS[p.level].name,
-        small: this.levelSaid(p.level) + (this.placeSaid(p.level) ? `. ${this.placeSaid(p.level)}` : ''),
+        value: p.match ? 'Match me' : LEVELS[p.level].name,
+        small: p.match ? trf('{0} now, and quicker or slower as you are', tr(LEVELS[p.level].name)) : this.levelSaid(p.level) + (this.placeSaid(p.level) ? `. ${this.placeSaid(p.level)}` : ''),
         turn: (d) => {
-          p.level = turn(LEVELS, p.level, d);
+          /* (the first of the ten, and the nine by name after it) */
+          const n = LEVELS.length + 1;
+          const to = ((p.match ? 0 : p.level + 1) + Math.sign(d) + n) % n;
+          p.match = to === 0;
+          if (to) {
+            p.level = to - 1;
+          }
         },
       });
     }
@@ -1423,6 +1439,7 @@ export class GtGame {
     this.offs = 0;
     this.coach = this.here ? null : new Coach(m.spec);
     this.toFind = 0;
+    this.drill = null;
     this.recall();
     this.gi = 0;
     /* one bend of it, if that is what was asked for */
@@ -1479,6 +1496,9 @@ export class GtGame {
   recall() {
     const p = this.prefs;
     this.best = bestOf(p.car, p.help);
+    if (this.prefs.ghost === 3 && this.listed && !this.oneBend) {
+      this.findRival();
+    }
     this.ghost = this.race.practice && this.best ? read(GHOST_KEY + listOf(p.car, p.help), null) : null;
     this.gi = 0;
   }
@@ -2127,6 +2147,8 @@ export class GtGame {
     const fresh = medal > (was && ideal ? reached(was.t, ideal) : 0);
     if (better) {
       this.best = { t: e.time, splits: e.splits, by: this.marks };
+      /* the best there was before this race, for how much was taken off it */
+      this.bestWas = this.newBest ? this.bestWas : (was ? was.t : 0);
       write(BEST_KEY + listOf(p.car, p.help), this.best);
       if (this.lapGhost.length > 60) {
         write(GHOST_KEY + listOf(p.car, p.help), this.lapGhost);
@@ -2142,6 +2164,12 @@ export class GtGame {
     this.lapGhost = [];
     this.marks = [];
     this.gi = 0;
+    /* past the one above them on the list: who is next */
+    const foe = better && this.who() === 3 ? this.rival : null;
+    const beat = foe && Math.round(e.time * 1000) < foe.ms ? `You beat ${foe.name}!` : '';
+    if (beat) {
+      this.findRival();
+    }
     if (this.coach) {
       this.coach.lap(e.time, this.player.lapStart, e.ok, e.n === 1 && !this.race.practice);
       /* a lap of practice is told of by itself, once its time has been read */
@@ -2160,12 +2188,14 @@ export class GtGame {
       const fast = e.fast && !this.race.practice;
       if (fresh) {
         H.say(`${TARGETS[medal - 1].name} lap!`, 1700, 'good');
+      } else if (better && beat) {
+        H.say(beat, 1700, 'good');
       } else if (better && was) {
         H.say(fast ? 'Fastest lap!' : 'New best!', 1300, 'good');
       }
       /* a lap of practice has no results page to be put on a list from */
       if (!last) {
-        H.tell(better && this.race.practice && this.env.board && !this.here ? `Lap ${e.n}: ${fmt(e.time)}. Post it from Best laps, in the pause` : `Lap ${e.n}: ${fmt(e.time)}`, better && this.race.practice ? 4200 : 2600);
+        H.tell(beat && fresh ? `Lap ${e.n}: ${fmt(e.time)}. ${beat}` : better && this.race.practice && this.env.board && !this.here ? `Lap ${e.n}: ${fmt(e.time)}. Post it from Best laps, in the pause` : `Lap ${e.n}: ${fmt(e.time)}`, better && this.race.practice ? 4200 : 2600);
       }
     }
     const S = this.sounds.get('me');
@@ -2326,6 +2356,9 @@ export class GtGame {
       if (this.titled) {
         this.titled.textContent = this.titleOf();
       }
+      if (this.night) {
+        this.tonight();
+      }
       return;
     }
     this.table = true;
@@ -2344,6 +2377,7 @@ export class GtGame {
     }
     const mode = modeOf(this.prefs.help);
     const laps = GT3_ORDER.map((car) => bestOf(car, this.prefs.help)).filter(Boolean).map((b) => b.t);
+    this.tapeBest();
     const which = el('p', 'gt-which');
     which.append(el('b', '', LISTS[mode][0]), el('span', '', LISTS[mode][1]));
     const host = el('div', 'gt-board');
@@ -2449,6 +2483,19 @@ export class GtGame {
     acts.append(press('Back', () => close(), 'gs-go'));
     if (bends) {
       N.append(bends);
+      /* and whoever is one above them on the list, once that has been read */
+      if (hasGhostList(Boolean(this.env.board))) {
+        this.nextUp().then(({ row }) => {
+          if (row && shade.isConnected) {
+            acts.append(press(`Race ${row.name}, ${fmt(row.ms / 1000)}`, () => {
+              p.ghost = 3;
+              this.save();
+              this.oneBend = '';
+              close(true);
+            }, 'gt-foe'));
+          }
+        });
+      }
     }
     N.appendChild(make('div', 'gt-acts')).append(acts);
     this.paging = { close };
@@ -2483,10 +2530,15 @@ export class GtGame {
   /* Which of the rivals to race next, off how this one went. */
   suggest() {
     const { race, player: c } = this;
-    const w = race.winner;
+    /* (the quickest of the others: whoever won it is not a mile in front of
+     * themselves, and went up one at a time) */
+    const w = this.result.list.find((q) => q !== c);
     const was = LEVELS.indexOf(race.level);
     if (!this.inRoom && w && c.done && race.cars.length > 3 && was >= 0) {
       this.prefs.next = stepFor(was, (c.time + c.penalty) / c.finLap, (w.time + w.penalty) / w.finLap);
+      if (this.prefs.match && !this.cup) {
+        this.prefs.level = this.fits() ? this.prefs.next : this.level;
+      }
       this.save();
     }
   }
@@ -2534,6 +2586,24 @@ export class GtGame {
     return T;
   }
 
+  /* The room's own cup: who has the most points since this player came in. */
+  tonight() {
+    const seat = this.env.seat && this.env.seat();
+    const { list } = this.result;
+    NIGHT.run(seat ? seat.room : '', this.race, list.filter((q) => q.done).map((q) => ({ key: q.player ? 'me' : (q.bot ? q.name : `${q.id} ${q.name}`), name: q.name, me: q.player })));
+    const all = NIGHT.table();
+    const mine = all.findIndex((q) => q.me);
+    this.night.replaceChildren(make('b', '', trf('Points after {0} races', NIGHT.races.length)));
+    all.forEach((q, i) => {
+      if (i < 4 || i === mine) {
+        const line = el('p', q.me ? 'is-me' : '');
+        line.append(el('b', '', `${i + 1}  ${q.name}`), el('i', '', String(q.points)));
+        this.night.append(line);
+      }
+    });
+    this.night.hidden = NIGHT.races.length < 2;
+  }
+
   titleOf() {
     const { place } = this.result;
     if (this.cupOver) {
@@ -2571,7 +2641,7 @@ export class GtGame {
       }
     }
     if (this.newBest) {
-      h.append(make('span', 'gs-badge', 'New best lap'));
+      h.append(make('span', 'gs-badge', this.bestWas && this.best ? trf('New best, {0}', (this.best.t - this.bestWas).toFixed(2)) : 'New best lap'));
     }
     left.append(h);
     if (this.cup) {
@@ -2602,7 +2672,13 @@ export class GtGame {
       });
       left.append(row);
     }
-    const finds = this.finds(this.coach && this.coach.best);
+    this.night = null;
+    if (this.inRoom) {
+      this.night = make('div', 'gt-find gt-night');
+      this.tonight();
+      left.append(this.night);
+    }
+    const finds = this.night && !this.night.hidden ? [] : this.finds(this.coach && this.coach.best);
     if (finds.length) {
       const box = make('div', 'gt-find');
       const alone = !this.cup && !this.inRoom;
@@ -2626,7 +2702,7 @@ export class GtGame {
     }
     const seat = this.inRoom && this.env.seat ? this.env.seat() : null;
     const row = resultActs(N, {
-      go: [this.cup ? (this.cupOver ? 'Another cup' : 'Next race') : !seat ? 'Race again' : (seat.host ? 'Race again, everybody' : 'Practice till the next one'), () => this.again()],
+      go: [this.cup ? (this.cupOver ? 'Another cup' : 'Next race') : !seat ? (this.matched() ? (this.prefs.level > this.level ? 'Race quicker rivals' : 'Race slower rivals') : 'Race again') : (seat.host ? 'Race again, everybody' : 'Practice till the next one'), () => this.again()],
       next: this.nearer(),
       setUp: () => this.garage(),
       film: () => this.showFilm(),
@@ -2770,11 +2846,25 @@ export class GtGame {
     const B = this.besides || (this.besides = {});
     const own = one ? one.path : this.ghost;
     const goal = this.pacers && this.goal();
+    const r = this.prefs.ghost === 3 && !one ? this.rival : null;
+    if (r && r.path) {
+      B.path = r.path;
+      B.by = r.by;
+      B.tint = RIVAL_GHOST;
+      B.who = r.name;
+      B.hue = '#ff9ec4';
+      B.from = c.lapStart;
+      B.on = true;
+      B.ms = r.step;
+      return B;
+    }
     if (goal && (this.prefs.ghost === 2 || !Array.isArray(own))) {
       const p = this.pacers.find((q) => q.id === goal.id);
       B.path = p.path;
       B.by = p.by;
       B.tint = p.colour;
+      B.who = tr(p.name);
+      B.hue = p.colour;
       /* (in a bend it comes to where the clock starts as the player does) */
       B.from = one ? one.t0 : c.lapStart;
       B.on = !one || one.t0 >= 0;
@@ -2782,6 +2872,8 @@ export class GtGame {
       B.path = own;
       B.by = this.best && this.best.by;
       B.tint = OWN_GHOST;
+      B.who = tr('Your best');
+      B.hue = '#7ff5c4';
       B.from = one ? one.began : c.lapStart;
       B.on = Array.isArray(own) && own.length >= (one ? 12 : 240);
     }
@@ -3063,8 +3155,10 @@ export class GtGame {
       S.in = 0.5;
       const e = this.sheet && this.sheet.el;
       const w = window.innerWidth;
-      const right = e ? e.getBoundingClientRect().right / w : 0.4;
+      const box = e ? e.getBoundingClientRect() : null;
+      const right = box ? box.right / w : 0.4;
       S.to = right > 0.75 ? 0.4 : right;
+      S.foot = box ? box.bottom / window.innerHeight : 1;
     }
     return S.to;
   }
@@ -3099,7 +3193,13 @@ export class GtGame {
     /* as far off as shows the whole of it beside the page: with the page over
      * its nose half of what is being chosen was not to be seen */
     const page = this.pageTo(dt);
-    const r = clamp(4.55 / (1.84 * (1 - page) * Math.tan(0.3316) * (window.innerWidth / window.innerHeight)), 7.3, 11);
+    /* The paint shop on a phone held upright lay over the whole of what was
+     * being painted: there the lens goes back until all of the car is in, and
+     * the view is tipped so that it stands in the room under the page. */
+    const under = this.shop && window.innerWidth < window.innerHeight && this.pageAt.foot < 0.82;
+    /* (a tenth less than the page's foot: what is looked at is over the car) */
+    this.tip = under ? Math.atan((this.pageAt.foot - 0.1) * Math.tan((38 * Math.PI) / 360)) : 0;
+    const r = under ? 15 : clamp(4.55 / (1.84 * (1 - page) * Math.tan(0.3316) * (window.innerWidth / window.innerHeight)), 7.3, 11);
     cam[0] = p[P.x] + dx * r;
     cam[1] = p[P.y] + 1.35 + 0.25 * Math.sin(this.spinAt * 0.11);
     cam[2] = p[P.z] + dz * r;
@@ -3440,6 +3540,7 @@ export class GtGame {
       L.pull = 0;
       L.up = p[1];
       L.near = -1;
+      L.over = this.crest(5.35, 1.95);
       L.ready = true;
     }
     let d = yaw - L.yaw;
@@ -3466,6 +3567,7 @@ export class GtGame {
     L.near = L.near < 0 ? hung - room : L.near + (hung - room - L.near) * near(5);
     const back = hung - L.near;
     const high = (far ? 2.55 : 1.82) + Math.min(0.42, L.near * 0.32);
+    L.over += (this.crest(back, high + 0.13) - L.over) * near(2.6);
     const hx = Math.cos(L.yaw);
     const hz = Math.sin(L.yaw);
     const fast = clamp((v - 12) / 58, 0, 1);
@@ -3474,7 +3576,7 @@ export class GtGame {
     const jx = q * Math.sin(t * 61);
     const jy = q * Math.sin(t * 73 + 1);
     cam[0] = p[0] - hx * back + jx * hz;
-    cam[1] = L.up + high - fast * 0.16 - L.pull * 0.22 + jy;
+    cam[1] = L.up + high + L.over - fast * 0.16 - L.pull * 0.22 + jy;
     cam[2] = p[2] - hz * back + jx * hx;
     if (this.here) {
       this.closeIn(p, cam);
@@ -3483,9 +3585,28 @@ export class GtGame {
     cam[3] = p[0] + hx * 6;
     /* (come in because of a car on one's tail, it looks down and wider, or all
      * there is of one's own car is its roof) */
-    cam[4] = L.up + (far ? 1.05 : 0.98) - L.near * 0.5 + jy * 0.5;
+    cam[4] = L.up + (far ? 1.05 : 0.98) - L.near * 0.5 - L.over * 0.12 + jy * 0.5;
     cam[5] = p[2] + hz * 6;
     this.fov = (far ? 52 : 57) + 15 * fast + L.near * 3;
+  }
+
+  /* How far up the lens has to go for the road ahead to be seen over one's
+   * own car: none on the level, and most of a metre and a half as the road
+   * falls away over a crest, which is where the wing hid the whole bend. */
+  crest(back, high) {
+    const R = this.R;
+    if (!R.y || !this.player || this.here) {
+      return 0;
+    }
+    const at = (s) => R.y[Math.floor((((s % R.length) + R.length) % R.length) / R.step) % R.n];
+    const s = this.player.s;
+    const y = at(s);
+    let up = 0;
+    for (let d = 14; d < 50; d += 12) {
+      const k = back / (back + d);
+      up = Math.max(up, (1.42 - (at(s + d) - y) * k) / (1 - k) - high);
+    }
+    return Math.min(up, 1.5);
   }
 
   /* The lens over the ground, and over a wall. */
@@ -3638,6 +3759,9 @@ export class GtGame {
     if (!this.peek && (this.state === 'garage' || this.table || (this.reel && !this.screen && !this.paged)) && camera.aspect > 1.2) {
       camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * (this.shift || 0.36)));
     }
+    if (!this.peek && this.state === 'garage' && this.tip) {
+      camera.rotateX(this.tip);
+    }
     if (Math.abs(camera.fov - this.fov) > 0.02) {
       camera.fov = this.fov;
       camera.updateProjectionMatrix();
@@ -3715,14 +3839,16 @@ export class GtGame {
    * "Race again" is the same rivals, for whoever wants those.
    */
   nearer() {
-    const { next } = this.prefs;
-    if (this.inRoom || this.cup || this.race.practice || next < 0 || next === this.level) {
-      return null;
+    const { next, match, level } = this.prefs;
+    if (this.matched()) {
+      /* they are the ones Race again is against: these are the way back */
+      return ['Same rivals', LEVELS[this.level].name, () => {
+        this.prefs.level = this.level;
+        this.save();
+        this.start(false);
+      }];
     }
-    /* a lap may be quick enough and the race still lost: nobody who came
-     * tenth is asked if they would like it harder, or who came third easier */
-    const { list, place } = this.result;
-    if (next > this.level ? place > 3 : place <= list.length / 2) {
+    if ((match && level === this.level) || !this.fits()) {
       return null;
     }
     return [next > this.level ? 'Quicker rivals' : 'Slower rivals', LEVELS[next].name, () => {
@@ -3730,6 +3856,23 @@ export class GtGame {
       this.save();
       this.start(false);
     }];
+  }
+
+  /* Whether the ones the last race says would be more of a race. */
+  fits() {
+    const { next } = this.prefs;
+    if (this.inRoom || this.cup || this.race.practice || next < 0 || next === this.level) {
+      return false;
+    }
+    /* a lap may be quick enough and the race still lost: nobody who came
+     * tenth is asked if they would like it harder, or who came third easier */
+    const { list, place } = this.result;
+    return next > this.level ? place <= 3 : place > list.length / 2;
+  }
+
+  /* Whether they already are the next ones, for whoever goes by Match me. */
+  matched() {
+    return this.prefs.match && !this.inRoom && !this.cup && !this.race.practice && this.prefs.level !== this.level;
   }
 
   startReel() {
@@ -4118,7 +4261,7 @@ export class GtGame {
     const M = B ? B.by : (!one && this.best && this.best.by);
     if (M && this.marks.length && this.marks.length <= M.length && c.lap > 0 && !c.done && now - (this.gapAt || 0) > 200 && !(H.deltaMs > 1200)) {
       this.gapAt = now;
-      H.gapTo(this.marks[this.marks.length - 1] - M[this.marks.length - 1], 1200);
+      H.gapTo(this.marks[this.marks.length - 1] - M[this.marks.length - 1], 1200, B ? B.who : tr('Your best'), B ? B.hue : '');
     }
     H.put('t', H.timeN, c.done ? fmt(c.time + c.penalty, 1) : fmt(t, one && one.over ? 2 : 1));
     H.flag('void', H.time, 'is-void', one ? !one.ok : !c.lapOk && !c.done && c.lap > 0 && R.practice);
@@ -4434,7 +4577,7 @@ export class GtGame {
       'ride-cam': this.camMode === 'friend' ? 'A friend' : CAM_NAMES[p.cam],
       'ride-mode': HELP[p.help].name,
       'ride-steady': p.line ? 'On' : 'Off',
-      'ride-ghost': GHOSTS[this.who()],
+      'ride-ghost': this.who() === 3 && this.rival ? this.rival.name : GHOSTS[this.who()],
       /* only of practice, which has no results to have them on */
       'ride-laps': this.race && this.race.practice && !this.here && !(this.env.room && this.env.room()) ? (this.best ? fmt(this.best.t) : 'None yet') : false,
     };
@@ -4487,13 +4630,115 @@ export class GtGame {
   /* (0 nobody, 1 the best, 2 the next medal's: which is the best again for
    * whoever has all three) */
   who() {
-    return this.prefs.ghost === 2 && !this.goal() ? 1 : this.prefs.ghost;
+    const g = this.prefs.ghost;
+    return (g === 2 && !this.goal()) || (g === 3 && !this.listed) ? 1 : g;
   }
 
   toggleGhost() {
-    this.prefs.ghost = (this.who() + 1) % (this.goal() ? 3 : 2);
+    const all = [0, 1, ...(this.goal() ? [2] : []), ...(this.listed ? [3] : [])];
+    const to = all[(all.indexOf(this.who()) + 1) % all.length];
+    this.prefs.ghost = to;
     this.save();
-    this.say(['Nobody beside you', this.best ? 'Your best beside you' : 'Your best beside you, once you have one', 'The next medal beside you'][this.prefs.ghost]);
+    if (to === 3) {
+      this.findRival(true);
+      return;
+    }
+    this.say(['Nobody beside you', this.best ? 'Your best beside you' : 'Your best beside you, once you have one', 'The next medal beside you'][to]);
+  }
+
+  /*
+   * THE NEXT ONE UP (../../share/rideghosts.js): the lap of whoever is one
+   * above this driver on the track's list, or, for somebody who is not on it,
+   * the last there is. Beaten, it is the one above that. The list and then the
+   * one lap are read when they are asked for, and it joins in wherever it is
+   * by then. Until it has, or if there is nobody, it is the best that is there.
+   */
+  get listed() {
+    return Boolean(this.race && this.race.practice && !this.drill && !this.here && !this.inRoom && hasGhostList(Boolean(this.env.board)));
+  }
+
+  /* { row } of the list, or { why } there is none. */
+  async nextUp() {
+    const got = await ghostList({ track: this.R.id, mode: modeOf(this.prefs.help), web: Boolean(this.env.board) });
+    const top = this.quickest();
+    const mine = top ? Math.round(top.b.t * 1000) : Infinity;
+    const rows = got.rows.filter((r) => r.ms !== mine).sort((a, b) => a.ms - b.ms);
+    const row = rows.filter((r) => r.ms < mine).at(-1) || null;
+    return { row, why: got.away ? 'The list is not answering' : (rows.length ? 'Nobody on the list is quicker than you' : 'Nobody on the list has left a lap yet') };
+  }
+
+  async findRival(tell = false) {
+    const ask = {};
+    this.asking = ask;
+    const web = Boolean(this.env.board);
+    const mode = modeOf(this.prefs.help);
+    const { id } = this.R;
+    const say = (w) => {
+      if (tell) {
+        this.say(w);
+      }
+    };
+    if (this.rival && (this.rival.mode !== mode || this.rival.track !== id)) {
+      this.rival = null;
+    }
+    if (!this.rival) {
+      say('Reading the list');
+    }
+    const { row, why } = await this.nextUp();
+    if (this.asking !== ask || this.gone) {
+      return;
+    }
+    if (!row) {
+      this.rival = null;
+      say(why);
+      return;
+    }
+    if (!this.rival || this.rival.id !== row.id) {
+      const lap = lapOn(await ghostRead(row, web), this.R.length);
+      if (this.asking !== ask || this.gone) {
+        return;
+      }
+      this.rival = lap && {
+        id: row.id, name: row.name, ms: row.ms, mode, track: id, path: lap.path, step: lap.ms, by: this.passedBy(lap.path, lap.ms),
+      };
+    }
+    say(this.rival ? `${this.rival.name} beside you, ${fmt(row.ms / 1000)}` : 'That lap did not come');
+  }
+
+  /* When a lap that is only places went by each hundred metres. */
+  passedBy(path, step) {
+    const by = [0];
+    const q = { i: -1 };
+    const L = this.R.length;
+    let was = 0;
+    for (let i = 1; i * 4 < path.length; i += 1) {
+      if (nearest(path[i * 4] / 100, path[i * 4 + 1] / 100, q.i, q) || nearest(path[i * 4] / 100, path[i * 4 + 1] / 100, -1, q)) {
+        const at = (((q.s - this.R.startS) % L) + L) % L;
+        /* (the first of it can be a hair short of the line) */
+        const to = i < 20 && at > L / 2 ? 0 : at;
+        while (to > was && by.length * MARK <= to && by.length * MARK > was - 1) {
+          by.push(((i - 1 + (by.length * MARK - was) / (to - was)) * step) / 1000);
+        }
+        was = Math.max(was, to);
+      }
+    }
+    return by;
+  }
+
+  /* The quickest lap in this browser on the list these assists are for, and
+   * the car it was in; and that lap beside its time, for the list. */
+  quickest() {
+    return GT3_ORDER.map((car) => ({ car, b: bestOf(car, this.prefs.help) })).filter((q) => q.b).sort((a, b) => a.b.t - b.b.t)[0] || null;
+  }
+
+  tapeBest() {
+    const top = this.quickest();
+    const mode = modeOf(this.prefs.help);
+    const ms = top ? Math.round(top.b.t * 1000) : 0;
+    if (top && !ownGhost(this.R.id, mode, ms)) {
+      const path = read(GHOST_KEY + listOf(top.car, this.prefs.help), null);
+      keepGhost(this.R.id, mode, ms, Array.isArray(path) ? tapeOfLap(path, this.ghostMs, this.R.length, ms) : '');
+    }
   }
 
   /* A room's race, counted in: `at` on this page's clock, the room's `n`th,

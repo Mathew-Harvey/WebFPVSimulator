@@ -84960,7 +84960,7 @@ LATENCY: no rise found. The lens 4.4 and 5.6 us a frame against 5.4 and 6.5 befo
 
 WHAT WENT WRONG. The first cheer could not be heard: beside a breaking lip it added a fifth of a decibel. The first check of a rival's fall had not a number in it: the page always shows a ride behind the set up page first, and what it leaves behind was what the next one started from. A cut starts clean now.
 
-## 2026-12-25 05:00Z: GT, two lists of its own after Mat's six
+## 2026-12-25 03:15Z: GT, two lists of its own after Mat's six
 
 Mat's "keep generating improvement lists and doing them" (01:09Z). List one: the tyre box is a little race car from above
 with its four tyres and brakes (it had read as two letters H, and the litres were behind the driver's hand); a pack that is

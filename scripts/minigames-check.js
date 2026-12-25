@@ -5529,7 +5529,7 @@ async function sceneGtShots() {
      * the way through its sway */
     const clear = [];
     let hidden = 0;
-    for (const [w, h] of [[1280, 720], [1720, 720], [2580, 1080], [1900, 900]]) {
+    for (const [w, h] of [[1280, 720], [1366, 768], [1280, 800], [1720, 720], [2580, 1080], [1900, 900]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
       await sleep(400);
       const q = await ev(`${GR} const b = document.querySelector('.gt-plan').getBoundingClientRect(); const p = r.cars.bikes[r.me].pose; for (let i = 0; i < 90; i += 1) r.frame(1000 / 30, null, false); const was = r.spinAt; let worst = 1e9;

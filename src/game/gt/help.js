@@ -94,8 +94,11 @@ export function assist(I, m, i, speeds, n, step, d, alone = 0) {
  * on their first go was into the back of somebody at every bend.)
  */
 const HARD = 15;
-/* s behind it that its brake lights are this one's business */
+/* s behind it that its brake lights are this one's business, and how much of
+ * what it sheds is: all of it is a place or two lost by the end of a race, for
+ * somebody who brakes later than it does */
 const LIGHTS = 0.45;
+const PART = 0.7;
 export function mind(I, c, cars, L) {
   const v = c.speed;
   let most = 0;
@@ -118,7 +121,7 @@ export function mind(I, c, cars, L) {
     if (Math.abs(over) > 2 || Math.abs(o.d - c.d) > 3) {
       continue;
     }
-    const slows = o.model && left < v * LIGHTS ? Math.max(0, -o.model.accX) : 0;
+    const slows = o.model && left < v * LIGHTS ? Math.max(0, -o.model.accX) * PART : 0;
     most = Math.max(most, (close > 0 ? (close * close) / (2 * left) : 0) + (close > 1.5 || left < 3 ? slows : 0));
   }
   if (most > 0.55 * HARD) {

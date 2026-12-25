@@ -1412,7 +1412,7 @@ async function rules() {
       mind(I, me, [me, it], 4000);
       return I.brake;
     };
-    check('Full help brakes with the car in front, and not after it', told(14, 0, [48, -12], 0) > 0.75 && told(14, 0, [50, 0], 0) === 0 && told(40, 0, [48, -12], 0) === 0 && told(30, 0, [12, 0], 0) > 0.9);
+    check('Full help brakes with the car in front, and not after it', told(14, 0, [48, -13], 0) > 0.55 && told(14, 0, [50, 0], 0) === 0 && told(40, 0, [48, -12], 0) === 0 && told(30, 0, [12, 0], 0) > 0.9);
     check('and not for one it is on the way by', told(9, 1.9, [46, -3], 1.5) === 0 && told(9, 3.2, [40, -12], 0) === 0 && told(9, 1.7, [44, -12], 4) === 0);
     const g1 = laps.filter((l) => l[0] === 'g1');
     check('a lap is the road\'s length at the car\'s speed', g1.length === 2 && g1.every((l) => Math.abs(l[2] - L / 50) < 0.05 && l[3]), g1.map((l) => l[2].toFixed(3)).join(', '));

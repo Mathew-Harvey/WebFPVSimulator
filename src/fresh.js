@@ -210,6 +210,7 @@
     'src/game/drift/take.js',
     'src/game/drift/tarmac.js',
     'src/game/drift/trim.js',
+    'src/game/drift/tryout.js',
     'src/game/drift/win.js',
     'src/game/drift/wits.js',
     'src/game/driftroom.js',

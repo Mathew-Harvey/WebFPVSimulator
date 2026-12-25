@@ -85734,3 +85734,19 @@ Checked: minigames-check --only=film, with a new step that lets a ride's film ru
 Checked: lint:i18n (7537 strings, 663 patterns); the two GT patterns and two of the battle lines looked up in German, Japanese, Russian and Chinese. Not read by a native speaker. Latency: none.
 - Joined with the release and GT branches at 06:45Z and checked in the browser on that tree: minigames-check drive (81), drivetouch (19) and
   anywhere (38), together-shots drive, ride-monkey on Hoshizaka seeds 41 and 42, all passed. verify not run: no quad physics here.
+
+## 2026-12-25 07:15Z, drift, Christmas round 10: the first ten seconds
+
+GT's thread found its first race three times dearer than its second. Drift's first battle was the same, in two parts.
+
+- One late picture on the word GO itself. The dial's numbers were `toLocaleString`, and the first of those on a page wakes
+  all the browser knows of every language's numbers: 14 ms here, at the one moment nobody forgives. The commas are put in
+  by hand (`hud.js`, `big`).
+- `src/game/drift/tryout.js`: once the set up page has everything made, two cars of nobody's drive twenty five seconds of
+  the road about to be driven, 3 ms of it with each picture of the page. Bots, help, judge, walls and tyres are all quick
+  by the time Drive is pressed. Once for as long as the page is open.
+- Measured in one page with nothing drawn, no graphics card here, so ratios: a frame's work in the first battle, worst
+  picture 37 ms before both, 11 to 15 with the first, 7 to 11 with both at Hoshizaka; the first ten seconds' mean a fifth
+  less, and the pictures over 4 ms after the start gone. At Kirigaoka the worst one is no better (12 to 19 either way):
+  it is the word GO, the lens and the sound each made for the first time, and was left.
+- LATENCY: lower, as above. The set up page gives 3 ms a picture for about a second or two.

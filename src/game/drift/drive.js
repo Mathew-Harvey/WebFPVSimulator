@@ -53,6 +53,7 @@ import { MANNERS, Wits, mannered } from './wits.js';
 import { Banter } from './banter.js';
 import { Donut } from './donut.js';
 import { Win } from './win.js';
+import { Tryout } from './tryout.js';
 import {
   CABINET, Help, cabinetPull, eased, rimAsks, stopAt,
 } from './help.js';
@@ -310,6 +311,11 @@ function drove() {
 }
 
 /* One car on the course: its physics, its place, its contact, its pose. */
+/* a battle nobody sees (./tryout.js), once for as long as the page is open, and
+ * how much of a picture of the set up page it may have, ms */
+let tried = false;
+const TRY_MS = 3;
+
 class Entry {
   constructor(id, D) {
     this.id = id;
@@ -3719,6 +3725,14 @@ export class Drive {
       this.isReady = false;
     }
     this.askedMs -= dt;
+    if (this.isReady && !tried && this.state !== 'done') {
+      /* everything is made: what is left is to have driven once */
+      this.tryout = this.tryout || new Tryout(this, planOf(this.C, 1));
+      if (!this.tryout.go(TRY_MS)) {
+        tried = true;
+        this.tryout = null;
+      }
+    }
     if (this.isReady || this.askedMs > 0 || !this.env.warm) {
       return;
     }

@@ -308,11 +308,11 @@ function groundOf(world, level, x0, y0) {
   const bins = new Bins();
   for (const [mat, list] of layers.reverse()) {
     if (list.length) {
-      bins.put(mat, patch.drape(list));
+      bins.put(mat, patch.drape(list, mat));
     }
   }
   if (level === 0) {
-    bins.put('ewLine', patch.drape(paintOf(world, ways, box, wide).flatMap(whole), 0.04));
+    bins.put('ewLine', patch.drape(paintOf(world, ways, box, wide).flatMap(whole), 'ewLine', 0.04));
   }
   const snow = world.snow(...mid);
   /* a dome of red rock is bare at half the slope a green hill is */

@@ -148,6 +148,8 @@ export class Patch {
       }
     }
     this.left = new Map();
+    /* the most of each triangle one thing has taken, and what: its floor */
+    this.most = new Map();
   }
 
   at(x, y) {
@@ -189,18 +191,19 @@ export class Patch {
   /*
    * What is left of the ground, as triangles in the world by what it is:
    * kind(up, x, y, height) names it. `sink` is how far under the pieces a
-   * floor is laid, so no seam between two shows the sky.
+   * floor is laid, so no seam between two shows the sky: a floor of what
+   * most of the triangle is, so a seam in the sea shows sea.
    */
   ground(kind, sink) {
     const out = new Map();
     const tri = (id, ...ps) => {
       const m = ps.reduce((t, p) => [t[0] + p[0] / 3, t[1] + p[1] / 3], [0, 0]);
       const mat = kind(this.up(...m)[1], ...m, this.at(...m));
-      const put = (list, down) => {
-        if (!out.has(mat)) {
-          out.set(mat, { pos: [], nor: [] });
+      const put = (list, down, m2 = mat) => {
+        if (!out.has(m2)) {
+          out.set(m2, { pos: [], nor: [] });
         }
-        const { pos, nor } = out.get(mat);
+        const { pos, nor } = out.get(m2);
         for (const p of list) {
           pos.push(p[0], this.at(...p) - down, -p[1]);
           nor.push(...this.up(...p));
@@ -216,7 +219,11 @@ export class Patch {
           put([poly[0], poly[k], poly[k + 1]], 0);
         }
       }
-      put(ps, sink);
+      const most = this.most.get(id);
+      const bare = left.reduce((t, p) => t + areaOf(p), 0);
+      if (!most.whole) {
+        put(ps, sink, most.area > bare ? most.mat : mat);
+      }
     };
     for (let j = 0; j < this.n; j += 1) {
       for (let i = 0; i < this.n; i += 1) {
@@ -262,7 +269,7 @@ export class Patch {
    * triangle of the land and none sinks into it or hangs off it. With
    * `lift` it takes nothing and lies that far over the rest: paint.
    */
-  drape(tris, lift = 0) {
+  drape(tris, mat = '', lift = 0) {
     const { cell, n, x0, y0 } = this;
     const pos = [];
     const nor = [];
@@ -306,7 +313,7 @@ export class Patch {
             if (half.length < 3) {
               continue;
             }
-            for (const poly of lift ? [half] : this.take((j * n + i) * 2 + up, half, [x, y])) {
+            for (const poly of lift ? [half] : this.take((j * n + i) * 2 + up, half, [x, y], mat)) {
               put(poly);
             }
           }
@@ -318,7 +325,7 @@ export class Patch {
 
   /* A convex piece out of a triangle of the ground: what of it was still
    * there, in convex pieces. */
-  take(id, piece, [x, y]) {
+  take(id, piece, [x, y], mat) {
     const p = x + this.cell;
     const q = y + this.cell;
     const had = this.left.get(id) ?? [id % 2 ? [[x, y], [p, q], [x, q]] : [[x, y], [p, y], [p, q]]];
@@ -348,6 +355,11 @@ export class Patch {
     }
     if (got.length) {
       this.left.set(id, left);
+      const area = got.reduce((t, a) => t + areaOf(a), 0);
+      const was = this.most.get(id);
+      if (!was || area > was.area) {
+        this.most.set(id, { mat, area, whole: !was && got.length === 1 && area > (this.cell * this.cell) / 2 - 1e-3 });
+      }
     }
     return got;
   }

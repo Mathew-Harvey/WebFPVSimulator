@@ -12,7 +12,7 @@
  *   - every buffer is made before take-off, a fixed POOL of slots of two
  *     sizes, and in flight they are only written over, so nothing is
  *     allocated on the card and nothing is freed;
- *   - PER_FRAME bytes are copied to the card a frame, one slot at a time,
+ *   - so many bytes (SEEN) are copied to the card a frame, one slot at a time,
  *     and a square is shown when all of it is there, never a part of one;
  *   - a square gives way to finer ones only when all four are there, and
  *     they to it only when it is, so there is never a hole;
@@ -46,28 +46,34 @@ import { CELL, fanIndex } from './land.js';
  * is cut in two at a slot's end and every wall after it is torn. */
 const BIG = 8190;
 const SMALL = 1638;
-const PER_FRAME = 64 * 1024;
 const BYTES = 24;
 /* By preset: how near a square is before it is drawn as four, the leaves'
- * first; how far the squares go; how near a part's fronts are drawn whole,
+ * first; the bytes copied a frame; how far the squares go; how near a part's fronts are drawn whole,
  * and with their fine work; the slots; and the far land's spokes. */
 const SEEN = {
-  low: { split: [130, 330, 720], reach: 1500, mm: 38, nn: -1, big: 190, small: 330, fan: [180, 28] },
-  medium: { split: [170, 420, 900], reach: 2000, mm: 66, nn: 42, big: 300, small: 420, fan: [300, 36] },
-  high: { split: [215, 520, 1050], reach: 2300, mm: 100, nn: 58, big: 420, small: 520, fan: [360, 40] },
+  low: { bytes: 64 * 1024, split: [130, 330, 720], reach: 1500, mm: 38, nn: -1, big: 190, small: 330, fan: [180, 28] },
+  medium: { bytes: 96 * 1024, split: [170, 420, 900], reach: 2000, mm: 66, nn: 42, big: 300, small: 420, fan: [300, 36] },
+  high: { bytes: 128 * 1024, split: [215, 520, 1050], reach: 2300, mm: 100, nn: 58, big: 420, small: 520, fan: [360, 40] },
 };
 /* Solids are kept this far round the craft, and gathered again each time it
  * has gone SOLID_STEP: at 50 m/s that is every half second, with a second
  * and a half of flight still in hand. */
 const SOLID_R = 90;
-const SOLIDS_A_FRAME = 300;
+const SOLIDS_A_FRAME = 600;
+/* What is wanted is worked out again every so many metres. */
+const WISH_STEP = 6;
 const SOLID_STEP = 22;
 /* How far a craft goes before the far land is drawn again from there. */
 const FAN_STEP = 320;
 /* The builder is asked for this many at a time: one to do, two to follow. */
 const ASK = 3;
 
+const MM = Array.from({ length: PARTS * PARTS }, (_, k) => `mm${k}`);
+const FF = MM.map((_, k) => `ff${k}`);
+const NN = MM.map((_, k) => `nn${k}`);
 const sizeOf = (level) => LEAF * 2 ** level;
+/* A square's number: 65536 to a side of each size reach round the Earth. */
+const keyOf = (level, i, j) => (level * 65536 + i + 32768) * 65536 + j + 32768;
 
 export class Stream {
   constructor(lat, lon, level) {
@@ -141,7 +147,7 @@ export class Stream {
 
   hear(data) {
     if (data.made) {
-      const q = this.nodes.get(data.made.key);
+      const q = this.nodes.get(keyOf(...data.made.at));
       this.asked -= 1;
       this.stats.made += 1;
       this.stats.workerMs.push(data.made.ms);
@@ -152,7 +158,7 @@ export class Stream {
     } else if (data.missed) {
       this.asked -= 1;
       this.stats.missed += 1;
-      const q = this.nodes.get(data.missed);
+      const q = this.nodes.get(keyOf(...data.missed));
       if (q) {
         /* asked again in a while, and a little later each time */
         q.asked = false;
@@ -214,8 +220,9 @@ export class Stream {
     const t0 = performance.now();
     let did = 'copy';
     /* what is wanted changes by the metre and not by the frame */
-    const moved = Math.abs(eye.x - this.at[0]) + Math.abs(eye.z - this.at[1]) > 3;
-    if (moved || this.news) {
+    const moved = Math.abs(eye.x - this.at[0]) + Math.abs(eye.z - this.at[1]) > WISH_STEP;
+    this.copy();
+    if (moved || (this.news && this.stats.tickMs.length % 6 === 0)) {
       if (moved && Number.isFinite(this.at[0])) {
         const [dx, dz] = [eye.x - this.at[0], eye.z - this.at[1]];
         const l = Math.hypot(dx, dz);
@@ -227,9 +234,7 @@ export class Stream {
       did = 'wish';
     } else if (this.solids(eye)) {
       did = this.gather ? 'solids' : 'swap';
-    } else if (this.queue.length) {
-      this.copy();
-    } else {
+    } else if (!this.queue.length) {
       this.far(eye);
     }
     this.stats.tickMs.push(performance.now() - t0);
@@ -237,7 +242,7 @@ export class Stream {
   }
 
   node(level, i, j) {
-    const key = `${level},${i},${j}`;
+    const key = keyOf(level, i, j);
     let q = this.nodes.get(key);
     if (!q) {
       const s = sizeOf(level);
@@ -248,8 +253,7 @@ export class Stream {
   }
 
   /*
-   * What is wanted, from the largest squares down. Each answers with what
-   * to show for it, and whether that covers it: a square cut in four is
+   * What is wanted, from the largest squares down: a square cut in four is
    * itself until all four are there, and the four are there until it is.
    */
   wish(eye) {
@@ -267,7 +271,7 @@ export class Stream {
         return false;
       }
       for (let k = 0; !q.level && k < PARTS * PARTS; k += 1) {
-        if (!(q.up[`ff${k}`] && q.up[`ff${k}`].done) && !(q.up[`mm${k}`] && q.up[`mm${k}`].done)) {
+        if (!(q.up[FF[k]] && q.up[FF[k]].done) && !(q.up[MM[k]] && q.up[MM[k]].done)) {
           return false;
         }
       }
@@ -293,27 +297,35 @@ export class Stream {
         const x0 = q.x + (k % PARTS) * half;
         const z0 = q.z + (PARTS - 1 - Math.floor(k / PARTS)) * half;
         const d = Math.hypot(Math.max(x0 - eye.x, 0, eye.x - x0 - half), Math.max(z0 - eye.z, 0, eye.z - z0 - half));
-        const full = q.up[`mm${k}`];
+        const full = q.up[MM[k]];
         const all = d < mm + (full ? 14 : 0);
-        this.want(q, `mm${k}`, all);
-        this.want(q, `nn${k}`, d < nn + (q.up[`nn${k}`] ? 8 : 0));
+        const flat = q.up[FF[k]];
+        /* and the whole one until the flat one is back */
+        this.want(q, MM[k], all || Boolean(full && full.done && !(flat && flat.done)));
+        this.want(q, NN[k], d < nn + (q.up[NN[k]] ? 8 : 0));
         /* the flat one stays until the whole one is all there */
-        this.want(q, `ff${k}`, !(all && full && full.done));
+        this.want(q, FF[k], !(all && full && full.done));
       }
       this.owed += isUp(q) ? 0 : 1;
     };
+    /* each puts what to show for a square on the pile, and answers whether
+     * that covers it */
     const have = (level, i, j) => {
       /* what is still up under a square that is wanted whole again */
-      const q = this.nodes.get(`${level},${i},${j}`);
+      const q = this.nodes.get(keyOf(level, i, j));
       if (q && isUp(q)) {
         q.hold = this.round;
-        return { ok: true, show: [q] };
+        shown.push(q);
+        return true;
       }
       if (!level) {
-        return { ok: false, show: [] };
+        return false;
       }
-      const four = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => have(level - 1, i * 2 + a, j * 2 + b));
-      return { ok: four.every((f) => f.ok), show: four.flatMap((f) => f.show) };
+      let ok = true;
+      for (let k = 0; k < 4; k += 1) {
+        ok = have(level - 1, i * 2 + (k & 1), j * 2 + (k >> 1)) && ok;
+      }
+      return ok;
     };
     const visit = (level, i, j) => {
       const q = this.node(level, i, j);
@@ -323,20 +335,27 @@ export class Stream {
       if (!q.split) {
         wanted(q);
         if (isUp(q)) {
-          return { ok: true, show: [q] };
+          shown.push(q);
+          return true;
         }
-        return level ? have(level, i, j) : { ok: false, show: [] };
+        return level > 0 && have(level, i, j);
       }
-      const four = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => visit(level - 1, i * 2 + a, j * 2 + b));
-      if (four.every((f) => f.ok)) {
-        return { ok: true, show: four.flatMap((f) => f.show) };
+      const from = shown.length;
+      let ok = true;
+      for (let k = 0; k < 4; k += 1) {
+        ok = visit(level - 1, i * 2 + (k & 1), j * 2 + (k >> 1)) && ok;
+      }
+      if (ok) {
+        return true;
       }
       wanted(q);
       if (isUp(q)) {
         /* the finer ones stay up under it, out of sight, till all are */
-        return { ok: true, show: [q] };
+        shown.length = from;
+        shown.push(q);
+        return true;
       }
-      return { ok: false, show: four.flatMap((f) => f.show) };
+      return false;
     };
     const top = LEVELS - 1;
     const s = sizeOf(top);
@@ -344,7 +363,7 @@ export class Stream {
       for (let j = Math.floor((-eye.z - reach) / s); j <= Math.floor((-eye.z + reach) / s); j += 1) {
         const [dx, dz] = [Math.max(i * s - eye.x, 0, eye.x - (i + 1) * s), Math.max(j * s + eye.z, 0, -eye.z - (j + 1) * s)];
         if (Math.hypot(dx, dz) < reach) {
-          shown.push(...visit(top, i, j).show);
+          visit(top, i, j);
         }
       }
     }
@@ -367,9 +386,11 @@ export class Stream {
         }
         continue;
       }
-      for (const [t, u] of Object.entries(q.up)) {
+      for (const t in q.up) {
+        const u = q.up[t];
         if (u.done) {
-          const whole = t.startsWith('ff') && q.up[`mm${t.slice(2)}`] && q.up[`mm${t.slice(2)}`].done;
+          const full = t[0] === 'f' ? q.up[MM[t[2]]] : null;
+          const whole = full && full.done;
           this.show(u, on && !whole);
         }
       }
@@ -392,7 +413,7 @@ export class Stream {
       this.asked += 1;
       this.worker.postMessage({ make: [q.level, q.i, q.j] });
     }
-    const under = this.nodes.get(`0,${Math.floor(eye.x / LEAF)},${Math.floor(-eye.z / LEAF)}`);
+    const under = this.nodes.get(keyOf(0, Math.floor(eye.x / LEAF), Math.floor(-eye.z / LEAF)));
     if (!under || !under.data) {
       this.stats.late += 1;
     }
@@ -413,8 +434,13 @@ export class Stream {
       this.solidAt = [eye.x, eye.z];
       const from = [];
       for (const q of this.nodes.values()) {
-        if (!q.level && q.data && Math.hypot(Math.max(q.x - eye.x, 0, eye.x - q.x - q.s), Math.max(q.z - eye.z, 0, eye.z - q.z - q.s)) < SOLID_R) {
-          from.push(...q.data.solids);
+        const half = q.s / PARTS;
+        for (let k = 0; !q.level && q.data && k < PARTS * PARTS; k += 1) {
+          const x0 = q.x + (k % PARTS) * half;
+          const z0 = q.z + (PARTS - 1 - Math.floor(k / PARTS)) * half;
+          if (q.data.solids[k].length && Math.hypot(Math.max(x0 - eye.x, 0, eye.x - x0 - half), Math.max(z0 - eye.z, 0, eye.z - z0 - half)) < SOLID_R) {
+            from.push(q.data.solids[k]);
+          }
         }
       }
       this.gather = { to: new Colliders(), i: 0, from, x: eye.x, z: eye.z };
@@ -510,12 +536,13 @@ export class Stream {
     }
   }
 
-  /* This frame's bytes, what is largest on the screen first. */
+  /* This frame's bytes, what is largest on the screen first, and what a
+   * square cannot be shown without before what only makes it finer. */
   copy() {
     if (!this.queue.length) {
       return;
     }
-    const need = (x) => x.q.d / x.q.s - x.q.level * 0.2 + (x.tier.startsWith('mm') ? 0.3 : x.tier.startsWith('nn') ? 0.5 : 0);
+    const need = (x) => x.q.d / x.q.s - x.q.level * 0.2 + (x.tier[0] === 'm' ? 1.6 : x.tier[0] === 'n' ? 2.4 : 0);
     let u = this.queue[0];
     for (const x of this.queue) {
       if (x.at > 0 ? need(x) - 1 < need(u) : need(x) < need(u)) {
@@ -525,7 +552,7 @@ export class Stream {
     const mesh = u.slots[u.s];
     const room = mesh.userData.size === 'big' ? BIG : SMALL;
     const from = u.at - u.from[u.s];
-    const n = Math.min(Math.floor(PER_FRAME / BYTES), room - from, u.src.n - u.at);
+    const n = Math.min(Math.floor(this.seen.bytes / BYTES), room - from, u.src.n - u.at);
     const g = mesh.geometry;
     for (const [name, src, k] of [['position', u.src.pos, 3], ['normal', u.src.normal, 4], ['color', u.src.color, 4], ['sfTint', u.src.tint, 4]]) {
       const a = g.attributes[name];
@@ -606,7 +633,7 @@ export class Stream {
       return false;
     }
     const m = f.pair[1 - f.on];
-    const many = Math.min(Math.floor(PER_FRAME / BYTES), f.n - f.put);
+    const many = Math.min(Math.floor(this.seen.bytes / BYTES), f.n - f.put);
     for (const [name, src] of [['position', f.next.pos], ['normal', f.next.nor]]) {
       const a = m.geometry.attributes[name];
       a.array.set(src.subarray(f.put * 3, (f.put + many) * 3), f.put * 3);
@@ -639,7 +666,7 @@ export class Stream {
       const s = sizeOf(level);
       const i = Math.floor(x / s);
       const j = Math.floor(-z / s);
-      const q = this.nodes.get(`${level},${i},${j}`);
+      const q = this.nodes.get(keyOf(level, i, j));
       if (q && q.data) {
         const n = LEAF / CELL;
         const h = q.data.nodes;
@@ -667,7 +694,7 @@ export class Stream {
     const [pi, pj] = [Math.floor(x / half), Math.floor(-z / half)];
     for (let a = pi - 1; a <= pi + 1; a += 1) {
       for (let b = pj - 1; b <= pj + 1; b += 1) {
-        const q = this.nodes.get(`0,${Math.floor(a / PARTS)},${Math.floor(b / PARTS)}`);
+        const q = this.nodes.get(keyOf(0, Math.floor(a / PARTS), Math.floor(b / PARTS)));
         if (q && q.data) {
           const t = q.data.tops[(b - Math.floor(b / PARTS) * PARTS) * PARTS + a - Math.floor(a / PARTS) * PARTS];
           if (topUnder(t, x, z, fromY, cgY, -Infinity) > best) {

@@ -8,7 +8,7 @@
  *      { make: [level, i, j] }                 one square, please
  *      { fan: [x, y, steps, rings] }           the far land round a point
  * Out: { started }, { made }, { fan }, or { failed } in words a pilot can
- *      read, or { missed: key }: a square to ask for again.
+ *      read, or { missed: [level, i, j] }: a square to ask for again.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -121,18 +121,17 @@ self.onmessage = async ({ data }) => {
     return;
   }
   const [level, i, j] = data.make;
-  const key = `${level},${i},${j}`;
   const size = LEAF * 2 ** level;
   try {
     await ready([i * size, j * size, (i + 1) * size, (j + 1) * size]);
   } catch {
-    self.postMessage({ missed: key });
+    self.postMessage({ missed: [level, i, j] });
     return;
   }
   const t0 = performance.now();
   const m = make(world, level, i, j, gfx);
   const move = [m.nodes.buffer, ...m.solids.map((s) => s.buffer), ...Object.values(m.tiers).flatMap((t) => [t.pos.buffer, t.normal.buffer, t.color.buffer, t.tint.buffer])];
-  self.postMessage({ made: { key, ...m, ms: performance.now() - t0 } }, move);
+  self.postMessage({ made: { at: [level, i, j], ...m, ms: performance.now() - t0 } }, move);
   made += 1;
   if (made % 100 === 0) {
     world.forget((i + 0.5) * size, (j + 0.5) * size, KEEP);

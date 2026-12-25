@@ -2882,10 +2882,13 @@ async function sceneDriveRing() {
     await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
     check('Drive is on the line there, on the stretch that was picked', await on('gtparco', 'wait') && await ev(`${R} return r.C.part;`) === 'Fountain Chicane', await ev(`${R} return r ? r.C.name : '';`));
     check('and it is the one the card opens again', await ev("return JSON.parse(localStorage.getItem('webfpv.drive.prefs.v1')).ring") === 'gtparco');
+    /* in the middle of a cup, which is a battle and is not only that */
+    await ev("const r = window.__ride(); r.prefs.cup = { on: r.C.id, at: 1, lost: 0 }; localStorage.setItem('webfpv.drive.prefs.v1', JSON.stringify(r.prefs)); r.begin('cup'); return 1;");
     await ev("window.__first = window.__ride(); window.__ui.act('pause'); const s = window.__ui.settings; s.graphicsAuto = false; s.graphics = s.graphics === 'low' ? 'medium' : 'low'; window.__ui.onSettings(s); return 1;");
     await until(`return window.__map().ready && window.__map().graphics === window.__ui.settings.graphics && !window.__ride();`, 150000);
     await ev("window.__ui.act('resume'); return 1;");
     check('a graphics setting leaves them in the drift car', await until(`${R} return Boolean(r && r !== window.__first && r.parts && r.dh.id === 'gtparco');`, 150000) && await ev('return window.__raced;') === 0, String(await ev('return window.__raced;')));
+    check('and in the race of the cup they were in', await ev(`${R} return Boolean(r.mode === 'battle' && r.cup && r.cup.at === 1);`), await ev(`${R} return JSON.stringify([r.mode, r.cup]);`));
     const errs = pageErrors(page);
     check('no errors on the page, nor from a shader', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
@@ -3226,6 +3229,19 @@ async function sceneDrive() {
     check('and the pause has the way back in', /Drive it yourself/.test(back), back);
     await ev("window.__ui.act('ride-start'); return 1;");
     check('which is the car again', await until('return Boolean(window.__ride())', 10000));
+    /* what a rival says is said on their card in a low window, and how far off
+     * they are was half under it */
+    await ev(`${R} r.begin('battle'); r.nextRound(); r.__hold = r.frame; r.frame = () => {}; const H = r.hud; H.vs.hidden = false; H.says('Get off my door!'); return 1;`);
+    for (const [w, h] of [[1024, 600], [960, 500], [1280, 720]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await until(`return innerWidth === ${w} && innerHeight === ${h};`, 5000);
+      await sleep(300);
+      const card = await ev(`${R} const { vsLine, vsName, quip } = r.hud; vsName.textContent = 'Stay on Legend'; vsLine.textContent = '2 m ahead'; const q = quip.getBoundingClientRect(); const at = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+        return { over: [vsName, vsLine].filter((e) => { const t = at(e); return !t.width || (q.top < t.bottom - 2 && q.bottom > t.top); }).map((e) => e.textContent), said: q.width > 60, led: r.hud.box.classList.contains('is-led') };`);
+      check(`what a rival says is not over how far off they are, at ${w} by ${h}`, card.said && !card.led && !card.over.length, JSON.stringify(card));
+    }
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await ev(`${R} r.frame = r.__hold; return 1;`);
     await ev("window.__ui.act('pause'); window.__ui.act('title'); return 1;");
     check('Quit to title is out of the car', await until("return window.__ride() === null && window.__ui.screen === 'title'", 20000));
     const errs = pageErrors(page);

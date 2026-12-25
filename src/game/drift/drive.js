@@ -4790,7 +4790,7 @@ export class Drive {
     this.dh.guests.eye = null;
     this.dh.guests.busy = false;
     again = this.state === 'garage' || this.state === 'film' ? null : {
-      map: this.dh.map, id: this.dh.id, mode: this.mode, at: performance.now(),
+      map: this.dh.map, id: this.dh.id, mode: this.cup ? 'cup' : this.mode, at: performance.now(),
     };
     if (this.dh.low) {
       this.dh.low(false);

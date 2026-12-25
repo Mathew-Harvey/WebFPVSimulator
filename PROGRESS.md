@@ -88100,3 +88100,27 @@ moved no light, because the menu's poll stood down for the page over it and noth
 The menu's poll now walks that row while such a page is up (src/ui/ui.js, pollPad; the same for GT's Best laps). Checks:
 minigames-check overpause, a new line that fails before and passes after; seen on GT and surf, B back to the pause and B
 again to the game. Latency: none, the row is polled only while that page is over the pause.
+
+## 2026-12-25 16:29Z, drift: the graphics changed in the middle of a Cup
+
+A graphics setting changed on the pause builds the place again and puts the driver back at the start line. In a Cup it put
+them in a battle that was not the Cup's: the race they had got to was still kept, and nothing on the road said so. It is
+the same race of the same Cup now. A line in the ring scene, which failed with the mend half made (the race lost).
+
+Also driven, and nothing found: whole Cups and a judged run by thumb alone on a page the size of a phone, with every
+assist, half of them and none. `npm run check:drive` whole after the join: 2,907 lines, 0 failed.
+
+Latency: none.
+
+## 2026-12-25 16:40Z, drift: the rival's words on a small laptop, and a correction
+
+In a window 481 to 640 px high what a rival says is said on their card, and it lay over half of "2 m ahead". It sits over
+the foot of the card now, where the bar is. A line in the drive scene at three sizes; it failed at the two low ones
+before the mend.
+
+**A correction to 16:10Z above.** The night there is called `moonlit` in src/game/drift/circuit.js, and the pretend
+players had been given `night`, which is no hour at all, so what was written down as "night" was driven by the track's
+own light (dusk was dusk). Driven again by moonlight: Cups at Kirigaoka, Port Calista, Palmera, Futamine and Kamome
+Wharf and a judged run with no help at Hoshizaka. Nothing found.
+
+Latency: none, one rule of the page.

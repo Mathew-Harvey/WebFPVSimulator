@@ -961,14 +961,14 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
       await until(`${G} if (!(g && g.film && g.driftRules && g.driftRules.bots === 0)) return false; ${said}`, 30000);
       const words = await ev(said);
       check('alone, it says to take off and what to film', /^Take off to start your take\.\nYou are the camera\./.test(words), words);
-      check('and nobody is first of one', await ev("return document.querySelector('.df-hud .df-me-panel').classList.contains('is-off');"));
+      check('and nobody is first of one', await ev("return document.querySelector('.df-hud .df-me-panel').offsetWidth === 0;"));
     }
     await ev("window.__ui.dogfight = { game: 'drift', bots: 3, skill: 'ace' }; return 1;");
     check('the round is built on the map\'s judge', await until(`${G} return Boolean(g && g.film && g.driftRules && g.driftRules.bots === 3);`, 30000));
     check('nothing is fired in Drift Matsuri', await ev('return window.__input.weaponsLive === false'));
     await ev('window.__stick(0, 0, 0, 0.62); return 1;');
     check('taking off starts the round', await until(`${G} return g.startedMs >= 0;`, 20000));
-    check('and where the pilot stands is up, with bots to stand among', await until("return !document.querySelector('.df-hud .df-me-panel').classList.contains('is-off');", 5000));
+    check('and where the pilot stands is up, with bots to stand among', await until("return document.querySelector('.df-hud .df-me-panel').offsetWidth > 0;", 5000));
     check('the viewfinder stays up under the round\'s HUD', await until("return !document.querySelector('.df-hud').classList.contains('is-off') && !document.querySelector('.film-hud').classList.contains('is-off')", 5000));
     /* the slate is a card clear of the song's name, with every tag on it to
      * be read: ink on ink and under the song, both were once */

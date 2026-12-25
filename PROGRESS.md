@@ -86721,7 +86721,9 @@ arch, the stands and the paper behind them, slowly and slower, for about three s
 put back to its first place every time. It is looked at once.
 
 What went wrong: the first picture beside the results was one frame of another shot, because the film began a moment
-before the shot did. And the check for the slow jumps counted two lenses where there was one: that scene runs two dozen
+before the shot did. The manga page hung the game: it plays the film up
+to a moment by what is left of the way there, and in slow motion a third of what is left is never all of it. The page's own
+check found that before anybody did. And the check for the slow jumps counted two lenses where there was one: that scene runs two dozen
 steps to a frame.
 
 Latency: none. Over the line it is two numbers more for the rider's one skeleton; on the way down one test that is false.

@@ -3258,9 +3258,12 @@ export class Ride {
     const to = this.take[snap.i].t;
     Object.assign(e, { t: Math.max(0, to - 1100), i: 0, rate: 1, view: 0, shot: -1 });
     this.sound = null;
+    /* at its own speed all the way: let run slowly, it never quite gets there */
+    e.even = true;
     while (e.t < to) {
       this.playCut(Math.min(33, to - e.t));
     }
+    e.even = false;
     this.sound = sound;
     const p = this.pose;
     const near = (q, r) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < r * r;
@@ -3292,8 +3295,8 @@ export class Ride {
   playCut(dtMs) {
     const e = this.edit;
     this.flashMs -= dtMs;
-    /* the helmet's own is as it was ridden */
-    const pace = e.view === 1 ? 1 : this.pace(e.t);
+    /* the helmet's own is as it was ridden, and so is what a picture is taken of */
+    const pace = e.view === 1 || e.even ? 1 : this.pace(e.t);
     this.dh.time.pace = pace;
     dtMs *= e.rate * pace;
     e.t = this.screen ? Math.min(e.end, e.t + dtMs) : e.t + dtMs;

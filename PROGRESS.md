@@ -88086,3 +88086,19 @@ own light (dusk was dusk). Driven again by moonlight: Cups at Kirigaoka, Port Ca
 Wharf and a judged run with no help at Hoshizaka. Nothing found.
 
 Latency: none, one rule of the page.
+
+## 2026-12-25 16:48Z, drift: off the edge, against a wall, with the gas on
+
+On Yamagiri Pass a pretend player with Halfway help stood for five minutes on the grass between the kerb and the wall.
+With the wheel straight the car drives out; with it hard over, which is all a key can ask, the nose leans on the wall and
+the back wheels spin. A car in a ditch is fetched after five seconds, but only from two metres past the edge, and this
+strip is narrower than that. Now one that is off the road at all, with gas or brake on and under 1.5 m/s for five seconds
+together, is put on the road again too, with "Back on the track" and the same mark lost. Not on a free drive (R does it
+there), not with the pedals up, not on the road. A line in the circuit scene holds all four; the same run that stood 63
+times over stands once now.
+
+Looked into and left: with no help on, the same tool stood across the road there with its tail on the rail. Gas gets it
+out with the wheel either way; the tool only ever backed up. And "4.8 m over the road" at Copper Hollow is a car that
+rolled down a bank and was put back.
+
+Latency: two comparisons a step.

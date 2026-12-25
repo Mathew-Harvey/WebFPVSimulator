@@ -4310,6 +4310,12 @@ async function sceneDriveCircuit() {
       low(); for (let i = 0; i < 50; i += 1) r.mind(0.1); o.push(me.on.s > C.length - 60); for (let i = 0; i < 20; i += 1) r.mind(0.1); o.push(me.on.s < C.length / 2);
       C.closed = true; low(); const were = me.on.s; r.restart(); o.push(Math.abs(me.on.s - were) < 3 || [were, me.on.s, C.length, r.state, r.mode]); } finally { C.closed = was; r.frame = hold; } return o.join();`);
     check('at the foot of a road that ends, R or standing about is the top of it again, and nowhere else', foot === 'true,true,true,true,true', foot);
+    /* leaning on a wall just off the edge, wheels spinning and nowhere to go: a
+     * car stood so for minutes, too near to be fetched */
+    const lean = await ev(`${R} const { C, me } = r; const hold = r.frame; const o = []; r.frame = () => {}; try { r.begin('run'); r.held = false;
+      const stand = (d, gas, n) => { r.state = 'run'; me.seat(30, d, 0); me.input.throttle = gas; me.input.brake = 0; for (let i = 0; i < n; i += 1) { me.car.vx = 0; me.car.vz = 0; me.car.speed = 0; r.mind(0.1); } return Math.abs(me.on.d - d) < 0.1; };
+      o.push(stand(C.half + 1.2, 1, 45), !stand(C.half + 1.2, 1, 55), stand(C.half + 1.2, 0, 90), stand(C.half - 1, 1, 90)); me.input.throttle = 0; } finally { r.frame = hold; } return o.join();`);
+    check('a car that is off the edge and gets nowhere with the gas on is put on the road again, and no other', lean === 'true,true,true,true', lean);
     await ev(`${R} r.toGarage(); return 1;`);
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);

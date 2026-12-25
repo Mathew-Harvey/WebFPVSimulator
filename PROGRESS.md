@@ -86201,3 +86201,32 @@ second now, and passes.
 
 Latency: none. A few hundred corners more in one mesh at Edelweiss alone, the
 other two are numbers that were there already.
+
+## 2026-12-25 09:00Z, GT, the eighth list: rivals who learn you, and one bend over and over
+
+- RIVALS WHO LEARN YOU (`driver.js`, `race.js`, `gt.js`). A pass on the brakes worked on the same rival at the same bend for
+  ever. Where the player goes by is noted for the field on that track, and once it has been done twice at a bend whoever is in
+  front of them there shuts the door ten times as often (2 of 40 before, 20 after), and it is said once a race. Somebody who
+  brakes early is dived at from further back from the second lap. It is kept from race to race on a track till another is
+  picked. Not among friends. And whoever the player goes by has their best minutes for forty seconds: places taken back
+  after lap one went up from 0.2 to 0.7 a race at Ryusei Ring and 0.5 to 1.0 at Golden Ridge, with no more contact.
+- ONE BEND, OVER AND OVER (`drill.js`). The results named the bend the time is in, and to try something in it was a whole
+  lap. A press on the line, or on any bend under Best laps, puts the car on the racing line about two seconds short of it at
+  the speed a lap comes there, times it to where the bend is over, and puts it back. A medal a bend, by the shares of a lap's
+  medals; the best through each kept by car and by list; the best run's car to chase. R is another go. The two halves of a
+  chicane are one bend.
+- A CUP'S COVER. The release thread's check read the car's yellow as 25 to 80 of 1020 from run to run. Twenty covers of
+  different seeds: on one another car was all of the picture, and the lens from behind was as good as from the front to it. A
+  view from the front with nobody between is looked for, and at another moment near the flag if there is none. The number in
+  the check is as it was.
+- The speed no longer touches the gear on the dash.
+- Went wrong: the first way for rivals to learn (each its own memory) almost never came to anything in a race, so it is the
+  field's. A car nobody had passed counted as passed before the lights in a test that sets the clock back: all nine tracks
+  said so. The first bend buttons on the results were 22 px on a phone held sideways, which gttouch saw.
+- Looked at and left: the ragged edge of a car's shadow at Golden Ridge is the car, from above it is right.
+- Checked: check:gt on all nine tracks, whole, on the tree before the bends (one failure each, the clock above; mended, and
+  that part and the two new ones run again on nine); minigames-check gt, gtcup, gtfilm, gtshots, gttouch, gtload, controls,
+  fit; together-shots gt; lint:preload; ride-monkey 63 and 64. A race with no player is the same to the bit, so the nine films
+  stand. verify not run: no quad physics, ABI or build here.
+- LATENCY: no change. Rivals compare a few numbers thirty times a second; the bend's clock is one comparison a frame, in
+  practice only; no draw or pass added.

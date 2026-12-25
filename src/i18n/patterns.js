@@ -699,6 +699,7 @@ export default [
 "Best lap {0}, {1}",
 "Best heat {0}, {1}",
 "Best ride {0}, {1}",
+"{0} now, and quicker or slower as you are",
 "{0} leads. You need {1}",
 "Go {0}",
 ];

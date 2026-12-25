@@ -86476,3 +86476,9 @@ Checked: walked with a stored best changed between visits (only that card is mar
 - Paused on a set up page, "Start again" and "Set up" led back to the page already up, and on the surf "Start again" towed off a heat. Both rows are left out there; they are on the pause of a go as before.
 
 Checked: pressed from all four set up pages before (nothing, or a wave) and after (rows gone); minigames-check gt, drive, ride, surf, menu, tracks, pausetrack, overpause, gtcup, afterpause all passed. Latency: none (menu rows).
+
+## 2026-12-25: GT's "Match me" words in nine languages
+
+- "Match me", the rival buttons and "Points after {0} races" (one pattern added).
+
+Checked: lint:i18n; lint:preload; run through tr() in German. Latency: none.

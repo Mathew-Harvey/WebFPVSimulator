@@ -87291,3 +87291,24 @@ which failed on the old code (cursor on GT) and passes now.
 
 Checks: minigames-check --only=menu all passed; check:rooms 238 passed, 0 failed after the Rooms shelf change. Latency:
 none, one localStorage read on turning to the page.
+
+## 2026-12-25 13:28Z, drift, round 32: called out
+
+A battle, the Cup, the stickers and everything else won against somebody were behind one arrow of one row of the set
+up page. Whoever only pressed Drive and Drive again never met a rival at all. Now after a judged run worth something
+(over eight marks) one of them has been watching: a horn from beside the road, and their helmet and what they have to
+say on the results page, with one press to the battle. It is the first of the three not beaten yet, and once all have
+been, all three with the Cup. After a best, and otherwise one run in three, never in a room and never on a phone on
+its side, where there is no room for it. The words are in `src/game/drift/rivalry.js` (CALLS), the row in `called()`
+of `drive.js`. Whoever asks is whoever is met: the helmet is the same.
+
+Their car is made while the page is read, as a Cup's next rival is, so the press makes nothing.
+
+What went wrong: at 720 lines high the row pushed the bends under the buttons, so what to do better gives way to it on
+low windows and is back at the next run. A check of the greetings holds them to 36 letters because of the card they
+stand on; the calls stand in a bubble that wraps, so they are a list of their own and that check is as it was.
+
+Latency: nothing while driving. A rival's car is made on the results page when one asks, once a rival.
+
+Checked: a new check in drivecircuit (who asks, how often, one press is the battle, with the one who asked), drive,
+check:swing, names, a monkey on Hoshizaka; seen at 1280 by 720, 1920 by 1080 before the last tidy, and 390 by 844.

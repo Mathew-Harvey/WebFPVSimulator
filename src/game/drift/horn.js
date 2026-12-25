@@ -106,6 +106,12 @@ export class Horn {
     return true;
   }
 
+  /* From beside the road, with nobody driving: they want you. */
+  call(sound, manner) {
+    this.sound = sound;
+    this.blow(THEIRS[manner], 0.09);
+  }
+
   /* They sound it with nobody having asked: you are past them. */
   ask(sound) {
     this.sound = sound;

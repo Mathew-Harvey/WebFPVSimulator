@@ -158,9 +158,12 @@ body.is-ctpeek :is(.screen-paused, .frame-top, .frame-bot, .music-dock) { visibi
 @media (min-width: 1700px) and (min-height: 960px) { .ct:not(.is-peek) .ct-sheet { zoom: calc(1.2 * var(--ui-k, 1)); } }
 /* and held upright: what is asked comes first, and what it does now is short */
 @media (max-width: 820px) and (min-height: 521px) {
-  .ct-kinds { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 7px; overflow: visible; margin-top: 0; padding: 10px 14px 13px; } .ct .ct-kind { min-height: 74px; padding: 9px 2px 6px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .ct .ct-kind span { display: none; } .ct .ct-kind b { align-self: center; font-size: 12px; letter-spacing: -.01em; } .ct .ct-kind svg { height: 34px; } .ct-kind em { top: -11px; right: -3px; padding: 3px 5px; font-size: 11px; }
+  /* (each as wide as its longest word: a fifth of a phone is not, for the
+     Russian for Keyboard, and it ran out over the next) */
+  .ct-kinds { grid-template-columns: repeat(var(--n, 5), minmax(min-content, 1fr)); gap: 7px; overflow: visible; margin-top: 0; padding: 10px 14px 13px; } .ct .ct-kind { min-height: 74px; padding: 9px 2px 6px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .ct .ct-kind span { display: none; } .ct .ct-kind b { align-self: center; font-size: 12px; letter-spacing: -.01em; } .ct .ct-kind svg { width: 100%; max-width: 58px; height: 34px; } .ct-kind em { top: -11px; right: -3px; padding: 3px 5px; font-size: 11px; }
   .ct-body { display: flex; flex-direction: column; } .ct.is-ask .ct-live { order: 2; border: 0; border-top: 4px solid var(--i); } .ct-live { gap: 9px; padding: 11px 14px; } .ct-live h3 { font-size: 18px; } .ct-show > svg, .ct-live.is-bare .ct-show > svg { height: 104px; } .ct-feet u, .ct-live.is-bare .ct-feet u { height: 62px; } .ct:not(.is-ask) .ct-boards { display: none; }
 }
+@media (max-width: 420px) and (min-height: 521px) { .ct-kinds { gap: 5px; } .ct .ct-kind { padding-inline: 1px; } .ct .ct-kind b { font-size: 11px; } :is(:lang(ru), :lang(de)) .ct .ct-kind b { font-size: 10.5px; letter-spacing: -.03em; } }
 /* and a small one: the buttons are what somebody came for, and the foot of it
  * and the picture had left them no room at all */
 @media (max-width: 820px) and (min-height: 521px) and (max-height: 760px) {

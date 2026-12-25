@@ -7970,6 +7970,36 @@ async function sceneWords() {
       await p.close();
     }
   }
+  console.log('words: a set up page and the Controls page keep their words in their buttons on small phones');
+  for (const [map, lang] of [['gtring', 'en'], ['gtring', 'ru'], ['drhoshi', 'en']]) {
+    const p = await openPage({ root: ROOT, width: 667, height: 375, url: `/index.html?map=${map}&fly=1&unlock=1${lang === 'en' ? '' : `&edition=steam&lang=${lang}`}` });
+    const q = asks(p);
+    try {
+      await q.until(`const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === '${map}');`, 150000);
+      await answerQuadPicker(p, 60000).catch(() => {});
+      await q.until("return window.__ui.screen === 'flight'", 20000);
+      await q.ev("window.__ui.onRide('start'); return 1;");
+      await q.until("return Boolean(document.querySelector('.gs.is-setup .gs-go'));", 60000);
+      const at = async (sel, sizes, what) => {
+        const out = [];
+        for (const [w, h] of sizes) {
+          await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, p.sessionId);
+          await sleep(900);
+          out.push(...(await q.ev(OUT(sel).replaceAll('+ 3', '+ 1').replaceAll('- 3', '- 1'))).map((t) => `${w} by ${h}: ${t.slice(0, 24)}`));
+        }
+        check(`${what} (${map}, ${lang})`, out.length === 0, out.join(', '));
+      };
+      const all = [[667, 375], [640, 360], [390, 664], [360, 640]];
+      await at('.gs.is-setup button', all, 'the set up page keeps its words in its buttons');
+      if (map === 'gtring') {
+        await q.ev('window.__ride().controls(); return 1;');
+        await q.until("return Boolean(document.querySelector('.ct .ct-kind'));", 30000);
+        await at('.ct .ct-kind', all, 'and the Controls page in its tiles');
+      }
+    } finally {
+      await p.close();
+    }
+  }
   console.log('words: a medal on a tile does not lie across its name, on a small phone on its side');
   const seed = `(() => { for (const id of ['drhoshi','drkiri','drbowl','drfuta','drmomi','drharbor','drclay','drtoge']) localStorage.setItem('webfpv.drive.best.v1.' + id + ':0', JSON.stringify({ total: 98.7, grade: 'S', beat: 2 })); })();`;
   const m = await openPage({ root: ROOT, width: 667, height: 375, url: '/index.html?unlock=1&edition=steam', seed: [seed] });

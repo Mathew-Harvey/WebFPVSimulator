@@ -86357,3 +86357,9 @@ Checked: check:steamlock all pass; walked with keys at 1280x720 and 390x844 (sou
 - The paint chips under a row's opening button were half under the button. There is room between them now.
 
 Checked: minigames-check gt, fit and menu all passed; lint:i18n; lint:preload; walked with keys at 1280x720 (de), 844x390 (de), 390x844. Latency: none (menu camera and styles only).
+
+## 2026-12-25: GT's rival words in nine languages
+
+- "Next on the list" and the lines around racing a lap off the track's list, with a pilot's name kept as typed, are in all nine languages (three patterns added).
+
+Checked: lint:i18n; lint:preload; the lines run through tr() in German and Japanese. Latency: none.

@@ -87690,3 +87690,11 @@ pixels and at night only. Three new checks in `minigames-check --only=ride`.
 **A controller that goes flat** in the middle of a run left the bike to itself. The run pauses now, as the GT race does,
 and says that the keys ride when it goes on; in a room, which waits for nobody, it is only said. It is `pulled` in
 `src/input/bodyhands.js`, which the surf's hands are too. Four lines in `minigames-check --only=ride`.
+
+## 2026-12-25, the film screen's camera button, and the bikes' lamp line
+
+The film's camera button showed only the camera's name by the clock ("The broadcast"), which did not say it was a
+button that changes the camera. A small "Camera" stands by it now, left off small screens. The bikes' new set up line
+"With a lamp on your bars." is in the nine languages.
+
+Checks: minigames-check --only=film passed; lint:i18n ok. Latency: none.

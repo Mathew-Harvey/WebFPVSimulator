@@ -4075,6 +4075,10 @@ async function sceneSurf() {
     await snap(page, 'surf-manga');
     await ev("[...document.querySelectorAll('.rp button')].at(-1).click(); return 1;");
     check('and Back is the results, with the film going on', await until(`${R} return !r.paged && !document.querySelector('.rp') && !r.hud.panel.hidden && r.edit.rate > 0;`, 5000));
+    /* and for whoever asks their computer for less movement: a picture for the
+     * page once had the same name, and the film stopped at an error for them */
+    const calm = JSON.parse(await ev(`${R} const was = r.still; r.still = true; const t = r.edit.t; await new Promise((go) => setTimeout(go, 700)); const on = r.edit.t; const kept = r.still === true; r.still = was; return JSON.stringify([t, on, kept]);`));
+    check('and it goes on for whoever has asked for less movement', calm[1] !== calm[0] && calm[2], calm.join());
     await page.tap('KeyF');
     check('the film is up', await until("return Boolean(document.querySelector('.fs'));", 5000));
     const saves = await ev("return { video: document.querySelectorAll('video').length, link: document.querySelectorAll('a[download]').length, save: [...document.querySelectorAll('.fs button')].some((b) => b.textContent === 'Save film') };");

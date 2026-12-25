@@ -86045,3 +86045,20 @@ Checked: minigames-check ride, surf, pausetrack, gt, gttrack, drive, with a new 
 - The GT cup walked to its end in German: fits, the trophy and the cover are right.
 
 Checked: minigames-check gtcup with a new step, lint:i18n, lint:preload. Latency: none.
+
+## 2026-12-25 The surf page of manga points at the surfer, and the film plays for whoever asks for less movement
+
+- **One name, two things.** `still` was whether the computer asks for less movement, and since this morning also the
+  picture the manga page is having taken. With less movement asked for it was `true`, so the film at the end of a heat
+  called `true.snapped()` every frame, stopped at the error, and never played. The picture is `snap` now, as it is in the
+  bikes. minigames-check surf holds the film going with it on. That is the fourth name taken twice in that class today.
+- **The balloon pointed at the floor.** The page takes `marks`, who says it and who it must keep off, since the bikes'
+  rounds came in; surf still sent one `mark` and the tail went across the surfer to a corner. Surf sends both ends of
+  them, and a page with only a `mark` (the bikes') is read again.
+- **The middle picture was of somebody low over flat water**, off the back of the wave, whenever that was their longest
+  time in the air. It is taken with the wave behind them, or it is a turn. No rope lies across the first one, and whoever
+  fell is in the last with their board flying off.
+
+Looked at on Low, 24 pictures of a first wave at Niho Nui by hands that have never surfed: nothing to mend.
+
+Checks: minigames-check surf, all passed, with the new one. Latency: none, it is all after the heat.

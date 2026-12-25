@@ -86750,6 +86750,50 @@ picker on an upright phone shows two countries to a row (it was one, about
 Checked: minigames-check gt all passed; lists-check all passed (flags).
 Latency: none (results page and a style rule).
 
+## 2026-12-25: 11:35Z, drift, rounds 24 to 26: a page for the Cup, a horn, and no work done twice
+
+The owner, 2026-12-25 01:09Z: "use this time to polish and keep generating
+improvement lists and doing them".
+
+- **A Cup won has a manga page of its own.** The page was the one any battle
+  has. Its large picture is the car now, where it stopped (`Win.rest`), the cup
+  on its roof, whoever it beat behind it, and four fireworks open over them
+  (`Fireworks.still`, `Take.podium`); the finest slide is the small one, and it
+  says that the Cup was won, and in which metal. At Yamagiri, where there is no
+  room for the win, it has the words and the pictures it had. `runpage.js` has
+  one new word, `room`, for a call that is words and not a number.
+- **The cup was a brown thing on a roof at night.** It has a shine of its own
+  after dark, on its corners' colours, so with no light and no program.
+- **A horn** (`src/game/drift/horn.js`): H, or up on a pad's cross, and a row on
+  the Controls page. A rival within 45 m answers half a second later with one of
+  their own, by manner, and in the balloon; company that you go past sounds it
+  unasked. Two oscillators while it sounds and nothing at all between.
+- **No program made twice.** Three.js drops a program with the last material
+  that has it. Each change of rival, of car, of paint or of light let go of the
+  old car, its seat and its pen BEFORE the new one was sent, so the card linked
+  the same words again: four or five of them at the press that starts the next
+  battle of a cup, which is where a late frame is seen. The old one waits now
+  till the new one is sent (`sendOff`), a cup's next rival is made while the
+  results are read (`coming`), and the flat pen (`flatPen` in
+  `src/render/comic.js`, every ground game's) keeps its material and changes its
+  words, so night and back costs a link once and never again.
+
+Latency: nothing added to a frame while driving, no draw, no program, no
+picture; five links fewer at a press. Counted by wrapping `linkProgram` and
+`texStorage2D` through a cup here, where there is no card to time it on.
+
+Went wrong: the first check of the page read an empty canvas, because it called
+the game's frame itself and nothing had drawn it; it waits for the real one.
+
+Left: the FIRST time a cup's light goes to night on High three programs are
+made at that press (the sky, the pen, the grade), once a visit. A friend in a
+room does not hear your horn: a room has no word for it.
+
+Checks: drivecircuit 37, drive 81, drivesound 20, controls-drift 106, swing 23, ride 55,
+gt 100 (one failed the first time, a ghost read as it was fading, and passed again),
+together-shots drive, ride-monkey drhoshi 91 and drfuta 92, names,
+preload, i18n. The sound and controls ones ran before the last of the three pieces.
+
 
 ## 2026-12-25: a room made from a mini game calls its track a track
 
@@ -86818,6 +86862,14 @@ The four pause menus were seen side by side mid run: same rows, same order.
 Checked: minigames-check ride all passed (the one expected string updated).
 Latency: none (a menu value).
 
+## 2026-12-25: more achievements on an upright phone
+
+Menus thread. The Achievements page head and tabs took most of a phone
+screen. Back now sits beside the title (in German it still wraps) and the
+tabs are two rows, so six cards show where four did (src/ui/minipage.js,
+under 480 px wide only). Checked: minigames-check achievements all passed.
+Latency: none (menu styles).
+
 ## 2026-12-25, bikes: Christmas Day round 15, the big jumps in slow motion
 
 **In the film of a run the biggest jumps go into slow motion.** Three at most, nine seconds apart at the least, the longest
@@ -86859,6 +86911,30 @@ steps to a frame.
 
 Latency: none. Over the line it is two numbers more for the rider's one skeleton; on the way down one test that is false.
 
+
+## 2026-12-25, two sets of words that had gone back to English
+
+**The key line under the set up page of the two car games was in English in all nine languages.** It was reworded to
+"M and N assists" and the catalogues still held the old "M help", so the whole second half of the line fell through.
+Added for GT and drift, with "{0}, less" and "{0}, more" for what a screen reader says of the assist arrows. Found by
+reading every English literal in the game code through the translator, part translations included.
+**Three bike trick words read more naturally** (German "Ein Fuß weg" and "Noch nicht wieder drauf", French "Pas encore en
+place"), and the Hop button is quoted the same way in German, French, Spanish and Portuguese (267a03ca).
+
+Checks: lint:i18n ok, lint:preload passed, the hint lines translated in German and Japanese by the game's own translator.
+Latency: none, words only.
+
+## 2026-12-25, a radio rider's results went away half a second after they came up
+
+On the downhill a pushed pedal stick presses the lit button on the results, after 0.45 s, so a radio with no button to
+spare can use the page. It counted from the moment the page came up, and what a rider crossing the line has on their
+stick is the pedal: held on, it pressed "Ride again" and the time, the medals and the film were gone. The stick now has
+to be let go of first, and one push is one press. Added to the rideedges check, which failed on the old code (the
+results were gone, and every step after that) and passes now. Only the downhill has a pedal press: the other three
+games' results take a switch or a button.
+
+Checks: minigames-check --only=rideedges all passed with the fix, 9 failed without it.
+Latency: none, two assignments on the results page.
 
 ## 2026-12-25, bikes: Christmas Day round 17, the middle of the picture
 

@@ -1456,6 +1456,13 @@ async function sceneRideEdges() {
       await sleep(260);
     };
     const pick = () => ev("const b = document.querySelector('.ride-done .gs-acts .is-pick'); return b ? b.textContent : '';");
+    /* the pedal that ran the course is still forward when the page comes up:
+     * held on, it must press nothing until it has been let go of */
+    await ev(`Object.assign(window.__st, { pedal: 1 }); window.__radio.axes[1] = 1; window.__radio.timestamp += 1; ${R} r.showPanel(); return 1;`);
+    await sleep(1400);
+    check('a pedal held over the line leaves the results up', await ev(`${R} return !r.hud.panel.hidden && r.state === 'done' && Boolean(r.edit);`));
+    await ev("Object.assign(window.__st, { pedal: 0 }); window.__radio.axes[1] = 0; window.__radio.timestamp += 1; return 1;");
+    await sleep(300);
     /* W is what a rider crossing the line is holding: it moves the mark and
      * never throws the results away */
     const tap = (key, code, n) => ev(`for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { key: '${key}', code: '${code}', keyCode: ${n}, bubbles: true })); return 1;`);
@@ -3938,13 +3945,25 @@ async function sceneDriveCircuit() {
       r.begin(); fight(true); r.begin(); fight(false); r.toGarage(); const back = [r.skill, r.rows().find((q) => q.name === 'Mode').value];
       r.begin(); r.state = 'run'; r.restart(); const again = [r.skill, r.prefs.cup.lost]; fight(true); r.begin(); const top = [r.bot.seed - 3, r.bot.wits.skill ?? null]; const bare = !r.trophy.mesh || !r.trophy.mesh.visible; const hands = r.readHands; r.readHands = () => { Object.assign(r.me.input, { throttle: 1, brake: 0, hand: 0, clutch: 0 }); }; r.count = 0; r.countSaid = 0; for (let t = 0; t < 6000; t += 33) r.frame(33, null, false); r.readHands = hands; fight(true);
       const w = r.win; for (let t = 0; t < 14000; t += 33) r.frame(33, null, false); const bow = [r.take.ready, w.rockets && w.rockets.n, w.still === true, w.car.car.speed < 0.3, r.cams.cam[1] < w.car.pose[1] + 1.2];
+      /* and the first picture of its page: the car with the cup on it, under them */
+      let leaf = null; if (r.take.edit) { r.take.paged = true; r.take.stills = null; let roofed = false; const got = r.take.still(0, (from) => { roofed = r.trophy.mesh.visible; const c = document.createElement('canvas'); c.width = 160; c.height = 90; c.getContext('2d').drawImage(from, 0, 0, 160, 90); return c; }); const c = await got; const d = c.getContext('2d').getImageData(0, 0, 160, 90).data; const tones = new Set(); for (let i = 0; i < d.length; i += 4) tones.add((d[i] >> 5) * 64 + (d[i + 1] >> 5) * 8 + (d[i + 2] >> 5)); leaf = [roofed, tones.size, Math.hypot(r.cams.cam[0] - w.car.pose[0], r.cams.cam[2] - w.car.pose[2]), !r.trophy.mesh.visible, !r.paper.live]; r.take.paged = null; }
       const won = [r.cupWon, r.prefs.cup]; r.toGarage(); r.frame(16.7, null, false); const roof = [r.cups, r.trophy.mesh.visible, r.trophy.mesh.parent === r.drawn.me.lean, r.trophy.mesh.position.y > 0.9];
-      r.begin(); r.frame(16.7, null, false); const off = !r.trophy.mesh.visible; Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ first, said, back, again, bare, won, roof, off, sky, bow, top, met: [0, 1, 2].map((k) => r.rivalry.of(k)).map((q) => [q.won, q.lost]), high: r.dh.quality === 'high', kept });`));
+      r.begin(); r.frame(16.7, null, false); const off = !r.trophy.mesh.visible; Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ first, said, back, again, bare, won, roof, off, sky, bow, leaf, top, met: [0, 1, 2].map((k) => r.rivalry.of(k)).map((q) => [q.won, q.lost]), high: r.dh.quality === 'high', kept });`));
     check('a cup is Rookie, Pro and Legend, one after another, and a lost one is driven again', cup.first === 0 && cup.said.map((q) => q[0]).join() === '0,1,1,2' && cup.back[0] === 1 && /2 of 3/.test(cup.back[1]) && cup.again.join() === '1,2', JSON.stringify(cup));
     check('it is won in silver when one was lost, and it is on the roof of the car, but not of one that is driven', cup.won[0] === 1 && cup.won[1] === null && cup.said[3][3].startsWith('You win the Cup!') && cup.roof.join() === '1,true,true,true' && cup.bare && cup.off, JSON.stringify(cup.roof));
     check('whoever is met in it drives as well as they are said to, and remembers it', cup.top[0] === 2 && JSON.stringify(cup.met) === '[[1,0],[1,1],[1,0]]', JSON.stringify([cup.top, cup.met]));
     check('rockets go up for a cup and for nothing less, and the car stops under them', cup.sky.join() === 'false,false,false,true' && cup.bow[1] > 5 && cup.bow[2] && cup.bow[3] && cup.bow[4], JSON.stringify([cup.sky, cup.bow]));
+    check('its page of manga has the car with the cup on it, and nothing of that is left in the film', cup.leaf && cup.leaf[0] && cup.leaf[1] > 25 && cup.leaf[2] < 7 && cup.leaf[3] && cup.leaf[4], JSON.stringify(cup.leaf));
     check('the light goes down with it on High and stays as it is on the rest', cup.said.map((q) => q[1]).join() === (cup.high ? 'own,dusk,dusk,moonlit' : 'own,own,own,own'), JSON.stringify(cup.said));
+    /* the next of a cup is made while the results are read, and the car before
+     * it is let go only once the new one has been sent: made at the press it was
+     * a late frame, and the card linked the car's program again every time */
+    const next = JSON.parse(await ev(`${R} const was = { ...r.prefs }; const V = (t) => ({ total: t, line: 20, angle: 20, style: 20, points: 9000, best: 4000, topAngle: 0.9, topSpeed: 30, door: 2, fine: 0, bends: [], worst: null, run: t / 2, close: 20, copy: 15, spins: 0, hits: 0, grade: 'B' });
+      const P = WebGL2RenderingContext.prototype; const link = P.linkProgram; let links = 0; P.linkProgram = function (...a) { links += 1; return link.apply(this, a); }; const go = (ms) => { for (let t = 0; t < ms; t += 33) r.frame(33, null, false); };
+      r.prefs.mode = 'cup'; r.prefs.hour = 'midday'; r.prefs.cup = { on: r.C.id, at: 0, lost: 0 }; r.toGarage(); go(1500); r.begin(); const first = r.drawn.them; links = 0;
+      r.score = [[V(70), V(50)], [V(70), V(50)]]; r.round = 1; r.leading = false; r.state = 'run'; r.done(); go(200); const soon = Boolean(r.next); go(2000); const made = r.next && [r.next.skill, r.next.car.visible, r.drawn.them === first]; const car = r.next && r.next.car;
+      r.begin(); go(200); const met = [r.them.skill, r.drawn.them === car, car && car.visible, r.next, r.gone.length, first.root.parent]; P.linkProgram = link; Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ soon, made, met, links });`));
+    check('a cup\'s next rival is made ready while the results are read, and no program again', !next.soon && next.made && next.made.join() === '1,false,true' && next.met.join() === '1,true,true,,0,' && next.links === 0, JSON.stringify(next));
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
     /* laid on the plane of the car, one in six was under a road with crests in it */
@@ -6944,7 +6963,7 @@ const LESSONS = {
     order: ['go', 'slide', 'hold', 'hand', 'view'],
     pad: ['Right trigger', 'gas'],
     remap: true,
-    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Clutch', 'Camera', 'Start again', 'More assists', 'Fewer assists', 'Automatic gears', 'Ghost', 'Pause'],
+    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Clutch', 'Camera', 'Horn', 'Start again', 'More assists', 'Fewer assists', 'Automatic gears', 'Ghost', 'Pause'],
     glass: ['Steering', 'Gas', 'Brake', 'Hand brake', 'Camera', 'Start again', 'Pause'],
     hud: ['.dr-score', '.dr-slide', '.dr-dial', '.dr-map', '.dr-t-gas', '.dr-t-brake', '.dr-t-hand', '.dr-t-cam', '.dr-t-again', '.touch-pause'],
   },

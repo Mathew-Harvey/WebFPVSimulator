@@ -405,6 +405,7 @@ export class Ride {
     this.edit = null;
     /* the results from a radio: the brake let go of, and the pedal held */
     this.brakeUp = false;
+    this.pedalUp = false;
     this.pressMs = 0;
     this.touch = {
       steer: 0, pedal: false, brake: false, hop: false,
@@ -1288,8 +1289,9 @@ export class Ride {
    * THE RESULTS FROM A RADIO: its stick walks them with every other hand's
    * (src/ui/padkeys.js), and the pedal presses what is lit, so a rider on one
    * with no button to spare never has to reach for the mouse. It presses by
-   * being held there a moment, because what a rider crossing the line has
-   * their stick on is the pedal. In the film the brake comes back out.
+   * being held there a moment, and only after it has been let go of since the
+   * page came up, because what a rider crossing the line has their stick on
+   * is the pedal. In the film the brake comes back out.
    */
   choose(st, paused, dtMs = 0) {
     if (paused || this.paged || this.busy() || !this.radio()) {
@@ -1303,9 +1305,13 @@ export class Ride {
       return;
     }
     this.brakeUp = false;
-    this.pressMs = st.pedal > 0.6 ? this.pressMs + dtMs : 0;
+    /* the pedal that ran the course is still forward when the page comes up:
+     * it is let go of first, and one push is one press */
+    this.pedalUp = this.pedalUp || st.pedal < 0.2;
+    this.pressMs = this.pedalUp && st.pedal > 0.6 ? this.pressMs + dtMs : 0;
     if (this.pressMs > PRESS_MS) {
       this.pressMs = 0;
+      this.pedalUp = false;
       const at = litNow();
       this.held = true;
       if (at) {
@@ -2750,6 +2756,8 @@ export class Ride {
     }
     const r = this.result;
     const P = H.panel;
+    this.pedalUp = false;
+    this.pressMs = 0;
     P.replaceChildren();
     P.append(sheetNode('span', 'gs-tag', `${this.course.name}, ${tr(MODE_NAMES[r.mode])}`));
     const big = sheetNode('h2', 'gs-title is-big', fmt(r.ms));

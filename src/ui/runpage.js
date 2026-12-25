@@ -17,7 +17,8 @@
  *     words     { place, big, badge, other, against, line, said, call }: the
  *               place, the marks and the grade beside them, or somebody else's
  *               marks and who they are, one line under them, what somebody
- *               says in the last panel, and the number lettered in the first
+ *               says in the last panel, and the number lettered in the first,
+ *               with `room` for it if it is words, and `sound`, the noise on it
  *     file      the saved picture's name, without its end
  *     draw, panels   a page of another make: how it is drawn, as drawPage
  *               below, and off how many pictures
@@ -268,7 +269,7 @@ export function drawPage(canvas, pics, words, times = 1) {
   drawSfx(ctx, kana, 0, 0, 104, INKS.sakura);
   ctx.restore();
   if (words.call) {
-    const px = fitted(ctx, words.call, 92, 420);
+    const px = fitted(ctx, words.call, 92, words.room || 420);
     drawWord(ctx, words.call, M + 26, 618, px, INKS.amber, { rim: true });
   }
   if (words.said) {

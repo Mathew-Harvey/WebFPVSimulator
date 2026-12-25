@@ -86710,6 +86710,17 @@ over the same metres. And closing in evenly left a spike on the wide tracks, so 
 Latency: none. The lens is in the film, not in a run nor in flight; the trail's end is numbers at corners that were there
 already, with no triangle, draw or line of shader more, and one mesh less at Timber Hollow.
 
+## 2026-12-25 11:01Z, drift, Christmas round 23: company on a free drive
+
+What a player sees. Free drive has a new row, Company: Nobody, Rookie, Pro or Legend. Whoever it is stands on the line ahead of you and goes when you go. Follow and they lead, slide and all, and ease off till you are with them again. Get past and they chase you, with the mirror and the card changed over. Stop for donuts and they go round you. It pays on their door as a battle does, there is no clock and nobody wins, and the film has both cars in it.
+
+- `src/game/drift/drive.js`: `company`, `pair` (another car that this page drives, which is a battle or company) where it said battle and meant two cars, and `beside2`, which changes places after 0.8 s past and gives up to half the pace away over the sixty metres after the first twelve. It is the battle's rival in every other way: the same car, driver, manners and physics.
+- Measured with the check's pretend keys driver on Assisted: behind Rookie 0 to 42 m, Legend 9 to 61 m, and never lost. In a battle nothing of it is in use, so a battle is what it was.
+- Free drive said "0.5 km, from The whole lap" on a track with one stretch. The length alone now.
+- From high behind, a score landed on the car. It is under it now.
+- Latency: nothing for anybody who leaves it on Nobody, which it is until it is changed. With somebody it is what a battle draws and works out, one car more, by the player's own choice.
+- What went wrong: the pilots of a room were already called `mates` in there, and a rename took them along; found by looking at every line of it before it ran.
+
 ## 2026-12-25: achievements and leaderboard pages fit an upright phone
 
 Menus thread. From a track page on an upright phone, the Achievements page

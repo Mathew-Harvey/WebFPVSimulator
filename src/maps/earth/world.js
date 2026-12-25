@@ -572,8 +572,8 @@ export class World {
          * roofs is long and no tower, and hangs where it is. */
         const [w, d] = [b.box[2] - b.box[0], b.box[3] - b.box[1]];
         const top = Math.max(0, ...round.filter((o) => o.area < 400).map((o) => o.h));
-        if (top > 25 ? top < b.low : !round.length && b.h > 2.5 * Math.sqrt(b.area) && Math.min(w, d) > 0.6 * Math.max(w, d)) {
-          b.low = top > 25 ? top : 0;
+        if (top > 8 ? top < b.low : !round.length && b.h > 2.5 * Math.sqrt(b.area) && Math.min(w, d) > 0.6 * Math.max(w, d)) {
+          b.low = top > 8 ? top : 0;
         }
       }
       b.stem = round.filter((o) => !o.low && o.area > b.area * 0.5).sort((c, d) => c.area - d.area)[0];
@@ -587,6 +587,10 @@ export class World {
         /* the ring of a crown, filled in */
         b.holes = [];
       }
+      /* the last part of all, a circle and no higher than a dome would be */
+      const [w, d] = [b.box[2] - b.box[0], b.box[3] - b.box[1]];
+      const tall = (b.h - b.low) / (w / 2);
+      b.domed = Boolean(b.low) && !b.under && !b.spire && b.p.length > 10 && b.area > 60 && tall > 0.35 && tall < 2.2 && Math.abs(w - d) < 0.15 * w && Math.abs(b.area / (w * d) - 0.77) < 0.06;
     }
     for (const b of T.buildings) {
       if (b.h > 30 && b.area > 600 && !b.low && thin.some((o) => o.h > b.h * 0.75 && o.area < b.area / 5 && on(b, mid(o)))) {

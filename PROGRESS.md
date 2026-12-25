@@ -80251,3 +80251,16 @@ rainforest, the primids the red sea , hawaii".
   and 8.6, Paris 6.9 and 7.2 from 9.1 and 8.8, Positano 4.9 as before; Paris on High on the AMD 12.0 from 17.8. The
   card's time is the same within its noise. The street's trees come a little after the start.
 - check:live (nine new lines), check:earth, lint:boot and lint:preload pass. Not run: verify.
+
+### 26 December, small hours (Perth): domes and minarets
+
+- Eight more places looked at: Kyoto, Bangkok, Istanbul, Jaipur, Luang Prabang, Hoi An, Havana, Oaxaca. Hagia Sophia was a
+  stack of brick with a flat lid, and its minarets were glass. The last part of a building, where it is a circle no higher
+  than a dome would be, is a dome now, on whatever drum is left; seen from further off too, thirty faces and then
+  eighteen. A thin tower is a minaret in the desert countries, Africa and India, under 70 square metres only, since
+  thin blocks of flats stand there. Looked at after: the Blue Mosque, Florence, St Paul's, the Capitol, Agra, Moscow,
+  Jerusalem, Cairo.
+- What went wrong: Hagia Sophia's own dome was the one not drawn. Its outline has more corners on one side, so the
+  middle of its corners is not its middle and it was judged no circle. The middle of its box is (`roundOf`, plan.js). And
+  the far squares put a dome on every office in London that had one in its recipe.
+- check:live (two new lines), check:earth and lint:boot pass. Not run: verify.

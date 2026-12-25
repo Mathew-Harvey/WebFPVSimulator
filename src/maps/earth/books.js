@@ -32,6 +32,7 @@ import { sash, arch, shop, door, blank } from './facade.js';
 import { seeded, westEnd } from './styles.js';
 import { climateOf, isles } from './climate.js';
 import { dress } from './uses.js';
+import { roundOf } from './plan.js';
 
 const pick = (list, r) => list[Math.floor(r * list.length) % list.length];
 
@@ -93,7 +94,7 @@ function tower(b, r, walls) {
     rep[0].holes.push({ ...rep[0].holes[0], y: h * 0.57 });
   }
   return {
-    dome: walls.old ? pick(walls.old, r(42)) : null,
+    dome: old ? pick(walls.old, r(42)) : null,
     wall: glassy ? pick(walls.glasses ?? ['ewSlate', 'ewGrey', 'ewBlue', 'ewIvory'], r(33)) : wall, trim: glassy ? 'ewGrey' : pick(['ewIvory', 'ewWhite', 'ewGrey'], r(34)), frame: glassy ? 'ewGrey' : 'ewDark', roof: 'flat',
     floors: stack(k, { h, rep: [shop({ bay: 5, h: h - 1.4 })], course: 0.5 }, (i) => ({ h, rep, course: glassy ? 0.18 : 0.34, pil: !glassy && i > 0 && r(35) < 0.4 ? { w: 0.4 } : null })),
     cornice: false, parapet: { h: 1.2 }, plain: false,
@@ -105,10 +106,11 @@ function tower(b, r, walls) {
 /* A bell tower: walls nearly blank, a slit to each stage, open arches where
  * the bells hang and a spire on the lot, all within the height it is said to
  * be. Offices are never as thin as this in an old country. */
-const slim = (b, area) => area < 260 && b.h > 3.2 * Math.sqrt(area);
+const slim = (b, area, old) => area < (old ? 260 : 70) && b.h > 3.2 * Math.sqrt(area);
 function belfry(b, r, walls, area) {
   const side = Math.sqrt(area);
   const round = b.p.length > 8;
+  const covers = walls.old ?? ['ewSlate', 'ewIvory', 'ewGreenRoof'];
   const spire = round || b.under ? 0 : Math.min(b.h * 0.24, side * (0.7 + r(43) * 1.3));
   const k = Math.max(4, Math.min(9, Math.round((b.h - spire) / 9)));
   const h = (b.h - spire) / k;
@@ -116,8 +118,8 @@ function belfry(b, r, walls, area) {
   const slit = [arch(0.7, Math.min(2.4, h * 0.4), h * 0.35, { bay: Math.max(4, side), dress: false })];
   const bells = [arch(side * 0.2, h * 0.68, h * 0.12, { bay: side * 0.32 })];
   return {
-    wall, trim: 'ewIvory', frame: 'ewDark', dome: round ? pick(walls.old, r(42)) : null,
-    ...(spire ? { roof: 'hip', pitch: spire / (side / 2), eaves: 0.2, gabled: false } : { roof: 'flat' }), cover: pick(walls.old, r(42)), belfry: true,
+    wall, trim: 'ewIvory', frame: 'ewDark', dome: round ? pick(covers, r(42)) : null,
+    ...(spire ? { roof: 'hip', pitch: spire / (side / 2), eaves: 0.2, gabled: false } : { roof: 'flat' }), cover: pick(covers, r(42)), belfry: true,
     floors: stack(k, { h, rep: [door(1.6, 3, { bay: Math.max(4, side) })], course: 0.3 }, (i) => ({ h, rep: i === k - 1 ? bells : slit, course: i > k - 3 ? 0.4 : 0 })),
     cornice: false, parapet: spire ? null : { h: 1 }, plain: false,
   };
@@ -125,11 +127,22 @@ function belfry(b, r, walls, area) {
 
 /* The last part of a thin tower: a spire as high as it is said to be, or a
  * slab with one on it, since the map often leaves the slope out. */
-function spireOf(R, b, area) {
+function spireOf(R, b, area, east) {
   const half = Math.sqrt(area) / 2;
   const whole = b.h > half * 1.6;
-  const h = whole ? 0.5 : b.h;
-  return { ...R, roof: 'hip', gabled: false, pitch: whole ? (b.h - h) / half : 2.6, eaves: 0.15, parapet: null, dome: null, belfry: true, floors: [{ h, rep: [], course: 0 }] };
+  /* a minaret is a shaft with a pencil's point */
+  const h = !whole ? b.h : east ? Math.max(0.5, b.h - half * 4) : 0.5;
+  return { ...R, roof: 'hip', gabled: false, pitch: whole ? (b.h - h) / half : 2.6, eaves: 0.15, parapet: null, dome: null, belfry: true, floors: [{ h, rep: [], course: h > 3 ? 0.6 : 0 }] };
+}
+
+/* A dome as high as it is said to be, on as much drum as that leaves. */
+function domeOf(R, b, area, r) {
+  const rad = Math.sqrt(area / Math.PI);
+  /* one that stands on the ground has its dome in its height, drawn up to a
+   * point as the great ones are */
+  const rise = b.low ? Math.min(b.h - 0.4, rad * 1.05) : Math.min(b.h * 0.5, rad * 1.6);
+  const h = b.h - rise;
+  return { ...R, roof: 'flat', parapet: null, dome: b.top || pick(['ewSlate', 'ewGreenRoof', 'ewIronRoof', 'ewIvory'], r(42)), rise, floors: [{ h, rep: h > 2.6 ? [arch(1.1, h * 0.55, h * 0.2, { bay: 3 })] : [], course: 0.3 }] };
 }
 
 const BOOKS = {
@@ -400,7 +413,7 @@ export function bookFor(place) {
     const b = { ...full, h: full.h - (full.low || 0), top: isle ? '' : full.top };
     const r = (k) => seeded(b.id, k);
     const tall = b.h > (region === 'japan' || region === 'china' ? 34 : 26);
-    let R = full.work ? works(b, area, r) : tall ? (WALLS[region]?.old && slim(b, area) ? belfry(b, r, WALLS[region], area) : tower(b, r, WALLS[region] || DIM)) : BOOKS[region](b, full.home ? Math.min(area, SMALL[region] ?? 215) : area, r, place.at);
+    let R = full.work ? works(b, area, r) : tall ? (!['japan', 'china', 'america', 'south'].includes(region) && slim(b, area, WALLS[region]?.old) ? belfry(b, r, WALLS[region] || DIM, area) : tower(b, r, WALLS[region] || DIM)) : BOOKS[region](b, full.home ? Math.min(area, SMALL[region] ?? 215) : area, r, place.at);
     if (full.use && !full.work && (!tall || !['shop', 'food'].includes(full.use))) {
       R = dress(R, b, area, region);
     } else if (full.home && !tall && !full.work) {
@@ -430,7 +443,10 @@ export function bookFor(place) {
       Object.assign(R, { roof: 'flat', parapet: null, dome: null });
     }
     if (b.spire) {
-      return spireOf({ ...R, cover: stem?.cover ?? 'ewSlate' }, b, area);
+      return spireOf({ ...R, cover: stem?.cover ?? 'ewSlate' }, b, area, ['desert', 'india', 'africa'].includes(region));
+    }
+    if (b.domed || (tall && WALLS[region]?.old && b.p.length > 7 && area > 260 && !full.under && b.h < 4.6 * roundOf(b).rad)) {
+      return domeOf(R, b, area, r);
     }
     roofed(R, b, area, tall);
     /* as tall as it is said to be */

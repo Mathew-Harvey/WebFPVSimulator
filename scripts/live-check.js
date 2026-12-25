@@ -37,7 +37,7 @@ import { seatDocument } from '../src/maps/built/place.js';
 import { normalize } from '../src/trackbuilder/model.js';
 import { World, LEAF } from '../src/maps/earth/world.js';
 import { make } from '../src/maps/earth/make.js';
-import { earsOf, lieOf, topside, within } from '../src/maps/earth/plan.js';
+import { earsOf, lieOf, roundOf, topside, within } from '../src/maps/earth/plan.js';
 import { plain } from '../src/maps/earth/styles.js';
 import { Mason } from '../src/maps/earth/landmarks.js';
 import { crown, forecourt } from '../src/maps/earth/uses.js';
@@ -728,6 +728,14 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   };
   say(Math.abs(high(shaft) - 50) < 0.1 && Math.abs(high(cap) - 13) < 0.1 && book(shaft, 64).belfry && book(cap, 64).wall === book(shaft, 64).wall, 'each is as high as it is said to be, and all of one stone', `${high(shaft)} and ${high(cap)} m`);
   say(!book({ ...part('office', 0, 0, 20, 0, 90) }, 1600).belfry && !bookFor({ at: [40.75, -73.98] })(part('pencil', 0, 0, 5, 0, 90), 100).belfry, 'an office is no bell tower, nor is a thin one in a new country');
+  /* a circle with most of its corners on one side, as maps have them */
+  const disc = (id, r, low, h, turns = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.4, 1.9, 2.4, 2.9, 3.4, 3.9, 4.4, 4.9, 5.4, 5.9]) => ({ ...part(id, 0, 0, r, low, h), p: turns.map((t) => [Math.cos(t) * r, Math.sin(t) * r]), area: Math.PI * r * r });
+  const hall = part('hall', 0, 0, 25, 0, 40);
+  const dome = disc('dome', 16, 40, 56);
+  World.prototype.stacked({ buildings: [hall, dome] });
+  const D = bookFor({ at: [41.01, 28.98] })(dome, dome.area);
+  say(dome.domed && D.dome && Math.abs(D.floors[0].h + D.rise - 16) < 0.1 && Math.abs(roundOf(dome).rad - 16) < 0.01, 'the round part on top of all is a dome, as high as it is said to be');
+  say(!roundOf(hall).rad && !bookFor({ at: [51.51, -0.09] })(disc('gherkin', 28, 0, 180), 2463).dome, 'a hall is no circle, and a round office wears no dome');
   say(book({ ...cap, h: 70 }, 64).floors.every((f) => !f.rep.length), 'a spire has no windows, which once took for ever to draw');
 
   const w = new World(45.4341, 12.3388);

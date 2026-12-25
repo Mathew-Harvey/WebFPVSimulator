@@ -27,7 +27,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { layout, earsOf, lieOf, deckOf, topside, SOLID_KINDS } from './plan.js';
+import { layout, earsOf, lieOf, deckOf, roundOf, topside, SOLID_KINDS } from './plan.js';
 import { Sheet, Wall } from './facade.js';
 import { bookFor, regionOf } from './books.js';
 import { climateOf, landOf } from './climate.js';
@@ -610,6 +610,19 @@ function blocks(world, S, box, level, gfx) {
         const [r, h] = [R.stack.r * 1.2, R.stack.h];
         S.quad(R.stack.m, at(k, r, y), at(k + 1, r, y), at(k + 1, r * 0.7, y + h * 0.84), at(k, r * 0.7, y + h * 0.84));
         S.quad('ewSignRed', at(k, r * 0.7, y + h * 0.84), at(k + 1, r * 0.7, y + h * 0.84), at(k + 1, r * 0.66, y + h), at(k, r * 0.66, y + h));
+      }
+    }
+    const { c, rad } = R.dome && b.p.length > 7 && level < 3 && !holes.length ? roundOf(b) : {};
+    if (rad > 1.5) {
+      /* a dome is what a town is known by from far off */
+      const rise = R.rise ?? rad * 1.35;
+      const n = level === 1 ? 10 : 6;
+      const at = (k, [w, h]) => V([c[0] + Math.cos((k / n) * 6.28319) * rad * w, c[1] + Math.sin((k / n) * 6.28319) * rad * w], lid + rise * h);
+      const rows = [[1, 0], [0.8, 0.62], [0.42, 0.92], [0.02, 1]];
+      for (let j = 0; j < 3; j += 1) {
+        for (let k = 0; k < n; k += 1) {
+          S.quad(R.dome, at(k, rows[j]), at(k + 1, rows[j]), at(k + 1, rows[j + 1]), at(k, rows[j + 1]));
+        }
       }
     }
     if (R.roof !== 'flat' && b.area < 700 && !holes.length) {

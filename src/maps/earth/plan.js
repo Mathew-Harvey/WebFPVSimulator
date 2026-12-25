@@ -369,6 +369,15 @@ export function lieOf(p, area) {
  * one that is near enough a rectangle, and for the rest a slope in from
  * every wall to a flat top. A flat one is a deck to land on.
  */
+/* The middle and the reach of an outline that is a circle, or no reach. The
+ * middle of its box, because a map puts more corners on one side of it. */
+export function roundOf(b) {
+  const c = [(b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2];
+  const rs = b.p.map((q) => Math.hypot(q[0] - c[0], q[1] - c[1]));
+  const rad = Math.min(...rs);
+  return { c, rad: b.p.length > 7 && Math.max(...rs) < rad * 1.2 ? rad : 0 };
+}
+
 function anyRoof(S, I, b, R, H, step) {
   const lid = H - 0.3;
   const { holes = [] } = b;
@@ -380,16 +389,15 @@ function anyRoof(S, I, b, R, H, step) {
   const cover = R.cover ?? 'ewIronRoof';
   /* a round tower wears a dome, taller than it is wide */
   if (b.p.length > 7 && R.dome && !holes.length) {
-    const c = [b.p.reduce((t, q) => t + q[0], 0) / b.p.length, b.p.reduce((t, q) => t + q[1], 0) / b.p.length];
-    const rs = b.p.map((q) => Math.hypot(q[0] - c[0], q[1] - c[1]));
-    const rad = Math.min(...rs);
-    if (rad > 1.5 && Math.max(...rs) < rad * 1.2) {
+    const { c, rad } = roundOf(b);
+    if (rad > 1.5) {
+      const rise = R.rise ?? rad * 1.35;
       ring(b.p, lid, R.trim);
       const at = (k, j) => {
         const t = (j / 7) * 1.42;
         const a = (k / 16) * 6.28319;
         const o = rad * Math.cos(t) ** 0.8;
-        return [c[0] + Math.cos(a) * o, lid + rad * 1.35 * Math.sin(t), -(c[1] + Math.sin(a) * o)];
+        return [c[0] + Math.cos(a) * o, lid + rise * Math.sin(t), -(c[1] + Math.sin(a) * o)];
       };
       for (let j = 0; j < 7; j += 1) {
         for (let k = 0; k < 16; k += 1) {
@@ -401,9 +409,10 @@ function anyRoof(S, I, b, R, H, step) {
           I.hidden(c[0] - o * w, at(0, j)[1], -c[1] - o * d, c[0] + o * w, at(0, j + 1)[1], -c[1] + o * d, 'wall', 'dome');
         }
       }
-      const top = lid + rad * 1.32;
-      I.cyl(R.dome, [c[0], top, -c[1]], [c[0], top + rad * 0.5, -c[1]], rad * 0.16, 8, rad * 0.1);
-      I.cap('ewIron', [c[0], top, -c[1]], [c[0], top + rad * 0.9, -c[1]], 0.08, { kind: 'pole', name: 'finial' });
+      const top = lid + rise * 0.98;
+      const tip = Math.min(rad, 5);
+      I.cyl(R.dome, [c[0], top, -c[1]], [c[0], top + tip * 0.5, -c[1]], tip * 0.16, 8, tip * 0.1);
+      I.cap('ewIron', [c[0], top, -c[1]], [c[0], top + tip * 0.9, -c[1]], 0.08, { kind: 'pole', name: 'finial' });
       return;
     }
   }

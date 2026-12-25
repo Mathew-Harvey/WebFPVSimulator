@@ -681,4 +681,6 @@ export default [
 "Most to find: {0}, {1} s",
 "{0} in frame",
 "Best take {0}",
+"Catching {0}: {1} s to go",
+"{0} is catching you: {1} s behind",
 ];

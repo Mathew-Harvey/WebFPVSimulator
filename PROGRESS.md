@@ -84674,3 +84674,25 @@ WHAT IT MEANS FOR THE CHECKS, which ride with the same bot. `push` is how much t
 LATENCY: none while anybody is surfing. The rides are worked out before they are wanted: 5 ms a frame behind the set up page as it was, and 2 ms a frame (the longest of 2,200 was 4.1) once a wave is well over and while the next one is waited for on the rope, about 24 frames of it a wave here. First it was all that was left at once when somebody pressed on early, which was up to 90 ms here and more on a slow machine: the release thread read that and asked, and it is not wanted till the player's own wave is over, so it goes on on the rope. Thinking costs what it did, 0.67 us a step before and after (node, no GPU here). The lineup of six is 530 to 600 ms of work where it was 400 to 460, all of it behind the set up page or a little at a time.
 
 WHAT WENT WRONG. A jump that turned round always landed sideways, because nothing brought the board round to where it was going; it is steered now. The first cut fell so often that 13 surf checks failed, which is what `push` is for. Slowing down for a barrel from the very top of the wall put the board over the back of the wave with the barrel still to come: seen on film, not in the numbers. Rivals picked from six waves where the player is given the first three were too good for anybody, so what somebody is good for is measured over whole heats now. And `scripts/track-plans.js` had stopped working (the shared toon file reads a part of three.js its stand in had not got); the nine small surf maps are drawn again.
+
+## 2026-12-25: the big wave is heard from real waves
+
+Mat's list of six, the first of them: sound. "Surfing is the roar of the waves crashing" (2026-12-24 11:39Z).
+
+MEASURED FIRST. Fifteen recordings of waves breaking and of the sea from under it, all from freesound.org, against what the game makes, both rendered to a file and read an octave at a time. Real ones, five of them on rock and wall: 125 Hz to 1 kHz about level with one another, then 2 kHz at -9 to -14 dB of the whole, 4 kHz at -12 to -20, and 10 to 15 dB between their quiet and their loud. Ours: 2 kHz at -15.5, 3 to 7 dB short from 1 kHz up on the wave and up to 15 short from the channel, too much under 60 Hz, 6.7 dB between quiet and loud. In the barrel it was the same sound a little louder; under the water it was the same sound.
+
+WHAT IT IS NOW. `src/game/surfsound.js` plays water: `assets/surf/sea.mp3`, 328 kB, made by `scripts/surf-sound.py` from six of the fifteen, every one Creative Commons 0 (NOTICE has them). Six stretches of lip coming down, never the same twice running, slower the bigger the wave; broken water that goes round, twice at two speeds and one to each ear; foam, which is also a rail through the wall and the spit of a barrel; and the sea from under it. In the barrel the echo of a roof is joined up, it is louder all round and dark; with an ear under the water there is the deep and nothing over it, and back up at once. It is fetched when a wave is set up, or when a quad is on the sea's own map, and never before; till it is in, or if it never comes, a roar of noise stands in.
+
+| | before | now | real |
+|---|---|---|---|
+| on the wave, 1 k / 2 k / 4 k, dB of the whole | -10.5 / -15.5 / -16.5 | -9.0 / -10.9 / -13.8 | -6 to -10 / -9 to -14 / -12 to -20 |
+| from quiet to loud over a ride | 6.7 dB | 11.0 dB | 8 to 15 dB |
+| a wave going by, 1 k / 2 k / 4 k | -20.4 / -26.3 / -31.5 | -8.8 / -10.9 / -16.6 | the same |
+| the barrel over the ride round it | 2.4 dB | 4.5 dB, 3 dB darker at 8 k | |
+| under the water, from 1.4 kHz up | the same as over it | 30 dB less | next to nothing |
+
+CHECKS. New: `npm run check:surfsound`, twelve seconds, which holds it to the recordings an octave at a time. check:loud has surf at 7.9 dB over a hovering quad, inside its 2 to 10.
+
+LATENCY: nothing on the main thread but less of it: made in 3 ms where it was 8 to 12 (it no longer works out nine seconds of noise), and 14 us a frame where it was 16. The audio's own thread, 15.8 ms a second against 17.0 (offline, the median of 15; no sound card here). The file is decoded by another thread.
+
+WHAT WENT WRONG. It came out 7 dB hotter than the old one at first, and the barrel was no louder than outside it, because the lip coming down beside an ear was most of what there was in both: the new check said so. Under the water the crashes still came through from the waist down. NOBODY HAS HEARD IT: before and now clips for Mat are with the release thread's evidence.

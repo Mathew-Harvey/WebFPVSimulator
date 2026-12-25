@@ -88028,3 +88028,10 @@ moved no light, because the menu's poll stood down for the page over it and noth
 The menu's poll now walks that row while such a page is up (src/ui/ui.js, pollPad; the same for GT's Best laps). Checks:
 minigames-check overpause, a new line that fails before and passes after; seen on GT and surf, B back to the pause and B
 again to the game. Latency: none, the row is polled only while that page is over the pause.
+
+## 2026-12-25, a pad's B out of Career goes back one page
+
+B out of Career closed it and the menu under it, which had not been read while Career was up, took the same press and turned
+back again, past Fly solo to the cover. Escape and the Back button did not. The shell now rearms the menu's pad while
+Career has it, as it does for the Steam offer (src/main.js). Checks: career-ui-check, a new line that fails before and passes
+after, 104 and 105 passed (desktop, phone). Latency: none, one flag while Career is up.

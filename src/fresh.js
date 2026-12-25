@@ -188,6 +188,7 @@
     'src/game/drift/attach.js',
     'src/game/drift/banter.js',
     'src/game/drift/bot.js',
+    'src/game/drift/bulbs.js',
     'src/game/drift/cabin.js',
     'src/game/drift/cabinart.js',
     'src/game/drift/cams.js',

@@ -794,6 +794,7 @@ export class Take {
     D.posts.frame(s);
     D.crashes.play(now);
     D.loose.frame(s);
+    D.bulbs.frame(s, p, D.dh.self.show, D.dh.light.night > 0.5, D.cam);
     D.tell(p);
     const by = this.shoot(p, i, k, u, s);
     /* after the lens: at a cut it is this lens's smoke and not the last's */

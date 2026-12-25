@@ -86262,3 +86262,15 @@ other two are numbers that were there already.
 - gthours found a real one in round 15: a race left at Night handed its light to the drift cars, whose row said Golden hour.
 - Went wrong: the ring was first a metre and a fifth of light at full strength, and from behind the car stood in a pool.
 - LATENCY: a draw for a draw, and only after dark; one texture of 128 by 72 for all of them.
+
+## 2026-12-25 09:20Z, drift, Christmas round 17: cameras in the stands, and the stands heard
+
+- The people beside the eight drift tracks have not made a sound since round 4 gave them voices: `src/game/drift/circuit.js`
+  hands a circuit's things on to the game one by one, and `crowds` was never one of them. The check of that round built the
+  stands itself, so it was green. They are handed on now and drivecircuit asks the run itself. Rendered round a lap of four
+  tracks at full slide: 21 to 25 dB down beside a full stand, 40 to 60 down away from one.
+- Cameras go off in the stands for a car that is sideways (`src/game/drift/bulbs.js`): four points, a tenth of a second, three
+  quads each in the smoke's own batch, more after dark and all together for a big link. In the film of the run too.
+- Went wrong: four looks at pictures with nothing in them were my own script dropping an argument, not the game.
+- LATENCY: no draw more beside smoke; with no smoke in the air the batch is drawn while a glint lasts. At the most a scan of
+  the seats 26 times a second. The crowd's file, 214 KB, is fetched as a run begins, as the bikes' is.

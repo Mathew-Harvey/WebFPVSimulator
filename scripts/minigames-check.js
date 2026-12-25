@@ -3860,6 +3860,12 @@ async function sceneDriveCircuit() {
       delete r.readHands; delete r.hold.step; r.held = true; T.sort((a, b) => a - b);
       return JSON.stringify({ state: r.state, n, off: +off.toFixed(2), total: r.result ? r.result.v.total : null, took: r.take.n, shots: r.take.shots.length, step: +T[T.length >> 1].toFixed(2) });`));
     check('a judged run on it reaches its verdict', run.state === 'done' && run.total > 30, JSON.stringify(run));
+    /* the people beside the road: handed on by the circuit, or nobody is heard
+     * and nobody has a camera, which is how it was for a day */
+    const folk = JSON.parse(await ev(`${R} const c = r.me.car; const S = r.bulbs.seats; const n = r.bulbs.gone; const cam = [S[0] + 30, S[1], S[2], S[0], S[1], S[2]];
+      r.bulbs.frame(1, [S[0] + 12, 0, S[2]], 1, true, cam); const all = r.bulbs.gone - n; const m = r.bulbs.gone; r.bulbs.frame(1, [S[0] + 12, 0, S[2]], 0, true, cam);
+      return JSON.stringify({ knots: r.stands.cells.length, seats: r.bulbs.n, all, idle: r.bulbs.gone - m });`));
+    check('who stands beside the road is there to be heard, and has a camera for a slide and none for a car going by', folk.knots > 3 && folk.seats > 50 && folk.all > 0 && folk.idle === 0, JSON.stringify(folk));
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
     /* laid on the plane of the car, one in six was under a road with crests in it */

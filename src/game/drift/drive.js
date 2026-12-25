@@ -67,6 +67,7 @@ import { Levels, roadKey } from './levels.js';
 import {
   Judge, nextGrade, seatMarks, SLIDE, tenth,
 } from './judge.js';
+import { Bulbs } from './bulbs.js';
 import { Paper } from './paper.js';
 import { Posts } from './posts.js';
 import { Tarmac } from './tarmac.js';
@@ -449,6 +450,8 @@ export class Drive {
     this.group.add(this.fx.group);
     this.fx.roads = dh.tyres ? () => dh.tyres().ground : null;
     this.fx.digs = true;
+    /* and the cameras in the stand */
+    this.bulbs = new Bulbs(this.fx, dh.seats, this.lite ? 0.4 : 1);
     /* a rival is seen from right behind (src/car/fx.js from); it is more smoke,
      * so Low and Medium have what they had */
     this.fx.pairs = dh.quality === 'high';
@@ -3746,6 +3749,7 @@ export class Drive {
       this.paper.frame(lens * PAPER, this.cams.cam);
       this.loose.frame(dt);
       this.race();
+      this.bulbs.frame(dt, p, this.dh.self.show, this.dh.light.night > 0.5, this.cams.cam);
     }
     this.fx.frame(this.clock);
     this.tell(p);
@@ -3994,6 +3998,7 @@ export class Drive {
   /* The people beside the road let go: those who saw it, and at the end of a
    * run, `least`, somebody always did. */
   cheer(big, least = 0) {
+    this.bulbs.pop(big ? 12 : 4);
     if (!this.stands.roar(big, least)) {
       this.sound.cheer(big);
     }

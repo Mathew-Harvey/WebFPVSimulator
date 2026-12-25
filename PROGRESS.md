@@ -85498,6 +85498,39 @@ CHECKS: the whole of check:gt on all nine tracks, on e270fc70 (after it: the che
 
 LATENCY: none to measure. Ten times a second, one subtraction and a clamp for each rival. No draw.
 
+## 2026-12-25 06:05Z: GT, the fifth list: somebody in the car, and what a driver sets
+
+Mat's word of 01:09Z today ("use this time to polish and keep generating improvement lists and doing them"). Toured the last four
+circuits on High and raced from the seat at 1920 by 1080, picture by picture.
+
+- Behind the glass of a rival was a smudge. `src/car/cars-gt3.js` paints a driver now: helmet in the brighter of the car's own
+  colours, visor, belts, hands on the rim, in the screen and in the side windows, with the reflections over them. It is paint in the
+  livery's own sheet: no draw, no triangle, no program. Drift's `helmet` and `pane` are as they were.
+- Car 12 read as 712: the door handle ended against the number's board. Shorter, and up under the glass.
+- From the seat a note lay on the mirror, "cover the inside" among them. It is on the dark above the screen, unless a flag is there.
+- The arrow for a car alongside lit while the car filled the side window. It waits until its nose is by the shoulder (0.2 m ahead on
+  the driver's side, 1 m on the other; it was 2.6 on both).
+- A row in the garage, Grid: in the pack (as it was), by your best lap, or at the back. `gridOf` in `race.js` counts the rivals of the
+  field who are quicker than the lap; a driver's own best is 1.009 to 1.023 of the one worked out for the car on four circuits, driven
+  alone at a pace of 1, so 1.013 of it is taken out. A cup and a room have the grids they had.
+- What a GT3 driver sets, on Race car only: traction control 0 to 9, ABS on or off, brake balance six points either way. In the garage,
+  and the first and the last while driving, on the keys 1 to 4 or on anything a wheel or a pad has (`src/input/rig.js`, group "Race
+  car only"). Kept for each car. `carmodel.js` reads the balance from `this.bias`, which `setSpec` puts at the spec's own. Measured
+  on the flat from 200 km/h with the pedal stamped on: 88 m with ABS and 104 without (Shiden); on the brakes in a bend 25.1 degrees
+  turned in a second and a half with the balance six back and 19.1 with it six forward. A car nobody has set is the car it was: a
+  seventy second race of twelve at one seed is the same to the micrometre on the commit before and after, so the nine films stand.
+- The first picture of a manga page was once nothing but the pit wall. What the map calls in the way of a lens leaves out barriers, on
+  purpose, for a film sees over them. The page's lens asks the walls the cars are stopped by as well, and round a tight bend comes
+  nearer. The new check (two cars abreast by the wall, all the way round) had 14 of 492 the wrong side with the first half of the mend
+  and none with both.
+
+Latency: no change on the road. Nothing is drawn, uploaded or asked for in a frame that was not; the brake balance is one field read
+for another; the player's aids are two numbers more written a frame. Checked by what is in the change and by the race that is the same
+race; no GPU here.
+Checks: `check:gt` whole on all nine circuits, 2,642 of 2,642 (at 8fecd27e; what came after is the page's lens and words),
+the random presses to the end of a race with two seeds, `check:rig`, `lint:i18n`, `lint:preload`, minigames-check gt, gtshots,
+controls, fit. `npm run verify` not run: no physics of the quad, ABI or build is touched.
+
 ### 2026-12-25 05:27Z, release: the same lens, one place earlier
 
 The bikes' new search for a place that sees a fallen rider asks how far the lens is from each, and on a cut to somebody

@@ -1354,7 +1354,7 @@ export class GtGame {
   setSaid(id) {
     const q = this.set;
     if (id === 'tc') {
-      return q.tc ? `${q.tc} of ${TC_MOST}` : 'Off';
+      return q.tc ? `${q.tc} / ${TC_MOST}` : 'Off';
     }
     return id === 'abs' ? (q.abs ? 'On' : 'Off') : `${Math.round((GT3_CARS[this.prefs.car].bias * 100) + q.bias)}% front`;
   }

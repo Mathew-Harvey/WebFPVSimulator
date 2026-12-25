@@ -87083,3 +87083,28 @@ two lines about a rival you have driven into. "On pole" added for the ghost's na
 pole in the catalogue (German "Stange"); the GT thread was asked to use it.
 
 Checks: lint:i18n ok (7668 strings), the lines translated in German and Japanese by the game's translator. Latency: none.
+
+## 2026-12-25 12:53Z, drift, Christmas rounds 29 and 30: a critical look by every light, and stickers
+
+**Looked at** Futamine at midday, Momijisawa by moonlight on Low and High, Port Calista from low down, Palmera from the
+bonnet at dusk, Copper Hollow from the seat under cloud, Kirigaoka at night. One fault of the game's: at 960 wide, "Fast
+right! Throw it in early and stay on the gas" ran over the rival's card. With a card beside it a long small line goes under
+the big one now.
+
+What went wrong: half an hour went on a milky wash over every slide that was my own picture tool, started with no camera
+named. The smoke round a lens counts the driver's own only when nobody is driving, and an unknown camera is nobody. The game
+cannot be in that state (prefs are held to the list as they are read). The tool has a camera now.
+
+**Stickers** (stickers.js, new). A rival beaten for the first time leaves one on your car, for good: the Rookie the green and
+yellow leaf of a new driver, the Pro a bolt, the Legend a crown. Either side of the number plate, the crown in the back
+window (the V8 has slats there, so over its round badge), and all three up the doors. It is slapped on to "You win" in the
+results. Whoever has beaten them already has theirs at once: it is read from what the rivals remember.
+
+Painted into the car's own picture, so the car is drawn as before, in the same draws. While a car is made it goes up with it.
+At a win the picture is on the card already and is not sent again (8 MB on High): the three pieces go one a picture by the
+way a scrape goes, and under any scrape that is there, or mending the car would take a sticker off.
+
+The check of company on a free drive failed one run in six: its pretend follower went by the rival where that one was slow
+in a bend, which is allowed. It asks that they follow for most of the time now, and are never lost while they do.
+
+Latency: none in a run. No draw, no program, no upload while somebody drives.

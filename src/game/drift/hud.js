@@ -180,7 +180,11 @@ const CSS = `${MIRROR_CSS}${MEET_CSS}
 /* taller than 1080 it grows with the window (src/ui/uiscale.js); the sheets
  * grow by their own --z (src/ui/gamesheet.js) */
 .dr > :not(.gs, .is-rehearsal), .dr > .is-rehearsal > * { zoom: var(--ui-k, 1); }
-@media (prefers-reduced-motion: reduce) { .dr-x.is-pop { animation: none; } .gs.dr-panel .is-won { animation: none; } .dr-flash.is-on { transition: none; } }
+.gs .gs-line.dr-gift.is-one { background: var(--cream); }
+/* the sticker itself, slapped on to the corner of the words */
+.gs.dr-panel .is-won { position: relative; } .dr-stuck { position: absolute; right: -56px; top: 50%; width: 66px; height: 66px; margin-top: -36px; transform: rotate(11deg); animation: gs-stamp .24s .95s cubic-bezier(.2, 1.6, .4, 1) backwards; } .dr-stuck svg { display: block; width: 100%; height: 100%; }
+@media (max-height: 480px), (max-width: 560px) { .dr-stuck { right: -43px; width: 50px; height: 50px; margin-top: -27px; } }
+@media (prefers-reduced-motion: reduce) { .dr-stuck { animation: none; } .dr-x.is-pop { animation: none; } .gs.dr-panel .is-won { animation: none; } .dr-flash.is-on { transition: none; } }
 `;
 
 export const el = (tag, cls, text) => {

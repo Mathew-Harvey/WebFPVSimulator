@@ -3558,6 +3558,11 @@ export class Surf {
       this.offV = [0, 0, 0];
       this.look = [0, 1, 3.2];
       this.lookV = [0, 0, 0];
+      /* (a fall can be the first there is to see: a page over a film that opens
+       * on one, straight from their own eyes. It was no place at all then, and
+       * the picture was empty until they were up) */
+      this.lift = 0.3;
+      this.raised = 0;
     }
     const T = kind === 'tube' ? 0.4 : 0.45;
     spring(this.off, this.offV, 0, tx, T, dt);

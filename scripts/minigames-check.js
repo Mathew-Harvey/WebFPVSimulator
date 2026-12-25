@@ -1697,6 +1697,18 @@ async function sceneRideEdges() {
       }
       r.restart(); return [worst, n];`);
     check('the helmet never looks from past the edge of the trail', eye[1] > 200 && eye[0] < -0.1, eye.map((q) => q.toFixed(2)).join(' '));
+    /* and out wide into the narrow alley it comes over with the bike, not back
+     * to it in one picture (2026-12-25: 0.90 of a metre at 60 a second) */
+    const slid = await ev(`${R} r.takeMode('assist'); r.restart(); r.held = false; r.camMode = 'helmet'; const m = r.model; const real = r.read; r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false });
+      const out = [];
+      try { for (const side of [1, -1]) { m.reset(296); m.v = 9; r.state = 'run'; r.runMs = 1000; let was = null; let most = 0; let n = 0;
+        for (let i = 0; i < 200 && m.s < 316; i += 1) {
+          if (m.s < 309.6) { m.d = side * 2.3; }
+          r.frame(1000 / 60, null, false); const p = r.pose; const d = (r.cam[0] - p.x) * p.hz - (r.cam[2] - p.z) * p.hx;
+          if (was !== null && m.s > 304) { most = Math.max(most, Math.abs(d - was)); n += 1; } was = d;
+        } out.push(+most.toFixed(3), n); } } finally { r.read = real; r.restart(); }
+      return out;`);
+    check('nor does it jump back over the bike where a street narrows', slid[1] > 20 && slid[3] > 20 && slid[0] < 0.3 && slid[2] < 0.3, slid.join(' '));
 
     /* A PAD: the triggers, the stick, the shoulder and a held Y. */
     await ev("window.__pad = { id: 'Xbox Wireless Controller', connected: true, mapping: 'standard', index: 0, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.__pad]; return 1;");
@@ -4719,6 +4731,22 @@ async function sceneSurf() {
       const all = ['.surf-learn', '.ride-top', '.surf-note', '.ride-tip', '.ride-flash'].map((c) => [c, at(document.querySelector('.surf-hud ' + c))]); const out = [];
       for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [m, p] = [all[i][1], all[j][1]]; if (m.left < p.right && p.left < m.right && m.top < p.bottom && p.top < m.bottom) out.push(all[i][0] + ' and ' + all[j][0]); }
       H.box.className = had; H.learn.hidden = off; H.flash.className = how; H.flash.style.transition = ''; for (const [e, t, h] of was) { e.textContent = t; e.hidden = h; } r.hud.last = {}; return out;`);
+    /* and between waves: the card of four and the word for the next wave, which
+     * lay on its corner in a window 800 wide */
+    const between = [];
+    for (const [width, height] of [[800, 600], [800, 500], [1024, 600]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await sleep(150);
+      between.push(...await ev(`const root = document.querySelector('.surf-hud'); const had = root.className; root.classList.remove('is-busy', 'is-taught'); root.classList.add('is-over');
+        const card = document.createElement('div'); card.className = 'surf-heat'; card.style.animation = 'none';
+        card.innerHTML = '<div class="surf-mark"><b>10.0</b><span>Bodhi</span></div><div><div class="surf-made" style="width:360px;height:150px"></div></div>'; root.append(card);
+        const tip = root.querySelector('.ride-tip'); const was = [tip.textContent, tip.hidden]; tip.textContent = 'W para la siguiente ola'; tip.hidden = false;
+        const a = card.getBoundingClientRect(), b = tip.getBoundingClientRect(); const out = [];
+        if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push('on each other at ' + innerWidth + ' x ' + innerHeight);
+        if (b.right > innerWidth || a.top < 0) out.push('off the glass at ' + innerWidth + ' x ' + innerHeight);
+        card.remove(); [tip.textContent, tip.hidden] = was; root.className = had; return out;`));
+    }
+    check('and between waves the word for the next one is clear of the card', between.length === 0, between.join(', '));
     await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 450, deviceScaleFactor: 1, mobile: false }, page.sessionId);
     check('and in a small window, in long words, nothing said on a wave lies on anything else', long.length === 0, long.join(', '));
     /* a whole heat, by the ride's own frames and a bot's hands */
@@ -4911,7 +4939,7 @@ async function sceneSurfTouch() {
         /* the longest there is to say at once, in the middle of a wave, at the
          * sizes glass comes in: put up and measured in one go, by nobody's clock */
         const lie = [];
-        for (const [a, b] of [[360, 640], [390, 844], [820, 1180], [1024, 1366], [1180, 820], [667, 375], [740, 360], [844, 390]]) {
+        for (const [a, b] of [[360, 640], [390, 844], [820, 1180], [1024, 1366], [1180, 820], [667, 375], [740, 360], [320, 568], [568, 320], [844, 390]]) {
           await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: a, height: b, deviceScaleFactor: 1, mobile: true }, page.sessionId);
           await sleep(250);
           lie.push(...await ev(`${R} const H = r.hud; const was = [H.best, H.split, H.tip, H.note, H.words, H.cap].map((e) => [e, e.textContent, e.hidden]); const had = H.box.className; const off = H.learn.hidden; const out = [];
@@ -4925,6 +4953,17 @@ async function sceneSurfTouch() {
                 for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [m, p] = [all[i][1], all[j][1]]; if (m.left < p.right && p.left < m.right && m.top < p.bottom && p.top < m.bottom) out.push('${a}x${b} ' + all[i][0] + ' and ' + all[j][0] + (eyes ? ' from the board' : '')); } }
             }
             H.box.className = had; H.learn.hidden = off; for (const [e, t, h] of was) { e.textContent = t; e.hidden = h; } r.hud.last = {}; return [...new Set(out)];`));
+          /* the marks of the heat while a rival is on theirs: whose they are was one
+           * letter each on a small phone, beside a wide slip */
+          lie.push(...await ev(`const box = document.querySelector('.surf-hud'); const had = box.className; box.classList.remove('is-busy', 'is-taught'); box.classList.add('is-over'); const card = document.createElement('div'); card.className = 'surf-heat'; card.style.animation = 'none';
+            card.innerHTML = '<div class="surf-mark"><b>10.0</b><span>Bodhi\\'s best wave</span></div><div><div class="surf-rows">' + ['Kaia', 'Tama', 'Bodhi', 'You'].map((n, i) => '<div><b>' + (i + 1) + '</b><span>' + n + '</span><i class="is-in">10.0</i><i class="is-in">10.0</i><i>9.9</i><em>20.0</em></div>').join('') + '</div></div>';
+            box.append(card); const out = []; for (const e of card.querySelectorAll('.surf-rows span, .surf-rows i, .surf-rows em')) if (e.scrollWidth > e.clientWidth + 1) out.push('${a}x${b} ' + e.textContent + ' is cut'); const q = card.getBoundingClientRect(); if (q.left < 0 || q.right > innerWidth) out.push('${a}x${b} the card is off the glass'); card.remove(); box.className = had; return [...new Set(out)];`));
+          /* and the page a spot comes up under: how many steps there are of it was
+           * written over the end of a tip two lines long */
+          lie.push(...await ev(`const { dressLoading } = await import('/src/ui/ridecover.js'); const L = document.getElementById('loading'); const hid = L.hidden; const up = { root: L, follow() {} }; dressLoading(up, 'surf'); L.hidden = false; const j = L.querySelector('.loading-joke'), s = L.querySelector('.loading-step'); const said = [j.textContent, s.textContent]; const out = [];
+            s.textContent = 'Step 2 of 3'; for (const t of ['Go from one move straight into the next. While the flow bar is up, everything is worth more.', 'Go from one move straight into the next. While the flow bar is up, everything that you do on the wave is worth more, and the next wave as well.']) { j.textContent = t; const g = document.createRange(); g.selectNodeContents(j); const q = s.getBoundingClientRect();
+              for (const m of g.getClientRects()) if (m.left < q.right && q.left < m.right && m.top + 2 < q.bottom && q.top + 2 < m.bottom) out.push('${a}x${b} the step is on the tip'); if (q.bottom > innerHeight) out.push('${a}x${b} the step is off the glass'); }
+            [j.textContent, s.textContent] = said; L.hidden = hid; up.undress(); return [...new Set(out)];`));
         }
         await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
         await sleep(250);
@@ -4957,11 +4996,17 @@ async function sceneSurfTouch() {
         /* the heat's results: another go and Film it are a line over the
          * rest, as in the other three games, with the goals above them (by
          * their middles: the sheet lies a little askew) */
-        await ev(`${R} r.finish(); return 1;`);
+        await ev(`${R} r.marks = [4.3, 2.4, 2.8]; r.finish(); return 1;`);
         const two = "const f = document.querySelector('.surf-res .gs-foot.is-results'); if (!f || !f.offsetParent) return null; const go = f.querySelector('.gs-go').getBoundingClientRect(); const rest = [...f.querySelectorAll('.gs-more button')].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect()); const goals = document.querySelector('.surf-goals').getBoundingClientRect(); return JSON.stringify({ rest: rest.length, under: rest.every((b) => b.top + b.height / 2 >= go.bottom), wide: Math.round(go.width), clear: goals.bottom <= go.top + 2 });";
         await until(`${two.replace('return JSON.stringify', 'return Boolean').replace('return null', 'return false')}`, 15000);
         const got = JSON.parse(await ev(two) || '{}');
         check('on its results another go has a line over the rest, and the goals are clear of it', got.rest >= 3 && got.under && got.wide > 300 && got.clear, JSON.stringify(got));
+        /* and on the smallest phone held sideways the fourth of four, who may be
+         * the player, is over the buttons and not half under them */
+        await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 667, height: 375, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+        await sleep(400);
+        const four = JSON.parse(await ev("const rows = document.querySelector('.surf-res .surf-rows'); const was = rows.innerHTML; rows.innerHTML = [1, 2, 3, 4].map((n) => '<div><b>' + n + '</b><span>Bodhi</span><i class=\"is-in\">2.5</i><i>0.4</i><i>2.1</i><em>4.9</em></div>').join(''); const sheet = document.querySelector('.surf-res'); sheet.scrollTop = 0; const last = rows.lastElementChild.querySelector('span').getBoundingClientRect(); const foot = sheet.querySelector('.ride-b-post, .gs-foot').getBoundingClientRect(); const at = document.elementFromPoint(last.left + 8, last.bottom - 3); const out = { last: last.bottom, foot: foot.top, clear: rows.contains(at), over: at && at.className }; rows.innerHTML = was; return JSON.stringify(out);"));
+        check('and all four of a heat are over the buttons on the smallest phone', four.clear, JSON.stringify(four));
       }
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));

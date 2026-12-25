@@ -2674,9 +2674,12 @@ export class Ride {
        * a narrower one is come in for on the way to it) */
       const next = m.s + m.v * 0.2;
       const wide = Math.min(this.model.halfAt(m.s, legAt(this.course, m.s)), this.model.halfAt(next, legAt(this.course, next))) - EYE_IN;
-      L.edge = L.edge < 0 ? wide : L.edge + (wide - L.edge) * near(wide > L.edge ? 6 : 22);
+      L.edge = L.edge < 0 ? wide : wide > L.edge ? L.edge + (wide - L.edge) * near(6) : Math.max(wide, L.edge - dt * 8);
       const edge = L.edge;
-      const at = Math.max(-edge, Math.min(edge, m.d + out * EYE_LEAN)) - m.d;
+      /* (where the bike is drawn, which after a narrower street has begun is
+       * still on its way in: by the model's own place the eye was back over it
+       * in one picture) */
+      const at = Math.max(-edge, Math.min(edge, p.d + out * EYE_LEAN)) - p.d;
       this.v3.x += p.hz * (at - out);
       this.v3.z -= p.hx * (at - out);
       /* and stood up by as much as they are not over with it: an eye that went

@@ -1375,6 +1375,48 @@ for (const id of HILLS_ASKED) {
   check(`${id}: and a new run has none of them against it`, !m.past && m.falls === 1);
 }
 
+/* SHORT OF A GAP. Every one of them left at every speed from a walk: what does
+ * not reach the far side is a crash, or with the back wheel at the edge a hard
+ * knock, and nobody is lifted up the wall of it. (2026-12-25: a rider who came to
+ * the waterfall slowly was on the floor of it one moment and seven metres up on
+ * the other side the next.) */
+for (const id of HILLS_ASKED) {
+  const c = courseOf(id);
+  const seen = { gaps: 0, tries: 0, over: 0, short: 0, crash: 0, most: 0, at: '' };
+  for (const mode of ['assist', 'manual']) {
+    const m = new RideModel(c, mode);
+    for (const hole of m.holes) {
+      seen.gaps += 1;
+      for (let v = 2; v <= 16; v += 0.25) {
+        m.reset(hole.a - 0.6);
+        m.v = v;
+        const st = { pedal: 0, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, keys: false };
+        let over = false;
+        let cased = false;
+        for (let i = 0; i < 240 * 4 && !m.down && !over; i += 1) {
+          const y = m.y;
+          m.step(st);
+          cased = cased || (m.event === 'wobble' && m.why === 'Cased it');
+          const up = m.y - y;
+          if (up > seen.most) {
+            seen.most = up;
+            seen.at = `${hole.b.toFixed(0)} at ${v}`;
+          }
+          over = m.s > hole.b + 0.2;
+        }
+        seen.tries += 1;
+        seen.over += over ? 1 : 0;
+        seen.short += cased ? 1 : 0;
+        seen.crash += m.down > 0 ? 1 : 0;
+      }
+    }
+  }
+  if (seen.gaps) {
+    check(`${id}: a gap come to too slowly is a crash and nobody is lifted up the far wall of it`,
+      seen.most < 1.4 && seen.crash > 0 && seen.over > 0, JSON.stringify(seen));
+  }
+}
+
 /*
  * OFF IT (src/maps/downhill/tumble.js): every cause there is, slow and fast,
  * at places all down the track, on the ground that is there. A rider and a bike

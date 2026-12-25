@@ -87442,3 +87442,12 @@ a class on the root element while a menu is up.
 
 The four lines a drift rival says on the results page and GT's "Controller unplugged. The keys drive now" are in the
 nine languages. lint:i18n ok (7746 strings). Latency: none.
+
+## 2026-12-25, and on the way back
+
+Back from the room, the shoot or the quad page drew the Mini games page on its own before the game's page came over it
+(two painted frames in the check's browser): asking import() for the page again takes a turn of its own. The module is
+kept once it has come, so both are drawn in the same turn. The new block in the tracks scene counts those frames; it
+failed with the old import (2) and passes with none.
+
+Checks: minigames-check --only=tracks all passed. Latency: none.

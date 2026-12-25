@@ -555,6 +555,11 @@ const CRUMBS = {
  * another day finds the cursor where they left it, as each game's track
  * page keeps its track. */
 const LAST_GAME = 'webfpv.games.last.v1';
+
+/* The track page, kept once it has come: going back to it then draws it in
+ * the same turn as the Mini games page under it, which otherwise showed for
+ * a moment first (asking import() again takes a turn of its own). */
+let trackPagesLib = null;
 function savedGame() {
   try {
     return window.localStorage.getItem(LAST_GAME) || '';
@@ -15843,7 +15848,7 @@ export class Ui {
     this.gameDooring = true;
     let to = null;
     try {
-      const pages = await import('./trackpage.js');
+      const pages = trackPagesLib || (trackPagesLib = await import('./trackpage.js'));
       if (this.onUiSound) {
         this.onUiSound('select');
       }
@@ -15893,7 +15898,7 @@ export class Ui {
     }
     this.gameDooring = true;
     try {
-      const pages = await import('./trackpage.js');
+      const pages = trackPagesLib || (trackPagesLib = await import('./trackpage.js'));
       return await pages.askTrack(this, { letterHeading }, game, { at, riding: sheet, only });
     } catch (e) {
       console.warn('garage: the track page did not load', e);

@@ -86370,3 +86370,23 @@ change to the plant, the ABI or the build.
 
 What went wrong: a ghost a length behind filled the bottom of the picture as a green sheet; the paint shop's first
 name for painting a car took the place of the films' tyre wear; "Silver lap!" hid "You beat NAME!".
+
+## 2026-12-25: the locked track's Steam page clicks and pops in
+
+- The offer a locked track opens was the one page of the games still silent and still appearing with no movement. Its moves, choices and Back sound as on the other pages, and the card pops in (off for reduced motion).
+
+Checked: check:steamlock all pass; walked with keys at 1280x720 and 390x844 (sounds counted: select, move, move, back). Latency: none, the offer is a menu page.
+
+## 2026-12-25: GT's paint shop walked and put into nine languages
+
+- The new paint shop's words (rows, the 14 colours, the patterns), and the next medal ghost's two lines, are in all nine languages. German says Farbe 1 and Farbe 2: Hauptfarbe did not fit the column on a phone on its side.
+- On a phone held upright the sheet lay over the whole of the car being painted. The lens now goes back and tips, so the car stands whole under the page (gt.js, garage only).
+- The paint chips under a row's opening button were half under the button. There is room between them now.
+
+Checked: minigames-check gt, fit and menu all passed; lint:i18n; lint:preload; walked with keys at 1280x720 (de), 844x390 (de), 390x844. Latency: none (menu camera and styles only).
+
+## 2026-12-25: GT's rival words in nine languages
+
+- "Next on the list" and the lines around racing a lap off the track's list, with a pilot's name kept as typed, are in all nine languages (three patterns added).
+
+Checked: lint:i18n; lint:preload; the lines run through tr() in German and Japanese. Latency: none.

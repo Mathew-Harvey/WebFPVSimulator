@@ -84800,3 +84800,35 @@ CHECKED, on the code before the join with drift's filmed pairs: `check:gt` on al
 WHAT WENT WRONG. The first sparks were wide and short and read as paint on the door. A rival leaning on the player's back wheel spun the player from third to ninth in one race of 24, found because check:gt failed on it. My own spark check first read the sheet before anything had been drawn.
 
 LATENCY: no draw more in flight or in a race (above). Script for a second of a twelve car race 6.7 to 7.2 ms with wear and without. One more filter for another car that is heard, on the sound's own thread. Proxies: there is no GPU here.
+
+## 2026-12-25, 02:20Z: a crowd that sees you, your best slide, and pink smoke (drift)
+
+My own list, worst first (`mini-games-evidence/improvement-list-drift.md` in the project's files), its first round. The owner's word for it: "use this time to polish and keep generating improvement lists and doing them" (01:09Z).
+
+- THE STANDS ARE HEARD. A quarter of a hiss from everywhere is gone from the drift. `src/game/drift/stands.js` puts the downhill's recorded people (`ridecrowd.js`) where they are drawn, heard from further off, with no cow bells. They murmur at a car that drives by and shout for one that is sideways (`showOf` in `drawncar.js`: speed, angle, another on the door), and roar at what the judge calls. The people by the fence jump on the same number, and the painted stands hop on it. Whoever is DRIVEN had never been told to the crowd at all: they jumped for filmed cars only. That is so for the race cars too now.
+- THE RESULTS OPEN ON YOUR BEST SLIDE, at two fifths of the speed, from in front of the car round to its door, with the smoke it had already made; then the film from the start. `Take.finest`.
+- A RIVAL SPEAKS, from under a helmet, in a manner of their own: twelve lines, three for each of the four.
+- THE COLOUR OF YOUR SMOKE: white, pink, gold, mint, violet. In the film and in the seat's mirrors too. Not told to a room: a friend sees it white.
+- TYRES LIT UP ON THE LINE: the gas while a battle is counted in, or brake and gas before a run. It is the car's own physics with the brake at 0.47, where the front holds and the back does not; it creeps 1.2 m in the three seconds. Bold and late rivals do it too.
+- A phone on its side: the words beside the arrows no longer run under them.
+
+WHAT WENT WRONG. The line at the foot of the results ("Filmed by the bot quad") was only ever there after the first run: it was cleared past the note of what it said, so it was never written again. The new check found it. A roar was 1.21 at its peak, over the top, until it was halved for a road. I opened two pages on a name that did not exist (`dye`); the undefined name check is run before a page now.
+
+CHECKS: `check:crowd` holds the stands (level, side, sideways against by, the roar's peak, who jumps), scene `drive` the best slide and the burnout (76), `drivetouch` 19, `drivering` 12, `drivesound` 20.
+
+LATENCY: no draw more. The crowd is up to four recorded loops on the audio's own thread, 210 kB fetched when a drift is opened. The smoke's colour was already a number each puff carried. A burnout is the smoke a slide makes, and on Low it covers less of the screen than on High as ever. No GPU here, so by count and not by a clock.
+
+## 2026-12-25, 02:53Z: a mirror, a manga page, and a rival with smoke (drift)
+
+The second round of my own list (`mini-games-evidence/improvement-list-drift.md`).
+
+- WHO IS ON YOUR DOOR. When you led a battle the other car was never seen: the camera stands between the two. The box that names it has a mirror in it now (`src/game/drift/mirror.js`). The world is not looked at a second time. The rival's own body in its own paint is drawn by hand, once, in the garage, from 27 sides onto one sheet (about 120 ms there), and in the battle the browser moves the sheet: three layers, three transforms, 1.3 to 2.1 microseconds of script a frame. By night its lamps are lit. On a phone it takes the place of the name and the bar.
+- THE RUN AS A PAGE OF MANGA (`src/ui/runpage.js`, "Manga page" on the results). Three moments of the run are put back where they were, each with a second and a half of its smoke, seen by a lens of its own, and inked into a page with the place, the angle, the marks and キキーッ. In a battle the rival says their line in it, and the balloon points at their car. It is saved as a picture; the film is still moves and no file. The module takes any game's pictures and words.
+- A RIVAL'S SMOKE. On High the car in front has as much smoke at its tyres as yours, and what it leaves behind goes sooner, so it is as much of the screen as it was (0.5 to 1.3 of it in six looks, 1.04 on average). Low and Medium are as they were.
+- The gold smoke is called Golden: Gold is the medal's word in the languages.
+
+WHAT WENT WRONG. The mirror's car was a black hole at night: the night is a number past one, and one less it was under nought. The page's button first lay over "Your first score here", then a fifth button went to a row of its own, because the shared rule for four was the stronger. A banded post stood in front of the car in one page, so the posts are left out of the pictures. A crisper line in the smoke's rolls was tried beside the old one on the same frame, could not be told from it, and was put back.
+
+CHECKS: scene `drive` 78 (two new: the mirror by place, size, side and turn; the page's three pictures, and that it goes away), `drivetouch` 19, `gtfilm` 27, `drivering` 12, `lint:preload` 2, `lint:quality` 79 of 79. Not run: verify, check:drive (no change to how a car drives).
+
+LATENCY: no draw more in flight, by count. The mirror is the figure above and is there only while you lead. The page is made on a press with nobody driving, and its code is fetched then. No GPU here.

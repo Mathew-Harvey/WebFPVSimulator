@@ -86721,3 +86721,10 @@ room page with "Map, Ryusei Ring, Freestyle" on its card. From the games it
 now says "Track" (or "Wave" at the surf) and no "Freestyle"
 (src/ui/ui.js, src/net/together.js; rooms from the map picker are as
 before). Seen at 390x844. Latency: none (words on a menu).
+
+## 2026-12-25: the surf keeps "Track" in its rows
+
+Menus thread. The surf's set up page and pause both say "Track" ("Change
+track"), so its Leaderboard row and its room card say "Track" again, not
+"Wave" as earlier today. The track page's headline still says "Pick your
+wave". Latency: none.

@@ -30,7 +30,7 @@
 import { layout, earsOf, lieOf, deckOf, roundOf, topside, wings, SOLID_KINDS } from './plan.js';
 import { Sheet, Wall } from './facade.js';
 import { bookFor, regionOf } from './books.js';
-import { climateOf, landOf } from './climate.js';
+import { climateOf, fireAt, landOf } from './climate.js';
 import { treesOf } from './trees.js';
 import { wilds } from './wilds.js';
 import { farm } from './farm.js';
@@ -330,6 +330,24 @@ function ripples(world, box) {
   return out;
 }
 
+/* A lake of lava: bright in the middle, with plates of crust afloat on it. */
+function lava(world, { at, lake }, box) {
+  const [u, v] = world.plan(...at);
+  const pool = (x, y, r, n, name) => clipTo(Array.from({ length: n }, (_, k) => {
+    const a = (k / n) * 2 * Math.PI;
+    const l = r * (0.82 + 0.3 * seeded(`${name}${k}`, 5));
+    return [x + Math.cos(a) * l, y + Math.sin(a) * l];
+  }), box);
+  const cut = (p) => (p.length > 2 ? earsOf(p, []) : []);
+  const out = [['ewLava', cut(pool(u, v, lake, 22, 'lava'))], ['ewLavaHot', cut(pool(u, v, lake * 0.62, 18, 'hot'))]];
+  const crust = Array.from({ length: 16 }, (_, k) => {
+    const [a, d, s] = [6, 7, 8].map((q) => seeded(`crust${k}`, q));
+    return pool(u + Math.cos(a * 6.2832) * lake * (0.2 + 0.66 * d), v + Math.sin(a * 6.2832) * lake * (0.2 + 0.66 * d), lake * (0.06 + 0.1 * s), 6, `plate${k}.`);
+  });
+  out.push(['ewCinder', crust.flatMap(cut)]);
+  return out;
+}
+
 /* A field with holes, the part in the box, as convex pieces. */
 export function pieces(f, box, by) {
   const outer = clipTo(thinned(f.rings[0], by), box);
@@ -412,13 +430,17 @@ function groundOf(world, level, x0, y0) {
   const of = { sand: 'ewSand', farm: 'ewMeadow', wood: wild === 'ewSnow' ? 'ewSnow' : 'ewGrass', ice: 'ewSnow', rock };
   const snow = world.snow(...mid);
   const top = (f) => ({ farm: 1, sand: 3, ice: 3, rock: 3 }[f.kind] ?? 2);
-  const grown = world.find('green', box).sort((a, b) => top(a) - top(b));
+  /* cinders round a mountain's vent, and fire on the floor of it, whatever
+   * bare ground the map has there */
+  const fire = fireAt(at, size);
+  layers.push(...(fire && fire.lake ? lava(world, fire, box) : []));
+  const grown = world.find('green', box).filter((f) => !fire || !['rock', 'sand', 'ice'].includes(f.kind)).sort((a, b) => top(a) - top(b));
   const lawns = (list) => list.forEach((f) => layers.push([of[f.kind] || 'ewGrass', pieces(f, box, by)]));
   /* the farms, and their fields on them, but none on a mountain's side */
   lawns(grown.filter((f) => f.kind === 'farm'));
   const lies = (p) => {
     const c = [0, 1].map((k) => p.reduce((t, q) => t + q[k], 0) / p.length);
-    return patch.up(...c)[1] > 0.95 && patch.at(...c) + world.sea < snow;
+    return patch.up(...c)[1] > 0.95 && patch.at(...c) + world.sea < snow && !(fire && fireAt(world.where(...c)));
   };
   for (const f of world.fields(box).reverse()) {
     layers.push([f.crop, pieces(f, box, by).filter(lies)]);
@@ -509,7 +531,11 @@ function groundOf(world, level, x0, y0) {
     const yard = level < 2 ? world.yard(x, y) : '';
     return yard === 'paved' && (wild !== 'ewSand' || world.lush(x, y) !== null) ? 'ewPave' : yard === 'green' && dry ? 'ewGrass' : wild;
   };
-  const kind = (up, x, y, h) => (h + world.sea > snow ? 'ewSnow' : up < bare ? rock : up < 0.95 ? wild : town(x, y));
+  const burnt = (x, y, h) => {
+    const f = fireAt(world.where(x, y));
+    return f && (h + world.sea > snow ? 'ewSnow' : 'ewCinder');
+  };
+  const kind = (up, x, y, h) => (fire && burnt(x, y, h)) || (h + world.sea > snow ? 'ewSnow' : up < bare ? rock : up < 0.95 ? wild : town(x, y));
   for (const [mat, t] of patch.ground(kind, [0.1, 0.5, 2, 6][level])) {
     bins.put(mat, t);
   }

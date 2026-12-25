@@ -647,7 +647,9 @@ export class World {
       if (T.works.some((f) => holds(f.box, x, y) && inRing(f.rings[0], x, y))) {
         b.work = round ? 'tank' : b.use ? undefined : 'shed';
       }
-      if (T.rise && !b.h && !b.low) {
+      /* a survey from space takes a steep mountain for a high building: the
+       * huts on top of Fuji came out as a block of twenty five floors */
+      if (T.rise && !b.h && !b.low && this.urban(x, y, T)) {
         b.h = risen(b, T.rise(...this.where(x, y)));
       }
     }
@@ -973,11 +975,13 @@ export class World {
   }
 
   /* Is a point of the plan in a town? */
-  urban(x, y) {
+  urban(x, y, own) {
     const [e, n] = this.east(x, y);
     const [u, v] = [e / this.m + this.X, this.Y - n / this.m];
-    const T = this.tiles.get(`${Math.floor(u)},${Math.floor(v)}`);
-    return Boolean(T) && this.towns(T)[Math.floor((v - Math.floor(v)) * TOWNS) * TOWNS + Math.floor((u - Math.floor(u)) * TOWNS)] > TOWN;
+    const T = own || this.tiles.get(`${Math.floor(u)},${Math.floor(v)}`);
+    /* a building over the edge of its own tile is by the edge */
+    const at = (c) => Math.max(0, Math.min(TOWNS - 1, Math.floor(c * TOWNS)));
+    return Boolean(T) && this.towns(T)[at(v - T.j) * TOWNS + at(u - T.i)] > TOWN;
   }
 
   farmed(T, seen) {
@@ -1280,6 +1284,18 @@ export class World {
     return area > a.area && line.length > 2 ? { ...a, p: line, area, box: boxOf(line), holes: [...a.holes, ...b.holes.filter((h) => !a.holes.some((g) => inRing(g, ...h[0]) || inRing(h, ...g[0])))] } : null;
   }
 
+  /* A machine that looks for roofs in pictures of the whole Earth finds some
+   * in the snow and the scree of a mountain, and one on Fuji's crater stood
+   * seventy metres high to have its floor level. Nobody builds a great hall
+   * where the ground falls so far under it. */
+  scree(b) {
+    if (b.fall === undefined) {
+      const at = b.p.map(([x, y]) => this.tall(...this.east(x, y)));
+      b.fall = Math.max(...at) - Math.min(...at);
+    }
+    return b.fall > Math.max(10, 0.45 * Math.sqrt(b.area));
+  }
+
   /* The mapped buildings whose middle is in the box. */
   mapped(box, slack = 0) {
     const seen = new Map();
@@ -1287,7 +1303,7 @@ export class World {
     for (const [i, j] of this.tilesOf(round)) {
       const T = this.tiles.get(`${i},${j}`);
       for (const one of T ? T.buildings : []) {
-        const b = meet(one.box, round) && (one.walls ? this.whole(T, one) : one);
+        const b = meet(one.box, round) && (one.walls ? this.whole(T, one) : one.area > 300 && one.id[0] === 't' && this.scree(one) ? null : one);
         const was = b && seen.get(b.id);
         /* one outline drawn twice in one tile is as high as the higher */
         if (b && (!was || b.area > was.area || (b.area === was.area && b.h > was.h))) {
@@ -1783,6 +1799,10 @@ export class World {
   /* How low the snow comes, over the sea. */
   snow(x, y) {
     const at = this.where(x, y);
+    /* everybody's picture of Fuji has its white cap */
+    if (Math.hypot(at[0] - 35.3625, at[1] - 138.731) < 0.12) {
+      return 3150;
+    }
     return climateOf(at) === 'ice' ? -1000 : snowLine(at[0], this.sea);
   }
 }

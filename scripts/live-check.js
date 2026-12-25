@@ -56,6 +56,7 @@ import { bale, bank, farm } from '../src/maps/earth/farm.js';
 import { treesOf } from '../src/maps/earth/trees.js';
 import { deflateSync, gzipSync } from 'node:zlib';
 import { CELL, Relief, fetched } from '../src/maps/earth/land.js';
+import { MATERIALS } from '../src/props/earth.js';
 
 let failed = 0;
 const say = (ok, what, detail = '') => {
@@ -1016,6 +1017,36 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(same(a.edge, b.edge) && same(a.hall, b.hall) && same(a.great, b.great), 'whichever of the tiles came first');
   const [hall, tower] = [...a.tower].sort((p, q) => q.area - p.area);
   say(a.tower.length === 2 && tower.h === 60 && tower.box[0] - hall.box[0] > 0.15 && hall.box[3] - tower.box[3] > 0.15, 'a tower stands just inside the wall it shares with its hall, and what is all in the hall is not drawn', `${a.tower.length}`);
+}
+
+/* the mountains of fire, and what a machine takes for a roof on one */
+{
+  const at = (lat, lon, tall, seen) => {
+    const w = new World(lat, lon);
+    w.tall = tall;
+    w.face(0);
+    const sq = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    w.tilesOf([-900, -900, 900, 900]).forEach((t) => w.give(...t, { landcover: [{ type: 3, tags: { class: 'rock' }, lines: [sq] }], ...seen }));
+    w.begin();
+    return w;
+  };
+  const colours = (w) => {
+    const c = [...Object.values(make(w, 0, 0, 0, 'low').tiers)][0].color;
+    const step = c.length / (Object.values(make(w, 0, 0, 0, 'low').tiers)[0].pos.length / 3);
+    const got = new Set();
+    for (let k = 0; k < c.length; k += step) {
+      got.add([c[k], c[k + 1], c[k + 2]].map(Math.round).join());
+    }
+    return got;
+  };
+  const rgb = (name) => [16, 8, 0].map((b) => (MATERIALS[name].c >> b) & 255).join();
+  const etna = colours(at(37.7550, 14.9968, () => 3000));
+  const alps = colours(at(45.9, 7.2, () => 1500));
+  say(etna.has(rgb('ewLava')) && etna.has(rgb('ewLavaHot')) && etna.has(rgb('ewCinder')), 'Etna is cinders with a fire in it, whatever rock the map says it is');
+  say(!alps.has(rgb('ewLava')) && !alps.has(rgb('ewCinder')), 'and an alp is not');
+  const roof = { id: 't1', p: [[0, 0], [70, 0], [70, 70], [0, 70]], area: 4900 };
+  const lie = (slope) => World.prototype.scree.call({ east: (x, y) => [x, y], tall: (e) => e * slope }, { ...roof });
+  say(lie(0.7) && !lie(0.1), 'a great roof seen on a scree is not built, and one on a gentle hill is');
 }
 
 console.log(failed ? `${failed} failed` : 'all pass');

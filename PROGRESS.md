@@ -80481,3 +80481,15 @@ rainforest, the primids the red sea , hawaii".
 - Flown on Low by the rig over Midtown and Osaka, old and new at once: no holes, nothing starved, ticks at the 99th the same.
 - The shadow rule of 6:20 is a little narrower (0.32 to 0.36), so a wall at 65 degrees keeps its neighbour's shadow.
 - check:live (five new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6:42 AM (Perth): fire in the mountains, and no flats on Fuji
+
+- Sixteen volcanoes by hand (`FIRE`, climate.js): their slopes are dark cinders, and nine have a lake of lava with crust on it, at
+  the bottom of the pit the height map has (found by reading the heights round each vent). Fuji has its white cap. Colours of the
+  ground and a few dozen triangles, no new material program, nothing on any other place.
+- A block of twenty five floors stood on Fuji's summit: a machine that finds roofs in pictures took scree for one of 4,800 square
+  metres, and it was built down the slope to have its floor level. `scree` (world.js) leaves out a great traced roof where the
+  ground falls far under it. And the survey of city heights is asked in towns only, since it takes steep ground for tall houses:
+  raised as before in Rocinha, Medellin, Kyoto and Lagos.
+- Went wrong: the test for a volcano was given metres where it wanted degrees, and nothing changed for two rounds of pictures.
+- check:live (three new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

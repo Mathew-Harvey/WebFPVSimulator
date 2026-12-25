@@ -83,6 +83,27 @@ const LAND = {
 /* The Greek islands: whitewash and blue domes (./books.js), on straw. */
 export const isles = ([lat, lon]) => lat > 34.7 && lat < 37.68 && lon > 23.5 && lon < 27.35;
 
+/*
+ * Mountains of fire, whose slopes are cinders and not grass or stone: where
+ * the vent is, how far round it the cinders lie in metres, and how wide the
+ * lake of lava in it is, where there is one that comes and goes.
+ */
+const FIRE = [
+  [37.7550, 14.9968, 4500, 46], [38.7935, 15.2121, 700, 22], [40.8215, 14.4260, 900, 0], [19.4060, -155.2830, 1500, 210],
+  [-1.5193, 29.2499, 1300, 95], [13.6070, 40.6622, 1500, 52], [11.9877, -86.1723, 1500, 55], [-39.4201, -71.9397, 900, 26],
+  [-19.5294, 169.4478, 900, 42], [35.3625, 138.7310, 3500, 0], [-7.5410, 110.4460, 1200, 0], [-7.9420, 112.9500, 3000, 0],
+  [56.0560, 160.6420, 3000, 0], [28.2720, -16.6420, 1500, 0], [14.4740, -90.8810, 1200, 0], [-0.6840, -78.4370, 1500, 0],
+];
+export function fireAt([lat, lon], by = 0) {
+  for (const [a, b, wide, lake] of FIRE) {
+    const d = Math.hypot((lat - a) * 111320, (lon - b) * 111320 * Math.cos((a * Math.PI) / 180));
+    if (d < wide + by) {
+      return { d, lake, at: [a, b] };
+    }
+  }
+  return null;
+}
+
 export function landOf(at) {
   const [wild, rock, far] = LAND[isles(at) ? 'steppe' : climateOf(at)];
   return { wild: Math.abs(at[0]) > 72 ? 'ewSnow' : wild, rock, far };

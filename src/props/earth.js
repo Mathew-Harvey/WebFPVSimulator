@@ -94,6 +94,10 @@ export const MATERIALS = {
   ewGum: { c: 0x8a9c62, tint: 0x46585a },
   ewPale: { c: 0xd9cfbd, tint: 0x7a7088 },
   ewBlossom: { c: 0xf0b3c2, tint: 0x8a5c86 },
+  /* a crater that is alight, and what has come out of it and set */
+  ewLava: { c: 0xff7a2c, tint: 0xf0461e, noCast: true },
+  ewLavaHot: { c: 0xffb83a, tint: 0xff7a24, noCast: true },
+  ewCinder: { c: 0x6a5a62, tint: 0x363048, noCast: true },
   ewRock: { c: 0xc4674a, tint: 0x64384e },
   ewCliff: { c: 0xa79c8e, tint: 0x5c5670 },
   ewScrub: { c: 0xb9ab62, tint: 0x685c58 },

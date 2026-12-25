@@ -723,8 +723,11 @@ export async function buildBreak(def, shell, onProgress, options) {
       if (!p.on) {
         continue;
       }
-      p.x = f.x;
-      p.y = f.y;
+      /* where they are drawn, which in a fall is out in front of the foam that
+       * has them: the marks are for who can be seen */
+      const out = f.state === DOING.down && !f.far;
+      p.x = f.x + (out ? f.heap[0].x : 0);
+      p.y = f.y + (out ? f.heap[0].up : 0);
       p.z = f.z;
       /* the bots film from in front of the wave, never from inside it */
       p.side = f.hz >= 0 ? -1 : 1;

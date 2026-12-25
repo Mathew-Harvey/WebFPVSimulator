@@ -45,7 +45,7 @@ import {
 } from '../src/game/surfmodel.js';
 import { STYLES, SurfBot } from '../src/game/surfbot.js';
 import { SHOUTS, WaveCard, heatOf, judgesOf } from '../src/game/surfjudge.js';
-import { Field } from '../src/game/surfheat.js';
+import { Field, RIVALS } from '../src/game/surfheat.js';
 import { GOALS, SurfGoals } from '../src/game/surfgoals.js';
 import { SHOTS, planEdit } from '../src/game/surfedit.js';
 import { MOVES, SurfLesson } from '../src/game/surflesson.js';
@@ -1465,7 +1465,7 @@ console.log('the other three');
   const spot = (id) => (id === 'surf' ? RYUJIN : SPOTS[id]);
   const of = [];
   const three = (each, seed, mine, id = 'surf', slow = false) => {
-    const f = new Field(makeBreak('heavy', spot(id)), [seed % 6, (seed + 2) % 6, (seed + 3) % 6], each, [0.77, 0.91, 1.04], seed);
+    const f = new Field(makeBreak('heavy', spot(id)), [seed % 6, (seed + 2) % 6, (seed + 3) % 6], each, RIVALS, seed);
     for (let n = 1; n <= 3; n += 1) {
       while (!f.learn(n, mine.slice(0, n - 1), slow ? 0 : Infinity));
     }
@@ -1480,12 +1480,17 @@ console.log('the other three');
   const best = (R) => heatOf(R.marks).total / 2;
   const by = [3, 5, 7].map((e) => all.filter((R) => R.each === e));
   const got = by.map((l) => mean(l.map(best)));
-  check('they are about as good as whoever they are up against, the less and the more', got.every((v, i) => Math.abs(v - 0.91 * [3, 5, 7][i]) < 0.8) && got[0] < got[1] - 1 && got[1] < got[2] - 1, got.map((v, i) => `${v.toFixed(1)} beside ${[3, 5, 7][i]}`).join(', '));
+  check('they are about as good as whoever they are up against, the less and the more', got.every((v, i) => Math.abs(v - mean(RIVALS) * [3, 5, 7][i]) < 0.8) && got[0] < got[1] - 1 && got[1] < got[2] - 1, got.map((v, i) => `${v.toFixed(1)} beside ${[3, 5, 7][i]}`).join(', '));
   /* AND THEIR WAVES ARE WAVES. A third of those beside somebody new came to
    * nothing much, six of nine in one heat that was watched (2026-12-25): one
    * in six stands as it fell, and the rest have had another go. */
   const poor = by.map((l) => l.flatMap((R) => R.marks).filter((v) => v < 1.5).length / (l.length * 3));
   check('and a wave of theirs that comes to nothing is one in a few beside the least of them, and hardly ever beside the rest', poor[0] < 0.25 && poor[1] < 0.1 && poor[2] < 0.06, poor.map((v) => `${Math.round(100 * v)}%`).join(', '));
+  /* AND AS GOOD AT ONE SPOT AS AT THE NEXT. At Cannon Reef they came in with a
+   * two each beside somebody worth a four, and Forte Grande's with half as much
+   * again as they were meant to (`COMES_TO` in surfheat.js). */
+  const there = Object.keys(LIKE).map((id) => mean([4, 6].flatMap((each) => [1, 2, 3, 4].flatMap((n) => three(each, 400 + n * 77, [each * 0.7, each, each * 1.25], id).all.map((R, i) => best(R) / (each * RIVALS[i]))))));
+  check('and as good as that at every one of the nine', there.every((v) => v > 0.78 && v < 1.25), Object.keys(LIKE).map((id, i) => `${id.slice(4) || id} ${there[i].toFixed(2)}`).join(', '));
   const lets = all.flatMap((R) => R.let);
   check('they come in on the waves they came for, and let the others go by', lets.every((v) => v >= 0) && lets.filter((v) => v > 0).length > 0.25 * lets.length && all.every((R) => R.at < R.brk.set.length), `${lets.filter((v) => v > 0).length} of ${lets.length} waited for`);
   const eyed = all.filter((R) => R.skill > 0.3);
@@ -1946,6 +1951,107 @@ console.log('how it is drawn');
       }
     }
     check('and in the film of it, with their board on its leash', films > 12 && fall > 600 && bare === 0 && far < live + 2 && has > 0.7 * fall, `${films} films, ${(fall / 60).toFixed(0)} s of falling, in sight for ${Math.round((100 * has) / fall)}%, the board ${far.toFixed(1)} m off at the most (${live.toFixed(1)} m on the day)${bare ? `, none in ${bare} pictures` : ''}`);
+  }
+  /*
+   * AND SOMEBODY ELSE'S, from whatever is out in front of the wave with a
+   * camera on them: the ones on the other waves were drawn where the sum had
+   * them, which is in under the foam, and a quad that was filming one was left
+   * with the foam. A minute and a half of each spot, from well out and a little over them.
+   */
+  {
+    let fall = 0;
+    let has = 0;
+    let had = 0;
+    let jump = 0;
+    let lost = 0;
+    for (const id of ['surf', ...Object.keys(SPOTS)]) {
+      const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+      let t = 3 * B.period;
+      const E = { x: 0, y: 6, z: 0 };
+      const at = { brk: B, spray: null, now: () => t, eye: () => E };
+      const people = buildSurfers(at, true);
+      people.self.on = false;
+      people.learn();
+      const was = new Map();
+      for (let i = 0; i < 60 * 90; i += 1, t += 1 / 60) {
+        const one = people.all.find((f, n) => n < people.SELF && f && f.on && f.state === 3);
+        if (one) {
+          E.x = one.x + 24;
+          E.z = one.z;
+        }
+        people.frame(t);
+        for (const [n, f] of people.all.entries()) {
+          if (!f || n >= people.SELF || !f.on || f.state !== 3 || f.far) {
+            was.delete(n);
+            continue;
+          }
+          const e = f.mesh.matrix.elements;
+          const Q = [e[12], e[13] + 0.4, e[14]];
+          const clear = (x) => {
+            let water = 0;
+            for (let j = 1; j < 20; j += 1) {
+              water += B.depth(E.x + ((x - E.x) * j) / 20, Q[1] + 4 - (4 * j) / 20, Q[2], t).wet ? 1 : 0;
+            }
+            return water < 3;
+          };
+          /* (under the flat of it there is nothing to be in front of) */
+          if (B.depth(E.x, Q[1] - 0.4 - f.heap[0].up, Q[2], t).wet) {
+            was.delete(n);
+            continue;
+          }
+          fall += 1;
+          has += clear(Q[0]) ? 1 : 0;
+          had += clear(Q[0] - f.heap[0].x) ? 1 : 0;
+          lost += f.loose.visible ? 0 : 1;
+          const w = was.get(n);
+          if (w) {
+            jump = Math.max(jump, Math.abs(Q[0] - w - B.speed / 60));
+          }
+          was.set(n, Q[0]);
+        }
+      }
+      people.dispose();
+    }
+    check('and somebody else going over is seen from in front, and walks out to there', fall > 900 && has > 0.6 * fall && has > had + 0.05 * fall && !lost && jump < 0.75, `${(fall / 60).toFixed(0)} s of it, in sight for ${Math.round((100 * has) / fall)}% (${Math.round((100 * had) / fall)}% where the sum has them), ${jump.toFixed(2)} m in a picture at the most${lost ? `, no board in ${lost}` : ''}`);
+  }
+  /*
+   * AND THE SKI COMES FOR THEM, after a wave ridden out and after a fall: from
+   * a good way off, up beside them and never over them, before the picture goes;
+   * and there is none of it while they are riding.
+   */
+  {
+    let came = 0;
+    let of = 0;
+    let over = 99;
+    let from = 99;
+    let early = 0;
+    for (const id of ['surf', ...Object.keys(SPOTS)]) {
+      const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+      for (const falls of [false, true]) {
+        const bot = new SurfBot(0.9, 3);
+        const hands = (m, t) => (falls && m.state === 'ride' && m.ride > 4 ? { steer: -1, drive: 1, stall: 0, pop: true } : bot.think(m, SURF_STEP, t));
+        let far = -1;
+        let near = 99;
+        drawn(B, 1, hands, (e, s, cam, m, t, G) => {
+          const T = G.people.tug;
+          if (m.state !== 'down' && m.state !== 'out') {
+            early += G.people.self.pick >= 0 ? 1 : 0;
+            return false;
+          }
+          if (G.people.self.pick >= 0) {
+            const d = Math.hypot(T.x - G.people.self.x, T.z - G.people.self.z);
+            far = far < 0 ? d : far;
+            near = d;
+            over = Math.min(over, d);
+          }
+          return seenOut(m);
+        }, 'chase', 9);
+        of += 1;
+        came += near < 6 ? 1 : 0;
+        from = Math.min(from, far);
+      }
+    }
+    check('and the ski comes for whoever is done, ridden out or fallen', came === of && over > 2.5 && from > 25 && !early, `${came} of ${of}, from ${from.toFixed(0)} m, to ${over.toFixed(1)} m at the nearest, ${early} pictures of it while riding`);
   }
   /*
    * AND A RIDE THAT IS OVER ENDS ON TOP OF THE WATER. The wave goes by under

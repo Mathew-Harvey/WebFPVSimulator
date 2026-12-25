@@ -79880,3 +79880,19 @@ rainforest, the primids the red sea , hawaii".
 - **Checks run:** check:live, check:earth, check:world-globe, check:props, lint:preload, lint:boot, lint:quality,
   lint:i18n all pass. lint:shell (11) and lint:nouns (148) fail with the same lines on the main this branch is from.
   Not run: verify. Not flown by a person, and the endless stream is not timed on a real card.
+
+### The same day: wires on the sand, trees in the road, and which way a pilot faces
+
+- **Black lines like wires over rolling ground.** The first guess, rounding in the depth buffer, was wrong and is not
+  in the code. The pen was inking the folds of the ground itself. The ground now signs its pixels in the scene's alpha
+  (`groundUninked`, `anywhere.js`) and a fold between two signed pixels is left alone; a crag and a crest keep their
+  line. One compare a pixel, five reads on the few that lie on a line.
+- **Trees and grass grew in the road.** `taken()` added a number to a clearance no road has, and nothing is nearer than
+  NaN. `check:live` now has a check that failed on it (37 plants on the road) and passes.
+- **The start faces the sight:** the nearest landmark, or what a famous place names (`&look=`), from a start with no
+  house in front of it. Checked in `check:live`; all 24 famous starts were looked at. Mount Fuji stands across its
+  lake but is pale, with no snow drawn on it.
+- **Low in a dense city** ran out of room and drew half the street under the craft plain. 220 and 360 slots, from 190
+  and 330: fine underfoot from 73.5 to 94.4 percent over Soho, 0.35 to 0.39 M triangles there, from 0.30 to 0.31 M.
+- **The whole way to Mandurah** by machine, High, 45 m/s for 19 minutes 50: no hole, no square late or missed, ticks
+  0.6 ms at the 99th in 100, 30 ms once at worst on this container.

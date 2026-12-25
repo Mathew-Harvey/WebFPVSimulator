@@ -51,7 +51,7 @@ const BYTES = 24;
  * first; the bytes copied a frame; how far the squares go; how near a part's fronts are drawn whole,
  * and with their fine work; the slots; and the far land's spokes. */
 const SEEN = {
-  low: { bytes: 64 * 1024, split: [130, 330, 720], reach: 1500, mm: 38, nn: -1, big: 190, small: 330, fan: [180, 28] },
+  low: { bytes: 64 * 1024, split: [130, 330, 720], reach: 1500, mm: 38, nn: -1, big: 220, small: 360, fan: [180, 28] },
   medium: { bytes: 96 * 1024, split: [170, 420, 900], reach: 2000, mm: 66, nn: 42, big: 300, small: 420, fan: [300, 36] },
   high: { bytes: 128 * 1024, split: [215, 520, 1050], reach: 2300, mm: 100, nn: 58, big: 420, small: 520, fan: [360, 40] },
 };

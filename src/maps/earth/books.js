@@ -78,7 +78,7 @@ function tower(b, r, walls) {
   const type = r(31);
   const wall = pick(walls, r(32));
   /* an old town's tall ones are towers and spires, not offices */
-  const old = walls.old && b.h < 48;
+  const old = walls.old && b.h < Math.max(48, 0.3 * Math.max(b.box[2] - b.box[0], b.box[3] - b.box[1]));
   const glassy = !old && type < (walls.glass ?? 0.34);
   const rep = glassy
     ? [sash(3.1, h - 0.9, 0.45, { bay: 3.6, dress: false, panes: 3 })]

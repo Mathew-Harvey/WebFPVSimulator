@@ -50,7 +50,7 @@
  */
 
 import { formatScore } from '../game/score.js';
-import { fontFor, tr } from '../i18n/i18n.js';
+import { fontFor, tr, trf } from '../i18n/i18n.js';
 import { PATTERNS } from '../game/trickdetect.js';
 import { drawFilm, drawQuad, filmFor } from './trickfilm.js';
 import {
@@ -74,7 +74,7 @@ const HAZARD = '#ffd45c';
 const DEEP = '#141c16';
 
 function secs(ms) {
-  return `${(ms / 1000).toFixed(1)} s`;
+  return trf('{0} s', (ms / 1000).toFixed(1));
 }
 
 /* A stable wobble for the art, the lettering's hash's cousin. */

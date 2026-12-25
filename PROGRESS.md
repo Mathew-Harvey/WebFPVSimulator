@@ -87595,3 +87595,15 @@ Filmed with a quad on Ryujin Point and Forte Grande at Giant, as somebody who pi
 
 Two new checks. Latency: the look through the water is asked ten times a second while filming, as it was, and stops at
 the first water it meets; a second line of it only when the first is shut. Nothing in the input path or drawn.
+
+## 2026-12-25, the four results pages alike on a phone, and seconds in the player's language
+
+Walked all four games by touch at 844x390, 667x375 and 390x844. Drift's and the surf's results had seven buttons on one
+line where GT and the bikes put another go and Film it over the rest; at 381 px of height or more all four do that now
+(below it, drift and surf keep one line, or their advice and goals go under the buttons). Surf's goals close up there.
+A check in surftouch holds it: it failed on the old sheet (another go 104 wide) and passes. The downhill "s to Bronze"
+line and the manga pages built "1.2 s" and "km/h" inside longer strings, which the catalogue never saw: they are said
+through it now.
+
+Checks: minigames-check --only=surftouch and fit passed; ride-check --only=dhsteps 122/0; lint:i18n ok; lint:preload
+ok. Looked at all four results in Russian at 844x390. Latency: none.

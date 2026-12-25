@@ -553,6 +553,10 @@ export function layout(place, looks, only = null) {
   const all = place.buildings.map((b) => {
     const area = Math.abs(areaOf(b.p));
     const R = looks[b.id] ?? book(b, area);
+    if (b.wide) {
+      /* in a crowded square a tower's windows are fewer and wider */
+      R.floors = R.floors.map((f) => (f.rep ? { ...f, pil: null, rep: f.rep.map((x) => ({ ...x, w: (x.w ?? 3) * b.wide, holes: (x.holes ?? []).map((h) => (h.fill ? h : { ...h, w: h.w * b.wide, x: (h.x ?? 0) * b.wide })) })) } : f));
+    }
     const xs = b.p.map((p) => p[0]);
     const ys = b.p.map((p) => p[1]);
     return {

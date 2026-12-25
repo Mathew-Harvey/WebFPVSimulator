@@ -90,6 +90,8 @@ export class Stream {
      * ten thousand roofs is drawn fine a little less far than a village */
     this.fit = 1;
     this.eased = 0;
+    this.speed = 0;
+    this.when = 0;
     this.warm = 2;
     this.kept = [];
     this.solidAt = [Infinity, Infinity];
@@ -231,6 +233,11 @@ export class Stream {
         const [dx, dz] = [eye.x - this.at[0], eye.z - this.at[1]];
         const l = Math.hypot(dx, dz);
         const k = Math.min(1, l / 30);
+        /* by the clock and not the frame: metres a second, eased */
+        const now = performance.now();
+        const v = l > 200 ? 0 : (l * 1000) / Math.max(1, now - this.when);
+        this.speed += (Math.min(80, v) - this.speed) * 0.3;
+        this.when = now;
         this.going = l > 200 ? [0, 0] : [this.going[0] * (1 - k) + (dx / l) * k, this.going[1] * (1 - k) + (dz / l) * k];
       }
       this.news = false;
@@ -266,7 +273,10 @@ export class Stream {
     this.owed = 0;
     const { reach } = this.seen;
     const split = this.seen.split.map((d) => d * this.fit);
-    const [mm, nn] = [this.seen.mm * this.fit, this.seen.nn * this.fit];
+    /* in a crowded city at speed the walls going by are drawn flat: the
+     * next street matters more than this one's sills */
+    const haste = this.fit < 0.8 && this.speed > 24 ? 0.35 : 1;
+    const [mm, nn] = [this.seen.mm * this.fit * haste, this.seen.nn * this.fit * haste];
     const short = this.stats.starved;
     const now = performance.now();
     const shown = [];

@@ -44,12 +44,15 @@ import { MATERIALS } from '../../props/earth.js';
 const RAD = Math.PI / 180;
 /* A leaf's buildings and trees are drawn in this many squares to a side. */
 export const PARTS = 2;
-/* What each preset may spend: how far apart trees stand in a wood, and how
- * small a building may be and still be seen from two squares off. */
+/* What each preset may spend: how far apart trees stand in a wood, how
+ * small a building may be and still be seen from two squares off, how tall
+ * one may be and still have windows cut into its walls and not laid on them
+ * where a square is crowded (`flat`, past `crowd` triangles a part), and
+ * the most triangles the buildings of a larger square may come to. */
 const GFX = {
-  low: { wood: 15, small: 90 },
-  medium: { wood: 12, small: 50 },
-  high: { wood: 10, small: 30 },
+  low: { wood: 15, small: 90, flat: 16, crowd: 4000, most: [0, 4000, 5000, 4000] },
+  medium: { wood: 12, small: 50, flat: 24, crowd: 11000, most: [0, 6500, 9000, 7000] },
+  high: { wood: 10, small: 30, flat: 30, crowd: 22000, most: [0, 10000, 14000, 11000] },
 };
 
 const bytes = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
@@ -413,9 +416,17 @@ function paintOf(world, ways, box, wide) {
 function blocks(world, S, box, level, gfx) {
   const books = bookFor({ at: world.where((box[0] + box[2]) / 2, (box[1] + box[3]) / 2) });
   const least = [0, 24, gfx.small, 700][level];
-  for (const b of world.buildings(box)) {
-    const high = b.h || 6;
-    if (b.area < least && high < 30) {
+  /* a crowded square says less of each, and leaves the least of them out */
+  const size = (b) => b.area * (b.h || 6);
+  const all = world.buildings(box).filter((b) => b.area >= least || (b.h || 6) >= 30).sort((a, b) => size(b) - size(a));
+  const walls = all.reduce((t, b) => t + b.p.length, 0);
+  const most = gfx.most[level];
+  /* a wall is two triangles, and four more to a band */
+  const bandsMost = Math.max(0, Math.floor((most / Math.max(1, walls) - 4) / 4));
+  let left = most;
+  for (const b of all) {
+    left -= b.p.length * 4;
+    if (left < 0 && (b.h || 6) < 60) {
       continue;
     }
     const R = books(b, b.area);
@@ -423,10 +434,13 @@ function blocks(world, S, box, level, gfx) {
     const G = b.p.map((p) => world.ground(...p));
     const y = b.low ? b.low + world.ground(...b.p[0]) : (Math.min(...G) + Math.max(...G)) / 2;
     const foot = b.low ? y : Math.min(...G) - 1;
-    const p = b.p;
+    /* from far off its corners are few */
+    const few = level > 1 && b.p.length > 4 ? thinned(b.p, level === 2 ? 5 : 11) : b.p;
+    const p = few.length > 2 ? few : b.p;
+    const holes = level > 1 ? [] : b.holes;
     const V = (q, h) => [q[0], h, -q[1]];
     /* a band a storey, or one to several where it is tall */
-    const bands = R.work ? 0 : level === 1 ? Math.min(12, Math.max(1, Math.round(H / (H > 40 ? 7 : 3.4)))) : level === 2 && H > 14 ? Math.min(6, Math.round(H / 9)) : 0;
+    const bands = R.work ? 0 : Math.min(bandsMost + (H > 50 ? 2 : 0), level === 1 ? Math.min(12, Math.max(1, Math.round(H / (H > 40 ? 7 : 3.4)))) : level === 2 && H > 14 ? Math.min(6, Math.round(H / 9)) : 0);
     const step = H / Math.max(1, bands);
     const glass = R.frame === 'ewGrey' ? 'ewGlass' : 'ewShade';
     p.forEach((a, i) => {
@@ -453,7 +467,7 @@ function blocks(world, S, box, level, gfx) {
         S.quad('ewSignRed', at(k, r * 0.7, y + h * 0.84), at(k + 1, r * 0.7, y + h * 0.84), at(k + 1, r * 0.66, y + h), at(k, r * 0.66, y + h));
       }
     }
-    if (R.roof !== 'flat' && b.area < 700 && !b.holes.length) {
+    if (R.roof !== 'flat' && b.area < 700 && !holes.length) {
       /* a ridge along the longer way of its longest wall */
       let u = [1, 0];
       let most = 0;
@@ -478,7 +492,7 @@ function blocks(world, S, box, level, gfx) {
       S.tri(cover, Q(s0, t1, lid), Q(s0, t0, lid), Q(s0 + e, m, top));
       continue;
     }
-    for (const [a, c, d] of earsOf(p, b.holes)) {
+    for (const [a, c, d] of earsOf(p, holes)) {
       S.tri(R.roof === 'flat' ? R.deck ?? 'ewGrey' : R.cover ?? 'ewIronRoof', V(a, lid), V(c, lid), V(d, lid));
     }
   }
@@ -573,7 +587,7 @@ function stand(world, S, I, inside, level, box) {
 }
 
 /* A part of a leaf: [whole, flat, fine, solid]. */
-function part(world, box, gfx) {
+function part(world, box, gfx, flat = Infinity) {
   const mid = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
   const at = world.where(...mid);
   const wide = [box[0] - 60, box[1] - 60, box[2] + 60, box[3] + 60];
@@ -583,7 +597,7 @@ function part(world, box, gfx) {
   const kerbs = world.kerbs(box);
   const clear = (l) => l.filter(([x, y]) => inside(x, y) && world.off(x, y));
   const place = {
-    live: true, at, buildings: all.map((b) => ({ ...b, far: false })), spawn: world.spawn, sea: world.sea, snow: world.snow(...mid),
+    live: true, at, buildings: all.map((b) => ({ ...b, far: b.h > flat, wide: b.h > flat ? 1.8 : 0 })), spawn: world.spawn, sea: world.sea, snow: world.snow(...mid),
     land: { at: (x, y) => world.ground(x, y) },
     road: world.find('ways', wide).filter((w) => w.w >= 5).flatMap((w) => ribbon(w.line, w.w).map((q) => [q])),
     trees: [...world.woods(box, gfx.wood), ...clear(kerbs.trees), ...clear(blocksHere.flatMap((b) => b.trees))],
@@ -605,6 +619,9 @@ function part(world, box, gfx) {
   }
   stand(world, S, I, inside, 0, box);
   const bins = [...S.bins.values()];
+  if (flat === Infinity && bins.reduce((t, b) => t + (b.fine || b.far ? 0 : b.pos.length), 0) > gfx.crowd * 9) {
+    return part(world, box, gfx, gfx.flat);
+  }
   const base = bins.filter((b) => !b.fine && !b.far && b.chunk.startsWith('ew'));
   /* nine numbers a solid: its kind, box or not, two corners or ends, r */
   const kind = (p) => Math.max(0, SOLID_KINDS.indexOf(p.kind));

@@ -29,6 +29,7 @@ import * as THREE from 'three';
 import {
   P, POSE, isOver, poseOf, standOf,
 } from '../../car/drawncar.js';
+import { Fireworks } from '../drift/fireworks.js';
 import { mini } from '../minievents.js';
 import { CarSound, heardOf, ready } from '../../car/carsound.js';
 import { Neck } from '../../car/neck.js';
@@ -55,7 +56,7 @@ import {
   Race, LEVELS, LEVELS_WERE, gridOf, inOrder, slotIn, stepFor, wallsOf,
 } from './race.js';
 import {
-  CUP_RACES, FLOOR, Night, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor, trophies,
+  CUP_RACES, FLOOR, Night, TARGETS, cupFoe, cupNeeds, cupNow, cupRun, cupTable, cupWon, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor, trophies,
 } from './keep.js';
 import { Heard, Teller } from './tell.js';
 import {
@@ -159,6 +160,8 @@ const CAM_NAMES = {
  * two of its lights; and how long after the flag the lens stays where it was. */
 const OPENING = 2.2;
 const ROUND = 0.5;
+/* what goes up for a cup that is won */
+const GOLD = [[1, 0.74, 0.22], [1, 0.95, 0.72], [1, 0.42, 0.62], [0.44, 0.89, 0.72]];
 const stillPlease = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const PREF_KEY = 'webfpv.gt.prefs.v1';
@@ -1335,6 +1338,7 @@ export class GtGame {
     this.opening = this.state === 'garage' && !practice && !room && !stillPlease();
     this.flagAt = 0;
     this.roundBy = 0;
+    this.rockets = null;
     this.cup = cup;
     this.cupOver = false;
     const p = this.prefs;
@@ -1394,6 +1398,7 @@ export class GtGame {
     }
     this.player = this.race.player;
     this.player.k = this.me;
+    this.forCup(cup);
     this.roundN = room ? room.n : -1;
     this.kit = GT3_ORDER.indexOf(p.car) * 3 + (p.livery % 3);
     this.teller.clear();
@@ -1481,7 +1486,10 @@ export class GtGame {
       this.chipped();
       this.fieldOf();
       H.lamp(practice ? -1 : 0);
-      H.named(this.opening ? this.R.name : '', this.opening ? [this.cup ? `Cup, race ${this.cup.at + 1} of ${CUP_RACES}` : '', ...this.raced()].filter(Boolean) : []);
+      H.named(this.opening ? this.R.name : '', this.opening ? [this.cup ? `Cup, race ${this.cup.at + 1} of ${CUP_RACES}` : '', this.stakes, ...this.raced()].filter(Boolean) : []);
+      if (this.stakes && !this.opening) {
+        H.tell(this.stakes, 6000);
+      }
       /* a first drive has the lesson and not these */
       const told = this.lesson && !room;
       H.tip.hidden = Boolean(told);
@@ -1497,6 +1505,60 @@ export class GtGame {
     this.pose(0);
     this.cars.park();
     this.lens(0, false);
+  }
+
+  /* WHO IT IS AGAINST, in a cup. The points were on the results, and in the
+   * car the last race of five was a race like any other. Whoever is nearest on
+   * them starts right in front, so that it is them who is raced; and what it
+   * will take is said on the grid. */
+  forCup(cup) {
+    const me = this.player;
+    const R = this.race;
+    this.cupIs = cup && cup.at ? { points: { ...cup.points }, wins: { ...cup.wins } } : null;
+    this.cupPlace = 0;
+    this.stakes = '';
+    const foe = cup ? cupFoe(cup, me.name) : null;
+    this.foe = foe && R.cars.find((c) => c.name === foe.name && c.bot);
+    if (!this.foe) {
+      return;
+    }
+    const next = R.cars.find((c) => c.slot === me.slot - 1);
+    if (next && next !== this.foe) {
+      [next.slot, this.foe.slot] = [this.foe.slot, next.slot];
+      R.toGrid(next);
+      R.toGrid(this.foe);
+    }
+    const n = cup.at === CUP_RACES - 1 ? cupNeeds(cup, me.name, R.cars.length) : 0;
+    const by = Math.abs(foe.by);
+    const points = `${by} point${by === 1 ? '' : 's'}`;
+    if (n === R.cars.length) {
+      this.stakes = 'The cup is yours already';
+    } else if (n > 1) {
+      this.stakes = `${ordinal(n)} or better wins the cup`;
+    } else if (n === 1) {
+      this.stakes = 'Win this and you win the cup';
+    } else if (!by) {
+      this.stakes = `Level on points with ${foe.name}`;
+    } else {
+      this.stakes = foe.by > 0 ? `You lead ${foe.name} by ${points}` : `${points} behind ${foe.name}`;
+    }
+  }
+
+  /* And as it stands, while it is run. */
+  cupLive(list, now) {
+    const H = this.hud;
+    if (!this.cupIs || this.race.phase === 'grid') {
+      H.put('cu', H.timeD, '');
+      return;
+    }
+    const was = this.cupPlace;
+    this.cupPlace = cupNow(this.cupIs, list, this.player);
+    H.put('cu', H.timeD, `Cup ${ordinal(this.cupPlace)}`);
+    H.flag('c1', H.timeD, 'is-first', this.cupPlace === 1);
+    if (was && this.cup.at === CUP_RACES - 1 && this.race.clock > 25 && (was === 1) !== (this.cupPlace === 1)) {
+      this.news = was === 1 ? 'As it stands you lose the cup' : 'As it stands you win the cup';
+      this.newsTill = now + 14000;
+    }
   }
 
   /* The best lap in this car with this much help, and in practice the car
@@ -1790,6 +1852,13 @@ export class GtGame {
       /* nobody's smoke is drawn over the car that is driven */
       const p = this.cars.bikes[this.me].pose;
       this.fx.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], this.cam);
+    }
+    if (this.rockets && !paused) {
+      /* (drift's go up behind a car that stands still. This one drives away
+       * from them at forty metres a second, so further off) */
+      const p = this.cars.bikes[this.me].pose;
+      const k = 24 / Math.max(1, Math.hypot(this.cam[3] - this.cam[0], this.cam[5] - this.cam[2]));
+      this.rockets.frame(dt, [p[P.x] + (this.cam[3] - this.cam[0]) * k, p[P.y], p[P.z] + (this.cam[5] - this.cam[2]) * k], this.cam);
     }
     this.fx.frame(this.cars.bikes, this.byK, paused ? 0 : dt);
     this.line.frame(c, m.speed, this.speeds, this.prefs.line && this.prefs.help < MANUAL && !c.done && !this.opening, dt);
@@ -2237,9 +2306,20 @@ export class GtGame {
      * in a room when the others have had the time to say when they were */
     const first = c.place === 1 && !c.penalty;
     this.claim = first && this.inRoom ? this.t + 3.2 : 0;
+    /* and the last race of a cup, when nobody still out there can take it: said
+     * here and not first on a page, with rockets over the road */
+    const won = Boolean(this.cupIs && this.cup.at === CUP_RACES - 1 && !c.penalty && cupWon(this.cupIs, this.race.cars, c));
+    if (won) {
+      this.endAt = this.t + 8;
+      this.toSay = false;
+      /* (seen from further off than drift's are, by day as well: twice the star) */
+      const { fx } = this.fx;
+      this.rockets = new Fireworks({ add: (x, y, z, vx, vy, vz, life, size, ...as) => fx.add(x, y, z, vx, vy, vz, life, size * 2, ...as) }, this.sounds.get('me'), GOLD);
+    }
     if (this.hud) {
-      this.hud.say(first && !this.inRoom ? 'You win!' : 'Finish!', this.inRoom ? 1800 : 2600, c.place <= 3 ? 'good' : '');
+      this.hud.say(won ? 'You win the cup!' : (first && !this.inRoom ? 'You win!' : 'Finish!'), this.inRoom ? 1800 : (won ? 4200 : 2600), c.place <= 3 ? 'good' : '');
       this.hud.named('', []);
+      this.hud.noteMs = Math.min(this.hud.noteMs, 1);
       this.hud.flagged(c.penalty ? 0 : c.place);
       if (c.penalty) {
         this.hud.tell(`${c.penalty} seconds to add for track limits`, 4000, true);
@@ -3430,7 +3510,8 @@ export class GtGame {
       return false;
     }
     if (!this.roundBy) {
-      this.roundBy = c.d < 0 ? -1 : 1;
+      this.roundBy = this.clearSide() || (c.d < 0 ? -1 : 1);
+      this.overs = 0;
       this.look.ready = this.look.ready && (mode === 'chase' || mode === 'far');
     }
     this.inside(false);
@@ -3449,11 +3530,54 @@ export class GtGame {
     /* it is looking at the car before it is beside it */
     const at = Math.min(1, u * 2.6);
     cam[3] += (p[0] - cam[3]) * at;
-    cam[4] += (p[1] + 0.7 - cam[4]) * at;
+    cam[4] += (p[1] + 0.7 - cam[4]) * at + (this.rockets ? 1.15 * u : 0);
     cam[5] += (p[2] - cam[5]) * at;
+    this.overs += (this.inWay(cam, p) * u ** 0.25 - this.overs) * Math.min(1, dt * 7);
+    cam[1] = Math.max(cam[1], cam[1] + (p[1] + 3.1 - cam[1]) * this.overs);
     this.lift(cam);
     this.fov += (46 - this.fov) * u;
     return true;
+  }
+
+  /* After a close finish there is somebody beside the car, and the way round
+   * it went in at their door and out of their nose. Round by the side with
+   * nobody on it, if there is the road for that before the wall: 1 by the
+   * left, -1 by the right, or nought if that is both of them or neither. */
+  clearSide() {
+    const c = this.player;
+    const { edge } = this.R;
+    const { i } = c.at;
+    const near = edge ? [edge[0][i] + c.d < 8, edge[1][i] - c.d < 8] : [false, false];
+    const walls = near.slice();
+    for (const q of this.race.cars) {
+      const on = (q.x - c.x) * c.hx + (q.z - c.z) * c.hz;
+      const out = (q.z - c.z) * c.hx - (q.x - c.x) * c.hz;
+      if (q !== c && q.on !== false && Math.abs(on) < 11 && Math.abs(out) > 1 && Math.abs(out) < 8) {
+        near[out > 0 ? 1 : 0] = true;
+      }
+    }
+    if (near[0] === near[1]) {
+      return walls[0] === walls[1] ? 0 : (walls[1] ? 1 : -1);
+    }
+    return near[1] ? 1 : -1;
+  }
+
+  /* And whoever comes between the lens and the car all the same is looked
+   * over: how much they are in the way of it, 0 to 1. */
+  inWay(cam, p) {
+    const lx = p[0] - cam[0];
+    const lz = p[2] - cam[2];
+    const l = lx * lx + lz * lz || 1;
+    let most = 0;
+    for (const q of this.race.cars) {
+      if (q !== this.player && q.on !== false) {
+        const b = this.cars.bikes[q.k].pose;
+        const u = clamp(((b[P.x] - cam[0]) * lx + (b[P.z] - cam[2]) * lz) / l, 0, 1);
+        const d = Math.hypot(b[P.x] - cam[0] - lx * u, b[P.z] - cam[2] - lz * u);
+        most = Math.max(most, clamp((5.4 - d) / 2.2, 0, 1) * clamp((1 - u) * 4, 0, 1));
+      }
+    }
+    return most;
   }
 
   /* The seat of the car being driven, out of sight until it is looked from. */
@@ -4422,8 +4546,9 @@ export class GtGame {
         const laps = Math.trunc((q.dist - c.dist) / L);
         gap = laps ? `${laps > 0 ? '+' : ''}${laps} lap${Math.abs(laps) === 1 ? '' : 's'}` : signed(q.done ? R.gapOf(c, q) : rows[i], 1).replace('-0.0', '0.0').replace('+0.0', '0.0');
       }
-      H.row(i, n + 1, q.player ? 'You' : q.name, this.colour(q), gap, q === c);
+      H.row(i, n + 1, q.player ? 'You' : q.name, this.colour(q), gap, q === c, q === this.foe);
     }
+    this.cupLive(list, now);
     this.rivalry(list, list.indexOf(c), now);
   }
 

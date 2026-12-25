@@ -140,6 +140,8 @@ const WALL_HARD = 3.4;
  * pedals and presses again, and is up as soon as from a slow one. */
 const DOWN_MS = 1150;
 const DOWN_MORE = 1000;
+/* No further back up an open hill than this after a fall, m. */
+const BACK_MOST = 72;
 /* A brush with the wall, a landing a little crooked or a hand short: the bike
  * wobbles for this long, s, and has lost this share of its speed. Only a real
  * hit is a fall: one fall cost more than all the skill in a run did. */
@@ -344,6 +346,14 @@ export class RideModel {
         this.checks.push({ s, v: gap ? this.clearing(l) : 9 });
       }
     }
+    /* and between two features that are far apart, on whatever straight there is */
+    for (const l of course.legs) {
+      const s = l.s0 + 0.5;
+      const k = this.checks.findIndex((q) => q.s > s);
+      if (!l.f && !l.turn && k > 0 && s - this.checks[k - 1].s > 36 && this.checks[k].s - s > 24) {
+        this.checks.splice(k, 0, { s, v: 9 });
+      }
+    }
     this.fresh();
   }
 
@@ -465,11 +475,46 @@ export class RideModel {
       if (l.turn || s - last < 36 || s > c.finishS - 12) {
         continue;
       }
-      const gap = (c.gaps || []).find((g) => g.s0 > s && g.s0 - s < 24);
-      const v = gap ? Math.sqrt((G * (gap.s1 - gap.s0 + 2)) / 0.9) : 9;
-      this.checks.push({ s, v });
+      this.checks.push({ s, v: this.runUp(s) });
       last = s;
     }
+    /* A HILL THAT WINDS HAS NO STRAIGHT for half a kilometre, and a rider who
+     * fell at the end of that was put back to the start of it, a minute up the
+     * hill. So where the next one is far off there are others on the way to it,
+     * each at the easiest metre of the stretch: they are put back at what that
+     * can be cornered at. */
+    const gaps = c.gaps || [];
+    for (let k = 0; k < this.checks.length; k += 1) {
+      const from = this.checks[k].s;
+      const to = k + 1 < this.checks.length ? this.checks[k + 1].s : c.finishS;
+      if (to - from < BACK_MOST) {
+        continue;
+      }
+      let best = -1;
+      let least = Infinity;
+      for (let s = Math.ceil(from) + 36; s < Math.min(from + BACK_MOST, to - 12); s += 1) {
+        if (gaps.some((g) => s > g.s0 - 3 && s < g.s1 + 6)) {
+          continue;
+        }
+        let bend = 0;
+        for (let i = s; i < s + 8; i += 1) {
+          bend = Math.max(bend, Math.abs(c.bendAt(i)));
+        }
+        if (bend < least) {
+          least = bend;
+          best = s;
+        }
+      }
+      if (best > 0) {
+        this.checks.splice(k + 1, 0, { s: best, v: this.runUp(best) });
+      }
+    }
+  }
+
+  /* How fast a rider is put back at s: enough for the gap that comes next. */
+  runUp(s) {
+    const gap = (this.course.gaps || []).find((g) => g.s0 > s && g.s0 - s < 24);
+    return gap ? Math.sqrt((G * (gap.s1 - gap.s0 + 2)) / 0.9) : 9;
   }
 
   /* What the tyres hold at s, d metres off the middle, turned to `side`. */

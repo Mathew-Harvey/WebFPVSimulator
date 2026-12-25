@@ -53,8 +53,18 @@ export function titleWords(n) {
   return id ? TITLES[id] : '';
 }
 
+/* This browser's storage, or null: one told to keep nothing throws at the
+ * very asking, and as a parameter's default that was outside every try. */
+export function kept() {
+  try {
+    return globalThis.localStorage || null;
+  } catch (e) {
+    return null;
+  }
+}
+
 /* The title the career last saved in this browser, as a room's number. */
-export function savedTitleNumber(storage = globalThis.localStorage) {
+export function savedTitleNumber(storage = kept()) {
   try {
     return storage ? Math.max(0, titleNumber(storage.getItem(TITLE_KEY))) : 0;
   } catch (e) {
@@ -62,7 +72,7 @@ export function savedTitleNumber(storage = globalThis.localStorage) {
   }
 }
 
-export function saveTitle(id, storage = globalThis.localStorage) {
+export function saveTitle(id, storage = kept()) {
   try {
     if (storage && TITLE_IDS.includes(id) && storage.getItem(TITLE_KEY) !== id) {
       storage.setItem(TITLE_KEY, id);

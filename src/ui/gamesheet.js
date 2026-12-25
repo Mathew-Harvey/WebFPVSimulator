@@ -95,6 +95,10 @@ const CSS = `
 .gs-row button.gs-open { width: 100%; height: auto; min-height: 38px; padding: 5px 8px; font: 900 italic 19px/1.1 var(--ui-font); }
 /* a row with a page behind it and nothing to turn is one wide button, its
    small words on it: two arrows would promise a next one */
+/* (the longest of the tracks' names was cut on the smallest phones) */
+@media (max-width: 400px) { .gs.gs .gs-row button.gs-open.gs-open { padding-inline: 2px; font-size: 16px; } }
+@media (max-width: 700px) and (max-height: 480px) { .gs.gs .gs-row button.gs-open.gs-open { padding-inline: 0; font-size: 10.5px; letter-spacing: -.02em; } .gs.gs.is-two .gs-row { column-gap: 3px; } }
+@media (max-width: 380px) { .gs.gs .gs-row button.gs-open.gs-open { padding-inline: 1px; font-size: 13.5px; } .gs .gs-row { column-gap: 3px; } .gs.gs .gs-row > span { font-size: 12px; } }
 .gs-row > b.is-page { grid-column: 2 / -1; margin: 3px 3px 5px 0; }
 .gs-row > b.is-page small { margin-top: 3px; }
 /* how much of a thing there is, between a minus and a plus */

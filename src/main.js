@@ -14222,8 +14222,7 @@ export async function boot({ loading, bootStart, mapId }) {
     if (together && together.wantsPad()) {
       together.pollPad(padNav(), nowWall);
     } else if (career && career.wantsPad()) {
-      /* the press that shuts it is not one on the menu under it: a pad's B
-       * out of Career went back two pages, past Fly solo to the cover */
+      /* (the press that shuts it is not the menu's too: a pad's B went back two pages, to the cover) */
       ui.padRearm = true;
       career.pollPad(padNav(), nowWall);
     } else if (swapInFlight || (loading.visible && !loading.failed)) {

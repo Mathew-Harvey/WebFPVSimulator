@@ -88148,6 +88148,35 @@ Wharf and a judged run with no help at Hoshizaka. Nothing found.
 
 Latency: none, one rule of the page.
 
+## 2026-12-25 16:48Z, drift: off the edge, against a wall, with the gas on
+
+On Yamagiri Pass a pretend player with Halfway help stood for five minutes on the grass between the kerb and the wall.
+With the wheel straight the car drives out; with it hard over, which is all a key can ask, the nose leans on the wall and
+the back wheels spin. A car in a ditch is fetched after five seconds, but only from two metres past the edge, and this
+strip is narrower than that. Now one that is off the road at all, with gas or brake on and under 1.5 m/s for five seconds
+together, is put on the road again too, with "Back on the track" and the same mark lost. Not on a free drive (R does it
+there), not with the pedals up, not on the road. A line in the circuit scene holds all four; the same run that stood 63
+times over stands once now.
+
+Looked into and left: with no help on, the same tool stood across the road there with its tail on the rail. Gas gets it
+out with the wheel either way; the tool only ever backed up. And "4.8 m over the road" at Copper Hollow is a car that
+rolled down a bank and was put back.
+
+Latency: two comparisons a step.
+
+## 2026-12-25 16:59Z, drift: the race circuits, and every start line
+
+Drift is driven on the nine race circuits too, and those had not been watched yet. Cups at Ryusei Ring, Golden Ridge,
+Eifelwald Short, Parco Veloce, Grande Nuit and Reiho, judged runs at Mount Banksia, Ardennes and round the whole of the
+Eifelwald: nothing found. Judged runs with no help at Kirigaoka, Yamagiri, Palmera, Port Calista, Ekimae and the wharf:
+the new rescue is seen at work on Yamagiri, and nothing else. Every start line measured with the gas held through the
+count, sixteen of them: at most five degrees and a third of a metre off straight at GO.
+
+What went wrong: at Ryusei the pretend player left the line sideways. It had held the gas behind the introduction card for
+six seconds, where the game takes a press as Skip and a player cannot.
+
+Latency: none, nothing changed.
+
 ## 2026-12-25, a pad's B out of Career goes back one page
 
 B out of Career closed it and the menu under it, which had not been read while Career was up, took the same press and turned
@@ -88195,6 +88224,21 @@ menu under it only asks for that row while the page is up (src/ui/ui.js pollPad)
 a pad's press open the store's tab, which a fake pad cannot tell. Checks: minigames-check steampage, new, two lines fail
 before and pass after. Latency: none, title pages only.
 
+## 2026-12-25, the site did not open in a browser that keeps nothing
+
+A browser told to keep nothing for a site (cookies off) throws at the very name of `localStorage`. The keeper of the games'
+own achievements (src/share/minikeep.js, since 24 December) asked for it as a parameter's default, outside every `try`,
+at the top of main.js: there the whole site stopped at "could not start". Main does not have the keeper and opens. It asks
+inside a `try` now. The same in src/input/rig.js, where `typeof localStorage` throws as well, so none of the three driving
+and riding games opened; and in the career's record and its title (src/career/progress.js, titles.js), which main has too.
+Every other use of the storage in src was read for the same and is inside a `try`.
+
+minigames-check has a scene for it, `nostore`: both storages throw, and each of the four games is opened, set up and gone out
+in. Without the mend the site opens on none of the four, with it all sixteen lines pass. Also driven: a whole race and a lap to
+qualify with nothing kept, a race with every one of GT's saved settings damaged, and one with the disk full: nothing found.
+Latency: none, once at boot.
+
+And in GT's garage the plan of the track is the small one in a window 768 or 800 high too, clear of the car's wing.
 ## 2026-12-25, the check on the bikes' edges takes its pad out of the rider's hand first
 
 `minigames-check rideedges` failed two times in three beside other browsers, at Enter on "Watch your film", and passed
@@ -88231,6 +88275,81 @@ under it, so nothing had moved.
 
 Four new checks in minigames-check (surf), each failing on the page as it was. Latency: nothing in a frame. Less for the
 collector in a long sitting, and thirty rows fewer built between two waves.
+
+### 2026-12-25, bikes, round 28: hands at the tape, and mud
+
+A rider who comes close along the tape holds a hand out to whoever stands there, one after another along a row
+(`src/game/highfive.js`): between 3 and 15 m/s, on the ground, within two arms' reach. It is drawn (`slap` in `rig.js`),
+heard, felt in the pad and said ("High five!", the one new word), it is in the film of the run, and the bike knows
+nothing of it. The kit is clean at the gate and gathers the hill's mud on the way down, more for each fall: a number the
+rider's paint had already (`uMud`), which until now was the same from the first metre to the last. In a narrow window
+with a mouse the progress line stood under the first run's tips; it stands below them.
+
+Went wrong: the first reach was the same up and down, and at Raijin Ridge the people stand a metre under the trail, so
+there were two hands on the whole hill; an arm that is up reaches that. The check of it in the game put three people
+beside the bike at the height the bike had then, and it was on a flight of stairs. Checks: two lines a track in
+`check:downhill`, two in minigames-check rideedges. Latency: no change to a draw, a pass or a shader; one more number
+sent with the paint and a walk along a sorted list, too little to read on this machine, which has no graphics card.
+
+### 2026-12-25, bikes: whole runs, by hands that are not sure
+
+The owner, 15:25Z: "ensure the new mini games are bug free, production ready". `scripts/ride-whole.js`
+(`npm run check:wholerun`) rides a track from its set up page to the end of the film of the run, on the keys, a pad or the
+glass, in any light, with or without the assists: a rider from a seed who leans late and too far, hops where there is
+nothing to hop, changes the camera and falls. Every frame is held to what a stranger would call broken (the list is at
+the head of the file) and the writing on the screen twice a second. A run is about a minute here.
+
+**What it found, all of it there before today:**
+
+- **A fall put the rider back up to 613 m up the hill** (Mont Renard; 491 m at Edelweiss Park, 340 m at Mont Boreal). The
+  places to be put back at were only ever on a straight, and a hill that winds has none for half a kilometre. There are
+  others now at the easiest metre on the way, never more than 72 m apart (`openHill`), and `check:ride` rides on from
+  every one of them on all ten tracks, in both modes. No physics of the bike is different, so no filmed run is either.
+- The set up page of the two made up tracks, the free one among them: a post of the start hut slid across the rider for
+  some seconds of every turn of the camera. It stands where it can see them (`standAt`).
+- The model puts a few things right at once: a rider at the edge where a street runs into stairs, a landing a hand short,
+  a heading straightened by the tape. Up to half a metre sideways, a metre and a half down, or forty degrees, in one
+  picture. The run is right and is not touched; what is drawn is paid in over a fifth of a second (`owe`), in the film too.
+- From the helmet, coming in under a landing: the eye was lifted onto the deck, a metre up in one picture.
+- The film: a lens through a pole; and after a fall it flew to where the rider was put back. It cuts there.
+- A fall's lens going round to where it can see: up to 40 m/s. No quicker than an eye can follow.
+- The results: the stretch with the most to find had its name cut short by the number beside it, which the line above
+  says already.
+
+**Went wrong on the way:** the first rider of it was the one the other checks use, which on Assisted never touches the
+bars, so keys, pad and glass gave one time to the millisecond and found almost nothing. And four of its first finds were its
+own: letters measured by the line they stand on, a wipe not known to be over the picture, a turn of the head read as a
+compass bearing while looking straight down, and a film's cut. Latency: no draw, pass or shader; `owe` is a dozen sums a
+step of the model, too little to read here, on a machine with no graphics card.
+
+**The same on phones, in the nine languages (`ride-whole --size --lang`, and a scene of its own, `minigames-check
+--only=ridewords`: every tip in ten languages, every track's name and the speed, on five sizes of phone).** The first
+rounds had been ridden in English on one size of glass, and this is what that could not show, all of it older than today:
+
+- Skip in Russian ran out of the lesson's card and lay over Restart; in German and French other words did. On its side the
+  small phone's card had less than the words needed in English too (667 by 375). Skip stands beside the dots there now.
+- Held upright on a phone 390 wide or less, the speed and the style lay under the Hop button. They stand over it.
+- "Kaiserhang" was cut at the edge of its button on the set up page, 360 wide; six names were at 667 by 375.
+- The results on a small phone: half of each split's name, over an empty half page, and the badge over the first of them.
+- "Finish!" and the time under it, over the clock that says the same.
+- A split's name past the edge of the screen while it was large.
+- Off the ground again in the very step it touched, with a whip still in the bike: it stood straight in one picture (a
+  third of a radian, Kaiserhang). Drawn over a fifth of a second, with the rest of what is owed (`owe`).
+- A fall's lens is turned on step by step and no faster than an eye can follow, and the two made up tracks have places to
+  be put back at on their plain streets as well (88 m apart at the most in Sakamichi Steps, 134 m on Raijin Ridge).
+
+- From the helmet, three steps of a third of a metre or more in one picture: kept back from a wall of steps, let out where
+  one street runs into a wider one, and up off a landing's edge. Each is gone to over a tenth of a second, and the wall is
+  looked for that much ahead. A landing caught by its edge is drawn coming up no faster than a hard one throws anybody.
+
+Looked at and found nothing in: the set up page, the run, the results and the film in English on ten tracks by keys, pad
+and glass in five lights, and on phones in all nine other languages but Korean. The film's own page and its buttons fit in
+each. **Went wrong:** `rideedges` failed at Enter on Watch your film beside other browsers, and was first put down to the
+moment the results do not answer Enter for. It was not that: the check pulls a pad out a few lines above, the game pauses
+for it as it should, and on a slow machine the pause came up over the results and took the Enter. (The release thread found
+the same on the same evening, and its mend of the check is the one kept: the pad is put down first.)
+Shared files touched: `src/game/lesson.js` (its rules), `src/ui/gamesheet.js` (a set up page 400 wide or less, or on its side
+700 or less), `index.html` (the bikes' own rules).
 
 ## 2026-12-25, surf round eighteen: what happens round a heat, and not in it
 

@@ -30,7 +30,7 @@
 import { readFileSync } from 'node:fs';
 import { fold, keyOf } from '../src/i18n/i18n.js';
 import { Lesson, RIDE_MOVES } from '../src/game/lesson.js';
-import { RideModel, RIDE_STEP, riderSticks, surfaceOf } from '../src/game/ridemodel.js';
+import { RIDE_MODES, RideModel, RIDE_STEP, riderSticks, surfaceOf } from '../src/game/ridemodel.js';
 import { courseOf as drawnCourse, legAt, pointAt } from '../src/maps/downhill/course.js';
 import { realCourse } from '../src/maps/downhill/real/course.js';
 import { HILL_IDS } from '../src/maps/registry.js';
@@ -536,6 +536,32 @@ for (const id of HILLS_ASKED) {
     return hands0.down > 0;
   });
   check('and whoever is put back at a gap can clear it, by hand and with no hop', stuck.length === 0, stuck.map((q) => q.s.toFixed(0)).join(', '));
+  /* A FALL COSTS SECONDS: at two hills it was a minute, back over half a
+   * kilometre of trail with no straight in it. And from every place there is a
+   * decent rider goes on from it, over whatever comes next. */
+  {
+    const hill = hands0.course;
+    const backs = [...hands0.checks.map((q) => q.s), hill.finishS];
+    const way = Math.max(...backs.slice(1).map((s, k) => s - backs[k]));
+    check('and nobody is put back further than a few seconds of riding', way < (hill.open ? 80 : 200), `${way.toFixed(0)} m at the most, ${backs.length - 1} places`);
+    const st = {};
+    const again = RIDE_MODES.flatMap((mode) => {
+      const m = new RideModel(hill, mode);
+      return m.checks.map((q, k) => {
+        m.fresh();
+        m.check = k;
+        m.respawn();
+        const end = Math.min(q.s + 70, hill.finishS - 2);
+        for (let n = 0; n < 240 * 40 && !m.down && m.s < end; n += 1) {
+          riderSticks(m, 0.6, st);
+          st.pop = false;
+          m.step(st);
+        }
+        return m.down || m.s < end ? `${mode} ${q.s.toFixed(0)} ${m.why}` : '';
+      }).filter(Boolean);
+    });
+    check('and from every one of those places a decent rider goes on', again.length === 0, again.join(', '));
+  }
 
   /* EVERY GAP HAS ROOM IN IT: a rider an eighth slower than the assist
    * brings to it still clears it. */

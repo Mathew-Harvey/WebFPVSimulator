@@ -2595,6 +2595,7 @@ export default {
 "l9kin3": "Marca la vuelta más rápida en la clasificación, con al menos tres rivales.",
 "hfroxq": "Pole position",
 "1uaeuui": "Por los pelos",
+"1cmpo2f": "Choca esos cinco",
 "2o1ydj": "Gana una carrera GT en la foto finish.",
 "rma91y": "Gana una carrera GT con las Ayudas en Solo el coche.",
 "xj69me": "Alerón trasero",

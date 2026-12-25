@@ -261,6 +261,7 @@
     'src/game/gt/tyres.js',
     'src/game/gt/wear.js',
     'src/game/guide.js',
+    'src/game/highfive.js',
     'src/game/infectbots.js',
     'src/game/infected.js',
     'src/game/infectedroom.js',

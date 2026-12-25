@@ -155,6 +155,7 @@ export class Shocks {
     this.kick = 0;
     this.free = 0;
     this.fist = 0;
+    this.slap = 0;
     this.park = 0;
     this.foot = 0;
     this.lean = 1;
@@ -174,6 +175,7 @@ export class Shocks {
     this.kick = 0;
     this.free = 0;
     this.fist = 0;
+    this.slap = 0;
     this.foot = 0;
     this.vHeave = 0;
     this.vTilt = 0;
@@ -302,6 +304,8 @@ export class Shocks {
     this.free = o.stunt > 0 ? smooth(o.stunt) : 0;
     /* over the line and pleased with it: one arm up, and sat up under it */
     this.fist = o.cheer > 0 ? smooth(o.cheer) : 0;
+    /* a hand out to somebody at the tape, above nothing for the left one */
+    this.slap = o.slap ? Math.sign(o.slap) * smooth(Math.abs(o.slap)) : 0;
     /* stood still with both feet on the ground */
     this.park = o.park > 0 ? smooth(o.park) : 0;
     if (o.stunt < 0) {

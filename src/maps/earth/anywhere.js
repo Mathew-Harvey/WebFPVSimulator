@@ -29,12 +29,11 @@ import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
 import { houseInk } from '../sqbando/draw.js';
 import { indexTops } from '../built/tops.js';
-import { planOf, W as FIELD_W, D as FIELD_D } from '../northpole/frame.js';
 import { sunOver, sunOffset } from './sun.js';
 import { CREDIT } from './live.js';
+import { RAFT, documentOf } from './start.js';
 import { Stream } from './stream.js';
 
-const DOC_ID = 'trk-ea270001';
 /* How far the air closes over, metres, and where it starts to. */
 const AIR = { low: [160, 3200], medium: [220, 4200], high: [260, 5000] };
 
@@ -47,20 +46,6 @@ function afternoon([lat, lon]) {
 
 /* The sky's dome, past the last square's far corner (SEEN, ./stream.js). */
 const VIEW = { low: 3000, medium: 3500, high: 3800 };
-
-function documentOf(name, start) {
-  const [px, py] = planOf(start.x, start.z);
-  const elements = [{
-    id: 'el-1', type: 'startPads', name: '', position: { x: px, y: py, z: start.raft ? RAFT : 0 }, yaw: (start.deg * Math.PI) / 180, pitch: 0, yawOverridden: false, dims: { pads: 4, spacing: 1.5, padSize: 0.9 },
-  }];
-  return {
-    schemaVersion: 3, id: DOC_ID, name,
-    createdUtc: '2026-12-24T00:00:00Z', modifiedUtc: '2026-12-24T00:00:00Z',
-    trackClass: 'full', mode: 'freestyle', field: { width: FIELD_W, depth: FIELD_D, gridSize: 1 },
-    settings: { tangentScale: 1.1, minCurveRadius: 2.5, samplesPerSegment: 48 },
-    scene: { time: 'noon', ground: 'concrete' }, branding: { logos: [] }, credit: null, elements, sequence: [],
-  };
-}
 
 /* Who the map data is from, in the corner for as long as it is flown. */
 function creditLine() {
@@ -109,12 +94,14 @@ function farLook(map, sunAt, dome, sea) {
     vertexShader: `
       uniform float uSea;
       varying vec3 vN;
+      varying vec2 vAt;
       varying float vHigh;
       varying float vAway;
       void main() {
         vec3 at = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition;
         float from = length(position.xz);
         vAway = length(at.xz);
+        vAt = (modelMatrix * vec4(position, 1.0)).xz;
         vHigh = position.y + uSea + from * from / 12742000.0;
         vN = normal;
         float away = length(at);
@@ -131,7 +118,9 @@ function farLook(map, sunAt, dome, sea) {
       uniform vec3 uRockDark;
       uniform vec3 uWater;
       uniform float uSnow;
+      uniform float uSea;
       varying vec3 vN;
+      varying vec2 vAt;
       varying float vHigh;
       varying float vAway;
       void main() {
@@ -139,12 +128,16 @@ function farLook(map, sunAt, dome, sea) {
         float lit = step(0.52, dot(n, uSun));
         float steep = step(n.y, 0.8);
         vec3 c = mix(mix(uLandDark, uLand, lit), mix(uRockDark, uRock, lit), max(steep, step(uSnow * 0.8, vHigh)));
-        /* the snow hangs lower where it is flat */
-        float white = step(uSnow, vHigh + (n.y - 0.8) * 900.0);
-        c = mix(c, mix(vec3(0.36, 0.46, 0.8), vec3(1.0), lit), white);
+        /* the snow hangs lower where it is flat, and in tongues */
+        float tongue = sin(vAt.x * 0.0061) + sin(vAt.y * 0.0053 + 1.7) + sin((vAt.x + vAt.y) * 0.013);
+        float white = step(uSnow, vHigh + (n.y - 0.8) * 900.0 + tongue * 130.0);
+        c = mix(c, mix(vec3(0.2, 0.32, 0.72), vec3(1.0), lit), white);
         c = mix(uWater, c, step(0.6, vHigh));
         float haze = 0.15 + 0.5 * (1.0 - exp(-max(vAway - 600.0, 0.0) / 7000.0));
-        gl_FragColor = vec4(mix(c, uAir, haze), 1.0);
+        /* a great peak stands out of the haze, blue and with its snow on it */
+        float peak = smoothstep(450.0, 1500.0, vHigh - uSea);
+        vec3 air = mix(uAir, vec3(0.1, 0.24, 0.56), peak * (1.0 - white));
+        gl_FragColor = vec4(mix(c, air, haze * (1.0 - 0.6 * peak * white)), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -198,7 +191,6 @@ ${at}`);
 }
 
 /* At sea a pilot starts from a raft this high off the water. */
-const RAFT = 0.6;
 const raftOf = (s) => [s.x - 5, 0, s.z - 5, s.x + 5, RAFT, s.z + 5];
 
 export async function buildAnywhere(shell, onProgress, options, asked) {
@@ -216,7 +208,7 @@ export async function buildAnywhere(shell, onProgress, options, asked) {
     throw e;
   }
   const { spawn } = began;
-  const start = { x: spawn.x, z: -spawn.y, deg: spawn.deg - 90, raft: spawn.raft };
+  const start = { x: spawn.x, z: -spawn.y, deg: spawn.deg, raft: spawn.raft };
   const raft = raftOf(start);
   const extra = {
     el: { id: 'earth', type: 'earth' },

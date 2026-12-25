@@ -32,6 +32,9 @@
  */
 
 import { readTile, askedFor } from '../src/maps/earth/live.js';
+import { documentOf } from '../src/maps/earth/start.js';
+import { seatDocument } from '../src/maps/built/place.js';
+import { normalize } from '../src/trackbuilder/model.js';
 import { World, LEAF } from '../src/maps/earth/world.js';
 import { make } from '../src/maps/earth/make.js';
 import { earsOf } from '../src/maps/earth/plan.js';
@@ -186,6 +189,12 @@ const w = town([40.6, 14.5]);
   const { spawn } = lone;
   lone.begin(lone.where(spawn.x + 900, spawn.y));
   say(Math.abs(((lone.spawn.deg + 540) % 360) - 180) < 12, 'the start faces what it is told to', `${lone.spawn.deg.toFixed(0)} degrees`);
+  /* and the quad itself does: the kit has its own idea of a heading, nought
+   * north and a quarter west */
+  const { placed } = seatDocument(normalize(documentOf('', { x: 0, z: 0, deg: lone.spawn.deg })).doc);
+  const { yaw } = placed.spawn;
+  const off = Math.hypot(-Math.sin(yaw) - Math.cos((lone.spawn.deg * Math.PI) / 180), Math.cos(yaw) - Math.sin((lone.spawn.deg * Math.PI) / 180));
+  say(off < 0.01, 'and the quad on the pad looks that way too', `off by ${off.toFixed(3)}`);
 }
 /* Two squares side by side have one line of ground between them, and the
  * four that a larger one is cut into stand on the ground it stood on. */

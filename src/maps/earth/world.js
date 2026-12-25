@@ -657,12 +657,14 @@ export class World {
     const water = this.find('water', wide);
     const lines = [...this.find('ways', wide), ...this.find('paths', wide), ...this.find('rails', wide), ...this.find('streams', wide), ...this.find('strips', wide), ...this.find('bridges', wide)];
     const houses = this.buildings(box, 30).map((b) => grown(b.box, 2.2));
+    /* and the ground a landmark stands on: nothing grows in an arena */
+    const marks = marksOf(this).filter((m) => !m.span && holds(grown(wide, m.reach), ...m.c));
     const inside = (f, x, y) => holds(f.box, x, y) && inRing(f.rings[0], x, y) && !f.rings.slice(1).some((r) => inRing(r, x, y));
     return {
       green: this.find('green', wide),
       wet: (x, y) => water.some((f) => inside(f, x, y)),
       homes: (x, y) => homes.some(([b, r]) => holds(b, x, y) && inRing(r, x, y)),
-      taken: (x, y, more = 0) => houses.some((b) => holds(more ? grown(b, more) : b, x, y)) || lines.some((w) => holds(more ? grown(w.box, more) : w.box, x, y) && near(w, x, y, (w.clear ?? 1.6) + more)),
+      taken: (x, y, more = 0) => marks.some((m) => Math.hypot(m.c[0] - x, m.c[1] - y) < m.reach + more) || houses.some((b) => holds(more ? grown(b, more) : b, x, y)) || lines.some((w) => holds(more ? grown(w.box, more) : w.box, x, y) && near(w, x, y, (w.clear ?? 1.6) + more)),
     };
   }
 
@@ -801,13 +803,17 @@ export class World {
    */
   begin(look = null) {
     const box = [-420, -420, 420, 420];
-    const houses = this.buildings([-190, -190, 190, 190], 60).map((b) => grown(b.box, 2));
+    const about = this.buildings([-190, -190, 190, 190], 60);
+    const houses = about.map((b) => grown(b.box, 2));
+    /* a long house askew has a box far wider than itself, so what stands in
+     * the way of a view is asked of its walls */
+    const walled = (x, y) => about.some((b) => holds(b.box, x, y) && inRing(b.p, x, y));
     const free = (x, y) => !houses.some((b) => holds(b, x, y)) && !this.wet(x, y);
     const marks = marksOf(this).filter((m) => Math.hypot(...m.c) < 2500).sort((a, b) => Math.hypot(...a.c) - Math.hypot(...b.c));
     const to = look ? this.plan(...look) : marks.length ? marks[0].c : null;
     const seen = (x, y) => {
       const l = to ? Math.hypot(to[0] - x, to[1] - y) : 0;
-      return l > 20 && Array.from({ length: 12 }, (_, k) => 4 + k * 5).every((k) => k > l || !houses.some((b) => holds(b, x + ((to[0] - x) * k) / l, y + ((to[1] - y) * k) / l)));
+      return l > 20 && Array.from({ length: 12 }, (_, k) => 4 + k * 5).every((k) => k > l || !walled(x + ((to[0] - x) * k) / l, y + ((to[1] - y) * k) / l));
     };
     let least = Infinity;
     let spawn = null;
@@ -846,10 +852,10 @@ export class World {
     return spawn;
   }
 
-  /* The height the snow lies at all year, over the sea. */
+  /* How low the snow comes, over the sea. */
   snow(x, y) {
     const at = this.where(x, y);
-    return climateOf(at) === 'ice' ? -1000 : snowLine(at[0]);
+    return climateOf(at) === 'ice' ? -1000 : snowLine(at[0], this.sea);
   }
 }
 

@@ -64,6 +64,7 @@ export const LANDMARKS = [
   [-33.8568, 151.2153, 'sails', { deg: 8 }],
   [-27.1258, -109.2769, 'moai', { deg: 310, n: 15 }],
   [27.175, 78.0421, 'taj', {}],
+  [41.89021, 12.49223, 'arena', { deg: 23 }],
 ];
 
 /* What puts a piece down, if its middle is in the square, and makes it
@@ -583,11 +584,117 @@ const BUILD = {
       dome(a * 44, b * 44, g + 42, 2.5, 4, 2);
     }
   },
+
+  /*
+   * The great amphitheatre: eighty bays round an oval, three rows of open
+   * arches and a plain wall over them where the tall side still stands, two
+   * rows where it has gone, and the steps down to the sand. Every arch is a
+   * way in to the gallery behind it, and the bays on the long axis go right
+   * through.
+   */
+  arena(M, F, g) {
+    const N = 80;
+    const [A, B] = [94, 78];
+    const at = (i, inset) => [Math.cos((i / N) * 6.283185) * (A - inset), Math.sin((i / N) * 6.283185) * (B - inset)];
+    const P = (i, inset) => F(...at(i, inset));
+    const block = (i, j, near, far) => [P(i, near), P(j, near), P(j, far), P(i, far)];
+    const w = 'ewBuff';
+    const tiers = [0, 10.5, 22.4, 34, 48.5];
+    const BACK = 18;
+    const gate = (i) => i % 40 === 0 || i % 40 === 39;
+    const shelf = (i, near, h) => {
+      const r = block(i, i + 1, near, BACK);
+      M.quad('ewIvory', ...r.map((p) => [...p, g + h]));
+      M.quad('ewShade', ...[...r].reverse().map((p) => [...p, g + h - 0.7]));
+      if (M.I) {
+        for (const [x0, y0, x1, y1] of boxesOf(r, [], 1.8)) {
+          M.solid(x0, y0, g + h - 0.7, x1, y1, g + h);
+        }
+      }
+    };
+    /* one bay of arches: a pier each end, and the wall over the way through */
+    const bay = (i, near, h0, h1) => {
+      const far = near + 2.4;
+      const lean = 0.19;
+      if (M.level > 1) {
+        M.prism(w, block(i, i + 1, near, far), g + h0, g + h1, { solid: 0 });
+        M.quad('ewShade', [...P(i + 0.2, near - 0.25), g + h0], [...P(i + 0.8, near - 0.25), g + h0], [...P(i + 0.8, near - 0.25), g + h0 + 7.4], [...P(i + 0.2, near - 0.25), g + h0 + 7.4]);
+        return;
+      }
+      const low = h0 ? g + h0 : g - 3;
+      const spring = g + h0 + 5.2;
+      const crown = g + h0 + 7.6;
+      M.prism(w, block(i - lean, i + lean, near, far), low, g + h1, { solid: 0.8 });
+      const over = block(i + lean, i + 1 - lean, near, far);
+      M.prism(w, over, crown, g + h1, { solid: 0.9 });
+      M.quad('ewShade', ...[...over].reverse().map((p) => [...p, crown]));
+      for (const [e, k] of [[i + lean, i + lean + 0.17], [i + 1 - lean, i + 1 - lean - 0.17]]) {
+        /* the arch's shoulders, both faces and the slope between */
+        const [p, q, r, s] = [P(e, near), P(k, near), P(e, far), P(k, far)];
+        const face = [[...p, spring], [...q, crown], [...p, crown]];
+        const back = [[...r, spring], [...s, crown], [...r, crown]];
+        const [f, b] = e < k ? [face, back] : [face, back].map((t) => [t[1], t[0], t[2]]);
+        M.quad(w, f[0], f[1], f[2], f[2]);
+        M.quad(w, b[1], b[0], b[2], b[2]);
+        M.quad('ewShade', b[0], b[1], f[1], f[0]);
+      }
+      /* the string course that ties the row together */
+      M.prism('ewIvory', block(i, i + 1, near - 0.5, near), g + h1 - 0.9, g + h1, { top: 'ewIvory', solid: 0 });
+    };
+    for (let i = 0; i < N; i += 1) {
+      /* the tall side is the north, and it breaks off in steps */
+      const into = Math.min(i, 39 - i);
+      const rows = i > 39 || into < 1 ? 0 : into < 2 ? 2 : into < 3 ? 3 : 4;
+      const near = rows ? 0 : 9;
+      for (let k = 0; k < Math.min(3, rows || 2); k += 1) {
+        bay(i, near, tiers[k], tiers[k + 1]);
+        shelf(i, near + 2.4, tiers[k + 1]);
+      }
+      if (rows === 4) {
+        M.prism(w, block(i, i + 1, 0, 2.4), g + tiers[3], g + tiers[4], { top: 'ewIvory', solid: 0.9 });
+        M.prism('ewIvory', block(i, i + 1, -0.7, 0), g + tiers[4] - 1.3, g + tiers[4], { top: 'ewIvory', solid: 0 });
+        if (i % 2) {
+          M.quad('ewShade', [...P(i + 0.36, -0.08), g + 39], [...P(i + 0.64, -0.08), g + 39], [...P(i + 0.64, -0.08), g + 42], [...P(i + 0.36, -0.08), g + 42]);
+        }
+      }
+      if (gate(i)) {
+        continue;
+      }
+      /* the steps: the back wall, then a tread and a riser at a time */
+      const steps = [10, 6][M.level] || 3;
+      const [top, foot, inner] = [rows > 2 ? 30 : 22.4, 4, 49];
+      const deep = (inner - BACK) / steps;
+      const back = [i + 1, i].map((e) => P(e, BACK));
+      M.quad('ewSandWall', [...back[1], g - 2], [...back[0], g - 2], [...back[0], g + top], [...back[1], g + top]);
+      for (let k = 0; k < steps; k += 1) {
+        const h = top + ((foot - top) * k) / (steps - 1);
+        const [n, f] = [BACK + deep * k, BACK + deep * (k + 1)];
+        const next = k + 1 < steps ? top + ((foot - top) * (k + 1)) / (steps - 1) : -2;
+        const r = block(i, i + 1, n, f);
+        M.quad(k % 2 ? 'ewStone' : 'ewIvory', ...r.map((p) => [...p, g + h]));
+        M.quad('ewSandWall', [...P(i + 1, f), g + next], [...P(i, f), g + next], [...P(i, f), g + h], [...P(i + 1, f), g + h]);
+        /* where a gate cuts through, the steps show their side */
+        for (const [e, open] of [[i, gate((i + N - 1) % N)], [i + 1, gate((i + 1) % N)]]) {
+          if (open) {
+            const side = [[...P(e, n), g - 2], [...P(e, f), g - 2], [...P(e, f), g + h], [...P(e, n), g + h]];
+            M.quad('ewSandWall', ...(e === i ? side : side.reverse()));
+          }
+        }
+        if (M.I) {
+          for (const [x0, y0, x1, y1] of boxesOf(r, [], 1.6)) {
+            M.solid(x0, y0, g - 2, x1, y1, g + h);
+          }
+        }
+      }
+    }
+    const sand = Array.from({ length: 40 }, (_, i) => P(i * 2, 49));
+    M.prism('ewSand', sand, g - 2, g + 0.3, { top: 'ewSand', solid: 6 });
+  },
 };
 
 /* How far from its middle a landmark reaches, and how far round it the
  * map's own buildings give way. */
-const REACH = { pyramid: (o) => o.side * 0.72, iron: (o) => o.base * 0.75, hung: () => 0, arch: () => 0, liberty: () => 50, redeemer: () => 30, stones: () => 18, sails: () => 100, moai: () => 36, taj: () => 76 };
+const REACH = { pyramid: (o) => o.side * 0.72, iron: (o) => o.base * 0.75, hung: () => 0, arch: () => 0, liberty: () => 50, redeemer: () => 30, stones: () => 18, sails: () => 100, moai: () => 36, taj: () => 76, arena: () => 98 };
 
 /* The landmarks a world has near a box, as { c, F, reach, kind, o }. */
 export function landmarksNear(world, box) {

@@ -79896,3 +79896,20 @@ rainforest, the primids the red sea , hawaii".
   and 330: fine underfoot from 73.5 to 94.4 percent over Soho, 0.35 to 0.39 M triangles there, from 0.30 to 0.31 M.
 - **The whole way to Mandurah** by machine, High, 45 m/s for 19 minutes 50: no hole, no square late or missed, ticks
   0.6 ms at the 99th in 100, 30 ms once at worst on this container.
+
+### 25 December, evening in Perth: the start really faces the sight, the Colosseum, and snow
+
+- **The quad faced a quarter turn away from the sight, on every start.** The entry above says all 24 starts were
+  looked at. They were, through a camera the check placed itself, and never through the quad's. The kit takes a
+  quarter turn off the pads' yaw and so did this map. The start's document is now `start.js`, on its own, so
+  `check:live` can seat it in the kit and ask where the quad looks: it fails on the old turn and passes on this one.
+  Twelve starts looked at again through the game's own start view.
+- **A view was called blocked by a building's box,** and a long house askew has a box far wider than itself. The walls
+  are asked now.
+- **The Colosseum** is a landmark of its own: eighty bays, open arches with a gallery behind, the tall side to the
+  north, steps down to sand, and a way through on the long axis. Nothing grows in the ground a landmark stands on.
+- **Snow on high peaks,** in tongues, and a far peak stands blue out of the haze. The line is as a mountain is
+  pictured, not as it is in August, and keeps clear of a high town such as Lhasa or La Paz. No draw added; a few
+  sums a pixel on the far hills only.
+- **On a phone sized screen** the map's credit sat under the right thumb. It is over the pads there.
+- Medium over Soho: fine underfoot 94.9 percent, no hole, ticks 2.1 ms at the 99th in 100 on this container.

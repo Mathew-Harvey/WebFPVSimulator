@@ -370,8 +370,24 @@ export function fan(world, tall, x0, y0, steps, rings) {
   return { pos, nor };
 }
 
-/* Where the snow lies all year, in metres over the sea. */
-export const snowLine = (lat) => Math.max(300, 5300 - 55 * Math.abs(lat));
+/*
+ * How low the snow comes on the high peaks, in metres over the sea. Two
+ * lines by latitude: PEAK is how a mountain is pictured, white at the top
+ * (Fuji has no snow in August, and nobody would know it bare), and YEAR is
+ * where it never melts. A town high up is not under snow for that, so the
+ * line keeps some way over the start until it reaches YEAR.
+ */
+const PEAK = [[0, 4700], [20, 4600], [30, 4000], [35.5, 2750], [46, 2200], [60, 1000], [70, 500], [90, 300]];
+const YEAR = [[0, 4900], [20, 5400], [31, 5300], [36, 4300], [46, 2900], [60, 1500], [70, 700], [90, 300]];
+const along = (line, lat) => {
+  const i = Math.max(1, line.findIndex(([l]) => l >= lat));
+  const [[a, p], [b, q]] = [line[i - 1], line[i]];
+  return p + ((q - p) * (lat - a)) / (b - a);
+};
+export function snowLine(lat, start = 0) {
+  const l = Math.min(90, Math.abs(lat));
+  return Math.max(along(PEAK, l), Math.min(start + 700, along(YEAR, l)));
+}
 
 /*
  * One file from a map service: null where there is none, and it throws when

@@ -86927,3 +86927,13 @@ Ride again and Film it over the other five, as GT already did with a next step b
 
 Checks: minigames-check --only=ride,surf,gt,drive all passed (284), and every game measured in Russian at 844x390.
 Latency: none.
+
+## 2026-12-25, the set up pages on a phone held sideways, in long words
+
+GT's set up there had "Leave" off the edge of the sheet in Russian (five buttons beside "Race", each as wide as its word),
+and every game's "Assists" label was half under its minus button. Race now gives the five the room it can, they are
+smaller, and the label column is wider with a face that also holds in French, Russian and Portuguese, which had their own
+larger size. Held by a check in the gt scene with Russian words, which failed on the old style (Leave off, labels
+clipped) and passes now.
+
+Checks: minigames-check --only=gt all passed; the other three set up pages measured at 844x390 in Russian. Latency: none.

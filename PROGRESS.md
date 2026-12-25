@@ -87879,3 +87879,20 @@ of the page's checks saw it: they surf the first wave, or start and stop. The `h
 of the four by the game's own bot, once on the keyboard and once on a pad, and now count every pause the game asks for from
 the start to the end. Tried on the version with the fault (surf on the keyboard: paused once, on the rope) and on this one:
 none in any of the four, on keys or on a pad. Latency: none, a check.
+
+**The animals beside the tracks were statues.** Cows on two hills, sheep on one, deer on one: capsules that never
+moved. `src/maps/downhill/herd.js` draws them again as one mesh a hill, a body, a neck, a head, four legs and a tail
+turned about their joints in the vertex shader, and they notice who rides by: a cow takes her head out of the grass
+and watches, sheep get out of the way, deer bound off through the trees with their tails up. And in three woods (Timber
+Hollow, Mont Boreal, Steinbock) a stag stands beside a straight and goes over the whole track in one leap, tape and
+all, in front of the rider: always in a first run, about one time in two after it, and in the film of a run where it
+was in the run. Where it can is found from the ground, the solids, the people and the other parts of the track
+(`crossingsOf`), three places a hill. `rideherd` in minigames-check rides at all of them quick, flat out and slow:
+nearest 7.6 m. With a quad up nothing moves but a tail, because the solids do not, and there is no stag.
+Went wrong first: every triangle was wound inside out, and looked nearly right, which was the lit side being dark; the
+stag was too small and too far to be a surprise from the saddle (it is half as big again now and lands when the rider
+is eight metres off at the least); and a run was counted each time the page before the ride was left, so the first real
+one had no stag. Latency: script 0.005 to 0.012 ms a frame with an animal at hand and nothing worth reading without;
+one draw while one of them is within 150 m and ahead, for triangles that were in the hill's own mesh before. That draw
+is a rise on four hills and is written down for the owner's word; the shadow of them is drawn on Medium and High as the
+old ones' was. Counted on a machine without a graphics card.

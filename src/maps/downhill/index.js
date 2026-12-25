@@ -66,6 +66,7 @@ import { buildConfetti } from './confetti.js';
 import { buildPodium, podiumAt } from './podium.js';
 import { buildCrowd } from './crowd.js';
 import { buildRunner } from './runners.js';
+import { buildHerd } from './herd.js';
 import { RidePast } from '../../game/ridesound.js';
 import { buildGrowth } from './growth.js';
 import { buildHours } from './hours.js';
@@ -598,6 +599,11 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     people: heads, course, ground, low, grass: Boolean(real) || !town,
   });
   map.scene.add(night.group);
+  /* and whose meadow it is */
+  const herd = I.beasts && I.beasts.length ? buildHerd(I.beasts, course, ground, C.parts, low, heads) : null;
+  if (herd) {
+    map.scene.add(herd.mesh);
+  }
   const ahead = new THREE.Vector3();
   const dome = real ? map.scene.children.filter((o) => o.material && o.material.isShaderMaterial && o.material.uniforms.uTop) : [];
   let hours = null;
@@ -631,6 +637,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
         runner.look(1);
       }
       runner.frame(self.on ? riders.bikes[riders.playerBike] : null, now);
+    }
+    if (herd) {
+      herd.frame(shell.camera.position, ahead, self.on ? riders.bikes[riders.playerBike] : null, now);
     }
     if (crowd) {
       crowd.frame(shell.camera.position, riders.bikes, now, ahead);
@@ -676,6 +685,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     }
     confetti.dispose();
     night.dispose();
+    if (herd) {
+      herd.dispose();
+    }
     if (woods) {
       woods.dispose();
     }
@@ -839,8 +851,12 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     night.fire(performance.now() - time.behind);
   };
   map.downhill.night = night;
+  map.downhill.herd = herd;
   if (crowd) {
     light.wear(crowd.group, 0.6, 0, 0.9);
+  }
+  if (herd) {
+    light.wear(herd.mesh, 0.6, 0, 0.9);
   }
   light.wear(vinyl.mesh, 0.35);
   light.wear(earth, 0);

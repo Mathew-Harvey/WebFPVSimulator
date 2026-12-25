@@ -93,7 +93,28 @@ export function lotsOf({ region, houses, made, ways, lived, inRing, taken, stree
         near = { ...f, d: f.d - w.w / 2, w };
       }
     }
-    if (!near || near.d > 42 || near.d < 3) {
+    if (!near || near.d > 42) {
+      /* a house with no street has its front on its longest open side */
+      let most = 0;
+      let step = null;
+      b.p.forEach((p, i) => {
+        const q = b.p[(i + 1) % b.p.length];
+        const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        const n = [(p[1] - q[1]) / l, (q[0] - p[0]) / l];
+        const by = [p, q, [q[0] - n[0] * 3, q[1] - n[1] * 3], [p[0] - n[0] * 3, p[1] - n[1] * 3]];
+        if (l > most && !taken.hits(by, b.p)) {
+          most = l;
+          b.home = n;
+          step = by;
+        }
+      });
+      /* and a swept yard along it */
+      if (step) {
+        lots.drives.push(step);
+      }
+      continue;
+    }
+    if (near.d < 3) {
       continue;
     }
     const { o, u } = near;

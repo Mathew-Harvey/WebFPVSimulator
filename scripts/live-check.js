@@ -406,6 +406,7 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(kind(after, 'g') === 0 && kind(after, 't') === 76 && !has('road') && !has('twice') && !has('cellar') && !has('kennel'), 'with an answer it has those and no made up one, none on the road or on another', `${kind(after, 't')} traced, ${kind(after, 'g')} made up`);
   say(after.all.some((b) => b.id[0] === 'o' && Math.abs(b.h - 7.6) < 0.01), 'and a drawn house learns its height from them');
   drawn.push(...seen.slice(0, 76));
+  say(before.s.bare(ti, tj, {}) === false && before.s.bare(ti, tj, { landcover: [{}] }), 'a village with no street on the map asks as well, and the open sea does not');
   say(!suburb([]).wants, 'a street with its houses drawn asks for nothing');
 }
 

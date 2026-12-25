@@ -194,7 +194,13 @@ export class World {
   bare(i, j, layers) {
     const S = 25 / this.m;
     const held = new Set();
-    for (const l of (layers.building || []).flatMap((f) => f.lines)) {
+    const drawn = (layers.building || []).flatMap((f) => f.lines);
+    /* or next to nothing drawn at all, on land: a village can have neither
+     * its houses nor its streets on the map */
+    if (drawn.length < 40 && ['transportation', 'landcover', 'landuse', 'waterway'].some((k) => layers[k]?.length)) {
+      return true;
+    }
+    for (const l of drawn) {
       const b = boxOf(l);
       for (let x = Math.floor(b[0] / S); x <= b[2] / S; x += 1) {
         for (let y = Math.floor(b[1] / S); y <= b[3] / S; y += 1) {

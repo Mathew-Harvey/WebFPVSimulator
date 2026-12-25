@@ -79972,3 +79972,11 @@ rainforest, the primids the red sea , hawaii".
   another lane or in two squares at once (check:live).
 - Cost: Houston High 256 to 287 thousand triangles, two views near one another and not the same one; on Low the worst of
   four views is 224 thousand and 34 calls. Flown over a mall on Low: ticks 0.6 ms at the 99th, nothing late.
+
+### 25 December, evening: eight towns out of a hat
+
+- Eight towns drawn at random from the 237,904, each seen from the game's own start. Seven looked like a town. The eighth,
+  Miaodun in Guangdong, was a field: the map has neither its streets nor its houses, and only streets with nothing on
+  them asked for the pictures' outlines. A square with next to nothing drawn on it asks now too, unless it is all sea.
+- A house with no street near it had no door, since its front is the wall that faces its street. Its front is now its
+  longest open side, with a swept yard along it.

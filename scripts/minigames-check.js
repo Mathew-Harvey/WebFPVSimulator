@@ -4730,7 +4730,7 @@ async function sceneGt() {
     check('and with help on the car is its own again, and says why', set[4][0] === 0 && set[4][1] === 100 && set[5][0] === 0 && /Race car only/.test(set[5][2]), JSON.stringify(set.slice(4)));
     /* a wheel at speed is drawn with its spokes run together: another shape, and
      * nothing more to draw, no new program and no more triangles */
-    const spun = await ev(`${GR} const d = r.cars.bikes[r.player.k]; const kit = d.pose.slice(); const w = d.wheels; const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+    const spun = await ev(`${GR} const d = r.cars.bikes[r.player.k].car; const kit = d.pose.slice(); const w = d.wheels; const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
       const at = (v) => { const p = kit.slice(); p[21] = v; d.put(p); return w.geometry; };
       const still = at(0); const out = { same: at(16) === still, fast: at(60) !== still, holds: at(16) !== still, back: at(10) === still };
       const quick = at(60); out.tris = [tris(still), tris(quick)]; out.like = [still, quick].map((g) => Object.keys(g.attributes).sort().join()); out.kb = Object.values(quick.attributes).reduce((n, a) => n + a.array.byteLength, 0) / 1024;

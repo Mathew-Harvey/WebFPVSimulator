@@ -237,7 +237,7 @@ export function habitOf(who, ahead) {
 
 /* How quickly a rival comes round to being quicker or slower, in pace a second:
  * race.js, settle. */
-const SETTLES = 0.004;
+const SETTLES = 0.01;
 
 /* And of one the player has driven into. */
 export const soreOf = (q) => (q.bot.bold ? `${q.name} has not forgotten that: no door will be open` : `${q.name} wants none of that: go by on the inside`);

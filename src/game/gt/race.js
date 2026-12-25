@@ -138,14 +138,16 @@ const STIRS = 40;
 const SPIRIT = 0.45;
 /* MATCH ME, IN THE RACE: how much quicker the field gets in one go and how much
  * slower, in laps, and how far it goes either way altogether. See settle(). */
-const FINDS = 0.03;
+const FINDS = 0.04;
 const GIVES = 0.015;
 const MOST = [-0.12, 0.06];
 /* And how much more than that while there is nobody near: the most of it, in
  * laps, and the seconds of empty road where it begins and is all there. And how
- * much of a long lap is looked at in one go, metres. */
+ * much of a long lap is looked at in one go, metres; and how far in front, seconds, somebody made
+ * too quick has gone. */
 const HUNT = 0.016;
-const LEG = 3000;
+const LEG = 1700;
+const GONE = 3;
 const ALONE = [1.5, 5];
 /* Of where a driver stands on the grid, how much is luck. */
 const LUCK = 0.6;
@@ -344,8 +346,9 @@ export class Race {
     /* whether the rivals come round to the player's pace, how far they have, in
      * laps (less is quicker), and the last lap that says anything of it */
     this.match = Boolean(o.match) && !o.practice;
-    /* (where a lap is minutes it is not a lap at a time but LEG of the road) */
-    this.leg = this.L > 9000 ? this.L / Math.round(this.L / LEG) : 0;
+    /* (not a lap at a time but LEG of the road: a lap may be eight minutes, or
+     * a race three of them) */
+    this.leg = this.L / Math.max(1, Math.round(this.L / LEG));
     this.settled = 0;
     this.hunt = 0;
     this.settledOn = 0;
@@ -1055,13 +1058,10 @@ export class Race {
       while (c.sector < 2 && into >= SECTORS[c.sector] * L && lapNow === c.lap - 1) {
         c.splits[c.sector] = tNow - c.lapStart;
         this.say('sector', c, { n: c.sector, time: c.splits[c.sector] });
-        if (c.sector === 1 && this.match && !this.leg) {
-          this.settle(c, c.lap, c.splits[1]);
-        }
         c.sector += 1;
       }
     }
-    if (this.leg && this.match && c.dist >= (c.legs || 0) * this.leg) {
+    if (this.match && c.dist >= (c.legs || 0) * this.leg) {
       c.legs = (c.legs || 0) + 1;
       if (c.legs > 1) {
         this.settle(c, c.legs - 1, tNow - c.legT);
@@ -1249,8 +1249,8 @@ export class Race {
    * MATCH ME, WHILE IT IS ON. Off the last race the next one is right, but the
    * first is a guess, and in a long one whoever had the place by lap three
    * drove the other seven alone: ten minutes with nobody nearer than nine
-   * seconds. So once a lap, from the second, at two thirds of the way round,
-   * the player's time to there is put beside the rivals'. Quicker than the best
+   * seconds. So for every LEG of the road but the first, where it is all queues,
+   * the player's time over it is put beside the rivals'. Quicker than the best
    * of them, they all find what is missing, and the best is as quick as the
    * player; slower than the last few, they give it. Anywhere between is a race,
    * and nothing is done. And with seconds of empty road behind a leader, or in
@@ -1285,7 +1285,7 @@ export class Race {
     /* (the first three to come are the quick ones) */
     times.sort((a, b) => a - b);
     const best = times[0];
-    near /= (this.leg || SECTORS[1] * this.L) / t;
+    near /= this.leg / t;
     /* (as quick as the last of them is still nobody to race for whoever has
      * been left by them: as quick as the third from there is) */
     const last = times[near > ALONE[0] ? Math.max(0, had - 3) : had - 1];
@@ -1301,9 +1301,9 @@ export class Race {
     let by = 0;
     if (quick > 0.002) {
       by = -Math.min(FINDS, quick);
-    } else if (this.settled < 0 && quick < -0.004) {
-      /* they have been made too quick, by a lap behind somebody or a poor one:
-       * nobody is to lose by driving well */
+    } else if (this.settled < 0 && quick < -0.004 && (this.order[0].dist - me.dist) / this.leg * t > GONE) {
+      /* they have been made too quick, and one is getting away: nobody is to
+       * lose by driving well */
       by = Math.min(GIVES, -quick, -this.settled);
     } else if (had === of && slow > 0.002) {
       by = Math.min(GIVES, slow);
@@ -1320,8 +1320,8 @@ export class Race {
     }
     this.settled = to;
     this.hunt = hunt;
-    /* those who are part of the way round this lap already do it at two paces */
-    this.settledOn = Math.max(n, ...this.cars.map((q) => (q.on && (q.bot || q === me) ? (this.leg ? q.legs || 0 : q.lap) : 0)));
+    /* those who are part of the way over this one already do it at two paces */
+    this.settledOn = Math.max(n, ...this.cars.map((q) => (q.on && (q.bot || q === me) ? q.legs || 0 : 0)));
     for (const q of this.cars) {
       if (q.bot && q !== me) {
         q.bot.paceTo = Math.min(1, paceFor(this.R.id, q.worth * (1 + to + hunt)));

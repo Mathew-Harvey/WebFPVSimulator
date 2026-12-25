@@ -677,6 +677,7 @@ export class Take {
             if (near < 3) {
               continue;
             }
+            score -= this.behindPost(e, looks);
             score += up < 1 ? 0.35 : 0;
             if (score > most) {
               most = score;
@@ -687,6 +688,32 @@ export class Take {
       }
     }
     return most > 3 ? best : null;
+  }
+
+  /* What is taken from a lens for the posts at the clips, which nothing in the
+   * way of a look knows of: one beside the lens is as tall as the picture, and
+   * one between it and the car stands on the car. */
+  behindPost(e, looks) {
+    let less = 0;
+    for (const { m } of this.D.posts.lean) {
+      const dx = m.x - e[0];
+      const dz = m.z - e[2];
+      const d = Math.sqrt(dx * dx + dz * dz);
+      if (d > 60) {
+        continue;
+      }
+      less += d < 6 ? 3 : 0;
+      for (const q of looks) {
+        const cx = q[0] - e[0];
+        const cz = q[2] - e[2];
+        const l = Math.sqrt(cx * cx + cz * cz) || 1;
+        const along = (dx * cx + dz * cz) / l;
+        if (along > 0 && along < l * 0.75 && Math.abs(dx * cz - dz * cx) / l < 1.4 * (along / l) + 0.5) {
+          less += 0.7;
+        }
+      }
+    }
+    return less;
   }
 
   /* ---------------------------------------------------------------- */

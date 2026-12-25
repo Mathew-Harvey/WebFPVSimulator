@@ -84957,3 +84957,12 @@ Checked: the probe pictured each at 844x390 and 960x600; minigames-check
 --only=fit,menu,quadswap,overpause passed (89); lint:preload, lint:i18n pass;
 lint:shell has the same 7 problems as the commit before. Latency: none, menu
 CSS and rows only; nothing runs in flight.
+
+## 2026-12-25 05:10Z: the join, one of each word, and the bikes' lines (menus)
+
+The release branch merged in. Its nine catalogues and source.json held 136
+words written twice (the later one winning, so nothing a player saw was wrong
+or lost): the earlier copy of each is taken out and every word that took
+effect is kept. The bikes' new lines in French, Hindi and Russian now speak to
+the player as the rest of the game does, and see through says the same in
+Spanish and Russian both times. lint:i18n ok, 7406 strings. Latency: none.

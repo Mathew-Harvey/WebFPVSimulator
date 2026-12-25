@@ -86859,3 +86859,21 @@ steps to a frame.
 
 Latency: none. Over the line it is two numbers more for the rider's one skeleton; on the way down one test that is false.
 
+
+## 2026-12-25, bikes: Christmas Day round 17, the middle of the picture
+
+**What you landed is called under the clock.** "Sent it!" with its points came up large across the middle on every
+landing, over the next bend and over the lesson that says to brake for it. While a run is on every word is beside the
+time now, smaller, on a phone too (`is-aside`, from `say()` in `src/game/ride.js`). The middle keeps the countdown and
+the finish. The rehearsal behind the set up page draws those sizes, so that the first one costs no more than the rest.
+**Woods across a valley are crowns.** They were noise laid flat on the hill, and on a slope seen from the other side that
+read as marble. Rows of rounded crowns now, light on top and dark at the foot, each row in front of the one above
+(`FAR` in `real/paint.js`), and one tone where they are too small to tell apart.
+**The wheel tracks curve.** Where they wander was read off the paint once a metre and they went in straight pieces with
+corners. It is four long waves (`land.js`).
+
+What went wrong: the crowns took five tries. Noise by height was marble again, and one even row of them was fish scales:
+it is the uneven sizes and the patches of light that make it a wood. A hill seen along its side still streaks a little.
+
+Latency: none in the flight loop. By proxy, the far hills read the paint two times fewer a pixel and do some thirty plain
+sums more, and the trail reads it once less a corner. No graphics card here to time it.

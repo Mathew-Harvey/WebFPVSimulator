@@ -721,7 +721,8 @@ export class Ride {
     this.flash = tr(text);
     this.flashMs = ms;
     this.small = false;
-    this.aside = false;
+    /* riding: under the clock, clear of the bend that comes next */
+    this.aside = this.state === 'run';
   }
 
   /* ---------------------------------------------------------------- */
@@ -1085,9 +1086,9 @@ export class Ride {
     const card = this.card ? [this.card.el, this.card.el] : [];
     const now = rehearse('ride', host, [H.flash, H.flash, H.flash, H.split.parentNode, H.split.parentNode, H.speed.parentNode, ...card], (c, n) => {
       if (n < 3) {
-        c.textContent = tr(n ? 'New best!' : 'Finish!');
+        c.textContent = tr(n ? 'Sent it' : 'Finish!');
         c.append(el('small', '', '+250'));
-        c.classList.add('is-on', ...(n ? [n === 1 ? 'is-small' : 'is-long'] : []));
+        c.classList.add('is-on', ...(n ? ['is-aside'] : []), ...(n === 2 ? ['is-small'] : []));
       } else if (n < 5) {
         const split = c.querySelector('.ride-split');
         split.textContent = n === 3 ? '-0.42' : '+0.42';
@@ -1606,6 +1607,7 @@ export class Ride {
     if (n <= 0) {
       this.gateUntil = 0;
       this.say('Go!', 900);
+      this.aside = false;
       if (this.sound) {
         this.sound.event('go');
       }
@@ -1819,7 +1821,6 @@ export class Ride {
     if (what === 'crash') {
       this.crashes += 1;
       this.say(trf('{0}!', tr(m.why)), 1400);
-      this.aside = true;
       L.sagV += 1.4;
       if (this.sound) {
         this.sound.event('crash');
@@ -1856,7 +1857,7 @@ export class Ride {
       }
       this.rumble(0.8, 0.6, 160);
     } else if (what === 'pump') {
-      /* a "+" where the eyes are, and no more: it is one of forty */
+      /* a "+" by the clock, and no more: it is one of forty */
       this.say('+', 360);
       this.small = true;
       L.sagV -= 0.45;
@@ -1900,7 +1901,7 @@ export class Ride {
     }
   }
 
-  /* What was just landed, or slid: the biggest called across the screen,
+  /* What was just landed, or slid: the biggest called under the clock,
    * and everything it was worth beside it. */
   /* A sweep of ink across the picture from lying in the grass to rolling again:
    * over it as the bike is put back, and off it in a sixth of a second. It was
@@ -3575,8 +3576,6 @@ export class Ride {
       H.flash.textContent = show;
       H.flash.classList.toggle('is-on', Boolean(show));
       H.flash.classList.toggle('is-small', Boolean(this.small));
-      /* somebody in the air over their own bars is what there is to look at:
-       * the word for it is down in the corner and not across them */
       H.flash.classList.toggle('is-aside', Boolean(this.aside));
       H.flash.classList.toggle('is-long', !this.small && wide(show) > 22);
       /* what it was worth, under the word that was called for it */

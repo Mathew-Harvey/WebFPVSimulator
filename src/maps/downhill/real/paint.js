@@ -265,11 +265,26 @@ const FAR = (T) => (I, low) => `
     float w = dhE( wood, 0.01 );
     /* crowns: two reads that never line up, so a mountain of them shows no
      * tile, and one tone where they are too small to be told apart */
-    float gone = smoothstep( 260.0, 1700.0, distance( vDhP, cameraPosition ) );
-    /* and each is bent by the wide one, or its own square shows as a weave */
-    vec2 bent = vDhP.xz + ( b.rg - 0.5 ) * 90.0 + ( a.gr - 0.5 ) * 240.0;
-    vec2 turned = mat2( 0.83, 0.557, -0.557, 0.83 ) * bent;
-    float cr = texture( uDhLand, bent.yx / 97.0 ).r * 0.5 + texture( uDhLand, turned / 127.0 ).g * 0.5;
+    /* A TREE STANDS UP. Laid flat on the ground the crowns of a hill across
+     * the valley were squashed to streaks, and the hill read as marble: so
+     * they go by along it and up it, and further back on the flat. Each is
+     * bent a little by the wide one, or its own square shows as a weave */
+    vec2 up = abs( vDhN.x ) > abs( vDhN.z ) ? vec2( vDhP.z, vDhP.y * 0.75 - 0.16 * vDhP.x * sign( vDhN.x ) ) : vec2( vDhP.x, vDhP.y * 0.75 - 0.16 * vDhP.z * sign( vDhN.z ) );
+    up += ( b.rg - 0.5 ) * 7.0 + ( a.gr - 0.5 ) * 24.0;
+    /* rows of crowns, each row in front of the one above it: a rounded
+     * point, its top in the light and its foot in the dark of the next */
+    vec2 at = up / vec2( 8.5, 7.5 );
+    float row = floor( at.y );
+    float fy = at.y - row;
+    vec2 ax = vec2( at.x + ( row - 1.0 ) * 0.618, at.x + row * 0.618 );
+    vec2 id = floor( ax );
+    vec2 fx = ( ax - id ) * 2.0 - 1.0;
+    vec2 own = fract( sin( id * 12.9898 + vec2( row - 1.0, row ) * 78.233 ) * 43758.5453 );
+    vec2 tall = ( 0.75 + 1.2 * own ) * ( 1.0 - fx * fx * ( 0.7 + 0.5 * own.yx ) );
+    vec2 in1 = vec2( fy + 1.0, fy ) / max( tall, vec2( 0.01 ) );
+    float tint = ( b.g - 0.47 ) * 0.34;
+    float cr = in1.x < 1.0 ? 0.27 + 0.36 * in1.x + 0.3 * ( own.x - 0.5 ) - 0.07 * fx.x + tint : ( in1.y < 1.0 ? 0.27 + 0.36 * in1.y + 0.3 * ( own.y - 0.5 ) - 0.07 * fx.y + tint : 0.2 );
+    float gone = smoothstep( 0.12, 0.6, fwidth( at.x ) + fwidth( at.y ) );
     cr = mix( cr, 0.5 + ( b.g - 0.5 ) * 0.5, gone );
     vec3 leaf = mix( ${col(T.leaf[0])}, ${col(T.leaf[2])}, 1.0 - dhE( cr - 0.44, 0.03 ) );
     leaf = mix( leaf, ${col(T.leaf[1])}, dhE( cr - 0.6, 0.03 ) * 0.8 );

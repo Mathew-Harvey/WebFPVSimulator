@@ -85037,3 +85037,11 @@ four advices, the practice line ("Most to find: NAME, 1.2 s", a new pattern),
 the six balloon lines, and "Flat out" as a move's name. Balloon lines kept short;
 drift's were already in. lint:i18n ok, 7426 strings. Not looked at on screen yet.
 Latency: none.
+
+## 2026-12-25 03:45Z: drift's manga page walked; "Film it" on a short results card (menus)
+
+Drift's page at 1280x800, 844x390 and 390x844, German (?edition=steam&lang=de)
+and English, by pad and keys: page, balloon, Save and Back right. Mended: on a
+phone on its side the fifth button beside them squeezed Film it onto two lines
+(German "Filmen" cut); it now keeps its word's width. Seen headless at 844x390
+in both. Latency: none (CSS).

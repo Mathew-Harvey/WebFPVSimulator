@@ -88,6 +88,7 @@ export const KEEPS = [
 const ROCK = 0.13;
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
+const ease1 = (v, to, k) => v + (to - v) * Math.min(1, k);
 const smooth = (t) => (t <= 0 ? 0 : (t >= 1 ? 1 : t * t * (3 - 2 * t)));
 const damped = (v) => (DAMP * v) / (1 + (v < 0 ? -v : v) / DAMP_V);
 
@@ -150,6 +151,8 @@ export class Shocks {
   constructor() {
     this.idle = 0;
     this.rock = 0;
+    this.kick = 0;
+    this.lean = 1;
     for (const k of KEEPS) {
       this[k] = 0;
     }
@@ -163,6 +166,7 @@ export class Shocks {
       }
     }
     this.rock = 0;
+    this.kick = 0;
     this.vHeave = 0;
     this.vTilt = 0;
     this.vFront = 0;
@@ -193,6 +197,7 @@ export class Shocks {
    *   bend      the way it is turning, 1/m, right positive
    *   ahead     and the way it will be in half a second
    *   brake, pedal, load   0 to 1    flip   how far round, rad
+   *   at        how far down the trail, m, if it is known
    */
   go(dt, o) {
     if (this.fresh) {
@@ -260,11 +265,21 @@ export class Shocks {
      * from the foot that pushes, the shoulders come down over the bars and the
      * hips go up and down with the legs. With none of it a sprint was somebody
      * standing at a bus stop with their feet going round. */
-    this.rock = air ? 0 : -ROCK * hard * Math.sin(this.crank);
+    /* AND A JUMP IS NEVER DEAD STRAIGHT. With nobody asking for a whip the bike
+     * still goes a little one way under them and comes back for the ground, a
+     * knee out on that side and the hips over: one way on one jump and the
+     * other on the next, more of it the longer they are up. */
+    if (air && this.aloft <= dt * 1.5) {
+      /* (by where the jump is, so the film of a run has it as it was) */
+      this.lean = Math.sin(Math.floor((o.at || 0) / 8) * 2.4) > 0 ? 1 : -1;
+    }
+    const pose = air && !turned ? this.lean * smooth((this.aloft - 0.05) / 0.42) * (1 - 0.7 * smooth((this.aloft - 0.6) / 0.7)) * (1 - meet) * (1 - clamp((roll1 + (o.yaw < 0 ? -o.yaw : o.yaw)) * 3, 0, 1)) * (this.inside ? 0.25 : 1) : 0;
+    this.rock = air ? ease1(this.rock, 0.2 * pose, dt * 9) : -ROCK * hard * Math.sin(this.crank);
     /* and nobody holds quite still, on the straightest of trails: the weight
      * is always on its way somewhere */
     this.idle += dt;
-    const find = air ? 0 : (1 - this.sway) * clamp(o.v / 8, 0, 1) * (Math.sin(this.idle * 1.9) + 0.7 * Math.sin(this.idle * 3.7 + 1));
+    this.kick = ease1(this.kick, 0.2 * pose, dt * 9);
+    const find = air ? pose * 1.1 : (1 - this.sway) * clamp(o.v / 8, 0, 1) * (Math.sin(this.idle * 1.9) + 0.7 * Math.sin(this.idle * 3.7 + 1));
     const hipX = -0.06 * tuck - 0.05 * low - 0.13 * brake + 0.05 * this.sway + steep * (air ? 0.2 : 0.36) - 0.17 * float + 0.02 * meet + 0.03 * off;
     const hipY = -0.07 * tuck - 0.15 * low - 0.05 * brake + 0.06 * this.sway + 0.022 * hard * Math.cos(this.crank * 2) - 0.27 * float + 0.12 * meet + 0.15 * off - 0.1 * turned;
     const chestX = 0.05 * tuck + 0.03 * low - 0.07 * brake + 0.09 * this.sway + steep * (air ? 0.14 : 0.24) + 0.02 * float - 0.03 * meet - 0.05 * turned;
@@ -423,9 +438,9 @@ export class Shocks {
      * and the bike turns under them, the hips the most of the way with it. */
     const on = o.ahead === undefined ? o.bend : o.ahead;
     const into = air ? 0 : clamp(-(o.bend * 1.6 + on * 2.6), -0.42, 0.42);
-    this.twist = ease(this.twist, clamp(o.steer * 0.4 - o.yaw * 0.62 + into, -0.85, 0.85), 8);
+    this.twist = ease(this.twist, clamp(o.steer * 0.4 - (o.yaw + this.kick) * 0.62 + into, -0.85, 0.85), 8);
     this.hips = ease(this.hips, clamp(this.twist * 0.6, -0.5, 0.5), 5);
-    this.lookYaw = ease(this.lookYaw, clamp((air ? 0 : -on * 7) - o.yaw, -1.15, 1.15), 9);
+    this.lookYaw = ease(this.lookYaw, clamp((air ? 0 : -on * 7) - o.yaw - this.kick, -1.15, 1.15), 9);
     this.lookPitch = ease(this.lookPitch, turned ? 0.35 : clamp(-o.pitch * 0.75 - this.tilt, -0.6, 0.7), 8);
     this.lookRoll = ease(this.lookRoll, clamp(-roll * 0.82, -0.8, 0.8), 8);
     this.roll2 = ease(this.roll2, clamp(-roll * 0.5 - this.rock * 0.9 + 0.045 * find, -0.45, 0.45), 9);

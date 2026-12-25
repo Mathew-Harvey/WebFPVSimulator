@@ -156,7 +156,7 @@ export function buildRiders(look, R, low = false, light = {}) {
    */
   const G = { front: 0, rear: 0 };
   const OF = {
-    v: 0, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: 0, steer: 0, bend: 0, ahead: 0, brake: 0, pedal: 0, load: 0, flip: 0,
+    v: 0, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: 0, steer: 0, bend: 0, ahead: 0, brake: 0, pedal: 0, load: 0, flip: 0, at: 0,
   };
   const course = R.course;
   const FA = {};
@@ -234,6 +234,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     OF.pedal = pedal ? 1 : 0;
     OF.load = Math.max(rd.load === undefined ? (rd.tuck || 0) : rd.load, ready * 0.8);
     OF.flip = rd.flip || 0;
+    OF.at = rd.s >= 0 ? rd.s : 0;
     /* the ground under it, at every hand's breadth between the last picture
      * and this one, so that no stone is stepped over */
     const s = rd.s;
@@ -290,7 +291,8 @@ export function buildRiders(look, R, low = false, light = {}) {
      * it, not about where the tyres touch */
     const flip = rd.flip || 0;
     /* (a friend's own roll comes with it in) */
-    E.set(-rd.roll + (rd.rocked ? 0 : bike.springs.rock), yaw, rd.pitch + flip, 'YZX');
+    const tells = rd.rocked ? 0 : 1;
+    E.set(-rd.roll + tells * bike.springs.rock, yaw + tells * bike.springs.kick, rd.pitch + flip, 'YZX');
     Q.setFromEuler(E);
     const on = flip ? FLIP_AXIS * Math.sin(flip) : 0;
     /* and laid over in the air it goes under the rider, who goes straight on */

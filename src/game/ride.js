@@ -70,7 +70,7 @@ import { rehearse } from '../ui/rehearse.js';
 import { speedLines } from '../ui/speedlines.js';
 import { paceOf } from './ridepace.js';
 import { Turns } from './rideturns.js';
-import { MEDALS, coach, medalTimes, medalsOf, nextMedal } from './ridegoals.js';
+import { MEDALS, coach, medalTimes, medalsOf, mostToFind, nextMedal } from './ridegoals.js';
 import { closePadRow, litNow, padFaces, padRowKey } from '../ui/padkeys.js';
 import { tr, trf } from '../i18n/i18n.js';
 import { mini } from './minievents.js';
@@ -2605,6 +2605,7 @@ export class Ride {
     const medals = medalsOf(this.course.id, this.mode, ms);
     this.result = {
       possible,
+      find: mostToFind(this.splits, this.versus, this.marks),
       ms, pb, was: was ? was.ms : 0, crashes: this.crashes, style: this.model.style, styled, tight: this.model.tight, stunts: this.model.stunts, corners: this.course.legs.filter((l) => l.turn).length, mode: this.mode, splits: this.splits.slice(), top: this.take.reduce((a, q) => Math.max(a, q.v), 0),
     };
     /* a medal not had before is the news, and then a best */
@@ -2687,16 +2688,20 @@ export class Ride {
       cell('Your best stretches added up', fmt(r.possible));
     }
     P.append(facts, this.medalRow(r.mode, r.ms), sheetNode('p', 'gs-line', coach(this.course.id, r)));
+    const { find } = r;
     /* a two minute track is split at twenty places, which is right on the way
      * down and a wall of numbers afterwards: SPLIT_LINES of them, evenly */
     const list = el('div', 'ride-p-splits');
     const n = this.marks.length;
     const rows = Math.min(n, SPLIT_LINES);
     for (let j = 1; j <= rows; j += 1) {
-      const i = Math.round((j * n) / rows) - 1;
+      let i = Math.round((j * n) / rows) - 1;
+      /* and the stretch with the most to find is one of them */
+      const here = find && find.i > Math.round(((j - 1) * n) / rows) - 1 && find.i <= i;
+      i = here ? find.i : i;
       if (r.splits[i] !== undefined) {
-        const line = el('div');
-        line.append(el('span', '', this.marks[i].name), el('b', '', fmt(r.splits[i])));
+        const line = el('div', here ? 'is-find' : '');
+        line.append(el('span', '', this.marks[i].name), ...(here ? [el('i', '', delta(find.s * 1000))] : []), el('b', '', fmt(r.splits[i])));
         list.append(line);
       }
     }

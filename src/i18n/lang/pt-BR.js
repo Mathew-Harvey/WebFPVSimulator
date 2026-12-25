@@ -7457,5 +7457,8 @@ export default {
 "16jw3sz": "Volte com os pneus quentes",
 "16ufhjm": "Pé na tábua",
 "1g7pxdb": "{0} está levando a sala para lá. Se ficar, você continua aqui com quem mais ficar.",
-"z6hgfd": "Você continua aqui com quem ficar."
+"z6hgfd": "Você continua aqui com quem ficar.",
+"3x6lyt": "De um lado pro outro!",
+"mtyv0b": "Uma reta longa!",
+"3z1qrx": "Freio de mão, depois esquerda, direita, esquerda"
 };

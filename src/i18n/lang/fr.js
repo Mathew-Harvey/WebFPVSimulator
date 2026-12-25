@@ -7457,5 +7457,8 @@ export default {
 "16jw3sz": "Reviens avec des pneus chauds",
 "16ufhjm": "À fond",
 "1g7pxdb": "{0} emmène le salon là-bas. Reste et tu continues ici avec ceux qui restent aussi.",
-"z6hgfd": "Tu continues ici avec ceux qui restent."
+"z6hgfd": "Tu continues ici avec ceux qui restent.",
+"3x6lyt": "D'un côté à l'autre !",
+"mtyv0b": "Une longue ligne droite !",
+"3z1qrx": "Frein à main, puis gauche, droite, gauche"
 };

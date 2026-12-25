@@ -85244,3 +85244,14 @@ PLAYED at night and by day, from the seat and from behind, thrown at walls, and 
 CHECKS on this tree: check:gt rules, counts and steps at gtring 53 passed; hands, duel, first and plans on six tracks, all passed; the whole of gtridge 273 passed; scenes gt, gtshots, gttouch, gtwheel, gtfilm, gtcrash and drift all passed (each after the last change to what it reads, but for the track limits rule, which gt-check reads). gtshots failed once beside two others, a panel not yet there, and passed alone. The whole of check:gt on all nine tracks is running as this is written, and its result is told to the release thread. NOT RUN: verify.
 
 LATENCY: none measurable. `mind` is a few more sums a frame with Full help only; the loose pieces are none on Low and two at the most on Medium, for two seconds after a crash. No new draw and no new shader. By reading, not by a clock on a real machine.
+
+## 2026-12-25: mini game menus, list three
+
+- Every menu of the four games walked on a phone in German and Russian (390x844, 844x390, 360x740), looked over for cut and broken words. One found: a pause value cut by 2 px on a sideways phone ("full help" in Russian, GT). The sideways pause rows have narrower margins now.
+- A new best (or first go) badge on the results is stamped on a beat after the page, in the shared sheet, so all four games get it. Transform and opacity only, on a page and never in flight; off under reduced motion.
+
+Checked: the phone walk again after the fix; the badge's animation read on a bike's results; minigames-check fit, menu, overpause passed; lint:shell shows the same 7 problems as before. Not flown. Latency: none.
+
+## 2026-12-25: three of drift's new lines in the nine languages
+
+Drift's long straight adds "Side to side!", "A long straight!" and "Hand brake, then steer left, right, left". The words are in ahead of the code (claude/project-thread-rkda2f, 1eb8a293). lint:i18n passed. Latency: none.

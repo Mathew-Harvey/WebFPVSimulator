@@ -7457,5 +7457,8 @@ export default {
 "16jw3sz": "Komm mit warmen Reifen wieder",
 "16ufhjm": "Vollgas",
 "1g7pxdb": "{0} nimmt den Raum dorthin mit. Bleib, und du machst hier mit allen weiter, die auch bleiben.",
-"z6hgfd": "Du machst hier mit allen weiter, die bleiben."
+"z6hgfd": "Du machst hier mit allen weiter, die bleiben.",
+"3x6lyt": "Hin und her!",
+"mtyv0b": "Eine lange Gerade!",
+"3z1qrx": "Handbremse, dann links, rechts, links"
 };

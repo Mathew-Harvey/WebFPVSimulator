@@ -87201,3 +87201,24 @@ smaller title, tighter rule, the note beside its button. The "In a room" card's 
 
 Also four new drift rival lines, for the drift thread's balloons.
 
+## 2026-12-25 Surf, round eleven: the hand in the wall
+
+Five whole heats looked at a picture at a time.
+
+- **The hand cuts the wall.** In a barrel the back hand is held in the wall, and nothing came of it. A feather of spray comes
+  off it now, out over the board and back past them (`handOf` in src/maps/surf/surfers.js, out of the drops there are).
+- **The second wave began two hundred metres off.** The first picture of a wave can be of somewhere else, behind the page
+  that is being turned; what keeps a surfer from jumping took that for six thousand metres a second and brought them in
+  over a third of a second, behind their own wave. A first picture says nothing about how fast they go (`steady`).
+- **A rival is in the middle of their picture.** At the foot of a tall wave they were against the top edge, over half a
+  picture of dark water. They are no further up than a quarter of the way from the middle to the top (`HIGHEST`).
+- "Barrel +0.0" is "Barrel" until there is something to add.
+
+What went wrong: the feather was there from the first go and could not be seen. It was thrown out from the wall slower than
+the wave comes on, so the wall had it back in a picture or two.
+
+Checked: check:surf, and the new check of a wave's first pictures fails on the tree before this one (353 m). A phone on Low
+at Motu Mana looked at. Not flown.
+
+Latency: nothing in the input path. In a barrel six drops more every 22 thousandths of a second, two on Low, out of a pool
+that is drawn whole as it was: no draw added, less than a turn throws. Not timed on a GPU.

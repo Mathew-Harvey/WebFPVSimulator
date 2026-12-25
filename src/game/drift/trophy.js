@@ -152,7 +152,9 @@ export class Trophy {
     this.car = null;
   }
 
-  on(car, kind) {
+  /* `night` as the light has it, 0 to 1: there it has a shine of its own, or it
+   * is a brown thing on a roof under fireworks. */
+  on(car, kind, night = 0) {
     if (!kind) {
       if (this.mesh) {
         this.mesh.visible = false;
@@ -174,6 +176,16 @@ export class Trophy {
     }
     this.mesh = this.made[k];
     this.mesh.visible = true;
+    const lit = 1 + 2 * Math.min(1, night);
+    const had = this.mesh.userData.lit || 1;
+    if (lit !== had) {
+      this.mesh.userData.lit = lit;
+      const { color } = this.mesh.geometry.attributes;
+      for (let i = 0; i < color.array.length; i += 1) {
+        color.array[i] *= lit / had;
+      }
+      color.needsUpdate = true;
+    }
     if (this.car !== car || this.mesh.parent !== car.lean) {
       this.car = car;
       const [x, y] = roofOf(car);

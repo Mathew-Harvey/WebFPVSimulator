@@ -2184,6 +2184,7 @@ export class Drive {
       write(RIVALS, this.rivalry.kept);
     }
     this.win = T && T.last && !T.tie ? new Win(this, T.won) : null;
+    this.take.stand = this.cupWon && this.win && this.win.ok ? this.win : null;
     if (this.hud) {
       this.rounding = false;
       this.hud.box.classList.remove('is-line');
@@ -2218,7 +2219,7 @@ export class Drive {
   /* The cup on the roof: on the set up page of a road it was won on, and
    * behind the results it was won in. Nobody drives with it. */
   crown(kind) {
-    this.trophy.on(this.drawn.me, kind);
+    this.trophy.on(this.drawn.me, kind, this.dh.light.night);
   }
 
   panel() {
@@ -2437,6 +2438,13 @@ export class Drive {
         words.other = mark(theirs);
         words.against = tr(SKILLS[this.skill].name);
         words.line = `${tr(this.cup ? 'Cup' : 'Tandem battle')} \u00b7 ${tr(!last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${SKILLS[this.skill].name} wins`)))} \u00b7 ${car}`;
+        if (this.cupWon) {
+          /* its own page: the car with the cup on it, and that it was won */
+          words.call = tr('You win the Cup!');
+          words.room = 760;
+          words.line = `${tr('Cup')} \u00b7 ${tr(this.cupWon === 2 ? 'Gold' : 'Silver')} \u00b7 ${car}`;
+          words.sound = this.take.stand ? '\u30c9\u30fc\u30f3' : '';
+        }
         words.said = tie || this.late ? '' : tr(MANNERS[this.manner].end[!last ? 0 : (won ? 1 : 2)]);
       } else {
         words.big = mark(this.result.v.total);

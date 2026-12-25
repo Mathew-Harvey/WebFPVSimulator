@@ -83,6 +83,8 @@ export class Take {
 
   clear() {
     this.D.dh.guests.hold(false);
+    /* a cup won: the win after it, whose end is the first picture of its page */
+    this.stand = null;
     this.n = 0;
     this.t = [];
     this.me = [];
@@ -308,7 +310,7 @@ export class Take {
       this.stills = this.looks();
     }
     return new Promise((done) => {
-      this.snap = { k, i: this.stills[k], done, grab };
+      this.snap = { k, i: this.stills[this.stand && k === 1 ? 0 : k], done, grab };
     });
   }
 
@@ -316,6 +318,10 @@ export class Take {
     const { snap, D } = this;
     this.snap = null;
     const { i, k } = snap;
+    if (this.stand && k === 0) {
+      this.podium(snap);
+      return;
+    }
     let from = i;
     while (from > 0 && this.t[i] - this.t[from] < FINE_LEAD) {
       from -= 1;
@@ -364,6 +370,78 @@ export class Take {
     });
   }
 
+  /* A phone held upright has the height and not the width: a panel is as wide
+   * all the same, and is cut from the middle of it. */
+  across(fov, wide) {
+    const shape = this.D.env.canvas.width / this.D.env.canvas.height;
+    if (shape >= wide) {
+      return fov;
+    }
+    return Math.min(112, (Math.atan(Math.tan((fov * Math.PI) / 360) * (wide / shape)) * 360) / Math.PI);
+  }
+
+  /* A cup won: the car where it stopped, the cup on its roof, whoever it beat
+   * behind it, and four fireworks open over them. */
+  podium(snap) {
+    const { D, stand } = this;
+    const [p, q] = stand.rest();
+    this.seek(0);
+    D.drawn.me.put(p, D.sway);
+    D.drawn.them.put(q, D.sway);
+    D.crown(D.cupWon);
+    D.posts.frame(0);
+    D.tell(p);
+    D.inside(false, p, 0);
+    const { cams, dh } = D;
+    const { cam } = cams;
+    const go = Math.atan2(p[P.hz], p[P.hx]);
+    const at = [p[0], p[1] + 1.55, p[2]];
+    const eye = (a) => [p[0] + Math.cos(a) * 6.4, p[1] + 0.7, p[2] + Math.sin(a) * 6.4];
+    /* off its nose, with the other car clear of it and well inside the frame */
+    let a = go + 0.55;
+    let least = Infinity;
+    for (let k = -8; k <= 8; k += 1) {
+      const v = go + k * 0.13;
+      const e = eye(v);
+      const o = Math.atan2(q[2] - e[2], q[0] - e[0]) - v - Math.PI;
+      const off = Math.abs(Math.atan2(Math.sin(o), Math.cos(o)));
+      const cost = Math.abs(off - 0.38) * 2 + Math.abs(Math.abs(k * 0.13) - 0.55)
+        + (dh.clear([p[0], p[1] + 1, p[2]], e) ? 0 : 9);
+      if (cost < least) {
+        least = cost;
+        a = v;
+      }
+    }
+    cam[0] = p[0] + Math.cos(a) * 6.4;
+    cam[2] = p[2] + Math.sin(a) * 6.4;
+    cam[1] = Math.max(D.floor(cam[0], cam[2]), p[1] - 0.6) + 0.55;
+    [cam[3], cam[4], cam[5]] = at;
+    cams.useQuat = false;
+    cams.roll = 0;
+    cams.fov = this.across(50, 1.9);
+    const wait = (s) => {
+      for (let t = 0; t < s - 1e-6; t += 0.05) {
+        D.clock += 50;
+        D.fx.frame(D.clock);
+        D.paper.frame(0.05, cam);
+      }
+    };
+    D.paper.rain(p[0], p[1], p[2]);
+    wait(0.5);
+    stand.sky().still([p[0], p[1], p[2]], a + Math.PI, wait);
+    const mesh = D.posts.mesh;
+    const was = mesh.visible;
+    mesh.visible = false;
+    queueMicrotask(() => {
+      const c = snap.grab(D.env.canvas);
+      mesh.visible = was;
+      D.paper.clear();
+      D.fx.clear();
+      D.crown(0);
+      snap.done(c);
+    });
+  }
+
   /* The lens of a panel: near and low before the car, at the back wheel that
    * is doing the work, and from over the road. */
   frameOf(k, p, q) {
@@ -376,7 +454,7 @@ export class Take {
     const at = [p[0], p[1] + 0.55, p[2]];
     let tries;
     let fov = 40;
-    if (k === 1) {
+    if (k === 1 && !this.stand) {
       /* the wheel on the side it is going to */
       const s = -out;
       at[0] += -hx * 0.95 - hz * s * 0.6;
@@ -397,15 +475,12 @@ export class Take {
       }
       fov = 44;
     } else {
-      tries = [[go + out * 0.5, 5.4, 0.25], [go + out * 0.95, 5.2, 0.35], [go - out * 0.5, 5.4, 0.35], [go + out * 0.3, 5.6, 1.6]];
+      /* (and after a cup it is the small one, the car stood where it won) */
+      const r = k === 1 ? 7 : 5.4;
+      tries = [[go + out * 0.5, r, 0.25], [go + out * 0.95, r - 0.2, 0.35], [go - out * 0.5, r, 0.35], [go + out * 0.3, r + 0.2, 1.6]];
     }
-    /* a phone held upright has the height and not the width: a panel is as wide
-     * all the same, and is cut from the middle of it */
-    const shape = this.D.env.canvas.width / this.D.env.canvas.height;
     const wide = [1.9, 1.15, 1.6][k];
-    if (shape < wide) {
-      fov = Math.min(112, (Math.atan(Math.tan((fov * Math.PI) / 360) * (wide / shape)) * 360) / Math.PI);
-    }
+    fov = this.across(fov, wide);
     /* the first that sees them, and that cuts nobody's board in two at its
      * edge, or the one that cuts the least */
     let eye = null;

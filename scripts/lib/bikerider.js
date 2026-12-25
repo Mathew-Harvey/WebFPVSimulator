@@ -699,7 +699,7 @@ function practice(course, who) {
   if (!all[who]) {
     const known = new Float64Array(walk(course).n).fill(1);
     let clean = 0;
-    for (let go = 0; go < 24 && clean < 3; go += 1) {
+    for (let go = 0; go < 70 && clean < 3; go += 1) {
       const o = down(course, who, 900 + go, known, false, null);
       clean = o.trouble.length ? 0 : clean + 1;
       for (const s of o.trouble) {

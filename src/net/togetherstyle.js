@@ -819,6 +819,26 @@ export const TOGETHER_CSS = `
   padding: 4px 12px; border-radius: 14px; background: rgba(11, 17, 22, 0.82); color: var(--cream); font: 700 13px/1.3 var(--ui);
 }
 @keyframes tg-rise { from { transform: translate(-50%, 30px); opacity: 0; } }
+/* A phone on its side, on a form page: the title and the foot took 220 of
+ * 390 px between them and left the fields a strip about a hundred tall to
+ * scroll in. The title is drawn smaller, the rule closes up and the words
+ * under the button go beside it. */
+@media (max-height: 520px) {
+  #tg .page { top: 8px; bottom: 8px; padding-top: 8px; padding-bottom: 8px; }
+  #tg .page.fit { max-height: calc(100% - 16px); }
+  #tg .page-head canvas.lettered { height: 30px !important; width: auto !important; }
+  #tg .page .rule { margin: 4px 0 9px; }
+  #tg .footer-row { margin-top: 6px; gap: 10px 14px; }
+  #tg .footer-row .note { flex: 1 1 220px; min-width: 0; font-size: 11.5px; line-height: 1.25; }
+  #tg .mapcard { padding: 6px 8px; }
+  #tg .mapcard .pic { width: 84px; }
+  /* The cards in the middle (join, password, the one about the room's
+   * controls) the same way: a smaller face and title, so the button under
+   * them is on the screen. */
+  #tg .card-mid { gap: 8px; padding-top: 10px; padding-bottom: 10px; max-height: calc(100% - 16px); }
+  #tg .card-mid canvas.lettered { height: 28px !important; width: auto !important; }
+  #tg .card-mid .state-row { grid-template-columns: 76px 1fr !important; gap: 18px; }
+}
 /* A phone on its side: the bar in one line along the foot, the face a size
  * down and the words that say what it is gone, because the quad watched
  * rides a little under the middle of the picture and the two-line bar,

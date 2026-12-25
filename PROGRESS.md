@@ -87160,3 +87160,19 @@ first version of the new shapes cost up to 3.2 thousand triangles a frame more o
 
 Latency: none, by proxy. On Medium, frames that draw a shadow, before and now: Steinbock 449.7 to 447.5, 363.2 to 361.5,
 410.9 to 409.6 thousand triangles, Timber Hollow 495.6 to 492.6, 439.2 to 434.7, 482.8 to 479.0. Low has no such map.
+
+## 2026-12-25, friends' rooms in nine languages, and on a phone held sideways
+
+About 40 lines of the room pages and banners stayed English with another language picked (the host heading, "(optional)",
+welcome, room code, join, move and swap, ready counts, "Home in"). Added, with patterns where a name goes in. "Go to
+{0}" goes through trf, because "Go to" has no three letter run for a pattern to hold on to.
+
+Pilot counts were wrong rather than English: "{0} of {1}" is the trick film's rotation key, so "1 of 16" read "1 16" in
+German and "1 (16)" in Russian. The rooms now write 1/16 where the label beside it says what is counted, and "1 of 16
+pilots" where it does not. A full room with no name no longer says "Room That room".
+
+On a phone held sideways (max-height 520) the room's form pages left the fields about 100 px to scroll in, now about 220:
+smaller title, tighter rule, the note beside its button. The "In a room" card's Got it button fits without a scroll.
+
+Also four new drift rival lines, for the drift thread's balloons.
+

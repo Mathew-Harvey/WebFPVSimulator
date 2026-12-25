@@ -85630,3 +85630,29 @@ Checked: lint:i18n (7508 strings); the lines looked up in German, Japanese, Russ
 - GT's "Grid" row read "Raster" in German (the builder's snapping grid): it is "Starting grid" now, with its own words.
 
 Checked: lint:i18n, minigames-check gt. Latency: none.
+
+## 2026-12-25: GT, the sixth list
+
+- **The first race on a page was the browser's first.** It makes a function quick by watching it run and throws that away at the first
+  new thing it meets, and all of that is new in the seconds after the lights go out. In Chromium, twelve cars, one page: 0.67 to 0.71 ms
+  a frame of race code in seconds 5 to 10 of the first race and 0.26 to 0.27 of the second, and one frame of 10 to 18 ms. A race nobody
+  sees is run in the garage once all the rest is made (`rehearse`, `src/game/gt/gt.js`): 900 steps, 3 ms a frame, 0.5 s of work in all.
+  First race after it: 0.27 to 0.32 ms, worst frame 1.5 ms. gt-check runs a race with another beside it and it is the race it would have been.
+- **A pack's brake lamps flickered**, off and on again inside 0.3 s 27 to 48 times a car a minute: behind somebody a driver is told
+  thirty times a second how fast it may go, and its foot was a switch. A foot is down for half a second and up for 0.4 (`DOWN`, `UP`,
+  `LIGHT`, `DABBED` in `driver.js`), the right one follows whoever is in front, and the lamp is lit by a twelfth of the pedal
+  (`drawncar.js`, drift's cars too). 5 to 10 a minute. Nine seeds each on four tracks: 15 touches before and 19 after, the mean
+  distance in 150 s within 0.2 parts in a hundred.
+- The dash shows TC, ABS or BB and its number on yellow for 1.7 s as it is turned. A gap that closed by 0.3 s since the last timing
+  line is told of on the next straight (`trends`). A car on the tail read as "-0.0".
+- Fourteen races in a row on two tracks: programs, textures, geometries, the page's elements and the time a frame stay as they were.
+
+The nine filmed races are recorded again with these drivers, the best of 24 each: gtring 24, gteifel 15, gteifelgp 2, gtparco 2,
+gtardennes 13, gtreiho 12, gtmount 8, gtridge 19, gtnuit 5 (`--seeds=1 --from=`). 24 to 54 passes, 1 to 7 touches, nobody put back.
+
+What went wrong: keeping the brake on until it was no longer needed (one threshold on, another off) took only a third of the flicker
+away, because most of it was the car in front and not the bend. A profile said 146 ms were spent building the grid of the road in a
+race: it was the profiler's own first sample, and counting the builds showed one, at load.
+
+Latency: lower. 0.4 ms a frame less in the first ten seconds of the first race and its late frame gone, measured headless, so a ratio;
+0.5 s more work in the garage, 3 ms a frame, where nothing is flown or driven. The dash is drawn as often as it was.

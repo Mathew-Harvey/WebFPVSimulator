@@ -677,5 +677,6 @@ export default [
 "Most to gain at bend {0}: hang the tail over the pink paint on the outside of it.",
 "Hold {0} and stay on the gas",
 "{0} up on your best",
-"{0} down on your best"
+"{0} down on your best",
+"Most to find: {0}, {1} s",
 ];

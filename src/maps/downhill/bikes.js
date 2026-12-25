@@ -110,7 +110,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     mesh.visible = false;
     group.add(mesh);
     return {
-      slot: b.slot, element: b.element, number: b.number, label: b.name, mesh, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, air: 0, wasAir: 0, steer: 0, roll: 0, head: [0, 0, 0], springs: new Shocks(), at: 0, went: 0, v: 0, vy: 0, ax: 0, bend: 0, py: 0, phx: 1, phz: 0,
+      slot: b.slot, element: b.element, number: b.number, label: b.name, mesh, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, air: 0, wasAir: 0, brake: 0, lean: 0, steer: 0, roll: 0, head: [0, 0, 0], springs: new Shocks(), at: 0, went: 0, v: 0, vy: 0, ax: 0, bend: 0, py: 0, phx: 1, phz: 0,
     };
   };
   const bikes = [...R.riders, { slot: -1, element: 'you', number: 0, name: 'You', livery: PLAYER_LIVERY }].map(build);
@@ -118,11 +118,13 @@ export function buildRiders(look, R, low = false, light = {}) {
   kit.within(bikes[own - 1].mesh);
 
   const town = R.course.id === 'dhsteps';
-  /* a hill's dust is its own earth's colour, and in the rain it is clods */
+  /* a hill's dust is its own earth's colour, and paler: it is as fine as flour
+   * and the light goes through it, and any darker it was smoke. In the rain it
+   * is clods */
   const pale = (hex, k) => new THREE.Color(hex).lerp(new THREE.Color(0xfff2dc), k).getHex();
   const soil = town ? 0xb9b0a6 : (earth ? new THREE.Color(earth.dirt).lerp(new THREE.Color(earth.loose), 0.3).getHex() : 0xb8956e);
   const dust = new Roost({
-    max: low ? 220 : 640, fill: pale(new THREE.Color(soil).multiplyScalar(0.8).getHex(), 0.08), shade: new THREE.Color(soil).multiplyScalar(0.52).getHex(), clod: new THREE.Color(soil).multiplyScalar(wet ? 0.5 : 0.62).getHex(), thick: low ? 0.6 : 0.72, fine: !low,
+    max: low ? 220 : 640, fill: pale(soil, 0.3), shade: pale(new THREE.Color(soil).multiplyScalar(0.7).getHex(), 0.12), clod: new THREE.Color(soil).multiplyScalar(wet ? 0.5 : 0.62).getHex(), thick: low ? 0.6 : 0.72, fine: !low,
   });
   group.add(dust.mesh);
 
@@ -278,6 +280,8 @@ export function buildRiders(look, R, low = false, light = {}) {
     bike.hx = hx;
     bike.hz = hz;
     bike.air = rd.air;
+    bike.brake = rd.brake || 0;
+    bike.lean = rd.roll;
     const yaw = Math.atan2(-hz, hx) + rd.yaw;
     /* a flip turns about the middle of rider and bike, and the wheels with
      * it, not about where the tyres touch */
@@ -668,12 +672,19 @@ export function buildRiders(look, R, low = false, light = {}) {
     if (wet) {
       return;
     }
-    /* THE DUST */
-    const n = landed ? (low ? 3 : 6) : 1;
+    /* THE DUST. Stone has none of its own: what a tyre has carried onto it
+     * comes off where it lands or digs, thin and soon gone. It was a brown
+     * cloud all the way over a slab, and in the shade that looked like the
+     * smoke of an engine. */
+    const stone = loose < 0.25;
+    if (stone && !landed && (dig < 0.45 || h() < 0.6)) {
+      return;
+    }
+    const n = landed ? (low || stone ? 3 : 6) : 1;
     for (let i = 0; i < n; i += 1) {
       const wide = landed ? (i - (n - 1) / 2) * 1.5 + (h() - 0.5) : (h() - 0.5) * 0.9 + side * dig * 2.4;
       const on = v * (0.2 + 0.15 * h());
-      const much = (0.35 + 0.65 * work) * (0.35 + 0.65 * loose);
+      const much = (0.35 + 0.65 * work) * (stone ? 0.2 : 0.35 + 0.65 * loose);
       dust.put(t, x + (h() - 0.5) * 0.1, y - 0.04, z + (h() - 0.5) * 0.1, bike.hx * on - bike.hz * wide, up * 0.18 + 0.25 + 0.5 * h(), bike.hz * on + bike.hx * wide, (0.7 + 1.1 * h()) * (0.6 + 0.6 * much), 0.1 + 0.16 * much, 1.8 + 3 * much + (landed ? 1.2 : 0), h() * 6.28, 0.42 * (1 - Math.min(1, much * (landed ? 1.6 : 1.15))));
     }
   }
@@ -894,7 +905,9 @@ export function buildRiders(look, R, low = false, light = {}) {
   const LAID = new Float64Array(BODY_N * 3);
   let filming = false;
   let dustAt = -1;
-  const near = { d: 0, v: 0, air: false };
+  const near = {
+    k: -1, d: 0, v: 0, air: false,
+  };
   function filmSave(out, at) {
     const f = at + FELL_AT;
     const k0 = bikes.findIndex((b, k) => k < FILM_MOST && b.on && b.fell);
@@ -935,6 +948,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     const puff = Math.floor(t / DUST_EVERY);
     const puffs = puff !== dustAt && dustAt >= 0;
     dustAt = puff;
+    near.k = -1;
     near.d = 99;
     near.v = 0;
     near.air = false;
@@ -991,6 +1005,7 @@ export function buildRiders(look, R, low = false, light = {}) {
       const ez = bike.z - eye[2];
       const d = Math.sqrt(ex * ex + ey * ey + ez * ez);
       if (d < near.d) {
+        near.k = k;
         near.d = d;
         near.v = v;
         near.air = bike.air > 0;
@@ -1063,6 +1078,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     friendOut,
     /* what a bike's springs and cranks are at, for what it sounds of */
     springsOf: (k) => bikes[k].springs,
+    under: (k) => kindUnder(bikes[k]),
     solo(k) {
       soloK = k;
     },

@@ -388,6 +388,10 @@ class Rider {
     this.mistakes = [];
     const wild = r() < M.wild;
     const badly = wild && r() < 0.55 ? Math.floor(r() * W.corners.length) : -1;
+    /* where that one is, and what it comes to if the tyres are asked for too
+     * much there: see gone() */
+    const at = badly < 0 ? null : W.corners[badly];
+    this.edge = at && sharp ? { a: at.a, b: at.b, front: M.brake > 0.9, s: 0 } : null;
     for (const [q0, c] of W.corners.entries()) {
       const by = (q0 === badly ? 1.6 : 1) * M.big * (0.45 + 0.55 * r());
       if ((r() < M.slip / Math.max(8, W.corners.length) || q0 === badly) && sharp && c.a > 30) {
@@ -425,6 +429,36 @@ class Rider {
 
   twin() {
     return Object.assign(Object.create(Rider.prototype), this);
+  }
+
+  /*
+   * TOO MUCH. A pilot's bike slides wide where the tyres are asked for more
+   * than they hold, and goes on, because it is a game. The riders who are
+   * filmed fall off as people do, and every fall was a whip held too long. So
+   * in the one corner a wild one comes into far too fast: hard on the front
+   * brake down something steep it goes over the bars, and with the front wheel
+   * pushing across the turn for longer than anybody saves it goes down on its
+   * side. Says which, or nothing.
+   */
+  gone(m) {
+    const e = this.edge;
+    if (!e || m.air || m.down > 0 || m.wobble > 0 || m.s < e.a - 14 || m.s > e.b) {
+      return '';
+    }
+    if (e.front && m.braking > 0.9 && m.slope < -0.2 && m.v > 6) {
+      e.s += RIDE_STEP * 0.6;
+      if (e.s > 0.2) {
+        this.edge = null;
+        return 'Over the bars';
+      }
+      return '';
+    }
+    e.s = m.slip > 0.12 && m.v > 5 ? e.s + RIDE_STEP : Math.max(0, e.s - RIDE_STEP);
+    if (e.s > 0.2) {
+      this.edge = null;
+      return 'Washed out';
+    }
+    return '';
   }
 
   /* The sticks, now. */
@@ -652,6 +686,12 @@ function down(course, who, seed, known, sharp, log, lies = null) {
       st.pedal = 0;
     }
     m.step(st);
+    const why = m.event === 'crash' ? '' : me.gone(m);
+    if (why) {
+      m.crash(why);
+      /* the wheel stops and the rest goes on */
+      m.fell1.dug = why === 'Over the bars';
+    }
     m.tricks.length = 0;
     t += RIDE_STEP;
     out.pumps += m.event === 'pump' ? 1 : 0;

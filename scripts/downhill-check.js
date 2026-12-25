@@ -220,6 +220,7 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
     let was = -1;
     let sank = 0;
     let falls = 0;
+    const fellAt = [];
     const lines = [];
     const paces = [];
     const m = (a, b) => a.reduce((t, v, i) => t + Math.abs(v - b[i]), 0) / a.length;
@@ -234,7 +235,10 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
         R.rideAt(run, t, q);
         /* a fall is the physics' own (tumble.js), and not a lean */
         const loose = q.down > 0;
-        falls += loose && !(p.down > 0) ? 1 : 0;
+        if (loose && !(p.down > 0)) {
+          falls += 1;
+          fellAt.push(Math.round(q.s));
+        }
         if (p.on && !loose && !(p.down > 0)) {
           const most = Math.max(...['roll', 'pitch', 'yaw'].map((k) => Math.abs(q[k] - p[k]) * 50));
           if (most > jerk) {
@@ -289,6 +293,7 @@ for (const id of ONE ? [ONE] : HILL_IDS) {
     check('nor in the ground', sank < 0.05, `${sank.toFixed(2)} m`);
     check('and there are whips in it', whips >= 15, `${whips} in ten runs`);
     check('two of the ten come off, and get up and ride on', falls >= 1 && falls <= 3, `${falls}`);
+    check('and not both in one place', fellAt.length < 2 || Math.abs(fellAt[0] - fellAt[1]) > 150, `at ${fellAt.join(' and ')}`);
     /* told apart: by line and by speed, a rider from another and from
      * themselves the time before */
     let near = Infinity;

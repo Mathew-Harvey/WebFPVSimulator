@@ -51,6 +51,20 @@ const CSS = `
   .mini-toast .mt-kicker { font-size: 9px; }
   .mini-toast .mt-name { margin-top: 1px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+/* In a small window or on a phone on its side the full panel lay over the
+   standings and the pause menu, so there it is a narrow card in the strip to
+   the right of them, with the picture and the name. */
+@media (max-width: 1210px) and (orientation: landscape), (max-height: 480px) and (orientation: landscape) {
+  #mini-toasts { right: 4px; top: 50px; }
+  .mini-toast { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 5px; width: 124px; padding: 6px; border-width: 3px; box-shadow: 3px 3px 0 #0b1116; text-align: center; }
+  .mini-toast .mt-icon { width: 46px; height: 46px; border-width: 2px; }
+  .mini-toast :is(.mt-kicker, .mt-desc) { display: none; }
+  .mini-toast .mt-name { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .mini-toast { width: 82px; padding: 4px; }
+  .mini-toast .mt-name { font-size: 11px; }
+}
 /* and on the smallest, where the card starts higher, right at the top */
 @media (max-width: 385px) and (max-height: 700px) and (orientation: portrait) { #mini-toasts { top: 2px; } }
 `;

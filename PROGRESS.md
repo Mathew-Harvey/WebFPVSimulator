@@ -84835,6 +84835,8 @@ CHECKS: `check:crowd` holds the stands (level, side, sideways against by, the ro
 
 LATENCY: no draw more. The crowd is up to four recorded loops on the audio's own thread, 210 kB fetched when a drift is opened. The smoke's colour was already a number each puff carried. A burnout is the smoke a slide makes, and on Low it covers less of the screen than on High as ever. No GPU here, so by count and not by a clock.
 
+
+
 ## 2026-12-25, 02:53Z: a mirror, a manga page, and a rival with smoke (drift)
 
 The second round of my own list (`mini-games-evidence/improvement-list-drift.md`).
@@ -84960,6 +84962,51 @@ LATENCY: no rise found. The lens 4.4 and 5.6 us a frame against 5.4 and 6.5 befo
 
 WHAT WENT WRONG. The first cheer could not be heard: beside a breaking lip it added a fifth of a decibel. The first check of a rival's fall had not a number in it: the page always shows a ride behind the set up page first, and what it leaves behind was what the next one started from. A cut starts clean now.
 
+## 2026-12-25, drift's smoke colours and rival lines in nine languages (menus thread)
+
+The drift thread's new words (its branch claude/project-thread-rkda2f at
+7e97ec9b): Smoke, White, Pink, Violet, Golden and the twelve lines a rival
+says after a battle. Gold already stands for the medal (金牌 in Chinese), so
+the colour is added as Golden and drift is asked to use that word. Machine
+drafts written to avoid saying who is a man or a woman. lint:i18n ok, 7401
+strings. Not looked at on screen. Latency: none, catalogue text only.
+
+## 2026-12-25 05:00Z: six menu problems on phones and small windows (menus)
+
+From a walk of every menu of the four games at 1280x720 with keys and 844x390
+by touch (the list is mini-games-evidence/improvement-list-menus.md).
+
+1. A surf heat on a phone hid the player's own row under the flag and Post
+   buttons, which stay over the foot of the page: the marks are now the list's
+   own size there, and all four rows show.
+2. An achievement note lay over the standings and pause menu in a window under
+   1210 px or on a phone on its side: there it is now a narrow card to the
+   right, with the picture and the name.
+3. Settings from a game's pause opened on 3D mode and the camera angle. From a
+   ride it now leaves out what only a quad has (QUAD_ONLY in ui.js).
+4. GT set up on a phone cut Leaderboard to "Leaderboar": five buttons in a
+   line are now each as wide as its word.
+5. The pause when filming a game said Restart run; it says Start again.
+6. The quad pictures in the pause on a phone lay over the heading above: the
+   row is never shorter than they are.
+
+Checked: the probe pictured each at 844x390 and 960x600; minigames-check
+--only=fit,menu,quadswap,overpause passed (89); lint:preload, lint:i18n pass;
+lint:shell has the same 7 problems as the commit before. Latency: none, menu
+CSS and rows only; nothing runs in flight.
+
+## 2026-12-25 05:10Z: the join, one of each word, and the bikes' lines (menus)
+
+The release branch merged in. Its nine catalogues and source.json held 136
+words written twice (the later one winning, so nothing a player saw was wrong
+or lost): the earlier copy of each is taken out and every word that took
+effect is kept. The bikes' new lines in French, Hindi and Russian now speak to
+the player as the rest of the game does, and see through says the same in
+Spanish and Russian both times. lint:i18n ok, 7406 strings. Latency: none.
+
+## 2026-12-25, 02:53Z: a mirror, a manga page, and a rival with smoke (drift)
+
+
 ## 2026-12-25 03:15Z: GT, two lists of its own after Mat's six
 
 Mat's "keep generating improvement lists and doing them" (01:09Z). List one: the tyre box is a little race car from above
@@ -84985,5 +85032,97 @@ with them now, and is kept over the road where the one passing has a wheel on th
 back ninety seconds stopped the game on a sound that was not a number: no browser does that, and a clock put back is now a
 frame of nothing.
 
+LATENCY: no draw more in flight, by count. The mirror is the figure above and is there only while you lead. The page is made on a press with nobody driving, and its code is fetched then. No GPU here.
+
+### 2026-12-25 03:07Z, release: a room's drift stopped as soon as a friend was in a car
+
+`Drive.solid` in `src/game/drift/drive.js` lost its first line (`const { car } = this.me;`) in 7e97ec9b, this morning,
+with the smoke colours. It runs only with a friend's car on the place, so every drift room with two drivers in it ended
+in "The game stopped". It was on `test` in the third and fourth versions of the day. The line is back.
+
+What went wrong with the checking, because it is the part to keep: `together-shots --only=drive` sees this and had not
+been run on that join, only on the one before it; and the undefined name pass over the tree filters on tsc's codes for
+an unknown name and had left out TS2663, "did you mean the instance member", which is the one a class gives. Both are in
+the release's list for every join that touches drift now.
+
+Latency: none. The line reads a field, in a room only.
+
+## 2026-12-25 05:30Z: GT's six driver tips and drift's Manga page button in nine languages (menus)
+
+GT's habitOf lines (handed to the release thread from claude/project-thread-
+e02isz) and drift's Manga page button (rkda2f 3b5376ff) added to source.json
+and all nine catalogues; drift's other words on the page were already there.
+The release branch merged in first. lint:i18n ok, 7413 strings. Not looked at
+on screen. Latency: none.
+
+## 2026-12-25 03:15Z: menu list two, first three (menus)
+
+Walked the four games with a game pad. Fixed: the lit button's ring on set up,
+results and the pause's Resume is the Controls page's darker pink with a 2px gap
+(the pale pink was a hairline on yellow); surf's Track row turns only through
+spots this copy may surf, like the other three games; GT's "back on the track"
+prompt names the device the lesson names (drift already did), so an unmoved pad
+is not told R. Looked at: surf set up and pause by a pad headless, ring and row
+as described; the GT prompt was not seen on screen. Latency: none (CSS, one menu
+row, one prompt's wording).
+
 Latency: no draw is added and nothing to the way from the hands to the screen. The coach is two comparisons a frame; the
 rest runs over the finish line, on the results or on a press.
+
+## 2026-12-25: The downhill bikes, improvement round 1
+
+The list, worst first, is the owner's ask of 01:09Z ("keep generating improvement lists and doing them").
+
+- THE BACKS OF BANNERS lay in a grid of little triangles where the sun was on them (Raijin Ridge, High). Three holds a surface off its own shadow by
+  its front normal, so a thing of two faces was pushed into itself on the other side. Towards the sun now, whichever face looks that way
+  (`light.js`, in the vertex shader of two faced materials only, no read more).
+- EVERY FILMED FALL was a whip held too long. A wild rider who comes far too fast into a corner washes the front wheel out now, or goes over the bars off
+  the brakes on something steep (`gone()` in `scripts/lib/bikerider.js`: only the filmed riders, the pilot's bike slides as it did). `bike-film.js` picks
+  two falls that are not alike nor in one place where it can. All ten tracks recorded again. Raijin Ridge and Sakamichi are the ones to look at:
+  at the first both are still whips.
+- DUST was a third darker than the earth it came off, which is smoke. It is paler than it now, and bare rock gives a wisp where a tyre digs or lands.
+- FILMING HAS SOUND: the nearest bike's tyres, hub and brakes, from the side it is on, and the people beside the track (`RidePast`, through the hook
+  the cars and the sea have). The same in a film played back, where the bike was as slow as it was far and so sounded like another bike.
+- YOUR OWN FILM has the brakes in it, and a rider who is down has no tyres.
+- FLAT OUT: 40 points for four seconds over 13 m/s off the brakes. No push, and it keeps a chain going without being a link of it: a first version was a
+  link, and check:ride found a rider who does nothing two deep.
+- THE CHASE VIEW opens 14 degrees with speed and not 9, and comes nearer and lower by as much. The rider is as big as they were.
+
+DECLINED: how fast the bike swaps from side to side, up to 5 rad/s, a little quicker than a person. Slower is a bike that answers later, and the owner
+asked for one that answers.
+
+WHAT WENT WRONG: counting draws frame by frame for the wider lens gave 85 and 102, then 110 and 78, for the same places: which shadow maps are drawn
+changes from frame to frame. Counted as what lies in the lens it is steady.
+
+LATENCY: nothing on the way from hand to picture. TWO SMALL RISES, FOR THE OWNER'S WORD BEFORE MAIN: while a bike map is flown its sounds take about
+0.009 ms a frame of script (measured without a sound card, headless, a proxy), as the filmed cars' do; and at top speed on a bike the wider lens has 1 draw in
+120 more on Low and 2 in 176 on Medium, 0.2 to 0.5 % of the triangles.
+
+CHECKS: check:ride on all ten (107 or 108 each), check:downhill 325, check:bikesound 17 (four new, heard from a quad), check:crowd, minigames-check
+film, ride, downhill, ridetrack, rideloads, lint:i18n, lint:preload, lint:quality. Verify was not run. Nobody has ridden or listened.
+
+## 2026-12-25 03:25Z: GT's results, practice and manga page words, and the bikes' "Flat out" (menus)
+
+Added to source.json and the nine catalogues: GT's "Time to find" box and its
+four advices, the practice line ("Most to find: NAME, 1.2 s", a new pattern),
+the six balloon lines, and "Flat out" as a move's name. Balloon lines kept short;
+drift's were already in. lint:i18n ok, 7426 strings. Not looked at on screen yet.
+Latency: none.
+
+## 2026-12-25 03:45Z: drift's manga page walked; "Film it" on a short results card (menus)
+
+Drift's page at 1280x800, 844x390 and 390x844, German (?edition=steam&lang=de)
+and English, by pad and keys: page, balloon, Save and Back right. Mended: on a
+phone on its side the fifth button beside them squeezed Film it onto two lines
+(German "Filmen" cut); it now keeps its word's width. Seen headless at 844x390
+in both. Latency: none (CSS).
+
+## 2026-12-25 04:00Z: GT's page walked; a freeze and cut buttons mended (menus)
+
+GT kept the manga page's still and the car's stood-still clock in one name,
+`still`. A results page reached with the clock set (a finish forced, or a room's
+table while your car stands) called a number as a function on every frame of the
+film and the game stopped. The page's one is `shooting` now. The forced finish
+in the probe threw before and ran after. Phone upright: GT's five result buttons
+three and two, as drift's (German was cut at both ends). Seen headless at
+390x844 in German and English. Latency: none.

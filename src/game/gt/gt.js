@@ -1336,8 +1336,11 @@ export class GtGame {
         this.menu(ch);
       }
       if (this.reel) {
-        if (this.still) {
-          this.still.snapped();
+        /* a picture being taken for the manga page. Not `still`: that is how
+         * long the car has stood, and a race that ended with it stood still
+         * called a number on every frame and froze */
+        if (this.shooting) {
+          this.shooting.snapped();
         } else {
           this.playReel(paused ? 0 : dt);
         }
@@ -3638,7 +3641,9 @@ export class GtGame {
       }
       this.tipMs = Math.max(this.tipMs, 1500);
     } else if (how || (this.still && now - this.still > 2500) || (R.clock > 4 && !c.done && this.nowhere.t > 2.5)) {
-      const { who } = this.hands;
+      /* the device the lesson's card names: a pad that has not moved yet was
+       * told to press R */
+      const who = handsNow(this.lesson || {}, this.hands.who, this.rig, this.hasTouch, !this.env.keyboard || this.env.keyboard());
       H.tell(who === 'touch' ? 'Tap Reset to get back' : (this.rig.hints(who === 'radio' ? 'keys' : who, 'restart') || 'R: back on the track'), 400, true);
     }
     if (now - (this.towerAt || 0) < 260) {

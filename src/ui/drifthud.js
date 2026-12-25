@@ -27,6 +27,7 @@
  */
 
 import { DogfightHud, nameOf } from './dogfighthud.js';
+import { PadPresses, standardPad, walkWay } from './padkeys.js';
 import { MAX_PILOTS, ME } from '../game/dogfight.js';
 import { gradeOf } from '../game/film.js';
 import { tr, translating, trf } from '../i18n/i18n.js';
@@ -60,6 +61,7 @@ const NOTE_CSS = `
 .df-note .df-note-go { margin-left: auto; font: 900 12px/1.2 var(--ui-font); padding: 4px 10px; background: ${AMBER}; color: ${INK}; border: 2px solid ${INK}; cursor: pointer; }
 .df-note:not(.is-small) .df-note-go { display: none; }
 .df-medal span + span { display: block; }
+.df-result .df-btn.is-pad { outline: 4px solid #f0567f; outline-offset: 2px; }
 /* a phone on its side: the callouts and the right thumb are lower down */
 @media (max-height: 560px) { .df-note { top: 70px; max-width: min(300px, 46vw); } }
 /* and on a phone, between Pause and the round's score */
@@ -391,9 +393,14 @@ export class DriftHud extends DogfightHud {
     if (L.showing !== showing) {
       L.showing = showing;
       this.result.classList.toggle('is-off', !showing);
+      this.pad = null;
       if (showing) {
         this.showResult(g, extra);
+        this.padOpen();
       }
+    }
+    if (showing) {
+      this.padWalk();
     }
     const noted = over && !this.tableOpen && !this.noteShut;
     if (L.noted !== noted) {
@@ -417,6 +424,38 @@ export class DriftHud extends DogfightHud {
     }
     if (!showing) {
       L.keys = null;
+    }
+  }
+
+  /*
+   * THE TABLE ON A PAD, over the flying: the D-pad walks its buttons, A
+   * presses the lit one and B puts it away. Its own reader, not the row the
+   * other games' pages open (padkeys.js): the sticks are flying the quad and
+   * the keys are too, so neither is taken.
+   */
+  padOpen() {
+    if (!standardPad()) {
+      return;
+    }
+    this.pad = { presses: new PadPresses(false), at: null };
+    this.pad.at = this.result.querySelector('.df-btn');
+    if (this.pad.at) {
+      this.pad.at.classList.add('is-pad');
+    }
+  }
+
+  padWalk() {
+    const p = this.pad && this.pad.presses.poll();
+    if (!p) {
+      return;
+    }
+    const way = ['up', 'down', 'left', 'right'].find((k) => p[k]);
+    if (way) {
+      this.pad.at = walkWay(this.result, this.pad.at, way, 'is-pad');
+    } else if (p.a && this.pad.at && this.pad.at.isConnected) {
+      this.pad.at.click();
+    } else if (p.b) {
+      this.closeResults();
     }
   }
 
@@ -458,7 +497,9 @@ export class DriftHud extends DogfightHud {
       acts.append(b);
       return b;
     };
-    act('Results', () => this.openResults(), 'F').classList.add('is-go');
+    /* F is a key. A pad's way to the table is Start, which lights it in the
+     * pause (padStartTick, src/main.js). */
+    act('Results', () => this.openResults(), standardPad() ? '\u2261' : 'F').classList.add('is-go');
     if (extra.film && extra.film()) {
       act('Watch your film', () => this.onWatch && this.onWatch());
     }

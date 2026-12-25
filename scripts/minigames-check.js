@@ -33,6 +33,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -1013,6 +1014,32 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     check('and no new round starts on its own', await ev(`${G} return g.over;`));
     await page.tap('KeyF');
     check('F opens it again', await until("return !document.querySelector('.df-result').classList.contains('is-off')", 3000));
+    {
+      /* A pad works the table: the D-pad walks it, B puts it away, and the
+       * sticks are left to the quad. The button is held until it is seen,
+       * however long this machine takes to draw a frame. */
+      const off = "document.querySelector('.df-result').classList.contains('is-off')";
+      const lit = "document.querySelector('.df-result .df-btn.is-pad')";
+      const hold = async (i, done) => {
+        await ev(`window.__pad.buttons[${i}] = { pressed: true, touched: true, value: 1 }; window.__pad.timestamp = performance.now(); return 1;`);
+        const ok = await until(done, 8000);
+        await ev(`window.__pad.buttons[${i}] = { pressed: false, touched: false, value: 0 }; window.__pad.timestamp = performance.now(); return 1;`);
+        await sleep(600);
+        return ok;
+      };
+      await page.tap('KeyF');
+      await until(`return ${off}`, 3000);
+      await ev(`${readFileSync(new URL('./fakepad-page.js', import.meta.url), 'utf8')}; window.__plugPad(); return 1;`);
+      await sleep(600);
+      await page.tap('KeyF');
+      check('with a pad the table lights Film again', await until(`return Boolean(${lit}) && ${lit}.textContent === 'Film again'`, 8000));
+      await sleep(600);
+      check('and the D-pad walks its buttons', await hold(15, `return Boolean(${lit}) && ${lit}.textContent !== 'Film again'`));
+      check('and B puts it away', await hold(1, `return ${off}`));
+      await ev("Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [null, null, null, null] }); return 1;");
+      await page.tap('KeyF');
+      await until(`return !${off}`, 3000);
+    }
     await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Film again').click(); return 1;");
     check('Film again starts a fresh take', await until(`${G} return !g.over && g.pops[1] === 0 && !g.film.done;`, 5000));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");

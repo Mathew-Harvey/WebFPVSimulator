@@ -85498,3 +85498,11 @@ Checked: drift's Film it walked (set up, Roll, quad, Back, set up with 5 bots ke
 - Left: in Russian on a 360 by 640 phone the four rows of buttons still squeeze the facts. Languages are the Steam edition's, which is not flown on a phone.
 
 Checked: surf's pages walked on 390x844 and 844x390 in German, the track page on 360x640 in German, Russian and English. Latency: none (words and CSS).
+
+## 2026-12-25: list nine, the filming table on a game pad
+
+- The table at the end of a filming round could not be worked from a pad: no button was lit and the D-pad did nothing. The D-pad walks it now, A presses and B puts it away. The sticks and the keys are left to the quad.
+- The "Round over" note said to press F with a pad in the hand. It shows the pad's menu button, and the pause that button opens lights Results.
+- Filming pages at 3840 by 2160: the pickers and the table grow with the window, nothing to mend.
+
+Checked: a filming round walked on a fake pad to the table and Film again; minigames-check driftbots with three new steps for the pad, menu and overpause. Latency: a D-pad read a frame while that table is up, after the round is over; nothing while flying a take.

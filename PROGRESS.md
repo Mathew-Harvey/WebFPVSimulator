@@ -87084,6 +87084,31 @@ pole in the catalogue (German "Stange"); the GT thread was asked to use it.
 
 Checks: lint:i18n ok (7668 strings), the lines translated in German and Japanese by the game's translator. Latency: none.
 
+## 2026-12-25 12:53Z, drift, Christmas rounds 29 and 30: a critical look by every light, and stickers
+
+**Looked at** Futamine at midday, Momijisawa by moonlight on Low and High, Port Calista from low down, Palmera from the
+bonnet at dusk, Copper Hollow from the seat under cloud, Kirigaoka at night. One fault of the game's: at 960 wide, "Fast
+right! Throw it in early and stay on the gas" ran over the rival's card. With a card beside it a long small line goes under
+the big one now.
+
+What went wrong: half an hour went on a milky wash over every slide that was my own picture tool, started with no camera
+named. The smoke round a lens counts the driver's own only when nobody is driving, and an unknown camera is nobody. The game
+cannot be in that state (prefs are held to the list as they are read). The tool has a camera now.
+
+**Stickers** (stickers.js, new). A rival beaten for the first time leaves one on your car, for good: the Rookie the green and
+yellow leaf of a new driver, the Pro a bolt, the Legend a crown. Either side of the number plate, the crown in the back
+window (the V8 has slats there, so over its round badge), and all three up the doors. It is slapped on to "You win" in the
+results. Whoever has beaten them already has theirs at once: it is read from what the rivals remember.
+
+Painted into the car's own picture, so the car is drawn as before, in the same draws. While a car is made it goes up with it.
+At a win the picture is on the card already and is not sent again (8 MB on High): the three pieces go one a picture by the
+way a scrape goes, and under any scrape that is there, or mending the car would take a sticker off.
+
+The check of company on a free drive failed one run in six: its pretend follower went by the rival where that one was slow
+in a bend, which is allowed. It asks that they follow for most of the time now, and are never lost while they do.
+
+Latency: none in a run. No draw, no program, no upload while somebody drives.
+
 ## 2026-12-25, bikes: Christmas Day round 18, ridden as somebody new
 
 **The words under the clock lay on it for everybody still being taught.** While the lesson is up its own style moved them
@@ -87160,3 +87185,19 @@ first version of the new shapes cost up to 3.2 thousand triangles a frame more o
 
 Latency: none, by proxy. On Medium, frames that draw a shadow, before and now: Steinbock 449.7 to 447.5, 363.2 to 361.5,
 410.9 to 409.6 thousand triangles, Timber Hollow 495.6 to 492.6, 439.2 to 434.7, 482.8 to 479.0. Low has no such map.
+
+## 2026-12-25, friends' rooms in nine languages, and on a phone held sideways
+
+About 40 lines of the room pages and banners stayed English with another language picked (the host heading, "(optional)",
+welcome, room code, join, move and swap, ready counts, "Home in"). Added, with patterns where a name goes in. "Go to
+{0}" goes through trf, because "Go to" has no three letter run for a pattern to hold on to.
+
+Pilot counts were wrong rather than English: "{0} of {1}" is the trick film's rotation key, so "1 of 16" read "1 16" in
+German and "1 (16)" in Russian. The rooms now write 1/16 where the label beside it says what is counted, and "1 of 16
+pilots" where it does not. A full room with no name no longer says "Room That room".
+
+On a phone held sideways (max-height 520) the room's form pages left the fields about 100 px to scroll in, now about 220:
+smaller title, tighter rule, the note beside its button. The "In a room" card's Got it button fits without a scroll.
+
+Also four new drift rival lines, for the drift thread's balloons.
+

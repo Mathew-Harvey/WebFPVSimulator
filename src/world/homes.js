@@ -11,10 +11,10 @@
  *   town because of it: "put pilot tracks in basically the same state as
  *   they are in" (the owner, the same day). Never anything finer.
  *   "the mtb tracks waves and race tracks should be correctly located": a
- *   copy of a real circuit, hill or wave is in its true part of the world,
- *   under our own name. Those are WHOLE DEGREES (COPIES): a degree is a
- *   hundred kilometres, which is nothing on a globe and is not a pin on
- *   the gate of the place it is a copy of.
+ *   copy of a real circuit, hill or wave (COPIES) is on the exact spot, his
+ *   pick of the same day, "The exact spot". Each is the origin its own
+ *   survey was cut from, or the top of the run. It still goes by our name
+ *   and the region: the real name is not written here or on the card.
  * `npm run check:world-globe` holds both.
  *
  * A map of ours that is nowhere in particular was given a home that suits
@@ -92,50 +92,52 @@ export const HOMES = {
   concert: [51, 4, 'Belgium'],
 };
 
-/* The games on the ground. Shown once the registry has their maps. */
+/* The games on the ground. Shown once the registry has their maps. The two
+ * at whole degrees and the ring by the sea are made up places of ours. */
 export const COPIES = {
   gtring: [34, 137, 'Japan'],
-  gteifel: [50, 7, 'Germany'],
-  gteifelgp: [50, 7, 'Germany'],
-  gtparco: [46, 9, 'Italy'],
-  gtardennes: [50, 6, 'Belgium'],
-  gtreiho: [35, 139, 'Japan'],
-  gtmount: [-33, 150, 'Australia'],
-  gtridge: [37, -122, 'United States'],
-  gtnuit: [48, 0, 'France'],
-  drhoshi: [38, 140, 'Japan'],
-  drkiri: [37, 140, 'Japan'],
-  drtoge: [36, 139, 'Japan'],
-  drbowl: [34, -118, 'United States'],
-  drfuta: [36, 140, 'Japan'],
-  drmomi: [35, 136, 'Japan'],
-  drharbor: [34, -118, 'United States'],
-  drclay: [34, -84, 'United States'],
+  gteifel: [50.3527, 6.9830, 'Germany'],
+  gteifelgp: [50.3356, 6.9475, 'Germany'],
+  gtparco: [45.6191, 9.2826, 'Italy'],
+  gtardennes: [50.4369, 5.9701, 'Belgium'],
+  gtreiho: [35.3715, 138.9316, 'Japan'],
+  gtmount: [-33.4398, 149.5594, 'Australia'],
+  gtridge: [36.5844, -121.7534, 'United States'],
+  gtnuit: [47.9500, 0.2075, 'France'],
+  drhoshi: [37.6424, 140.3711, 'Japan'],
+  drkiri: [36.6625, 139.8622, 'Japan'],
+  drtoge: [36.4963, 138.9051, 'Japan'],
+  drbowl: [34.1095, -117.9879, 'United States'],
+  drfuta: [36.1500, 139.9215, 'Japan'],
+  drmomi: [34.8056, 136.4960, 'Japan'],
+  drharbor: [33.7655, -118.1905, 'United States'],
+  drclay: [34.1460, -83.8150, 'United States'],
   surf: [30, 131, 'Japan'],
-  surfmotu: [-18, -149, 'French Polynesia'],
-  surfforte: [40, -9, 'Portugal'],
-  surfniho: [21, -156, 'Hawaii'],
-  surffog: [37, -123, 'United States'],
-  surfstair: [-43, 148, 'Australia'],
-  surfbank: [32, -119, 'United States'],
-  surfcannon: [22, -158, 'Hawaii'],
-  surfbanshee: [54, -8, 'Ireland'],
+  surfmotu: [-17.8687, -149.2517, 'French Polynesia'],
+  surfforte: [39.6120, -9.0904, 'Portugal'],
+  surfniho: [20.9479, -156.2994, 'Hawaii'],
+  surffog: [37.4920, -122.5053, 'United States'],
+  surfstair: [-43.2102, 147.7501, 'Australia'],
+  surfbank: [32.4533, -119.1281, 'United States'],
+  surfcannon: [21.6651, -158.0549, 'Hawaii'],
+  surfbanshee: [54.4694, -8.4735, 'Ireland'],
   dhsteps: [33, 130, 'Japan'],
   dhridge: [36, 138, 'Japan'],
-  dhboreal: [47, -71, 'Canada'],
-  dhkaiser: [47, 14, 'Austria'],
-  dhedel: [47, 13, 'Austria'],
-  dhloup: [46, 7, 'Switzerland'],
-  dhstein: [47, 10, 'Switzerland'],
-  dhours: [43, 0, 'France'],
-  dhrenard: [46, 7, 'France'],
-  dhhollow: [38, -80, 'United States'],
+  dhboreal: [47.0866, -70.9307, 'Canada'],
+  dhkaiser: [47.3822, 13.7074, 'Austria'],
+  dhedel: [47.4280, 12.7122, 'Austria'],
+  dhloup: [46.1665, 6.8465, 'Switzerland'],
+  dhstein: [46.7427, 9.5727, 'Switzerland'],
+  dhours: [43.0810, -0.0323, 'France'],
+  dhrenard: [46.1677, 6.6506, 'France'],
+  dhhollow: [38.4163, -79.9981, 'United States'],
 };
 
 /*
  * Every map with a home, ready to pin: { id, name, note, thumb, lat, lon, where }.
- * Maps that share a degree stand in a ring round it, a third of a degree
- * out, so each has a pin of its own.
+ * Maps that share a point (the middle of a country) stand in a ring round
+ * it, a third of a degree out, so each has a pin of its own. Real places
+ * are never moved: page.js steps their dots apart on the screen instead.
  */
 export function homesOf(maps) {
   const out = [];

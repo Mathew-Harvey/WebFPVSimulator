@@ -245,6 +245,38 @@ function thinned(ring, by) {
   return out;
 }
 
+/* A line moved to its left. */
+function offset(line, by) {
+  return line.map((p, i) => {
+    const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [p[0] - ((b[1] - a[1]) / l) * by, p[1] + ((b[0] - a[0]) / l) * by];
+  });
+}
+
+/* The strokes a pen makes on open water: one here and there, two short
+ * lines to each, all lying the one way. */
+function ripples(world, box) {
+  const out = [];
+  const step = 34;
+  const w = 0.42;
+  for (let i = Math.floor(box[0] / step); i * step < box[2]; i += 1) {
+    for (let j = Math.floor(box[1] / step); j * step < box[3]; j += 1) {
+      const name = `r${i}.${j}`;
+      const [x, y, k] = [(i + seeded(name, 1)) * step, (j + seeded(name, 2)) * step, seeded(name, 3)];
+      if (k > 0.75 || x < box[0] || x >= box[2] - 12 || y < box[1] || y >= box[3] - 3 || !world.wet(x, y) || !world.wet(x + 12, y)) {
+        continue;
+      }
+      const l = 4 + k * 7;
+      out.push(...ribbon([[x, y], [x + l * 0.4, y + 0.7], [x + l, y]], w));
+      if (k > 0.3) {
+        out.push(...ribbon([[x + l * 0.7, y + 2], [x + l * 1.3, y + 2.4]], w));
+      }
+    }
+  }
+  return out;
+}
+
 /* A field with holes, the part in the box, as convex pieces. */
 function pieces(f, box, by) {
   const outer = clipTo(thinned(f.rings[0], by), box);
@@ -282,6 +314,15 @@ function groundOf(world, level, x0, y0) {
   /* what aircraft use: concrete, with the strips on it */
   const strips = level < 3 ? world.find('strips', wide) : world.find('strips', wide).filter((w) => w.runway);
   layers.push(['ewPave', world.find('aprons', box).flatMap((f) => pieces(f, box, by))]);
+  if (level < 3) {
+    /* the shallows, and the white line where it breaks */
+    const shores = world.find('shores', wide);
+    const beside = (w) => shores.flatMap((f) => ribbon(offset(f.line, w / 2), w));
+    layers.push(['ewShoal', beside([11, 13, 18][level]).flatMap(whole)]);
+    if (level < 2) {
+      layers.push(['ewLine', beside([1.1, 1.8][level]).flatMap(whole)]);
+    }
+  }
   const ribbons = (list, more = 0) => list.flatMap((w) => ribbon(w.line, w.w + more)).flatMap(whole);
   layers.push(['ewAsphalt', ribbons(strips)]);
   const streams = world.find('streams', wide).filter((w) => w.w >= [0, 8, 14, 14][level]);
@@ -322,6 +363,9 @@ function groundOf(world, level, x0, y0) {
   }
   if (level === 0) {
     bins.put('ewLine', patch.drape(paintOf(world, ways, box, wide).flatMap(whole), 'ewLine', 0.04));
+  }
+  if (level === 0 && world.find('water', box).length) {
+    bins.put('ewLine', patch.drape(ripples(world, box).flatMap(whole), 'ewLine', 0.02));
   }
   const snow = world.snow(...mid);
   /* a dome of red rock is bare at half the slope a green hill is */

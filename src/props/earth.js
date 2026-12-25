@@ -73,6 +73,7 @@ export const MATERIALS = {
   ewAsphalt: { c: 0x666a7c, tint: 0x3a3c56, noCast: true },
   ewPath: { c: 0xddd0b6, tint: 0x7a7494, noCast: true },
   ewWater: { c: 0x4fa3cf, tint: 0x336a9c, noCast: true },
+  ewShoal: { c: 0x7ec6d6, tint: 0x4a86a8, noCast: true },
   ewSand: { c: 0xe6c98c, tint: 0x8a6c78, noCast: true },
   ewEarth: { c: 0xc4754a, tint: 0x6c4050, noCast: true },
   ewMeadow: { c: 0xa3b866, tint: 0x55695c, noCast: true },

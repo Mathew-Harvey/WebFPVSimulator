@@ -79828,3 +79828,26 @@ What went wrong: a floor 0.4 m under the pavements drew ink dots in every seam, 
 On the owner's PC (`scripts/place-time.js`, RTX 5080 and the AMD Radeon in the processor), the middle frame on the card, town first, then the dearest of five places: RTX low 0.55 against 0.10 ms, high 1.43 against 0.41 ms. AMD low 4.95 against 3.54 ms, medium 16.78 against 11.51 ms. So a place costs less than the town on both.
 
 check:live and check:earth all pass, lint:preload, lint:boot 10 of 10, lint:i18n ok. Not run: verify. Nobody has flown it.
+
+## 2026-12-25, fly anywhere: one endless world, its landmarks and its sea, and the exact spots
+
+The owner, 05:17Z to 05:20Z: "i should be able to just fly in one direction and be in an endless map, given it would take days to fly around the earth", and flying south from Fremantle "i should see all the coast line, the kwinana industrial port reagion, rockingham, mandurah etc etc". 06:15Z, on a card asking how close famous circuits, waves and hills should be pinned on the globe: "The exact spot".
+
+- `world.js`, `make.js`, `builder.js`, `stream.js`, `anywhere.js`: a live place is no longer a plate 660 m across. The world is cut in squares, made in a worker ahead of the craft at the detail its distance needs, and put into slots that are already on the card. Nothing links a shader in flight.
+- `landmarks.js`: 33 famous things built as themselves (pyramids, towers, great bridges, statues, a ring of stones). The map's own block on the same spot is left out.
+- `spans.js`: bridges with decks, piers and parapets, and jetties. `books.js`: works, tanks and chimneys. Runways are painted.
+- The sea: a shallow and a line of foam follow every shore. Water lies at one height in a harbour, where the survey has humps.
+- The globe: circuits, waves and hills copied from real ones stand where they really are (`src/world/homes.js`), under our names, with only the region on the card. No real name is in a served file. Homes and shops of real people did not move. Two circuits can now be three kilometres apart, so `page.js` steps a dot aside on the screen when another has its point. `check:world-globe` held the old rule, a whole degree, and holds the new one.
+
+What went wrong
+- Pyramids had notches where a rough square met a fine one. A landmark is now always built at one detail.
+- The Golden Gate had the map's own towers and road standing on it.
+- Dotted lines all over the water, from four causes: skirts painted as meadow, an old ground plane under it, a survey that steps four metres in a harbour, and hairline seams.
+- Paris, Rio and Manhattan ran the slots out. Crowded squares now say less of each building, and flat walls at speed.
+- Corcovado's survey rounds off the peak, so the statue stands on the highest point the survey has.
+
+LATENCY: nothing on any other map. In a live place the squares are made off the main thread and copied into buffers already made; on this container, at 45 m/s, the slowest one in a hundred updates took 1.0 to 1.9 ms. That is a proxy, there is no graphics card here, and the endless world has not been timed on one.
+
+For whoever joins this with the mini games: `assets/world/ID.jpg` is wanted for each of their maps, and the globe shows a broken picture until it is there.
+
+Run on this tree: `check:world-globe`, all pass. Not run since the endless world: check:earth, check:live, check:ahead, the lints, verify. Nobody has flown it.

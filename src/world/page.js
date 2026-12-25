@@ -102,8 +102,20 @@ async function start() {
   let dirty = true;
   let touched = 0;
 
+  /* Where a dot goes when another has its point: beside and below, because
+   * a picture stands above. Two real circuits can share a village. */
+  const ASIDE = [[16, 6], [-16, 6], [0, 18], [16, 24], [-16, 24], [0, 36]];
+  function clear(p, dots) {
+    const free = (dx, dy) => !dots.some((q) => Math.abs(q.x - p.at.x - dx) < 14 && Math.abs(q.y - p.at.y - dy) < 14);
+    const [dx, dy] = free(0, 0) ? [0, 0] : ASIDE.find((a) => free(...a)) || [0, 0];
+    p.at.x += dx;
+    p.at.y += dy;
+    dots.push({ x: p.at.x, y: p.at.y });
+  }
+
   function lay() {
     const kept = [];
+    const dots = [];
     /* a crowd of dots is only worth drawing from near */
     const near = globe.far < 2.3;
     if (near && !asked && [...ISLES, ...CLUBS.map((c) => c.at)].some(([lat, lon]) => Math.hypot(globe.want.lat - lat, ((((globe.want.lon - lon) % 360) + 540) % 360) - 180) < 24)) {
@@ -121,6 +133,9 @@ async function start() {
       }
       if (!seen) {
         continue;
+      }
+      if (near && !p.home.pilot) {
+        clear(p, dots);
       }
       const small = p !== chosen && kept.some((q) => Math.abs(q.at.x - p.at.x) < 74 && Math.abs(q.at.y - p.at.y) < 66);
       if (!small) {

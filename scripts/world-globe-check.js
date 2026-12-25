@@ -3,8 +3,8 @@
  *
  * What it holds, in Node and in a moment: every map in the registry has a
  * home; a map of somebody's house or shop is on Pilot Island, or at a
- * whole degree in the middle of the state its pilot gives in public; a copy of a real circuit, hill or wave is at a
- * whole degree; no two pins share a point; and every pin has its picture.
+ * whole degree in the middle of the state its pilot gives in public; a copy of a real circuit, hill or wave is on
+ * its exact spot and says only its region; no two pins share a point; and every pin has its picture.
  *
  *   npm run check:world-globe
  *
@@ -50,8 +50,13 @@ say('a state is a whole degree, and only for a pilot\'s own map', Object.entries
 say('the rest of them are on Pilot Island', PRIVATE.filter((id) => !STATES[id]).map((id) => byId.get(id))
   .filter((h) => h && (h.where !== ISLAND.name || Math.hypot(h.lat - ISLAND.at[0], h.lon - ISLAND.at[1]) > 1.5)).map((h) => h.id));
 say('nobody else\'s map is there', homes.filter((h) => h.where === ISLAND.name && !PRIVATE.includes(h.id)).map((h) => h.id));
-say('a copy of a real place is at a whole degree', Object.entries(COPIES)
-  .filter(([, c]) => !Number.isInteger(c[0]) || !Number.isInteger(c[1])).map(([id]) => id));
+/* four of the games' maps are made up, and are nowhere to be exact about */
+const MADE_UP = ['gtring', 'surf', 'dhsteps', 'dhridge'];
+const fine = (n) => !Number.isInteger(n);
+say('a copy of a real place is on its exact spot', Object.entries(COPIES)
+  .filter(([id, c]) => !MADE_UP.includes(id) && !(fine(c[0]) && fine(c[1]) && byId.get(id).lat === c[0] && byId.get(id).lon === c[1])).map(([id]) => id));
+const REGIONS = new Set(['Japan', 'Germany', 'Italy', 'Belgium', 'Australia', 'United States', 'France', 'French Polynesia', 'Portugal', 'Hawaii', 'Ireland', 'Canada', 'Austria', 'Switzerland']);
+say('and its card names a region, never the place', Object.entries(COPIES).filter(([, c]) => !REGIONS.has(c[2])).map(([id]) => id));
 say('every place is on the globe and has a region', homes
   .filter((h) => !(Math.abs(h.lat) <= 90 && Math.abs(h.lon) <= 181 && h.where)).map((h) => h.id));
 const seen = new Map();

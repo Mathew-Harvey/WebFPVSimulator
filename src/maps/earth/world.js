@@ -188,7 +188,7 @@ export class World {
   give(i, j, layers) {
     const site = (p) => p.map(([e, n]) => this.site(e, n));
     const cm = (p) => p.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
-    const T = { i, j, buildings: [], ways: [], paths: [], rails: [], streams: [], water: [], green: [], lived: [], works: [], bridges: [], jetties: [], strips: [], aprons: [] };
+    const T = { i, j, buildings: [], ways: [], paths: [], rails: [], streams: [], water: [], green: [], lived: [], works: [], bridges: [], jetties: [], strips: [], aprons: [], shores: [] };
     const marks = marksOf(this);
     (layers.building || []).forEach((f, k) => {
       if (f.tags.hide_3d || f.type !== 3) {
@@ -300,6 +300,7 @@ export class World {
       }
     };
     fields('water', (t) => t.brunnel !== 'tunnel' && (t.class === 'river' ? 'river' : 'water'), T.water);
+    this.shore(T);
     fields('landcover', (t) => GREEN[t.class], T.green);
     fields('landuse', (t) => (['cemetery', 'pitch', 'playground', 'stadium'].includes(t.class) ? 'grass' : ''), T.green);
     fields('park', () => 'park', T.green);
@@ -317,6 +318,35 @@ export class World {
     }
     this.tiles.set(`${i},${j}`, T);
     return T;
+  }
+
+  /* Where the water ends at land, and not at a tile's edge or at more
+   * water: lines with the water on their left. */
+  shore(T) {
+    const sheets = T.water.filter((f) => Math.abs(area2(f.rings[0])) > 3000);
+    for (const f of sheets) {
+      f.rings.forEach((ring, k) => {
+        const r = k && area2(ring) > 0 ? [...ring].reverse() : ring;
+        let run = null;
+        for (let i = 0; i < r.length; i += 1) {
+          const [a, b] = [r[i], r[(i + 1) % r.length]];
+          const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          const out = [(a[0] + b[0]) / 2 + ((b[1] - a[1]) / l) * 1.5, (a[1] + b[1]) / 2 - ((b[0] - a[0]) / l) * 1.5];
+          const more = !this.mine(T, ...out) || sheets.some((o) => o !== f && holds(o.box, ...out) && inRing(o.rings[0], ...out) && !o.rings.slice(1).some((h) => inRing(h, ...out)));
+          if (more) {
+            run = null;
+          } else if (run) {
+            run.push(b);
+          } else {
+            run = [a, b];
+            T.shores.push({ line: run });
+          }
+        }
+      });
+    }
+    for (const s of T.shores) {
+      s.box = grown(boxOf(s.line), 20);
+    }
   }
 
   /* A bridge, if the line is one long enough to stand clear of anything. */

@@ -238,7 +238,7 @@ const TRAIL = (T) => (I, low) => `
         vec3 hl = rlHill( n1, n2, st, ${MARKS(I)}, mh );
         ${low ? '' : `/* A race's worth of wheels lays the grass flat and pale to either
          * side of the bare line. Without it the line is a ribbon on a lawn. */
-        hl = mix( hl, hl * vec3( 1.62, 1.14, 0.72 ), 0.9 * turfy * ( 1.0 - dhE( abs( x ) - 1.05 - ( n1.r - 0.5 ) * 1.1 - ( n2.g - 0.5 ) * 0.6, 0.04 ) ) );`}
+        hl = mix( hl, hl * vec3( 1.36, 1.1, 0.8 ), 0.9 * turfy * ( 1.0 - dhE( abs( x ) - 1.05 - ( n1.r - 0.5 ) * 1.1 - ( n2.g - 0.5 ) * 0.6, 0.04 ) ) );`}
         c *= 1.0 - 0.34 * smoothstep( -0.09, 0.0, g );
         c = mix( c, hl, grown );
         if ( g > 0.0 ) m = mh;

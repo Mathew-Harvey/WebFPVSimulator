@@ -87186,6 +87186,28 @@ first version of the new shapes cost up to 3.2 thousand triangles a frame more o
 Latency: none, by proxy. On Medium, frames that draw a shadow, before and now: Steinbock 449.7 to 447.5, 363.2 to 361.5,
 410.9 to 409.6 thousand triangles, Timber Hollow 495.6 to 492.6, 439.2 to 434.7, 482.8 to 479.0. Low has no such map.
 
+## 2026-12-25 13:15Z, drift, round 31: smoke without rings on the built maps, and beams that open out
+
+Played on the three venues that were here before the circuits. Every puff of the driver's own smoke at the station
+had hard ink rings round it, a heap of soap bubbles. The circuits have had the pen lifted off smoke since the smoke
+was made; the built maps were never given it, and on a player's own map it was asked for and quietly did nothing,
+because those maps have another pen whose alpha is spoken for (leaves, and what the sun is on). `src/car/veil.js`
+now knows that pen: smoke writes a number of its own under all of those, how thick it is, and the pen and the shade in
+corners lift by it. No fetch and no draw is added: a multiply and a smoothstep in a pass that ran already. Low has no
+pen there and is as it was. First seen when a car is driven, so a pilot who only flies has the pen untouched.
+
+The lamps' light on the road ended in a round end hardly wider than the car, which from behind at dusk stood up
+round the roof like a halo. It opens out and fades now (`src/car/drawncar.js`, drift cars only). The sheet it is
+drawn on is a little smaller than it was (267 square metres for 288).
+
+What went wrong: the first try, asking for the veil as the circuits do, changed nothing, and only a picture taken in
+the middle of a slide said so. And a helped driver drove into the station's wall in my pictures: thirty runs of the
+same hands in Node met no wall at all, and it was the picture tool, which gave its hands to every other step only.
+
+Checked: pictures in slides at the station (High), Drift Matsuri (High) and the dock (Medium); drive, anywhere and
+drivecircuit scenes; check:swing with a new line that fails if any map's pen no longer has the words the veil looks for;
+preload and language lints. Not run: verify (nothing a quad flies by changed), and no graphics card has timed it.
+
 ## 2026-12-25, friends' rooms in nine languages, and on a phone held sideways
 
 About 40 lines of the room pages and banners stayed English with another language picked (the host heading, "(optional)",

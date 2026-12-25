@@ -1255,6 +1255,19 @@ async function sceneRide() {
     await sleep(500);
     const over = await ev("const e = document.querySelector('.ride-done'); return [e.scrollHeight - e.clientHeight, Math.round(e.getBoundingClientRect().bottom), innerHeight];");
     check('all of it in a window of 1024 by 600, nothing to scroll for', over[0] <= 6 && over[1] <= over[2], over.join());
+    /* five buttons under Ride again in one row on a phone cut their words */
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 375, height: 667, deviceScaleFactor: 1, mobile: false,
+    }, page.sessionId);
+    await sleep(500);
+    const squeezed = await ev("return [...document.querySelectorAll('.ride-done .gs-foot button')].filter((b) => !b.hidden && b.getBoundingClientRect().width < 80).map((b) => `${b.textContent} ${Math.round(b.getBoundingClientRect().width)}`);");
+    check('and on a phone held upright no button is squeezed to a sliver', squeezed.length === 0, squeezed.join(' | '));
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 844, height: 390, deviceScaleFactor: 1, mobile: false,
+    }, page.sessionId);
+    await sleep(500);
+    const flat = await ev("return [...document.querySelectorAll('.ride-done .gs-foot button')].filter((b) => !b.hidden && (b.getBoundingClientRect().width < 80 || b.getBoundingClientRect().height > 60)).map((b) => `${b.textContent} ${Math.round(b.getBoundingClientRect().width)}x${Math.round(b.getBoundingClientRect().height)}`);");
+    check('and on its side the buttons are each one line and none a sliver', flat.length === 0, flat.join(' | '));
     await page.cdp.send('Emulation.clearDeviceMetricsOverride', {}, page.sessionId);
     await sleep(300);
     /* THE RUN AS A PAGE OF MANGA (src/ui/runpage.js): three pictures of it,
@@ -1456,6 +1469,13 @@ async function sceneRideEdges() {
       await sleep(260);
     };
     const pick = () => ev("const b = document.querySelector('.ride-done .gs-acts .is-pick'); return b ? b.textContent : '';");
+    /* the pedal that ran the course is still forward when the page comes up:
+     * held on, it must press nothing until it has been let go of */
+    await ev(`Object.assign(window.__st, { pedal: 1 }); window.__radio.axes[1] = 1; window.__radio.timestamp += 1; ${R} r.showPanel(); return 1;`);
+    await sleep(1400);
+    check('a pedal held over the line leaves the results up', await ev(`${R} return !r.hud.panel.hidden && r.state === 'done' && Boolean(r.edit);`));
+    await ev("Object.assign(window.__st, { pedal: 0 }); window.__radio.axes[1] = 0; window.__radio.timestamp += 1; return 1;");
+    await sleep(300);
     /* W is what a rider crossing the line is holding: it moves the mark and
      * never throws the results away */
     const tap = (key, code, n) => ev(`for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { key: '${key}', code: '${code}', keyCode: ${n}, bubbles: true })); return 1;`);
@@ -1758,7 +1778,7 @@ async function sceneRideLoads() {
       /* and the film of it has the rider in it: past the hill, the walls and
        * the heads, and a tenth of the picture tall at the least. A lens in the
        * middle of a hundred metres had a quarter of a run without */
-      const film = await ev(`${R} const end = r.edit.end - 300; const H = r.dh.heads; let n = 0; let good = 0;
+      const film = await ev(`${R} const end = r.edit.end - 300; r.edit.t = 0; r.edit.i = 0; r.edit.shot = -1; const H = r.dh.heads; let n = 0; let good = 0;
         while (r.edit.t < end) {
           r.frame(16.67, null, false); n += 1; const p = r.pose; const c = r.cam.slice(0, 3); const y = p.y + 0.95; const [dx, dy, dz] = [p.x - c[0], y - c[1], p.z - c[2]]; const far = Math.hypot(dx, dy, dz); const l2 = dx * dx + dz * dz || 1;
           const head = H.some((q) => { const u = ((q.x - c[0]) * dx + (q.z - c[2]) * dz) / l2; if (u < 0 || u > 0.97 || Math.hypot(c[0] + dx * u - q.x, c[2] + dz * u - q.z) > 0.3) return false; const h = c[1] + dy * u - q.y; return h > 0 && h < 1.8; });
@@ -1766,6 +1786,18 @@ async function sceneRideLoads() {
         }
         return Math.round((1000 * good) / n) / 10;`);
       check('the film of it has the rider in it, to be seen, for 95 in a hundred of it', film >= 95, `${film}`);
+      /* the big jumps are let run slowly in the middle and land at the speed
+       * they were ridden at, one lens has each, and nothing else is slow */
+      const big = await ev(`${R} const e = r.edit; const one = () => Object.getPrototypeOf(r).frame.call(r, 16.67, null, false); const out = []; const over = []; let last = 1;
+        for (const q of e.big) {
+          e.t = q.t0 - 200; e.i = 0; e.shot = -1; r.camPos = null; const lens = new Set(); let least = 1; let n = 0;
+          while (e.t < q.t1 - 1 && n < 900) { one(); n += 1; if (e.t > q.t0) lens.add(e.shot); least = Math.min(least, r.dh.time.pace); }
+          for (let i = 0; i < 4; i += 1) one();
+          last = r.dh.time.pace; out.push([lens.size, Math.round(least * 100), n * 16.67 > (q.t1 - q.t0) * 1.4 ? 1 : 0, last]);
+        }
+        for (let t = 0; t < e.end; t += 50) if (r.pace(t) < 1 && ![...e.big, e.glory || {}].some((q) => t > q.t0 && t < q.t1)) over.push(t);
+        e.t = e.end; return { out, over: over.length };`);
+      check('its big jumps run slowly, three at most, each by one lens, and it lands at full speed', big.out.length <= 3 && big.over === 0 && big.out.every(([n, least, long, last]) => n === 1 && least >= 30 && least <= 45 && long && last === 1), JSON.stringify(big));
       /* and the bike with them: a lens stood low behind a banner filmed a
        * helmet going along the top of it, a quarter of the time in the town */
       const sheet = await ev(`${R} const runs = r.dh.banners; let n = 0; let hid = 0;
@@ -1787,6 +1819,7 @@ async function sceneRideLoads() {
        * works out the styles of the whole HUD again, a millisecond a frame */
       const clock = await ev(`const t = document.querySelector('.ride-time'); let put = 0; const o = new MutationObserver((l) => { put += l.filter((x) => x.type === 'childList').length; }); o.observe(t, { childList: true, subtree: true }); const was = t.textContent; const n = t.firstChild; await new Promise((q) => setTimeout(q, 1200)); o.disconnect(); return { put, ran: t.textContent !== was, same: t.firstChild === n };`);
       check('the clock runs and no node is put into the page for it', clock.ran && clock.same && clock.put === 0, JSON.stringify(clock));
+      check('and the hill goes at its own pace again', await ev(`${R} return r.dh.time.pace === 1;`));
       const two = await ev('return window.__made;');
       check('nor for the ghost in the next run', two.length === 0 && await ev(`${R} return Boolean(r.ghost);`), `${two.length} ${two.slice(0, 6).join(', ')}`);
       const errs = pageErrors(page);
@@ -3925,13 +3958,25 @@ async function sceneDriveCircuit() {
       r.begin(); fight(true); r.begin(); fight(false); r.toGarage(); const back = [r.skill, r.rows().find((q) => q.name === 'Mode').value];
       r.begin(); r.state = 'run'; r.restart(); const again = [r.skill, r.prefs.cup.lost]; fight(true); r.begin(); const top = [r.bot.seed - 3, r.bot.wits.skill ?? null]; const bare = !r.trophy.mesh || !r.trophy.mesh.visible; const hands = r.readHands; r.readHands = () => { Object.assign(r.me.input, { throttle: 1, brake: 0, hand: 0, clutch: 0 }); }; r.count = 0; r.countSaid = 0; for (let t = 0; t < 6000; t += 33) r.frame(33, null, false); r.readHands = hands; fight(true);
       const w = r.win; for (let t = 0; t < 14000; t += 33) r.frame(33, null, false); const bow = [r.take.ready, w.rockets && w.rockets.n, w.still === true, w.car.car.speed < 0.3, r.cams.cam[1] < w.car.pose[1] + 1.2];
+      /* and the first picture of its page: the car with the cup on it, under them */
+      let leaf = null; if (r.take.edit) { r.take.paged = true; r.take.stills = null; let roofed = false; const got = r.take.still(0, (from) => { roofed = r.trophy.mesh.visible; const c = document.createElement('canvas'); c.width = 160; c.height = 90; c.getContext('2d').drawImage(from, 0, 0, 160, 90); return c; }); const c = await got; const d = c.getContext('2d').getImageData(0, 0, 160, 90).data; const tones = new Set(); for (let i = 0; i < d.length; i += 4) tones.add((d[i] >> 5) * 64 + (d[i + 1] >> 5) * 8 + (d[i + 2] >> 5)); leaf = [roofed, tones.size, Math.hypot(r.cams.cam[0] - w.car.pose[0], r.cams.cam[2] - w.car.pose[2]), !r.trophy.mesh.visible, !r.paper.live]; r.take.paged = null; }
       const won = [r.cupWon, r.prefs.cup]; r.toGarage(); r.frame(16.7, null, false); const roof = [r.cups, r.trophy.mesh.visible, r.trophy.mesh.parent === r.drawn.me.lean, r.trophy.mesh.position.y > 0.9];
-      r.begin(); r.frame(16.7, null, false); const off = !r.trophy.mesh.visible; Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ first, said, back, again, bare, won, roof, off, sky, bow, top, met: [0, 1, 2].map((k) => r.rivalry.of(k)).map((q) => [q.won, q.lost]), high: r.dh.quality === 'high', kept });`));
+      r.begin(); r.frame(16.7, null, false); const off = !r.trophy.mesh.visible; Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ first, said, back, again, bare, won, roof, off, sky, bow, leaf, top, met: [0, 1, 2].map((k) => r.rivalry.of(k)).map((q) => [q.won, q.lost]), high: r.dh.quality === 'high', kept });`));
     check('a cup is Rookie, Pro and Legend, one after another, and a lost one is driven again', cup.first === 0 && cup.said.map((q) => q[0]).join() === '0,1,1,2' && cup.back[0] === 1 && /2 of 3/.test(cup.back[1]) && cup.again.join() === '1,2', JSON.stringify(cup));
     check('it is won in silver when one was lost, and it is on the roof of the car, but not of one that is driven', cup.won[0] === 1 && cup.won[1] === null && cup.said[3][3].startsWith('You win the Cup!') && cup.roof.join() === '1,true,true,true' && cup.bare && cup.off, JSON.stringify(cup.roof));
     check('whoever is met in it drives as well as they are said to, and remembers it', cup.top[0] === 2 && JSON.stringify(cup.met) === '[[1,0],[1,1],[1,0]]', JSON.stringify([cup.top, cup.met]));
     check('rockets go up for a cup and for nothing less, and the car stops under them', cup.sky.join() === 'false,false,false,true' && cup.bow[1] > 5 && cup.bow[2] && cup.bow[3] && cup.bow[4], JSON.stringify([cup.sky, cup.bow]));
+    check('its page of manga has the car with the cup on it, and nothing of that is left in the film', cup.leaf && cup.leaf[0] && cup.leaf[1] > 25 && cup.leaf[2] < 7 && cup.leaf[3] && cup.leaf[4], JSON.stringify(cup.leaf));
     check('the light goes down with it on High and stays as it is on the rest', cup.said.map((q) => q[1]).join() === (cup.high ? 'own,dusk,dusk,moonlit' : 'own,own,own,own'), JSON.stringify(cup.said));
+    /* the next of a cup is made while the results are read, and the car before
+     * it is let go only once the new one has been sent: made at the press it was
+     * a late frame, and the card linked the car's program again every time */
+    const next = JSON.parse(await ev(`${R} const was = { ...r.prefs }; const V = (t) => ({ total: t, line: 20, angle: 20, style: 20, points: 9000, best: 4000, topAngle: 0.9, topSpeed: 30, door: 2, fine: 0, bends: [], worst: null, run: t / 2, close: 20, copy: 15, spins: 0, hits: 0, grade: 'B' });
+      const P = WebGL2RenderingContext.prototype; const link = P.linkProgram; let links = 0; P.linkProgram = function (...a) { links += 1; return link.apply(this, a); }; const go = (ms) => { for (let t = 0; t < ms; t += 33) r.frame(33, null, false); };
+      r.prefs.mode = 'cup'; r.prefs.hour = 'midday'; r.prefs.cup = { on: r.C.id, at: 0, lost: 0 }; r.toGarage(); go(1500); r.begin(); const first = r.drawn.them; links = 0;
+      r.score = [[V(70), V(50)], [V(70), V(50)]]; r.round = 1; r.leading = false; r.state = 'run'; r.done(); go(200); const soon = Boolean(r.next); go(2000); const made = r.next && [r.next.skill, r.next.car.visible, r.drawn.them === first]; const car = r.next && r.next.car;
+      r.begin(); go(200); const met = [r.them.skill, r.drawn.them === car, car && car.visible, r.next, r.gone.length, first.root.parent]; P.linkProgram = link; Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ soon, made, met, links });`));
+    check('a cup\'s next rival is made ready while the results are read, and no program again', !next.soon && next.made && next.made.join() === '1,false,true' && next.met.join() === '1,true,true,,0,' && next.links === 0, JSON.stringify(next));
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
     /* laid on the plane of the car, one in six was under a road with crests in it */
@@ -6981,7 +7026,7 @@ const LESSONS = {
     order: ['go', 'slide', 'hold', 'hand', 'view'],
     pad: ['Right trigger', 'gas'],
     remap: true,
-    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Clutch', 'Camera', 'Start again', 'More assists', 'Fewer assists', 'Automatic gears', 'Ghost', 'Pause'],
+    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Clutch', 'Camera', 'Horn', 'Start again', 'More assists', 'Fewer assists', 'Automatic gears', 'Ghost', 'Pause'],
     glass: ['Steering', 'Gas', 'Brake', 'Hand brake', 'Camera', 'Start again', 'Pause'],
     hud: ['.dr-score', '.dr-slide', '.dr-dial', '.dr-map', '.dr-t-gas', '.dr-t-brake', '.dr-t-hand', '.dr-t-cam', '.dr-t-again', '.touch-pause'],
   },

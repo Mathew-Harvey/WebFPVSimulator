@@ -150,6 +150,8 @@ export function playedOf(course, data) {
      * the recording has it landing */
     out.air = 0;
     out.stunt = 0;
+    /* down it without a fall: an arm up, over the line */
+    out.cheer = s > course.finishS && !r.falls.length ? Math.min(1, (s - course.finishS) / 4) : 0;
     out.down = 0;
     out.up = 0;
     out.fell = null;

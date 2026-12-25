@@ -86750,6 +86750,50 @@ picker on an upright phone shows two countries to a row (it was one, about
 Checked: minigames-check gt all passed; lists-check all passed (flags).
 Latency: none (results page and a style rule).
 
+## 2026-12-25: 11:35Z, drift, rounds 24 to 26: a page for the Cup, a horn, and no work done twice
+
+The owner, 2026-12-25 01:09Z: "use this time to polish and keep generating
+improvement lists and doing them".
+
+- **A Cup won has a manga page of its own.** The page was the one any battle
+  has. Its large picture is the car now, where it stopped (`Win.rest`), the cup
+  on its roof, whoever it beat behind it, and four fireworks open over them
+  (`Fireworks.still`, `Take.podium`); the finest slide is the small one, and it
+  says that the Cup was won, and in which metal. At Yamagiri, where there is no
+  room for the win, it has the words and the pictures it had. `runpage.js` has
+  one new word, `room`, for a call that is words and not a number.
+- **The cup was a brown thing on a roof at night.** It has a shine of its own
+  after dark, on its corners' colours, so with no light and no program.
+- **A horn** (`src/game/drift/horn.js`): H, or up on a pad's cross, and a row on
+  the Controls page. A rival within 45 m answers half a second later with one of
+  their own, by manner, and in the balloon; company that you go past sounds it
+  unasked. Two oscillators while it sounds and nothing at all between.
+- **No program made twice.** Three.js drops a program with the last material
+  that has it. Each change of rival, of car, of paint or of light let go of the
+  old car, its seat and its pen BEFORE the new one was sent, so the card linked
+  the same words again: four or five of them at the press that starts the next
+  battle of a cup, which is where a late frame is seen. The old one waits now
+  till the new one is sent (`sendOff`), a cup's next rival is made while the
+  results are read (`coming`), and the flat pen (`flatPen` in
+  `src/render/comic.js`, every ground game's) keeps its material and changes its
+  words, so night and back costs a link once and never again.
+
+Latency: nothing added to a frame while driving, no draw, no program, no
+picture; five links fewer at a press. Counted by wrapping `linkProgram` and
+`texStorage2D` through a cup here, where there is no card to time it on.
+
+Went wrong: the first check of the page read an empty canvas, because it called
+the game's frame itself and nothing had drawn it; it waits for the real one.
+
+Left: the FIRST time a cup's light goes to night on High three programs are
+made at that press (the sky, the pen, the grade), once a visit. A friend in a
+room does not hear your horn: a room has no word for it.
+
+Checks: drivecircuit 37, drive 81, drivesound 20, controls-drift 106, swing 23, ride 55,
+gt 100 (one failed the first time, a ghost read as it was fading, and passed again),
+together-shots drive, ride-monkey drhoshi 91 and drfuta 92, names,
+preload, i18n. The sound and controls ones ran before the last of the three pieces.
+
 
 ## 2026-12-25: a room made from a mini game calls its track a track
 
@@ -86825,3 +86869,107 @@ screen. Back now sits beside the title (in German it still wraps) and the
 tabs are two rows, so six cards show where four did (src/ui/minipage.js,
 under 480 px wide only). Checked: minigames-check achievements all passed.
 Latency: none (menu styles).
+
+## 2026-12-25, bikes: Christmas Day round 15, the big jumps in slow motion
+
+**In the film of a run the biggest jumps go into slow motion.** Three at most, nine seconds apart at the least, the longest
+in the air, and one with a turn over, a whip or a hand off before one that only went far (`big()` in `src/game/ride.js`).
+Each leaves the lip at the speed it was ridden, runs at a third of it through the middle (`pace()`) and comes back to
+full speed for the landing, and one lens beside it has the whole of it: there was a cut in the middle of some. A jump
+that ended in a fall is not one of them, and the helmet's own film is as it was ridden. The whole hill goes as slowly:
+people, leaves, springs and dust run by the hill's own clock now (`time` in `src/maps/downhill/index.js`), which is the
+page's clock in every run and in flight. The film's length on its strip is the run's, and the strip goes slowly too.
+**A square slab in a cliff.** The slow motion showed one at Raijin Ridge: the rock across the end of a gap was one block as
+wide as the gap and as high as the highest of the hill behind, stood a house's height in front of a cliff. It is in
+pieces now, each as high as the hill behind it, and where the mountain goes on up behind, solid and drawing climb with it
+(`ledgeTop` in `ground.js`). A quad has a little more room there than it had, and nowhere less.
+**A check for it** in `minigames-check` rideloads: three at most, one lens each, slow in the middle, full speed at the end,
+and the hill's clock back at its own pace in the next run.
+
+What went wrong: the first go at the slab climbed with the hill and still stood three metres proud, because its top was
+the highest of three places across the whole gap.
+
+Latency: none. In a run and in flight the clock is one subtraction and one addition a frame on numbers that were there;
+the slow motion is in the film alone. No triangle more to speak of, no draw, no shader line.
+
+## 2026-12-25, bikes: Christmas Day round 16, over the line
+
+**A best, or a medal not had before, puts an arm in the air.** The rider sits up and raises a hand as they cross
+(`glad()` in `src/game/ride.js`, `fist` in `shocks.js` and `rig.js`), seen from behind in the run itself and kept in its
+film. A rider you film who came down without a fall does it too.
+**The results come up over the end of the run and not the start of it.** The rider over the line from in front, with the
+arch, the stands and the paper behind them, slowly and slower, for about three seconds, and then the film from the top
+(`gloryShot()`). It is the last shot of the film too. Nothing waits for it: the results are there as soon as they were.
+**A stretch with no good place for a lens** was looked at again every frame of it, and the camera that stood in for it was
+put back to its first place every time. It is looked at once.
+
+What went wrong: the first picture beside the results was one frame of another shot, because the film began a moment
+before the shot did. The manga page hung the game: it plays the film up
+to a moment by what is left of the way there, and in slow motion a third of what is left is never all of it. The page's own
+check found that before anybody did. And the check for the slow jumps counted two lenses where there was one: that scene runs two dozen
+steps to a frame.
+
+Latency: none. Over the line it is two numbers more for the rider's one skeleton; on the way down one test that is false.
+
+
+## 2026-12-25, two sets of words that had gone back to English
+
+**The key line under the set up page of the two car games was in English in all nine languages.** It was reworded to
+"M and N assists" and the catalogues still held the old "M help", so the whole second half of the line fell through.
+Added for GT and drift, with "{0}, less" and "{0}, more" for what a screen reader says of the assist arrows. Found by
+reading every English literal in the game code through the translator, part translations included.
+**Three bike trick words read more naturally** (German "Ein Fuß weg" and "Noch nicht wieder drauf", French "Pas encore en
+place"), and the Hop button is quoted the same way in German, French, Spanish and Portuguese (267a03ca).
+
+Checks: lint:i18n ok, lint:preload passed, the hint lines translated in German and Japanese by the game's own translator.
+Latency: none, words only.
+
+## 2026-12-25, a radio rider's results went away half a second after they came up
+
+On the downhill a pushed pedal stick presses the lit button on the results, after 0.45 s, so a radio with no button to
+spare can use the page. It counted from the moment the page came up, and what a rider crossing the line has on their
+stick is the pedal: held on, it pressed "Ride again" and the time, the medals and the film were gone. The stick now has
+to be let go of first, and one push is one press. Added to the rideedges check, which failed on the old code (the
+results were gone, and every step after that) and passes now. Only the downhill has a pedal press: the other three
+games' results take a switch or a button.
+
+Checks: minigames-check --only=rideedges all passed with the fix, 9 failed without it.
+Latency: none, two assignments on the results page.
+
+## 2026-12-25, the downhill results on a phone, and drift's horn
+
+**Five buttons in one row on an upright phone.** Under "Ride again" the downhill's results kept five across, 53 px each,
+and in Russian the words ran out of them. Three across now, like the surf, GT and drift. Added to the ride check, which
+fails on the old style (every one of the five under 80 px) and passes now.
+
+**Horn**, the drift car's new key (the drift thread's `01189c80`), put in the nine languages ahead of its merge.
+
+Checks: minigames-check --only=ride all passed, lint:i18n ok. Latency: none.
+
+## 2026-12-25, and the same results on a phone held sideways
+
+"Ride again" broke into "Ride / agai" in Russian there: seven buttons in one line, none wide enough. Ride again and Film
+it now sit over the other five, as GT and drift do. Held by a second line in the ride check, which fails on the old style.
+
+Checks: minigames-check --only=ride all passed on the second run (the first had one unrelated wait, "W rolls it over the
+start", time out under load). Latency: none.
+
+## 2026-12-25, bikes: Christmas Day round 17, the middle of the picture
+
+**What you landed is called under the clock.** "Sent it!" with its points came up large across the middle on every
+landing, over the next bend and over the lesson that says to brake for it. While a run is on every word is beside the
+time now, smaller, on a phone too (`is-aside`, from `say()` in `src/game/ride.js`). The middle keeps the countdown and
+the finish. The rehearsal behind the set up page draws those sizes, so that the first one costs no more than the rest.
+**Woods across a valley are crowns.** They were noise laid flat on the hill, and on a slope seen from the other side that
+read as marble. Rows of rounded crowns now, light on top and dark at the foot, each row in front of the one above
+(`FAR` in `real/paint.js`), and one tone where they are too small to tell apart.
+**The wheel tracks curve.** Where they wander was read off the paint once a metre and they went in straight pieces with
+corners. It is four long waves (`land.js`).
+**A mountain two kilometres off showed the tile it is painted with**, a faint weave behind Edelweiss Park. The small read is
+turned and bent by the wide one, for nothing.
+
+What went wrong: the crowns took five tries. Noise by height was marble again, and one even row of them was fish scales:
+it is the uneven sizes and the patches of light that make it a wood. A hill seen along its side still streaks a little.
+
+Latency: none in the flight loop. By proxy, the far hills read the paint two times fewer a pixel and do some thirty plain
+sums more, and the trail reads it once less a corner. No graphics card here to time it.

@@ -342,6 +342,13 @@ export function stand(M, p, steer = 0, roll = 0) {
       M[H + 1] += (1.62 - M[H + 1]) * p.free;
       M[H + 2] += (s * 0.78 - M[H + 2]) * p.free;
     }
+    if (p.fist > 0 && !i) {
+      /* one of them up in the air, and it is shaken a little */
+      const H = at(BONE.handR) + 12;
+      M[H] += (0.06 - M[H]) * p.fist;
+      M[H + 1] += (2.0 + 0.05 * Math.sin(p.idle * 11) - M[H + 1]) * p.fist;
+      M[H + 2] += (0.33 - M[H + 2]) * p.fist;
+    }
     over(M, at(BONE.handR + i), WRIST[0], WRIST[1], s * WRIST[2], wri[i]);
   }
 
@@ -390,7 +397,7 @@ export function stand(M, p, steer = 0, roll = 0) {
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       const soft = (UPPER + FORE) * 0.86;
       if (d > soft) {
-        const k = (1 - outTo(d, soft, (UPPER + FORE) * 0.975) / d) * (p.free > 0 ? 1 - p.free : 1);
+        const k = (1 - outTo(d, soft, (UPPER + FORE) * 0.975) / d) * (p.free > 0 ? 1 - p.free : (p.fist > 0 && !i ? 1 - p.fist : 1));
         cx += dx * k;
         cy += dy * k;
       } else if (d < 0.25) {

@@ -53,6 +53,7 @@ import { Meet, helmet } from './meet.js';
 import { Rivalry } from './rivalry.js';
 import { MANNERS, Wits, mannered } from './wits.js';
 import { Banter } from './banter.js';
+import { Horn } from './horn.js';
 import { Donut } from './donut.js';
 import { Felt } from './felt.js';
 import {
@@ -231,6 +232,8 @@ const SAID = {
 /* How wide a road has to be, from its middle, for a donut to be offered on, m:
  * on a pass it is a nose in the rail. */
 const DONUT_ROOM = 4.4;
+/* what a horn says in a manga, which nobody translates */
+const HONK = '\u30d7\u30c3\u30d7\u30fc!';
 /* What of a judge's a rival has something to say about (./banter.js). */
 const YOURS = ['spin', 'off', 'hit', 'bang'];
 
@@ -529,6 +532,11 @@ export class Drive {
       this.mountTouch();
     }
     this.sound = null;
+    this.horn = new Horn();
+    this.answered = false;
+    /* a cup's next rival, and cars to be let go (sendOff) */
+    this.next = null;
+    this.gone = [];
     /* who is beside the road, heard */
     this.stands = new Stands(env.audio, dh.crowds);
     this.sound2 = null;
@@ -698,6 +706,7 @@ export class Drive {
       this.drawn.them.dispose();
       this.drawn.them = null;
     }
+    this.sendOff(true);
     this.them = null;
     this.car(this.prefs.car, this.prefs.livery);
   }
@@ -828,7 +837,7 @@ export class Drive {
     write(PREFS, this.prefs);
     this.unseat();
     if (this.drawn.me) {
-      this.drawn.me.dispose();
+      this.leaves(this.drawn.me);
     }
     this.drawn.me = new DrawnCar(id, this.prefs.livery, { size: this.lite ? 1024 : 2048, light: this.dh.light, beam: true });
     this.dress(this.drawn.me);
@@ -929,15 +938,66 @@ export class Drive {
     this.mirror = this.hud ? new Mirror(this.hud.mir, this.drawn.them, this.dh.land, this.theirs) : null;
   }
 
+  /* The other car, in a paint of its own for each of the three. */
+  otherCar(skill) {
+    const id = CARS[(CARS.indexOf(this.prefs.car) + 1) % CARS.length];
+    const car = new DrawnCar(id, [1, 3, 0][skill], { size: 1024, light: this.dh.light, beam: true });
+    this.dress(car);
+    return { id, skill, mine: this.prefs.car, car };
+  }
+
+  /* A CUP'S NEXT RIVAL is known while the results are read, and their car is
+   * made then: made at the press it was a late frame, just as they are met. */
+  coming() {
+    const { prefs, next } = this;
+    const skill = prefs.mode === 'cup' && prefs.cup && this.them ? prefs.cup.at : -1;
+    if (skill < 0 || skill === this.them.skill || (next && next.skill === skill && next.mine === prefs.car)) {
+      return;
+    }
+    this.sendOff(true);
+    this.next = this.otherCar(skill);
+    this.next.car.visible = false;
+    this.warmed = null;
+  }
+
+  /* Somebody going through the cars leaves one behind at every press: two of
+   * them wait, and no more. */
+  leaves(car) {
+    (car.root || car.group).removeFromParent();
+    this.gone.push(car);
+    if (this.gone.length > 3) {
+      this.gone.shift().dispose();
+    }
+  }
+
+  /* Cars nobody is in any more, and the seat of one. Not before the new one has been sent to the
+   * graphics card: the last car of a kind takes the programs it is drawn with
+   * along, and the card made them all again for the next. `all`: and whoever
+   * was to come. */
+  sendOff(all = false) {
+    for (const car of this.gone.splice(0)) {
+      car.dispose();
+    }
+    if (all && this.next) {
+      this.next.car.dispose();
+      this.next = null;
+    }
+  }
+
   rival() {
     if (!this.them || this.them.skill !== this.skill || this.them.mine !== this.prefs.car || this.them.dye !== this.theirs) {
       if (this.drawn.them) {
-        this.drawn.them.dispose();
+        this.leaves(this.drawn.them);
       }
-      /* the other car, in a paint of its own for each of the three */
-      const id = CARS[(CARS.indexOf(this.prefs.car) + 1) % CARS.length];
-      this.drawn.them = new DrawnCar(id, [1, 3, 0][this.skill], { size: 1024, light: this.dh.light, beam: true });
-      this.dress(this.drawn.them);
+      const { next } = this;
+      const was = next && next.skill === this.skill && next.mine === this.prefs.car;
+      const { id, car } = was ? next : this.otherCar(this.skill);
+      if (was) {
+        this.next = null;
+        car.lit(this.dh.light);
+        car.visible = true;
+      }
+      this.drawn.them = car;
       this.them = new Entry(id, this);
       this.them.skill = this.skill;
       this.them.mine = this.prefs.car;
@@ -1864,6 +1924,7 @@ export class Drive {
       this.passed = false;
       this.leading = !this.leading;
       bot.plan = this.leading ? bot.behind : bot.ahead;
+      this.horn.ask(this.sound);
       this.aid.chase(this.leading ? null : bot.plan);
       const H = this.hud;
       if (H) {
@@ -1897,7 +1958,7 @@ export class Drive {
     if (who === 'touch') {
       return `${how}\n${tr('Hand is the hand brake. Camera and Restart are at the top.')}`;
     }
-    return this.holding() === 'radio' ? `${how}\n${tr('Stick forward')}: ${tr('Hand brake')}, ${this.rig.hints('keys', 'view', 'restart')}` : `${how}\n${this.rig.hints(kind, 'hand', 'view', 'restart')}`;
+    return this.holding() === 'radio' ? `${how}\n${tr('Stick forward')}: ${tr('Hand brake')}, ${this.rig.hints('keys', 'view', 'restart')}` : `${how}\n${this.rig.hints(kind, 'hand', 'view', 'horn', 'restart')}`;
   }
 
   /* What is in the driver's hands, as the page's words have it. */
@@ -2184,6 +2245,7 @@ export class Drive {
       write(RIVALS, this.rivalry.kept);
     }
     this.win = T && T.last && !T.tie ? new Win(this, T.won) : null;
+    this.take.stand = this.cupWon && this.win && this.win.ok ? this.win : null;
     if (this.hud) {
       this.rounding = false;
       this.hud.box.classList.remove('is-line');
@@ -2218,7 +2280,7 @@ export class Drive {
   /* The cup on the roof: on the set up page of a road it was won on, and
    * behind the results it was won in. Nobody drives with it. */
   crown(kind) {
-    this.trophy.on(this.drawn.me, kind);
+    this.trophy.on(this.drawn.me, kind, this.dh.light.night);
   }
 
   panel() {
@@ -2437,6 +2499,13 @@ export class Drive {
         words.other = mark(theirs);
         words.against = tr(SKILLS[this.skill].name);
         words.line = `${tr(this.cup ? 'Cup' : 'Tandem battle')} \u00b7 ${tr(!last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${SKILLS[this.skill].name} wins`)))} \u00b7 ${car}`;
+        if (this.cupWon) {
+          /* its own page: the car with the cup on it, and that it was won */
+          words.call = tr('You win the Cup!');
+          words.room = 760;
+          words.line = `${tr('Cup')} \u00b7 ${tr(this.cupWon === 2 ? 'Gold' : 'Silver')} \u00b7 ${car}`;
+          words.sound = this.take.stand ? '\u30c9\u30fc\u30f3' : '';
+        }
         words.said = tie || this.late ? '' : tr(MANNERS[this.manner].end[!last ? 0 : (won ? 1 : 2)]);
       } else {
         words.big = mark(this.result.v.total);
@@ -2868,6 +2937,9 @@ export class Drive {
         return true;
       case 'KeyN':
         this.assist(-1);
+        return true;
+      case 'KeyH':
+        this.toot();
         return true;
       case 'KeyL':
         this.toggleSteady();
@@ -4143,12 +4215,16 @@ export class Drive {
       this.rival();
       this.drawn.them.visible = false;
     }
+    if (this.state === 'done') {
+      this.coming();
+    }
     this.warm(mode, ghost);
   }
 
   warm(mode = this.mode, ghost = this.ghostRun) {
     const key = `${this.me.id} ${this.prefs.livery} ${this.hour()} ${mode === 'battle' || this.pal > 0 ? this.skill : ''} ${ghost ? this.ghostOf(ghost) : ''}`;
     if (this.warmed === key || !this.env.warm) {
+      this.sendOff();
       return;
     }
     /* all there is, the once, and after that only what this game hung in it */
@@ -4167,12 +4243,14 @@ export class Drive {
     }
     this.env.warm(all ? null : this.group);
     this.sentAll = true;
+    this.sendOff();
   }
 
   unseat() {
     this.warmed = null;
     if (this.cabin) {
-      this.cabin.dispose();
+      this.cabin.show(false);
+      this.leaves(this.cabin);
       this.cabin = null;
       this.cams.cabin = null;
     }
@@ -4233,6 +4311,16 @@ export class Drive {
     return H;
   }
 
+  /* The horn. Whoever is near answers with theirs, and a few of the people
+   * have their cameras out. */
+  toot() {
+    if ((this.state !== 'wait' && this.state !== 'run') || !this.horn.toot(this.sound)) {
+      return;
+    }
+    this.bulbs.pop(3);
+    this.stands.roar(false);
+  }
+
   /* The people beside the road let go: those who saw it, and at the end of a
    * run, `least`, somebody always did. */
   cheer(big, least = 0) {
@@ -4243,6 +4331,9 @@ export class Drive {
   }
 
   noise(ms, quiet) {
+    if (!quiet) {
+      this.answered = this.horn.frame(ms, this.pair ? this.apart || 0 : Infinity, this.pair ? MANNERS[this.manner].id : '');
+    }
     if (this.sound) {
       const H = this.heard(this.me);
       const { car } = this.me;
@@ -4305,6 +4396,9 @@ export class Drive {
         H.says(this.banter.frame(ms, this.leading, near, this.passed ? 0 : this.apart || 0, this.bot.wits.slips));
       } else if (this.round === 0) {
         H.says(this.count > 900 ? this.greeting : '');
+      }
+      if (this.answered) {
+        H.says(HONK);
       }
     } else if (this.mate && this.state === 'run') {
       const near = clamp(1 - (this.lead.gap - 0.9) / 8, 0, 1);
@@ -4501,6 +4595,7 @@ export class Drive {
         this.drawn[k] = null;
       }
     }
+    this.sendOff(true);
     this.fx.dispose();
     this.loose.dispose();
     this.paper.dispose();

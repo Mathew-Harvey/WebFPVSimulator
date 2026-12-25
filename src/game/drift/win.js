@@ -127,6 +127,12 @@ export class Win {
     this.t = 0;
   }
 
+  /* what goes up behind it, with nothing to hear */
+  sky() {
+    const { D } = this;
+    return new Fireworks(D.fx, null, ROCKETS[D.cupWon] || ROCKETS[2], D.lite ? 0.5 : 1);
+  }
+
   /* The nearest metre to the line with the room for it, or null. */
   place() {
     const { C } = this.D;
@@ -174,6 +180,16 @@ export class Win {
       }
     }
     e.posed();
+  }
+
+  /* The two of them as they stand when it is over, whatever was seen of it:
+   * for the picture of a cup won. */
+  rest() {
+    this.still = true;
+    for (let k = 0; k < 150 && (k < 20 || this.car.pose[P.speed] > 0.05); k += 1) {
+      this.go(1 / 30);
+    }
+    return [this.car.pose, this.other.pose];
   }
 
   smoke(s) {

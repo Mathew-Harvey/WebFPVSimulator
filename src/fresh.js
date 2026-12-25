@@ -205,6 +205,7 @@
     'src/game/drift/fireworks.js',
     'src/game/drift/help.js',
     'src/game/drift/hold.js',
+    'src/game/drift/horn.js',
     'src/game/drift/hud.js',
     'src/game/drift/judge.js',
     'src/game/drift/levels.js',

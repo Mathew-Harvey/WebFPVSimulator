@@ -91,6 +91,8 @@ const GUEST_LIVERIES = [
  * z, reach), lit(uniforms), stats(), dispose(), mats }.
  */
 export function buildRiders(look, R, low = false, light = {}) {
+  /* the hill's own time (./index.js), which a film can let run slowly */
+  const told = light.clock || (() => performance.now());
   const group = new THREE.Group();
   group.name = 'riders';
   const owned = { materials: [] };
@@ -156,14 +158,14 @@ export function buildRiders(look, R, low = false, light = {}) {
    */
   const G = { front: 0, rear: 0 };
   const OF = {
-    v: 0, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: 0, steer: 0, bend: 0, ahead: 0, brake: 0, pedal: 0, load: 0, flip: 0, at: 0, stunt: 0, whip: 0,
+    v: 0, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: 0, steer: 0, bend: 0, ahead: 0, brake: 0, pedal: 0, load: 0, flip: 0, at: 0, stunt: 0, cheer: 0, whip: 0,
   };
   const course = R.course;
   const FA = {};
   const FB = {};
   function springs(bike, rd, distance, steer) {
     const S = bike.springs;
-    const now = performance.now();
+    const now = told();
     const clock = Math.min(0.1, Math.max(0, (now - bike.at) / 1000));
     bike.at = now;
     let went = distance - bike.went;
@@ -235,6 +237,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     OF.load = Math.max(rd.load === undefined ? (rd.tuck || 0) : rd.load, ready * 0.8);
     OF.flip = rd.flip || 0;
     OF.stunt = rd.stunt || 0;
+    OF.cheer = rd.cheer || 0;
     OF.whip = rd.whip || 0;
     OF.at = rd.s >= 0 ? rd.s : 0;
     /* the ground under it, at every hand's breadth between the last picture
@@ -285,7 +288,7 @@ export function buildRiders(look, R, low = false, light = {}) {
       bike.did = Math.max(bike.did || 0, Math.abs(rd.flip || 0) / 3, Math.abs(rd.whip || 0) / 0.5, Math.abs(rd.stunt || 0));
     } else if (bike.did) {
       if (bike.did >= 1 && !(rd.down > 0)) {
-        bike.wow = performance.now();
+        bike.wow = told();
       }
       bike.did = 0;
     }
@@ -384,7 +387,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     bike.steer += (T.flop - bike.steer) * (1 - Math.exp(-dt * 5));
     bike.vy = 0;
     bike.went = distance;
-    bike.at = performance.now();
+    bike.at = told();
     lain(bike, T.bike, T.joints, Math.min(1, t / 0.18));
     if (rd.up > 0) {
       stood(bike, x, z, hx, hz, rd);
@@ -471,7 +474,7 @@ export function buildRiders(look, R, low = false, light = {}) {
   /* What a body or a wheel knocks up where it lands. */
   function bump(bike, h) {
     const loose = LOOSE[kindUnder(bike)] || 0;
-    const now = performance.now();
+    const now = told();
     let seed = 0;
     const r = () => {
       seed += 1;

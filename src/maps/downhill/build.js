@@ -26,7 +26,9 @@
 
 import { Pole, rng } from '../northpole/frame.js';
 import { courseOf, pointAt, legAt } from './course.js';
-import { groundOf, hash2, noise, outOf } from './ground.js';
+import {
+  groundOf, hash2, noise, outOf, LEDGE_DEEP, ledgeTop,
+} from './ground.js';
 import { buildTown } from './town.js';
 import { buildMountain } from './mountain.js';
 import { planBarriers } from './barriers.js';
@@ -581,9 +583,33 @@ export function buildCourse(id, options = {}) {
    * mountain it is broken rock (./nature.js drawLedges), drawn inside the same
    * solid: a row of square blocks beside a jump is a toy's. */
   B.ledges = [];
-  const wallOf = (m, box, t, top) => (id === 'dhridge'
-    ? B.hidden(box.x0, t.floor - 1, box.z0, box.x1, top + 0.15, box.z1, 'wall', 'trench wall')
-    : B.box(m, box.x0, t.floor - 1, box.z0, box.x1, top + 0.15, box.z1, { name: 'trench wall' }));
+  /* a piece of it: across the way `u`, its face at `front`, and going back
+   * from that `sd`'s way. Where the mountain goes on up behind it is in three
+   * steps that climb as the mountain does, or it was a slab as high as a house
+   * stood in front of a cliff. */
+  const wallOf = (m, box, t, top, piece) => {
+    if (id !== 'dhridge') {
+      B.box(m, box.x0, t.floor - 1, box.z0, box.x1, top + 0.15, box.z1, { name: 'trench wall' });
+      return;
+    }
+    const { alongX, u0, u1, front, sd } = piece;
+    const hill = (d) => (alongX ? ground.hill((u0 + u1) / 2, front + sd * d) : ground.hill(front + sd * d, (u0 + u1) / 2));
+    const climb = Math.min(2.4, (hill(LEDGE_DEEP + 5) - hill(LEDGE_DEEP + 0.5)) / 4.5);
+    const y1 = top + 0.15;
+    const q = { ...piece, y0: t.floor - 1, y1, climb: climb > 0.6 ? climb : 0 };
+    B.ledges.push(q);
+    const n = q.climb ? 3 : 1;
+    for (let k = 0; k < n; k += 1) {
+      const a = front + (sd * LEDGE_DEEP * k) / n;
+      const b = front + (sd * LEDGE_DEEP * (k + 1)) / n;
+      const y = ledgeTop(q, (LEDGE_DEEP * (k + 1)) / n);
+      if (alongX) {
+        B.hidden(u0, q.y0, Math.min(a, b), u1, y, Math.max(a, b), 'wall', 'trench wall');
+      } else {
+        B.hidden(Math.min(a, b), q.y0, u0, Math.max(a, b), y, u1, 'wall', 'trench wall');
+      }
+    }
+  };
   for (const t of ground.trenches) {
     const m = id === 'dhsteps' ? 'dhStone' : 'dhRockDark';
     const alongX = t.along === 'x';
@@ -611,10 +637,7 @@ export function buildCourse(id, options = {}) {
           top = h > top ? h : top;
         }
         if (top > t.floor + 0.5) {
-          wallOf(m, box, t, top);
-          if (id === 'dhridge') {
-            B.ledges.push({ alongX, u0: u, u1: v, front: edge - sd * 0.3, sd, y0: t.floor - 1, y1: top + 0.15 });
-          }
+          wallOf(m, box, t, top, { alongX, u0: u, u1: v, front: edge - sd * 0.3, sd });
         }
       }
     }
@@ -646,9 +669,14 @@ export function buildCourse(id, options = {}) {
         top = h > top ? h : top;
       }
       if (top > t.floor + 0.5) {
-        wallOf(m, box, t, top);
-        if (id === 'dhridge') {
-          B.ledges.push({ alongX: !alongX, u0: v0, u1: v1, front: edge - sd * 0.3, sd, y0: t.floor - 1, y1: top + 0.15 });
+        /* on the mountain in pieces, each as high as the hill behind it is */
+        const n = id === 'dhridge' ? Math.max(1, Math.round((v1 - v0) / 2.6)) : 1;
+        for (let k = 0; k < n; k += 1) {
+          const u0 = v0 + ((v1 - v0) * k) / n;
+          const u1 = v0 + ((v1 - v0) * (k + 1)) / n;
+          const o = edge + sd * 5;
+          const own = n > 1 ? Math.max(t.floor + 0.6, ...[u0, u1].map((w) => (alongX ? ground.floor(o, w) : ground.floor(w, o)))) : top;
+          wallOf(m, box, t, Math.min(top, own), { alongX: !alongX, u0, u1, front: edge - sd * 0.3, sd });
         }
         t.ends.push({ sd, at: edge - sd * 0.3, top });
       }

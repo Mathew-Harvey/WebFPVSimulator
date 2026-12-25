@@ -3156,7 +3156,13 @@
       .ride-flash.is-small { font-size: clamp(26px, 3.4vw, 44px); -webkit-text-stroke-width: 9px; text-shadow: 4px 4px 0 var(--ri); }
       /* a sentence, or a word in a language with longer ones: one line of it */
       .ride-flash.is-long { font-size: clamp(24px, 4.2vw, 56px); -webkit-text-stroke-width: 9px; text-shadow: 5px 5px 0 var(--ri); }
-      @media not all and (pointer: coarse) { .ride-hud.ride-hud.ride-hud .ride-flash.is-aside { top: auto; bottom: 8%; left: 34px; right: 44%; text-align: left; transform-origin: 0 100%; font-size: clamp(34px, 5.6vw, 84px); } .ride-hud.ride-hud.ride-hud .ride-flash.is-aside.is-long { font-size: clamp(24px, 4.2vw, 56px); } }
+      /* WHILE IT IS RIDDEN a word is under the clock and not across the next
+         bend: the middle of the picture is for the gate and the finish */
+      .is-bike .ride-flash.is-aside.is-aside { top: 198px; left: 30px; right: 52%; text-align: left; text-wrap: wrap; transform-origin: 0 0; font-size: clamp(25px, 3.3vw, 50px); -webkit-text-stroke-width: 8px; text-shadow: 4px 4px 0 var(--ri); }
+      .is-bike .ride-flash.is-aside.is-small, .is-bike .ride-flash.is-aside.is-long { font-size: clamp(22px, 2.5vw, 38px); }
+      .is-bike .ride-flash.is-aside small { font-size: .62em; -webkit-text-stroke-width: 6px; }
+      @media (pointer: coarse) { .is-bike .ride-flash.is-aside.is-aside { left: 20px; top: 186px; } }
+      @media (pointer: coarse) and (orientation: portrait) { .is-bike .ride-flash.is-aside.is-aside { top: 282px; right: 34%; } }
       .ride-flash.is-long small { font-size: .55em; -webkit-text-stroke-width: 7px; }
       .ride-flash.is-small small { font-size: .62em; -webkit-text-stroke-width: 7px; }
       .ride-medals { display: flex; gap: 8px 16px; margin: 10px 0 2px; font: 800 12px/1.15 var(--ui-font); font-variant-numeric: tabular-nums; }
@@ -3354,7 +3360,7 @@
       .is-bike .ride-t-again { left: auto; right: 194px; top: 8px; transform: none; } .is-bike .ride-t-cam { right: 98px; top: 8px; padding: 9px 12px; } .is-bike .ride-t-again, .is-bike .ride-t-cam { min-height: 44px; font-size: 15px; }
       .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; } .ride-done .ride-page:not(.is-pick) { background: var(--mint); }
       @media (max-width: 480px), (max-height: 480px) { .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { gap: 6px; } .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) button { font-size: 11.5px; line-height: 1.1; padding-inline: 1px; } }
-      @media (max-width: 480px) { .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { gap: 5px; } .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) button { font-size: 10.5px; letter-spacing: -.03em; padding-inline: 0; } }
+      @media (max-width: 520px) { .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) button { font-size: 11.5px; letter-spacing: -.02em; padding-inline: 2px; } }
       .ride-done { width: min(468px, calc(100vw - 40px)); } .ride-done .gs-facts { margin-bottom: 6px; } .ride-done .ride-b-tabs { margin-top: 8px; }
       /* a phone on its side: the list goes beside the time and not under it,
          so the buttons are never below the fold */
@@ -3363,6 +3369,8 @@
         .ride-done:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-content: start; align-items: start; }
         .ride-done > * { grid-column: 1; justify-self: stretch; } .ride-done > .gs-tag { justify-self: start; white-space: nowrap; }
         .ride-done > .ride-done-list { grid-column: 2; grid-row: 1 / span 6; } .ride-done > .gs-foot { grid-column: 1 / -1; justify-self: auto; } .ride-done .ride-b-tabs { margin-top: 0; }
+        /* and Ride again over the other five, as GT's and drift's: beside them it read Ride / agai */
+        .ride-hud .ride-done .gs-foot.is-results { grid-template-columns: minmax(0, 1fr); gap: 6px; }
         .ride-done .gs-facts { gap: 4px 12px; margin: 6px 0 4px; flex-wrap: nowrap; } .ride-done .gs-facts b { font-size: 17px; } .ride-done .gs-facts > div { font-size: 11px; white-space: nowrap; }
         .ride-done .gs-title { flex-wrap: nowrap; } .ride-done .gs-badge { font-size: 13px; padding: 5px 8px; white-space: nowrap; }
         .ride-hud .ride-done .gs-line { font-size: 13px; line-height: 1.3; margin: 5px 0 4px; }

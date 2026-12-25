@@ -154,6 +154,7 @@ export class Shocks {
     this.rock = 0;
     this.kick = 0;
     this.free = 0;
+    this.fist = 0;
     this.foot = 0;
     this.lean = 1;
     for (const k of KEEPS) {
@@ -171,6 +172,7 @@ export class Shocks {
     this.rock = 0;
     this.kick = 0;
     this.free = 0;
+    this.fist = 0;
     this.foot = 0;
     this.vHeave = 0;
     this.vTilt = 0;
@@ -297,15 +299,17 @@ export class Shocks {
     /* HANDS OFF, OR A FOOT: it is as far out as the run says, sat up and back
      * with the arms wide, or over to the side the other foot is on */
     this.free = o.stunt > 0 ? smooth(o.stunt) : 0;
+    /* over the line and pleased with it: one arm up, and sat up under it */
+    this.fist = o.cheer > 0 ? smooth(o.cheer) : 0;
     if (o.stunt < 0) {
       this.foot = (this.foot ? this.foot > 0 : o.whip > 0) ? smooth(-o.stunt) : -smooth(-o.stunt);
     } else {
       this.foot = 0;
     }
-    const hipX = -0.06 * tuck - 0.05 * low - 0.13 * brake + 0.05 * this.sway + steep * (air ? 0.2 : 0.36) - 0.17 * float + 0.02 * meet + 0.03 * off + 0.06 * this.free;
+    const hipX = -0.06 * tuck - 0.05 * low - 0.13 * brake + 0.05 * this.sway + steep * (air ? 0.2 : 0.36) - 0.17 * float + 0.02 * meet + 0.03 * off + 0.06 * this.free - 0.05 * this.fist;
     const hipY = -0.07 * tuck - 0.15 * low - 0.05 * brake + 0.06 * this.sway + 0.022 * hard * Math.cos(this.crank * 2) - 0.27 * float + 0.12 * meet + 0.15 * off - 0.1 * turned + 0.06 * this.free + 0.05 * flex;
-    const chestX = 0.05 * tuck + 0.03 * low - 0.07 * brake + 0.09 * this.sway + steep * (air ? 0.14 : 0.24) + 0.02 * float - 0.03 * meet - 0.05 * turned - 0.2 * this.free;
-    const chestY = -0.12 * tuck - 0.17 * low - 0.03 * brake - 0.07 * this.sway - 0.3 * float + 0.1 * meet + 0.12 * off - 0.08 * turned + 0.2 * this.free + 0.03 * flex + 0.03 * after;
+    const chestX = 0.05 * tuck + 0.03 * low - 0.07 * brake + 0.09 * this.sway + steep * (air ? 0.14 : 0.24) + 0.02 * float - 0.03 * meet - 0.05 * turned - 0.2 * this.free - 0.24 * this.fist;
+    const chestY = -0.12 * tuck - 0.17 * low - 0.03 * brake - 0.07 * this.sway - 0.3 * float + 0.1 * meet + 0.12 * off - 0.08 * turned + 0.2 * this.free + 0.16 * this.fist + 0.03 * flex + 0.03 * after;
     /* THE BIKE LEANS AND THE RIDER DOES NOT, or not as far: it is pushed down
      * under them into the corner, and they stay up over the tyres. So on the
      * bike, whose way up this is measured in, they are to the outside of it. In

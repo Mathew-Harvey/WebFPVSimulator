@@ -1013,6 +1013,25 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     }
     paint();
     focus(n > 1 ? tiles[at] : goBtn);
+    /* A name its tile is too narrow for, as Rennstrecken is on an upright
+     * phone, is set smaller until it fits: it ran out over the tile's edge.
+     * Measured after the page's translator has had it. */
+    const fitNames = () => {
+      if (!p.box.isConnected) {
+        window.removeEventListener('resize', fitNames);
+        return;
+      }
+      for (const name of cards.querySelectorAll('.tp-card > b')) {
+        name.style.fontSize = '';
+        let px = parseFloat(getComputedStyle(name).fontSize);
+        while (name.scrollWidth > name.clientWidth && px > 8) {
+          px -= 0.5;
+          name.style.fontSize = `${px}px`;
+        }
+      }
+    };
+    requestAnimationFrame(fitNames);
+    window.addEventListener('resize', fitNames);
   });
 }
 

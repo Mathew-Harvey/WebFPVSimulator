@@ -87965,3 +87965,12 @@ A finger's natural way past a card is Space or A, and both are the drift car's h
 The hand brake ends it now, on its own edge: the car is held on the line with the hand brake on while the card is up, and
 a shared edge would have stopped the gas from ending it. Checks: minigames-check drivecircuit all passed, with a line for
 it; Space pressed on the real card. Latency: none, before the start.
+
+## 2026-12-25, a long word stays in its tile and its button on an upright phone
+
+Every menu word of the four games read in nine languages at three shapes: two ran out. German "Rennstrecken" over its tile
+on the track page, and Russian "Подготовка" over its button under the results (four buttons in one row). The tile's name is
+now set smaller until it fits (src/ui/trackpage.js), and the results' second row goes two and two when a word is wider than
+its button (src/ui/gamesheet.js), measured by where the letters are, since a centred word spills both sides and the button's
+own width does not say. Checks: minigames-check words (both fail before, pass after), tracks, fit, lint:i18n; seen at 390x844
+and 360x640. Latency: none, menus only.

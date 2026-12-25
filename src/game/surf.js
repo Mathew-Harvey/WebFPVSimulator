@@ -175,6 +175,10 @@ const PREF_KEY = 'webfpv.surf.v1';
 /* Between two spots: the heat was asked for on the page of the last one, so
  * it is not asked for again when the next is up. */
 let straight = false;
+/* A heat that was on when its map was taken down, for the same map built again
+ * a moment later: a graphics setting changed on the pause. Two good waves and
+ * the set up page in their place is what that was. */
+let kept = null;
 const BEST_KEY = 'webfpv.surf.best.v1';
 function readJson(key) {
   try {
@@ -321,6 +325,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 const TAKE_EVERY = 1 / 30;
 /* How often a page in a room says its marks again, with nothing new. */
 const TELL_MS = 6000;
+/* how many of a full room are listed, between two waves and on the results */
+const CARDED = 5;
+const LISTED = 8;
 /*
  * A ROOM'S SEA AFTER A HITCH. A page that stood still for less than LATE_MOST
  * seconds catches up, as fast as CATCH_UP over the usual, with the surfer on
@@ -593,7 +600,11 @@ export class Surf {
     this.newHeat();
     this.lens(0, true);
     /* a room's sea does not wait for anybody to read a page */
-    if (!this.shared && !straight) {
+    const was = kept;
+    kept = null;
+    if (env.again && was && was.key === this.heatKey()) {
+      this.carryOn(was);
+    } else if (!this.shared && !straight) {
       this.setUp();
     } else {
       this.opens();
@@ -964,6 +975,23 @@ export class Surf {
     this.nextWave(true);
   }
 
+  /* The heat that was on, on the map it was on, built again: the marks so far,
+   * whoever it is against, and the wave they were on from its start. */
+  heatKey() {
+    return [this.course.id, this.at.brk.size.id, this.mode, Boolean(this.shared)].join();
+  }
+
+  carryOn(was) {
+    Object.assign(this, was.heat);
+    this.wave = this.marks.length;
+    if (!this.shared) {
+      this.field.brk = this.at.brk;
+      this.rivals = this.field.all;
+      this.k = this.at.brk.set.length + this.wave;
+    }
+    this.nextWave(true);
+  }
+
   /*
    * WHO IS IN THE NEXT HEAT, and the first wave of each of them. Behind the set
    * up page it is worked out `ms` at a time, so nothing waits for it at the
@@ -1050,6 +1078,11 @@ export class Surf {
       this.rival = null;
       this.wear(this.prefs.kit);
       this.people.filmCut();
+    }
+    /* one that was left half way, for the set up page in a room or a setting, is
+     * surfed again from its start, and the film has it once */
+    if (this.take.some((q) => q.w === this.wave)) {
+      this.take = this.take.filter((q) => q.w !== this.wave);
     }
     this.model.on(B);
     this.model.reset(this.k, this.startAt);
@@ -1199,7 +1232,11 @@ export class Surf {
       this.mates = now;
       if (moved && this.rows && !this.hud.panel.hidden) {
         this.rows.replaceChildren();
-        this.table(this.rows);
+        this.table(this.rows, LISTED);
+        /* and what was said of it: a friend still out there took the heat, and
+         * the page went on calling this one the best in the water */
+        this.result.place = this.standings().findIndex((q) => q.me) + 1;
+        this.badge.textContent = this.slip();
       }
     }
   }
@@ -1249,8 +1286,15 @@ export class Surf {
     return rows.sort((a, b) => b.total - a.total || (a.me ? -1 : 1));
   }
 
-  table(host) {
-    this.standings().forEach((r, i) => {
+  /* `most` rows and no more, the player's own always among them with the place
+   * they have: a room holds thirty, and the card stood taller than a phone. */
+  table(host, most = CARDED) {
+    const all = this.standings();
+    const last = all.findIndex((r) => r.me) < most ? most : most - 1;
+    all.forEach((r, i) => {
+      if (i >= last && !r.me) {
+        return;
+      }
       const row = el('div', r.me ? 'is-me' : '');
       row.append(el('b', '', String(i + 1)), el('span', '', r.name));
       if (!r.me) {
@@ -1439,6 +1483,22 @@ export class Surf {
     }
   }
 
+  /* The one thing to say of a heat beside its mark. */
+  slip() {
+    const r = this.result;
+    if (r.pb && r.was) {
+      return `New best, up from ${mark(r.was)}`;
+    }
+    if (!this.shared) {
+      return ['', 'You won the heat', 'Second in the heat', 'Third in the heat', 'Fourth in the heat'][r.place];
+    }
+    if (!this.mates.length) {
+      return r.pb ? 'New best' : `Your best ${mark(r.was)}`;
+    }
+    const k = r.place % 10; /* there is no 21th */
+    return ['', 'Best in the water', 'Second in the water', 'Third in the water'][r.place] || (r.place > 20 && k > 0 && k < 4 ? trf('Place {0}', r.place) : `${r.place}th in the water`);
+  }
+
   /* The results, on the sheet every game has them on (src/ui/gamesheet.js):
    * where and how, the mark, the list, what the heat did, what is next, and
    * last the buttons. */
@@ -1450,12 +1510,10 @@ export class Surf {
     const r = this.result;
     const P = H.panel;
     const big = make('h2', 'gs-title is-big', mark(r.total));
-    const place = this.shared ? (['', 'Best in the water', 'Second in the water', 'Third in the water'][r.place] || `${r.place}th in the water`)
-      : ['', 'You won the heat', 'Second in the heat', 'Third in the heat', 'Fourth in the heat'][r.place];
-    const slip = r.pb && r.was ? `New best, up from ${mark(r.was)}` : (this.shared && !this.mates.length ? (r.pb ? 'New best' : `Your best ${mark(r.was)}`) : place);
-    big.append(make('span', 'gs-badge', slip));
+    this.badge = make('span', 'gs-badge', this.slip());
+    big.append(this.badge);
     const rows = el('div', 'surf-rows');
-    this.table(rows);
+    this.table(rows, LISTED);
     this.rows = rows;
     const board = el('div', 'ride-p-board', '');
     const facts = make('div', 'gs-facts');
@@ -4588,6 +4646,11 @@ export class Surf {
   }
 
   dispose() {
+    const { marks, notes, falls, got, steered, top, tubeS, take, field } = this;
+    kept = this.setup || this.edit || this.result || marks.length >= WAVES ? null : {
+      key: this.heatKey(),
+      heat: { marks, notes, falls, got, steered, top, tubeS, field, take },
+    };
     this.hands.dispose();
     if (this.screen) {
       this.screen.dispose();

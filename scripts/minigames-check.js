@@ -1999,6 +1999,12 @@ async function sceneRideLoads() {
       await sleep(2500);
       const one = await ev('return window.__made;');
       check('nothing is made on the way, or for the edit', one.length === 0, `${one.length} ${one.slice(0, 6).join(', ')}`);
+      /* and somebody did run beside them, or that was said of nothing: with the
+       * fan never ready it passed (2026-12-25) */
+      if (map === 'dhkaiser') {
+        const ran = await ev('return window.__ride().dh.runner.stats();');
+        check('with a fan running along on the way', ran.started > 0, JSON.stringify(ran));
+      }
       await ev(`${R} ${BEST_BESIDE} r.prefs.ghost = true; r.restart(); r.held = false; return 1;`);
       await until(`${R} return r.state === 'run' && r.model.s > 60;`, 60000);
       /* THE CLOCK IS WRITTEN OVER, not taken out and put in: a node put in
@@ -3251,6 +3257,10 @@ async function sceneDrive() {
       const tones = PANELS.map((q) => { const x = q.reduce((a, c) => a + c[0], 0) / 4; const y = q.reduce((a, c) => a + c[1], 0) / 4; const z = p.canvas.width / 1080; const d = g.getImageData((x - 150) * z, (y - 90) * z, 300 * z, 180 * z).data; const n = new Set(); for (let i = 0; i < d.length; i += 40) n.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return n.size; });
       const at = T.stills.slice(); const posts = r.posts.mesh.visible; const b = [...document.querySelectorAll('.rp button')]; const words = b.map((q) => q.textContent); r.menuKey('Escape');
       return JSON.stringify({ tones, size: [p.canvas.width, p.box.isConnected], at: at.map((i) => Math.round(T.t[i])), posts, words, away: !T.paged && !document.querySelector('.rp'), back: r.state === 'done' && !r.hud.panel.hidden });`));
+    /* left while its page is still on the way: ride-monkey drkiri 77 came to
+     * the menu with the page over it, and a Back that did nothing */
+    const late = await ev("const { Take } = await import('/src/game/drift/take.js'); const T = Object.create(Take.prototype); let back = 0; Object.assign(T, { edit: {}, screen: null, paged: null, close() {}, D: { env: { root: document.body }, dh: { guests: { hold() {} } } } }); T.page({ title: 'x' }, 'x', () => { back += 1; }); T.dispose(); await new Promise((d) => setTimeout(d, 1500)); const n = document.querySelectorAll('.rp').length; document.querySelectorAll('.rp').forEach((q) => q.remove()); return `${n} ${back}`;");
+    check('the page does not come up over the menu when the game has gone', late === '0 0', late);
     check('the run is a page of manga: three moments of it, each a picture, and it goes away again', paged && sheet && sheet.tones.every((n) => n > 25) && Math.abs(sheet.at[0] - sheet.at[1]) > 3000 && Math.abs(sheet.at[0] - sheet.at[2]) > 3000 && sheet.posts && sheet.words.length === 2 && sheet.away && sheet.back && !sheet.size[1], JSON.stringify(sheet));
     await ev("[...document.querySelectorAll('.dr-panel .gs-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");
     check('and plays', await until(`${R} return Boolean(r.take.screen) && document.body.classList.contains('is-film') && r.take.edit.t > 200;`, 10000));

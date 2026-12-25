@@ -28,6 +28,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { LUSH, lab, paintFor } from './above.js';
 import { AROUND, CELL, snowLine } from './land.js';
 import { COURT, Z, WIDE, area2, grain, inRing, ribbon, tidy } from './live.js';
 import { settle, Taken } from './yards.js';
@@ -104,6 +105,20 @@ const GREEN = { wood: 'wood', grass: 'grass', farmland: 'farm', sand: 'sand', we
  * and how wide it is. */
 export const BAY = [2.9, 7.8, 2.6];
 const STREAM = { river: 16, canal: 9, stream: 3 };
+
+/* What somebody has written down of how a house looks: its roof's shape and
+ * paint, and its walls'. Few houses have it, and it is worth having. */
+const ROOFS = { roof_tiles: 'ewTile', slate: 'ewSlate', metal: 'ewIronRoof', copper: 'ewGreenRoof', tar_paper: 'ewSlate', concrete: 'ewGrey', thatch: 'ewBuff', wood: 'ewBrown' };
+const FACES = { brick: '#b2402f', wood: '#9a6248', stone: '#d8c8a6', cement_block: '#b9bcc0', concrete: '#b9bcc0', plaster: '' };
+function saidOf(tags) {
+  const out = {};
+  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(tags.roof_color || '');
+  const top = hex ? paintFor(lab(...hex.slice(1).map((v) => parseInt(v, 16)))) : ROOFS[tags.roof_material];
+  const tint = tags.facade_color || FACES[tags.facade_material];
+  const shape = { flat: 'flat', gabled: 'gabled', saltbox: 'gabled', gambrel: 'gabled', hipped: 'hipped', half_hipped: 'hipped', pyramidal: 'hipped', mansard: 'hipped' }[tags.roof_shape];
+  Object.entries({ top, tint, shape }).forEach(([k, v]) => v && (out[k] = v));
+  return Object.keys(out).length ? out : null;
+}
 
 export class World {
   constructor(lat, lon) {
@@ -255,7 +270,7 @@ export class World {
   /* The outlines traced from the air, where nobody has drawn a building and
    * no street runs; and how high those that were drawn are, where the map
    * did not say. */
-  trace(T, list, marks) {
+  trace(T, list, marks, roofs) {
     const drawn = new Taken();
     const roads = new Taken();
     T.buildings.forEach((b) => drawn.add(b.p));
@@ -275,12 +290,17 @@ export class World {
       const box = boxOf(p);
       const [x, y] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
       /* a height is to the ridge, and a wall stops short of it */
-      const top = f.tags.height > 2 ? Math.max(3, f.tags.height - (area < 450 ? 1.4 : 0)) : 0;
+      const top = f.tags.height > 2 ? Math.max(3, f.tags.height - (area < 450 ? 1.4 : 0)) : f.tags.num_floors > 0 ? Math.min(90, f.tags.num_floors) * 3 + 0.4 : 0;
+      const said = saidOf(f.tags);
       const small = p.map((q) => [x + (q[0] - x) * 0.82, y + (q[1] - y) * 0.82]);
       if (drawn.hits(small)) {
         const b = top && untold.find((o) => !o.h && holds(o.box, x, y) && inRing(o.p, x, y));
         if (b) {
           b.h = top;
+        }
+        const same = said && T.buildings.find((o) => holds(o.box, x, y) && inRing(o.p, x, y));
+        if (same) {
+          Object.assign(same, said, { tint: same.tint || said.tint });
         }
         continue;
       }
@@ -288,7 +308,7 @@ export class World {
         continue;
       }
       drawn.add(p);
-      T.buildings.push({ id: `t${f.tags.id}`, p, holes: [], h: top, low: 0, tint: '', area, box, own: false });
+      T.buildings.push({ id: `t${f.tags.id}`, p, holes: [], h: top, low: 0, tint: '', area, box, own: false, top: roofs?.(l, `t${f.tags.id}`) || '', ...said });
     }
     T.traced = true;
   }
@@ -363,6 +383,7 @@ export class World {
     const site = (p) => p.map(([e, n]) => this.site(e, n));
     const cm = (p) => p.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
     const T = { i, j, buildings: [], ways: [], paths: [], rails: [], streams: [], water: [], green: [], lived: [], works: [], bridges: [], jetties: [], strips: [], aprons: [], shores: [], pumps: [] };
+    T.lush = layers.above?.green || null;
     const marks = marksOf(this);
     (layers.building || []).forEach((f, k) => {
       if (f.tags.hide_3d || f.type !== 3) {
@@ -397,6 +418,7 @@ export class World {
           /* five metres to the digit is the tile's way of saying nobody
            * knows */
           into = { id: `o${f.id || `${i}.${j}.${k}`}.${o}`, p: ring, holes: [], h: top === 5 && low <= 1.5 ? 0 : top, low: low > 1.5 ? low : 0, tint: f.tags.colour || '', area: -a / 2, box: boxOf(ring), own: !f.id };
+          into.top = layers.above?.roof(l, into.id) || '';
           T.buildings.push(into);
         }
       });
@@ -437,17 +459,31 @@ export class World {
     }
     this.joined(T);
     if (layers.traced) {
-      this.trace(T, layers.traced, marks);
+      this.trace(T, layers.traced, marks, layers.above?.roof);
     }
     /* the trees that are there, by squares: a tile has thousands */
     T.crowns = layers.crowns ? new Map() : null;
-    for (let k = 0; layers.crowns && k < layers.crowns.length; k += 3) {
-      const [x, y] = this.site(...this.flat(i, j, [[layers.crowns[k], layers.crowns[k + 1]]])[0]);
-      const key = `${Math.floor(x / CROWNS)},${Math.floor(y / CROWNS)}`;
+    const crown = (u, v, h, room) => {
+      const [x, y] = this.site(...this.flat(i, j, [[u, v]])[0]);
+      const [a, b] = [Math.floor(x / CROWNS), Math.floor(y / CROWNS)];
+      for (let k = 0; room && k < 9; k += 1) {
+        if (T.crowns.get(`${a + (k % 3) - 1},${b + Math.floor(k / 3) - 1}`)?.some((c) => Math.hypot(c[0] - x, c[1] - y) < room)) {
+          return;
+        }
+      }
+      const key = `${a},${b}`;
       if (!T.crowns.has(key)) {
         T.crowns.set(key, []);
       }
-      T.crowns.get(key).push([x, y, layers.crowns[k + 2]]);
+      T.crowns.get(key).push([x, y, h]);
+    };
+    for (let k = 0; layers.crowns && k < layers.crowns.length; k += 3) {
+      crown(layers.crowns[k], layers.crowns[k + 1], layers.crowns[k + 2], 0);
+    }
+    /* and those in the picture that the heights have nothing of */
+    const leaf = (layers.crowns && layers.above?.leaves) || [];
+    for (let k = 0; k < leaf.length; k += 2) {
+      crown(leaf[k], leaf[k + 1], 5.5, 8);
     }
     this.told(T, layers.poi || []);
     for (const f of layers.aeroway || []) {
@@ -867,10 +903,25 @@ export class World {
     return this.block(Math.floor(x / BLOCK), Math.floor(y / BLOCK)).built;
   }
 
-  /* A town centre, paved from wall to wall. */
-  paved(x, y) {
+  /* How green the ground is from the air, 0 to 1, or null: nobody knows. */
+  lush(x, y) {
+    const [e, n] = this.east(x, y);
+    const [u, v] = [e / this.m + this.X, this.Y - n / this.m];
+    const T = this.tiles.get(`${Math.floor(u)},${Math.floor(v)}`);
+    return T?.lush ? T.lush[Math.floor((v - Math.floor(v)) * LUSH) * LUSH + Math.floor((u - Math.floor(u)) * LUSH)] : null;
+  }
+
+  /* The ground between the houses of a town: 'paved' from wall to wall, or
+   * 'green', watered gardens whatever the country round it is like, or ''. */
+  yard(x, y) {
     const b = this.block(Math.floor(x / BLOCK), Math.floor(y / BLOCK));
-    return b.built > 0.24 && !b.green;
+    const lush = this.lush(x, y);
+    if (lush === null) {
+      return b.built > 0.24 && !b.green ? 'paved' : '';
+    }
+    /* of what is neither roof nor road, how much is green */
+    const share = lush / Math.max(0.25, 0.8 - b.built);
+    return b.built > 0.06 && share < (b.built > 0.24 ? 0.22 : 0.08) ? 'paved' : b.built > 0.03 && share > 0.2 ? 'green' : '';
   }
 
   /* What is asked of a box before anything is put down in it by hand. */

@@ -338,6 +338,27 @@ export function regionOf([lat, lon]) {
  * a big one is a big house and not a row of shops. */
 const SMALL = { europe: 115, britain: 150, nordic: 165, china: 170, latin: 200 };
 
+/* The roof that is really there, as far as anybody can say (./above.js, or a
+ * note on the map). Tiles are on a slope, whatever the country, and a big
+ * white roof is a flat one. */
+function roofed(R, b, area, tall) {
+  const tiled = ['ewTile', 'ewRedRoof'].includes(b.top);
+  const flat = b.shape ? b.shape === 'flat' : R.roof === 'flat' ? !(tiled && area < 420) : b.top === 'ewWhite' && area > 500 && !R.work;
+  if (b.top) {
+    R.cover = b.top;
+    R.deck = { ewTile: 'ewClay', ewRedRoof: 'ewClay', ewIronRoof: 'ewGrey' }[b.top] ?? b.top;
+  }
+  if (tall || R.asis || R.dome || b.low) {
+    return;
+  }
+  if (flat !== (R.roof === 'flat')) {
+    Object.assign(R, flat ? { roof: 'flat' } : { roof: 'hip', pitch: 0.5, eaves: 0.5, parapet: null });
+  }
+  if (b.shape && !flat) {
+    R.gabled = b.shape === 'gabled';
+  }
+}
+
 /* The recipe for one building of a live place. */
 export function bookFor(place) {
   const region = regionOf(place.at);
@@ -364,6 +385,7 @@ export function bookFor(place) {
     if (paint) {
       R.wall = paint;
     }
+    roofed(R, b, area, tall);
     /* as tall as it is said to be */
     const sum = R.floors.reduce((t, f) => t + f.h, 0);
     if (b.h > 2 && !tall && !R.work && !R.asis) {

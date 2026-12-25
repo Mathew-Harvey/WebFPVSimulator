@@ -296,9 +296,16 @@ export async function buildAnywhere(shell, onProgress, options, asked) {
   map.stats = () => ({ ...(stats ? stats() : {}), palette, ground: (x, z) => stream.floor(x, z) });
   const credit = creditLine();
   /* flying out of what has come, the land ahead is only late, so say so */
-  stream.onLate = (late) => {
-    credit.textContent = late ? `${tr('The map is slow to arrive. It fills in as it comes.')} ${CREDIT}` : CREDIT;
+  let slow = false;
+  stream.onCredit = () => {
+    const by = [CREDIT, ...(stream.credit || [])].join(', ');
+    credit.textContent = slow ? `${tr('The map is slow to arrive. It fills in as it comes.')} ${by}` : by;
   };
+  stream.onLate = (late) => {
+    slow = late;
+    stream.onCredit();
+  };
+  stream.onCredit();
   const drop = map.dispose;
   map.dispose = (...a) => {
     credit.remove();

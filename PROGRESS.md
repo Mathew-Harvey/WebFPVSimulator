@@ -80112,3 +80112,21 @@ rainforest, the primids the red sea , hawaii".
 - New `beach.js`: umbrellas and towels where a town is behind the sand (Cottesloe, Waikiki, Copacabana looked at).
 - Window frames afloat in a picture of Brno were the camera inside a house, not a fault.
 - Eight more random places looked at, no faults: 53 so far.
+
+### 25 December, late night: the roof that is really there
+
+- Asked by Mat's question through the coordinator: will a street on Earth show the house that is there? Position and outline
+  did, and nothing about its look. New `src/maps/earth/above.js` reads each roof's paint off open air photographs (USA,
+  Japan, most of Europe, about two metres to the dot), how green the ground is, and small trees the height map lacks.
+  Everywhere else it is Sentinel-2 at ten metres: right for a district's share of red, dark and light roofs, a guess for a
+  house. Measured on eight cities with both: from space red roofs are told apart only a little better than chance.
+- Overture is asked wherever the street map leaves out heights, and its floors, roof shapes and paints are used.
+- Ground between houses is paved or green by the photograph: Lyon's courtyards were paved, Los Angeles stood on sand.
+- Left out for their licences: Western Australia's and Queensland's air photographs (paid; non commercial), and New South
+  Wales' until its terms say more. So Perth is read from space.
+- What went wrong: "lush" was first a share of everything, roofs too, and dense streets with gardens stayed paved.
+- Laid over the photographs from 300 m, Lyon, Los Angeles, Austin and Nagoya match roof for roof.
+- Low draws what it did (Austin 300,373 triangles against 300,358, Lyon 303,438 against 303,968: it skips the small trees).
+  Medium is up to 15% more in Austin's trees. The stream's ticks are as before within noise (0.7 ms at the 99th on Low).
+  About 300 to 500 KB more to load for each 2 km. All reading is in the worker.
+- check:live has six new lines and passes. Not run: verify.

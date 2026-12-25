@@ -103,7 +103,10 @@ export class Stream {
     this.stats = { made: 0, workerMs: [], tickMs: [], did: [], bytes: 0, starved: 0, late: 0, missed: 0 };
     this.start = new Promise((yes, no) => {
       this.worker.onmessage = ({ data }) => {
-        if (data.started) {
+        if (data.credit) {
+          this.credit = data.credit;
+          this.onCredit?.();
+        } else if (data.started) {
           yes(data.started);
         } else if (data.failed) {
           no(new Error(data.failed));

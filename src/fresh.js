@@ -360,6 +360,7 @@
     'src/maps/dunes/signs.js',
     'src/maps/dunes/terrain.js',
     'src/maps/dunes/yard.js',
+    'src/maps/earth/above.js',
     'src/maps/earth/anywhere.js',
     'src/maps/earth/beach.js',
     'src/maps/earth/boats.js',

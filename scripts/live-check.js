@@ -41,6 +41,7 @@ import { earsOf, lieOf, topside, within } from '../src/maps/earth/plan.js';
 import { plain } from '../src/maps/earth/styles.js';
 import { Mason } from '../src/maps/earth/landmarks.js';
 import { crown, forecourt } from '../src/maps/earth/uses.js';
+import { LUSH, greens, leaves, light, likely, roofOf } from '../src/maps/earth/above.js';
 import { pitches } from '../src/maps/earth/beach.js';
 import { moored } from '../src/maps/earth/boats.js';
 import { tankers, berths, docks, quays } from '../src/maps/earth/docks.js';
@@ -649,6 +650,35 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   const busy = at(shore(0.2, -32));
   say(busy.length > 20 && busy.every(({ p, u }) => p[1] < -5 && p[1] > -40 && u[1] > 0.99) && new Set(busy.map((b) => b.name)).size === busy.length, 'a town has its umbrellas on the sand, facing the sea, once each', `${busy.length} pitches`);
   say(!at(shore(0, -32)).length && !at(shore(0.2, 70)).length, 'and there are none on a lonely beach or a frozen one');
+}
+
+/* ROOFS OFF A PICTURE: a red one, a grey one, a white one, one under a tree,
+ * on a lawn beside a wood, with a haze over it all. */
+{
+  const side = 256;
+  const rgb = new Uint8ClampedArray(side * side * 4);
+  const boxes = [[20, 20, [190, 110, 85]], [60, 20, [95, 98, 105]], [100, 20, [235, 235, 232]], [140, 20, [50, 70, 40]]];
+  for (let y = 0; y < side; y += 1) {
+    for (let x = 0; x < side; x += 1) {
+      const b = boxes.find(([u, v]) => x >= u && x < u + 20 && y >= v && y < v + 12);
+      const c = b ? b[2] : y > 200 ? [38, 58, 30] : x > 200 ? [70, 72, 76] : (x + y) % 9 ? [120, 150, 85] : [30, 30, 30];
+      rgb.set([...c.map((v, k) => v * 0.8 + [18, 24, 34][k]), 255], (y * side + x) * 4);
+    }
+  }
+  const pic = { rgb, side };
+  const lit = light(pic);
+  const ring = ([u, v]) => [[u, v], [u + 20, v], [u + 20, v + 12], [u, v + 12]].map((p) => p.map((q) => q / side));
+  const got = boxes.map((b) => roofOf(pic, lit, ring(b)));
+  say(['ewTile', 'ewRedRoof'].includes(got[0]) && ['ewSlate', 'ewIronRoof'].includes(got[1]) && got[2] === 'ewWhite' && got[3] === '', 'a roof is the colour it is in the picture, through the haze, and nobody knows one under a tree', got.join());
+  const g = greens(pic, lit);
+  say(g[10 * LUSH + 5] > 0.6 && g[10 * LUSH + LUSH - 2] < 0.05, 'a lawn is green ground and a car park is not');
+  const l = leaves(pic, lit);
+  say(l.length > 60 && Array.from({ length: l.length / 2 }, (_, k) => l[k * 2 + 1] * side).every((y) => y > 195 || (y > 15 && y < 36)), 'and trees are where it is dark and green', `${l.length / 2} spots`);
+  say(light({ rgb: new Uint8ClampedArray(64 * 64 * 4).fill(255), side: 64 }) === null, 'a sheet with nothing on it is not a picture');
+  const mix = (c) => Array.from({ length: 400 }, (_, k) => likely(c, `m${k}`)).filter((p) => ['ewTile', 'ewRedRoof', 'ewBrown'].includes(p)).length;
+  say(mix([50, 9, 20]) > mix([50, -4, 8]) + 60 && likely([50, 9, 20], 'q') === likely([50, 9, 20], 'q'), 'from space a red district has more red roofs, the same ones every time');
+  const dressed = (b) => bookFor({ at: [-31.95, 115.86] })({ id: 'h1', h: 0, home: true, tint: '', p: ring(boxes[0]), ...b }, 160);
+  say(dressed({ top: 'ewTile' }).cover === 'ewTile' && dressed({ shape: 'flat' }).roof === 'flat' && dressed({ shape: 'gabled', top: 'ewSlate' }).gabled === true, 'a house wears the roof it is said to have');
 }
 
 console.log(failed ? `${failed} failed` : 'all pass');

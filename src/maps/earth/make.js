@@ -421,8 +421,12 @@ function groundOf(world, level, x0, y0) {
   const snow = world.snow(...mid);
   /* a dome of red rock is bare at half the slope a green hill is */
   const bare = rock === 'ewRock' ? 0.955 : 0.76;
-  const town = level < 2 && world.paved(...mid) && wild !== 'ewSand' ? 'ewPave' : wild;
-  const kind = (up, x, y, h) => (h + world.sea > snow ? 'ewSnow' : up < bare ? rock : up < 0.95 ? wild : town);
+  const dry = ['ewSand', 'ewScrub', 'ewTurf', 'ewEarth'].includes(wild);
+  const town = (x, y) => {
+    const yard = level < 2 ? world.yard(x, y) : '';
+    return yard === 'paved' && (wild !== 'ewSand' || world.lush(x, y) !== null) ? 'ewPave' : yard === 'green' && dry ? 'ewGrass' : wild;
+  };
+  const kind = (up, x, y, h) => (h + world.sea > snow ? 'ewSnow' : up < bare ? rock : up < 0.95 ? wild : town(x, y));
   for (const [mat, t] of patch.ground(kind, [0.015, 0.5, 2, 6][level])) {
     bins.put(mat, t);
   }

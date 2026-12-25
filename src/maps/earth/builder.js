@@ -32,6 +32,7 @@ import { CELL, Relief, fan, fetched } from './land.js';
 import { make } from './make.js';
 import { landOf } from './climate.js';
 import { opened, traced } from './traced.js';
+import { above } from './above.js';
 import { canopy } from './canopy.js';
 
 const SOURCE = 'https://tiles.openfreemap.org/planet';
@@ -45,7 +46,16 @@ let far = null;
 let shape = '';
 let gfx = 'high';
 const asking = new Map();
+/* whose pictures the roofs came from: it is said on screen */
+const credited = new Set();
 let made = 0;
+
+/* Does the map leave out how high its houses are? Five metres is how a tile
+ * says that nobody has said. */
+const untold = (list) => {
+  const rings = (h) => list.reduce((t, f) => t + (h && f.tags.render_height !== h ? 0 : f.lines.length), 0);
+  return rings(5) > Math.max(12, rings(0) * 0.2);
+};
 
 const tile = async (i, j) => {
   const n = world.n;
@@ -53,8 +63,19 @@ const tile = async (i, j) => {
   const trees = canopy(i, j);
   const file = await fetched(shape.replace('{z}', 14).replace('{x}', ((i % n) + n) % n).replace('{y}', j));
   const layers = file ? readTile(new Uint8Array(file), LAYERS) : {};
-  if (world.bare(i, j, layers)) {
+  /* what colour the roofs are, where there is a street to have some */
+  const seen = layers.building || layers.transportation ? above(i, j) : null;
+  if (world.bare(i, j, layers) || untold(layers.building || [])) {
     layers.traced = await traced(i, j);
+  }
+  layers.above = await seen;
+  if (layers.above && !credited.has(layers.above.by)) {
+    credited.add(layers.above.by);
+    self.postMessage({ credit: [...credited] });
+  }
+  if (gfx === 'low' && layers.above) {
+    /* a slow computer has the taller trees only */
+    layers.above.leaves = null;
   }
   layers.crowns = await trees;
   return layers;

@@ -87932,3 +87932,36 @@ one had no stag. Latency: script 0.005 to 0.012 ms a frame with an animal at han
 one draw while one of them is within 150 m and ahead, for triangles that were in the hill's own mesh before. That draw
 is a rise on four hills and is written down for the owner's word; the shadow of them is drawn on Medium and High as the
 old ones' was. Counted on a machine without a graphics card.
+
+## 2026-12-25, the menus answer a mouse
+
+The title page's cards lift under a mouse and the set up sheet's buttons turn pink, and the track page and the picker's
+buttons did nothing at all. A track's card lifts with a pink edge, the page's and the picker's buttons lift a step, and
+the achievements tabs turn pink. Behind `(hover: hover)`, so a finger leaves nothing stuck lit.
+Checks: minigames-check tracks and achievements-car all passed; a mouse was switched on in headless Chrome to see the
+two on the track page move. Latency: none, CSS on menus.
+
+## 2026-12-25, Mini games' last card on an upright phone
+
+Eleven cards two across left the eleventh alone beside a hole. It takes the whole row, as Multiplayer's odd one does.
+Checks: minigames-check fit all passed; seen at 390x844 and 360x640. Latency: none, CSS on a menu.
+
+## 2026-12-25, the music over Controls on a phone on its side
+
+At 667x375 the music dock, wide with a long track's name, lay over the title page's Settings and Controls buttons. On a
+short landscape window it sits in the corner above that row. Checks: minigames-check fit, with a new line that fails on the
+old page; seen at 667x375 to 932x430. Latency: none, CSS on the title.
+
+## 2026-12-25, Fly solo on a phone held sideways
+
+Nine or ten cards in one row were slivers with half a name each ("Five inch racing" in letters nobody could read). Two rows
+of five, the career twice as wide where the week's card is not up, and only the career keeps its tag.
+Checks: lint:shell 7 problems with and without it (not this change's), seen at 667x375, 844x390, 932x430 with no card over
+another. Latency: none, CSS on the title.
+
+## 2026-12-25, Space and a pad's A pass the rival card too
+
+A finger's natural way past a card is Space or A, and both are the drift car's hand brake, which did nothing to the card.
+The hand brake ends it now, on its own edge: the car is held on the line with the hand brake on while the card is up, and
+a shared edge would have stopped the gas from ending it. Checks: minigames-check drivecircuit all passed, with a line for
+it; Space pressed on the real card. Latency: none, before the start.

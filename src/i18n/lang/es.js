@@ -2420,7 +2420,7 @@ export default {
 "j4wxsb": "Freestyler Pro",
 "1h6ypv": "Corredor y Freestyler Pro",
 "l7wobz": "Aprende a volar",
-"44yhmg": "Carreras",
+"44yhmg": "Carrera",
 "v6c2l7": "Modo Angle, del despegue al aterrizaje",
 "fupc7u": "Navegación en Angle",
 "7o573m": "Anillos, postes y una primera vuelta",
@@ -5304,7 +5304,7 @@ export default {
 "1kb34kt": "Un cabo donde el oleaje de invierno llega tan alto como un templo. A los surfistas los remolcan motos de agua, bajan por la pared y desaparecen tras el labio. Persíguelos por la ola y a través del tubo, o suelta la cuerda y surféala tú.",
 "tzoqt7": "¡Nuevo! Olas gigantes",
 "1xx1ljw": "Que te remolquen a una gigante y surféala hasta el tubo, o persigue a los surfistas a través de él con tu quad.",
-"9ddthj": "Surf",
+"9ddthj": "El surf",
 "40n152": "Surfearla",
 "tkyaum": "¡ADENTRO!",
 "tmsuvt": "Que te remolquen a una serie de tres olas y surféalas tú mientras un quad bot te graba. Luego mira tu película.",
@@ -7535,5 +7535,9 @@ export default {
 "1h6xxd3": "Añade tu bandera",
 "8swm3j": "Tris, tras",
 "o141km": "Por equipos",
-"1njpaoz": "Pilla-pilla"
+"1njpaoz": "Pilla-pilla",
+"d8ppz0": "Este rival es atrevido: va pegado y un poco a lo loco.",
+"rqdrug": "Este rival es muy limpio: casi nunca falla.",
+"1s66g6o": "Este rival cruza el coche tarde.",
+"1i20omr": "Este rival espera detrás y luego se lanza."
 };

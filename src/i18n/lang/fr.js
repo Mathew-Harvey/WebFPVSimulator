@@ -2818,7 +2818,7 @@ export default {
 "126t8p2": "Casque audio",
 "s0thej": "Casquette",
 "lqiydj": "Lunettes rondes",
-"1plchy5": "Bonnet",
+"1plchy5": "Bonnet de laine",
 "1vsychw": "Bandeau",
 "aaox26": "Écharpe",
 "e3b8jk": "Oreilles de chat",
@@ -5178,7 +5178,7 @@ export default {
 "1f5tpqd": "Vagues",
 "79cfmy": "Couleurs",
 "1f8350a": "Aide",
-"18zshg9": "Surfer",
+"18zshg9": "Prendre la vague",
 "17ft21t": "Glisse le doigt à gauche pour tourner. Vitesse lâche la corde, puis accélère. Frein te ralentit pour attendre un tube. Maintiens Saut et relâche pour sauter.",
 "182400m": "Le stick gauche tourne. RT lâche la corde, puis accélère. LT te ralentit pour attendre un tube. Maintiens {0} et relâche pour sauter. RB, c'est la caméra, et {1} maintenu recommence.",
 "1oh73r0": "Tourne avec le manche. En avant, tu lâches la corde, puis tu accélères. En arrière, tu ralentis pour attendre un tube. Monte les gaz et relâche pour sauter.",
@@ -5304,7 +5304,7 @@ export default {
 "1kb34kt": "Une pointe où la houle d'hiver arrive aussi haute qu'un temple. Les surfeurs sont tractés par des jet-skis, descendent la face et disparaissent derrière la lèvre. Suis-les le long de la vague et à travers le tube, ou lâche la corde et surfe-la toi-même.",
 "tzoqt7": "Nouveau ! Vagues géantes",
 "1xx1ljw": "Fais-toi tracter dans une géante et surfe-la jusqu'au tube, ou suis les surfeurs à travers avec ton quad.",
-"9ddthj": "Surf",
+"9ddthj": "Le surf",
 "40n152": "La surfer",
 "tkyaum": "PLONGE !",
 "tmsuvt": "Fais-toi tracter dans une série de trois vagues et surfe-les toi-même pendant qu'un quad bot te filme. Ensuite, regarde ton film.",
@@ -7535,5 +7535,9 @@ export default {
 "1h6xxd3": "Ajoute ton drapeau",
 "8swm3j": "Coupe, coupe",
 "o141km": "Sport d'équipe",
-"1njpaoz": "Jeu du chat"
+"1njpaoz": "Jeu du chat",
+"d8ppz0": "Ce rival est culotté : collé à toi, et un peu fou.",
+"rqdrug": "Ce rival est propre : il se trompe très rarement.",
+"1s66g6o": "Ce rival se met en travers tard.",
+"1i20omr": "Ce rival reste en retrait, puis fond sur toi."
 };

@@ -7535,5 +7535,9 @@ export default {
 "1h6xxd3": "Flagge hinzufügen",
 "8swm3j": "Schnipp, schnapp",
 "o141km": "Teamsport",
-"1njpaoz": "Fangen"
+"1njpaoz": "Fangen",
+"d8ppz0": "Dieser Rivale ist mutig: dicht dran und etwas wild.",
+"rqdrug": "Dieser Rivale fährt sauber: fast nie ein Fehler.",
+"1s66g6o": "Dieser Rivale stellt sein Auto spät quer.",
+"1i20omr": "Dieser Rivale lauert hinten und schlägt dann zu."
 };

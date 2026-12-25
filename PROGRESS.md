@@ -84658,3 +84658,11 @@ lint:i18n passes. Not looked at on screen yet. Steam only, so nothing on the web
 The one thing left on the menus list from the night. A friend's code typed on a game's track page opened the rooms' own pages, and backing out of them landed on Mini games, not the track page it was typed on. joinCode now takes the way back with it: a Back (Escape or a pad's B, or Cancel on the spinner) that leaves no sheet puts the track page up again, on the same card. Fly solo, Back to rooms and getting into a room are as before.
 
 Checked: minigames-check --only=tracks, new block, passes; on the code as it was, its first Back check fails. lint:i18n and lint:preload pass; lint:shell has the same 7 lines as the release head. A menu path only: no latency effect.
+
+## 2026-12-25 02:30Z: the mini games' words, all nine read through and looked at on screen (menus)
+
+Hindi (101 lines), Japanese (69), Korean (106) and Chinese (37) after the first five. A drift battle's score line was wrong in German, Russian and Hindi. In Korean the drift and controls lines were in very casual speech; polite now.
+
+Then set up, play, pause and results of all four games pictured in every language at 1920x1080 and 960x600 (the desktop window's smallest). Found and mended: the surf's "Surf" button stayed English in Spanish and French, and French "Bonnet" (the camera on the car's bonnet) read as the beanie, because another line's translation is that very word and tr() takes it as already said; "Race" read as "races" in Spanish and Russian; in Portuguese "Assistências" ran into its minus button. Drift's four new battle lines (wits.js, on its way from the drift thread) are in the nine catalogues.
+
+Still machine drafts with no native reader, least sure of Korean, Hindi and Japanese. lint:i18n passes. Steam only but the one CSS line: no latency effect.

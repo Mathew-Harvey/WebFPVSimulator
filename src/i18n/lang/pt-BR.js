@@ -7535,5 +7535,9 @@ export default {
 "1h6xxd3": "Adicione sua bandeira",
 "8swm3j": "Tic, tic",
 "o141km": "Em equipe",
-"1njpaoz": "Pega-pega"
+"1njpaoz": "Pega-pega",
+"d8ppz0": "Este rival é ousado: vem colado e é meio doido.",
+"rqdrug": "Este rival é caprichoso: quase nunca erra.",
+"1s66g6o": "Este rival fica de lado bem tarde.",
+"1i20omr": "Este rival fica atrás e depois dá o bote."
 };

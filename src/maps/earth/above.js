@@ -83,18 +83,34 @@ async function photo(src, i, j) {
   return { rgb: g.getImageData(0, 0, side, side).data, side };
 }
 
-const line = (v) => {
+/* Both by table: a tile has five thousand roofs of a hundred dots, and
+ * worked out dot by dot they held up a start by most of a second. */
+const LINE = Float64Array.from({ length: 256 }, (_, v) => {
   const c = v / 255;
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+});
+const ROOT = Float64Array.from({ length: 4097 }, (_, k) => {
+  const v = k / 4000;
+  return v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116;
+});
+const line = (v) => LINE[Math.max(0, Math.min(255, Math.round(v)))];
+const root = (v) => {
+  const k = Math.min(4095, Math.floor(v * 4000));
+  return ROOT[k] + (ROOT[k + 1] - ROOT[k]) * (v * 4000 - k);
 };
-const root = (v) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
 /* Lightness, red over green, yellow over blue. */
-export function lab(r, g, b) {
-  const [R, G, B] = [line(r), line(g), line(b)];
+const LAB = [0, 0, 0];
+export function lab(r, g, b, out = [0, 0, 0]) {
+  const R = line(r);
+  const G = line(g);
+  const B = line(b);
   const x = root((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.9505);
   const y = root(0.2126 * R + 0.7152 * G + 0.0722 * B);
   const z = root((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.089);
-  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  out[0] = 116 * y - 16;
+  out[1] = 500 * (x - y);
+  out[2] = 200 * (y - z);
+  return out;
 }
 
 /*
@@ -140,9 +156,12 @@ export function light({ rgb, side }) {
 }
 
 /* The dots of an outline drawn in by a fifth, so that what is read is roof
- * and not the garden: a list of [l, a, b]. */
-function dots(photo, lit, ring) {
-  const { rgb, side } = photo;
+ * and not the garden, put in DOTS as l, a, b. How many there are, and how
+ * many of them are roof and no tree or shadow, which are the ones put. */
+const MOST = 1024;
+const DOTS = [0, 1, 2].map(() => new Float32Array(MOST));
+const EDGE = new Float64Array(4096);
+function dots({ rgb, side }, { low, by }, ring) {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [x, y] of ring) {
     x0 = Math.min(x0, x);
@@ -152,35 +171,46 @@ function dots(photo, lit, ring) {
   }
   const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
   if (cx < 0 || cx >= 1 || cy < 0 || cy >= 1) {
-    return [];
+    return [0, 0];
   }
-  const q = ring.map(([x, y]) => [(cx + (x - cx) * 0.8) * side, (cy + (y - cy) * 0.8) * side]);
   const half = [(x1 - x0) * 0.4 * side, (y1 - y0) * 0.4 * side];
   /* a big roof is read by every second or third dot */
   const step = Math.max(1, Math.floor(Math.max(...half) / 14));
-  const out = [];
+  const [from, to] = [Math.max(0, Math.round(cx * side - half[0])), Math.min(side - 1, cx * side + half[0])];
+  let [all, n] = [0, 0];
   for (let y = Math.max(0, Math.round(cy * side - half[1])); y <= Math.min(side - 1, cy * side + half[1]); y += step) {
-    for (let x = Math.max(0, Math.round(cx * side - half[0])); x <= Math.min(side - 1, cx * side + half[0]); x += step) {
-      let on = false;
-      for (let k = 0, o = q.length - 1; k < q.length; o = k, k += 1) {
-        const [a, b] = [q[k], q[o]];
-        if ((a[1] > y + 0.5) !== (b[1] > y + 0.5) && x + 0.5 < ((b[0] - a[0]) * (y + 0.5 - a[1])) / (b[1] - a[1]) + a[0]) {
-          on = !on;
-        }
+    /* where the outline crosses this row */
+    let many = 0;
+    const h = (y + 0.5) / side;
+    for (let k = 0, o = ring.length - 1; k < ring.length; o = k, k += 1) {
+      const [ay, bz] = [cy + (ring[k][1] - cy) * 0.8, cy + (ring[o][1] - cy) * 0.8];
+      if ((ay > h) !== (bz > h) && many < EDGE.length) {
+        const [ax, bx] = [cx + (ring[k][0] - cx) * 0.8, cx + (ring[o][0] - cx) * 0.8];
+        EDGE[many] = (((bx - ax) * (h - ay)) / (bz - ay) + ax) * side - 0.5;
+        many += 1;
       }
-      if (on) {
-        const p = (y * side + x) * 4;
-        if (rgb[p] + rgb[p + 1] + rgb[p + 2] > 758) {
-          continue;
-        }
-        out.push(lab(...[0, 1, 2].map((c) => Math.max(0, Math.min(255, (rgb[p + c] - lit.low[c]) * lit.by)))));
+    }
+    for (let x = from; x <= to; x += step) {
+      let on = false;
+      for (let k = 0; k < many; k += 1) {
+        on = x < EDGE[k] ? !on : on;
+      }
+      const p = (y * side + x) * 4;
+      if (!on || rgb[p] + rgb[p + 1] + rgb[p + 2] > 758) {
+        continue;
+      }
+      all += 1;
+      lab((rgb[p] - low[0]) * by, (rgb[p + 1] - low[1]) * by, (rgb[p + 2] - low[2]) * by, LAB);
+      if (LAB[0] >= 18 && !(LAB[1] < -4 && LAB[2] > 5) && n < MOST) {
+        DOTS[0][n] = LAB[0];
+        DOTS[1][n] = LAB[1];
+        DOTS[2][n] = LAB[2];
+        n += 1;
       }
     }
   }
-  return out;
+  return [all, n];
 }
-
-const middle = (l) => l.sort((a, b) => a - b)[l.length >> 1];
 
 /* The paint of ours that a colour is nearest to being. */
 export function paintFor([l, a, b]) {
@@ -208,16 +238,25 @@ export function paintFor([l, a, b]) {
 }
 
 /* One roof off a sharp picture, or '' where a tree or a shadow lies on it. */
+const SOME = new Float32Array(MOST);
+const middle = (list, n, keep) => {
+  let m = 0;
+  for (let i = 0; i < n; i += 1) {
+    if (DOTS[0][i] >= keep) {
+      SOME[m] = list[i];
+      m += 1;
+    }
+  }
+  return SOME.subarray(0, m).sort()[m >> 1];
+};
 export function roofOf(photo, lit, ring) {
-  const all = dots(photo, lit, ring);
-  const seen = all.filter(([l, a, b]) => l >= 18 && !(a < -4 && b > 5));
-  if (seen.length < Math.max(3, all.length * 0.35)) {
+  const [all, n] = dots(photo, lit, ring);
+  if (n < Math.max(3, all * 0.35)) {
     return '';
   }
   /* the side the sun is on */
-  const m = middle(seen.map((p) => p[0]));
-  const sunny = seen.filter((p) => p[0] >= m);
-  return paintFor([0, 1, 2].map((k) => middle(sunny.map((p) => p[k]))));
+  const m = middle(DOTS[0], n, -Infinity);
+  return paintFor(DOTS.map((list) => middle(list, n, m)));
 }
 
 /* How much of the ground is green, by squares, LUSH to a side: a street with

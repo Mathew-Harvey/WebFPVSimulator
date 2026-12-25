@@ -80153,3 +80153,16 @@ rainforest, the primids the red sea , hawaii".
   63,658 to 46,776. The colour pass is as it was. Between 0.01 and 0.18% of the picture's dots moved by more than 24
   of 255. These are counts, a proxy: the time on a real card is not measured yet.
 - check:live has a new line. Not run: verify.
+
+### 25 December, late night: the start won back most of what the roofs took
+
+- Starting a place took about two seconds longer with the roof pictures (Lyon on Low, headless, 17.7 s against 20.0 on
+  the mean of three). The first tiles came no later: the time went on reading five thousand roofs a tile in the worker,
+  and on the two tiles after the first four.
+- `roofOf` (above.js) does the same with tables and without a list for every dot: 182 to 61 ms, then 143 to 39, for
+  6,000 made up roofs on a real picture, with 98.6% of them the same paint. Houses of a tile are put in place in 118 to
+  247 ms where it was 225 to 460.
+- What went wrong: asking for the whole ring of tiles at once made the start slower (21 s): they fight the first four for
+  the line. Taken out again.
+- After: 18.6, 21.3 and 17.4 s against 17.8, 18.3 and 16.5 on the version before the roofs, in turns. Still about a
+  second more, and noisy. check:live passes. Not run: verify.

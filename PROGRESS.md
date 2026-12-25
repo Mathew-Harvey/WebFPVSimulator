@@ -80395,3 +80395,20 @@ rainforest, the primids the red sea , hawaii".
   waited up to 5 s for its photographs. In the first 6 s it now waits 0.7 s, and the pictures are mended in: 0.6 s.
 - Went wrong: sending for the outer tiles while the start loads also did it, and made Tokyo's start 7 s longer. Thrown out.
 - check:live, check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6 AM (Perth): cities stand as high as they do
+
+- `rises.js`: the European Commission's survey of building heights (GHS-BUILT-H R2023A, CC BY 4.0, NOTICE), the mean of every
+  ninety metres of the Earth, read from its one 6 GB file by the piece: three small requests a flight, 80 to 730 kB. It holds up
+  nothing: late, it is mended in like the roofs. A building with no height noted takes one from it (`risen`, books.js).
+- `risen` was set against 57,000 buildings of known height in eighteen cities. The mean is right for a street and not for a
+  house: under 80 square metres a building is 0.6 of it, over 500 a tenth more. Low towns are surveyed half as high again as
+  they are (York, Fremantle, San Francisco: 12 m said, 8 m real), so what is under 20 m is brought down, and three floors or
+  fewer is left to the recipe as before.
+- Raised: Medellin 31% of its buildings, Rocinha 28%, Kyoto 29%, Luanda 11%, Lagos 10%, Bogota 2%. A Perth suburb 0.1%, York 0.4%,
+  Houston, Banff and Hallstatt none or next to it.
+- Male is too small an island for the survey, which has it at 3 m: written down with the Nile and Sana'a in `reach`.
+- Google's own finer survey (Open Buildings 2.5D) cannot be read from a page: its server does not allow it.
+- Cost, Low, before and after, this container: start at Medellin 7.2 and 7.4 s, at Kyoto 10.7 and 11.8 s, which now also fills
+  its room and brings the detail in by 15% as crowded cities do. Ticks at the 99th unchanged, 0.7 to 1.0 ms. No holes.
+- check:live (five new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

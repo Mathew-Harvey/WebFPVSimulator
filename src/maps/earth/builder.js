@@ -34,6 +34,7 @@ import { landOf } from './climate.js';
 import { opened, traced } from './traced.js';
 import { above } from './above.js';
 import { canopy } from './canopy.js';
+import { rises } from './rises.js';
 
 const SOURCE = 'https://tiles.openfreemap.org/planet';
 const LAYERS = ['building', 'transportation', 'water', 'waterway', 'landcover', 'landuse', 'park', 'aeroway', 'poi'];
@@ -78,7 +79,7 @@ let began = 0;
 let flying = 0;
 const late = [];
 /* how long each took to come, for whoever wants to know: ms */
-const took = { file: [], traced: [], above: [], crowns: [] };
+const took = { file: [], traced: [], above: [], crowns: [], rise: [] };
 
 const tile = async (i, j) => {
   const n = world.n;
@@ -89,10 +90,13 @@ const tile = async (i, j) => {
   });
   /* the trees come with it, and never hold it up by failing */
   const trees = timed('crowns', canopy(i, j));
+  const lat = (v) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * v) / n))) * 180) / Math.PI;
+  const lon = (v) => ((((v % n) + n) % n) / n) * 360 - 180;
+  const rise = timed('rise', rises([lat(j + 1), lon(i), lat(j), lon(i) + 360 / n]).catch(() => null));
   const file = await timed('file', fetched(shape.replace('{z}', 14).replace('{x}', ((i % n) + n) % n).replace('{y}', j)));
   const layers = file ? readTile(new Uint8Array(file), LAYERS) : {};
   /* what colour the roofs are, where there is a street to have some */
-  const jobs = { crowns: trees, above: layers.building || layers.transportation ? timed('above', above(i, j)) : null };
+  const jobs = { crowns: trees, rise: layers.building ? rise : null, above: layers.building || layers.transportation ? timed('above', above(i, j)) : null };
   if (world.bare(i, j, layers) || untold(layers.building || [])) {
     jobs.traced = timed('traced', traced(i, j));
   }
@@ -120,7 +124,7 @@ const tile = async (i, j) => {
   /* the world is given what there is, and the rest is added to its own copy */
   const now = { ...layers };
   done.then(() => {
-    if (['traced', 'above', 'crowns'].some((k) => layers[k] && !now[k])) {
+    if (['traced', 'above', 'crowns', 'rise'].some((k) => layers[k] && !now[k])) {
       late.push([i, j, layers]);
       mend();
     }

@@ -363,6 +363,9 @@ keeps the message itself.
                 doi 10.5281/zenodo.8174931) and the City of Vancouver (Open
                 Government Licence, Vancouver)
     Heights     Mapterhorn, https://mapterhorn.com/attribution
+    City heights  GHS-BUILT-H R2023A, European Commission, Joint Research Centre
+                (CC BY 4.0), https://registry.opendata.aws/ghs-built-h/: the mean
+                height of a street, for buildings with none noted
     Trees       High Resolution Canopy Height Maps v2, Meta and the World Resources
                 Institute (CC BY 4.0), from the copy Taylor Geospatial keeps at
                 https://source.coop/tge-labs/meta-chm-v2

@@ -446,7 +446,32 @@ function roofed(R, b, area, tall, region) {
 export function reach(b, [lat, lon]) {
   const nile = lat > 23.9 && lat < 31.7 && lon > 29.6 && lon < 33;
   const sanaa = Math.abs(lat - 15.355) < 0.012 && Math.abs(lon - 44.213) < 0.012;
-  return (nile || sanaa) && b.area > 45 ? (3 + Math.round(seeded(b.id, 1) * 3.4)) * 3.2 : 0;
+  /* a city on an island of its own, five floors to every house */
+  const male = Math.abs(lat - 4.1755) < 0.007 && Math.abs(lon - 73.509) < 0.011;
+  return (nile || sanaa || male) && b.area > 45 ? (3 + Math.round(seeded(b.id, 1) * 3.4)) * 3.2 : 0;
+}
+
+/*
+ * And where the survey says how high the street stands (./rises.js): `mean`,
+ * in metres. Held against 57,000 buildings of known height in eighteen
+ * cities, a small house is three fifths of its street's mean and a large one
+ * a tenth more, and where the mean is over twenty one in eight is a tower
+ * among the rest. Three floors and under is what a house gets anyway.
+ */
+export function risen(b, mean) {
+  if (!(mean > 8) || b.area < 40 || b.work || b.low || ['church', 'fuel', 'school'].includes(b.use)) {
+    return 0;
+  }
+  const size = b.area < 80 ? 0.6 : b.area < 200 ? 0.78 : b.area < 500 ? 1 : 1.1;
+  const own = seeded(b.id, 71);
+  const tower = mean > 20 && b.area > 220 && b.area < 1800 && own > 0.87 ? 1.55 : 1;
+  /* a low town is surveyed higher than it is: York and Fremantle at twelve
+   * metres stand at eight */
+  const sure = mean - Math.max(0, 20 - mean) * 0.35;
+  /* nobody builds a pencil */
+  const h = Math.min(sure * size * (0.78 + 0.44 * seeded(b.id, 72)) * tower, 4.5 * Math.sqrt(b.area));
+  const floors = Math.round(h / 3.2);
+  return floors > 3 ? floors * 3.2 + 0.4 : 0;
 }
 
 /*

@@ -34,7 +34,7 @@ import { AROUND, CELL, snowLine } from './land.js';
 import { COURT, Z, WIDE, area2, grain, inRing, ribbon, tidy } from './live.js';
 import { settle, Taken } from './yards.js';
 import { lotsOf, polesOf } from './gardens.js';
-import { regionOf, reach } from './books.js';
+import { regionOf, reach, risen } from './books.js';
 import { climateOf } from './climate.js';
 import { seeded } from './styles.js';
 import { lieOf } from './plan.js';
@@ -433,6 +433,8 @@ export class World {
     const T = { i, j, buildings: [], ways: [], paths: [], rails: [], streams: [], water: [], green: [], lived: [], works: [], squares: [], bridges: [], jetties: [], strips: [], aprons: [], shores: [], pumps: [] };
     T.lush = layers.above?.green || null;
     T.land = layers.above?.land || null;
+    /* how high the street stands, for who has no height: (lat, lon) to m */
+    T.rise = layers.rise || null;
     const marks = marksOf(this);
     (layers.building || []).forEach((f, k) => {
       if (f.tags.hide_3d || f.type !== 3) {
@@ -594,6 +596,9 @@ export class World {
       const round = b.p.length > 7 && Math.abs(w - d) < 0.12 * w && Math.abs(b.area / (w * d) - 0.77) < 0.05;
       if (T.works.some((f) => holds(f.box, x, y) && inRing(f.rings[0], x, y))) {
         b.work = round ? 'tank' : b.use ? undefined : 'shed';
+      }
+      if (T.rise && !b.h && !b.low) {
+        b.h = risen(b, T.rise(...this.where(x, y)));
       }
     }
     this.stacked(T);
@@ -1075,10 +1080,11 @@ export class World {
         region: regionOf(this.where((i + 0.5) * BLOCK, (j + 0.5) * BLOCK)), seed: 'w', ways: this.find('ways', wide), paths: this.find('paths', wide), rails: this.find('rails', wide), buildings,
         water: this.find('water', wide).map((f) => f.rings), green: this.find('green', wide), lived, works, most: Infinity, ribbon, inside: (p) => holds(box, ...p),
       }) : { houses: [], fences: [], sheds: [], pools: [], trees: [], cars: [] };
+      const rise = this.tiles.get(this.tileAt((i + 0.5) * BLOCK, (j + 0.5) * BLOCK).join())?.rise;
       for (const h of b.houses) {
         h.box = boxOf(h.p);
         h.area = Math.abs(area2(h.p)) / 2;
-        h.h ||= reach(h, this.where((i + 0.5) * BLOCK, (j + 0.5) * BLOCK));
+        h.h ||= reach(h, this.where((i + 0.5) * BLOCK, (j + 0.5) * BLOCK)) || risen(h, rise ? rise(...this.where((h.box[0] + h.box[2]) / 2, (h.box[1] + h.box[3]) / 2)) : 0);
       }
       /* how much of the block is house: a town centre is paved */
       const stand = [...buildings.filter((h) => holds(box, h.box[0], h.box[1]) && !h.low), ...b.houses];

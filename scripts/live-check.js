@@ -48,7 +48,8 @@ import { pitches } from '../src/maps/earth/beach.js';
 import { bands, parasols } from '../src/maps/earth/terrace.js';
 import { moored } from '../src/maps/earth/boats.js';
 import { tankers, berths, docks, quays } from '../src/maps/earth/docks.js';
-import { bookFor, regionOf, reach } from '../src/maps/earth/books.js';
+import { bookFor, regionOf, reach, risen } from '../src/maps/earth/books.js';
+import { riseOf, sampleOf } from '../src/maps/earth/rises.js';
 import { directory, entry, number, opened, traced } from '../src/maps/earth/traced.js';
 import { SIDE, canopy, crownsOf, layoutOf } from '../src/maps/earth/canopy.js';
 import { bale, bank, farm } from '../src/maps/earth/farm.js';
@@ -866,6 +867,21 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   const house = { id: 'o1', p: [[0, 0], [12, 0], [12, 9], [0, 9]], area: 108, h: 0, holes: [], box: [0, 0, 12, 9] };
   const [dead, near] = [[40.7505, 14.487], [40.76, 14.46]].map((at) => bookFor({ at })(house, 108));
   say(dead.ruin && dead.floors.length === 1 && dead.floors[0].h < 1 && dead.parapet.h >= 1 && dead.roof === 'flat' && !near.ruin, 'a house in Pompeii is its walls, and one down the road has a roof');
+}
+
+/* HOW HIGH A CITY STANDS where nobody has written it down. */
+{
+  const [x, y] = sampleOf(6.2476, -75.5658);
+  say(Math.floor(x / 512) === 244 && Math.floor(y / 512) === 194, 'Medellin is in the piece of the survey it was read from');
+  const grid = Uint8Array.from({ length: 64 }, (_, k) => (k % 8 < 4 ? 30 : 90));
+  const q = riseOf(grid, 8, Math.floor(x) - 4, Math.floor(y) - 4);
+  const [west, east] = [q(6.2476, -75.5658 - 2.5 / 1200), q(6.2476, -75.5658 + 2.5 / 1200)];
+  say(Math.abs(west - 10) < 0.01 && Math.abs(east - 30) < 0.01 && q(6.2476, -75.5658) >= west && riseOf(new Uint8Array(64), 8, 0, 0) === null, 'a street takes the height of its own square, and open country none');
+  const all = (area, mean, more) => Array.from({ length: 400 }, (_, k) => risen({ id: `r${k}`, area, ...more }, mean));
+  const mid = (v) => [...v].sort((a, b) => a - b)[200];
+  say(all(120, 8.7).every((h) => !h) && all(120, 12).filter(Boolean).length < 20, 'a suburb is left as it was');
+  say(mid(all(600, 29)) > 24 && mid(all(600, 29)) < 38 && mid(all(150, 29)) < mid(all(600, 29)) && all(600, 29).some((h) => h > 45), 'a city centre stands up, its large buildings higher than its small, with a tower here and there');
+  say(all(60, 60).every((h) => h <= 4.5 * Math.sqrt(60) + 2.1) && all(600, 29, { work: 'shed' }).every((h) => !h) && all(600, 29, { use: 'church' }).every((h) => !h), 'and there are no pencils, nor sheds or churches of ten floors');
 }
 
 /* AN OLD TOWN: its square, its bell tower part by part, and the palace that

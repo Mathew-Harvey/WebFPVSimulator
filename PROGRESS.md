@@ -84814,3 +84814,9 @@ LATENCY: no draw, pass or shader more in flight. The rider's pose is 0.001 ms a 
 traffic did it before; the script of a whole flying frame at Sakamichi Steps on Low was 1.8 ms in the median before and 1.9 and at Kaiserhang on
 Medium 3.1 and 3.0, three and two pairs in turn in a headless browser, which is no difference that can be told from the noise of it. The ghost beside
 a player is the one that was there. A headless browser is a proxy: ride it, and film a run on a slow machine, and look at the frame rate.
+
+CHECKS on the joined tree: check:ride 601 of 601 (before the join, no bike file differs since), check:downhill 315 of 315 (the same), minigames-check
+film, ride, downhill, ridetrack and rideloads, together-shots downhill and check:rides against the board of this round, lint:i18n, lint:preload,
+lint:quality 79 of 79. Two of the game's checks had asked for a ghost of a run that was put down just above the finish line; that is no whole run and
+is no ghost any more, so they make a whole one. The board: npm test with Postgres, all passed. `npm run verify` was not run, and nobody has
+ridden it.

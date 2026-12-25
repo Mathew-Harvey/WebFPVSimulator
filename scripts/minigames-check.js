@@ -47,6 +47,12 @@ const only = new Set((process.argv.find((a) => a.startsWith('--only=')) || '--on
 const known = new Set();
 const picked = (name) => known.add(name) && only.has(name);
 const wanted = (name) => picked(name) || !only.size;
+/* A best run of the whole track to ride beside: the page's own finish here is a
+ * bike put down just above the line, and that is no run to keep a ghost of. */
+const BEST_BESIDE = `const { RideModel, RIDE_STEP, riderSticks } = await import('/src/game/ridemodel.js'); const { tapeOfTake, ghostOn } = await import('/src/share/rideghosts.js');
+  const gm = new RideModel(r.course, 'assist'); const gs = {}; const gp = {}; const take = []; let gt = 0;
+  for (let i = 0; gm.s < r.course.finishS && gt < 400; i += 1, gt += RIDE_STEP) { riderSticks(gm, 0.8, gs); gm.step(gs); if (i % 8 === 0) { gm.pose(gp); take.push({ t: gt * 1000, ...gp, down: gm.down }); } }
+  r.bestGhost = ghostOn(tapeOfTake(take, r.course, gt * 1000), r.course);`;
 
 const sleep = (ms) => new Promise((r) => {
   setTimeout(r, ms);
@@ -1229,6 +1235,7 @@ async function sceneRide() {
     /* THE GHOST: one rider on a time trial, so it is off until it is asked
      * for, and then it is their own best run and nobody else's. */
     const who = () => ev(`${R} return [r.prefs.ghost, Boolean(r.ghost), r.pauseValues()['ride-ghost']].join(' ');`);
+    await ev(`${R} ${BEST_BESIDE} return 1;`);
     const b0 = await who();
     await page.tap('KeyG');
     const b1 = await who();
@@ -1644,7 +1651,7 @@ async function sceneRideLoads() {
       await sleep(2500);
       const one = await ev('return window.__made;');
       check('nothing is made on the way, or for the edit', one.length === 0, `${one.length} ${one.slice(0, 6).join(', ')}`);
-      await ev(`${R} r.prefs.ghost = true; r.restart(); r.held = false; return 1;`);
+      await ev(`${R} ${BEST_BESIDE} r.prefs.ghost = true; r.restart(); r.held = false; return 1;`);
       await until(`${R} return r.state === 'run' && r.model.s > 60;`, 60000);
       /* THE CLOCK IS WRITTEN OVER, not taken out and put in: a node put in
        * works out the styles of the whole HUD again, a millisecond a frame */

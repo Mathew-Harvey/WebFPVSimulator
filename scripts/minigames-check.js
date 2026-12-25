@@ -6751,7 +6751,7 @@ async function sceneGtTouch() {
        * the phone upright a tip lay on one's place and lap, the gap was behind
        * Camera and the chip for the help was on the gear. */
       await ev(`${GR} r.lesson = null; r.__hold = r.frame; r.frame = () => {}; return 1;`);
-      for (const [pw, ph] of { 844: [[844, 390], [667, 375]], 390: [[390, 844], [390, 664]] }[w] || [[w, h]]) {
+      for (const [pw, ph] of { 844: [[844, 390], [667, 375], [1024, 768], [1180, 820]], 390: [[390, 844], [390, 664], [768, 1024], [820, 1180]] }[w] || [[w, h]]) {
         await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: pw, height: ph, deviceScaleFactor: 1, mobile: true }, page.sessionId);
         await until(`return innerWidth === ${pw} && innerHeight === ${ph};`, 5000);
         await sleep(250);

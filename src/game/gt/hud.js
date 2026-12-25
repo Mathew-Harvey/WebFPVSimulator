@@ -235,6 +235,15 @@ body.is-gt .df-hud { display: none !important; }
   .gt.has-touch :is(.gt-flag, .gt-call) { top: var(--said); } .gt.has-touch .gt-note { top: calc(var(--said) + 46px); } .gt.has-touch:has(> .gt-lights:not([hidden])) .gt-note { top: calc(var(--said) + 96px) !important; }
   .gt.has-touch .gt-delta { left: auto; right: 24px; top: 176px; transform: rotate(-2deg); }
   .gt.has-touch .ac { bottom: 252px; } .gt.has-touch:has(> .gt-tip:not([hidden])) .ac { visibility: hidden; } }
+/* A tablet held upright has the phone's column and not its rules: the first
+ * tip lay on the clock and on the minus of the help. It goes over the pedals,
+ * the lamps beside the order and what is said under it. */
+@media (orientation: portrait) and (min-width: 701px) and (max-width: 960px) {
+  .gt.has-touch .gt-lights { left: auto; right: 24px; top: 176px; transform: none; }
+  .gt.has-touch .gt-tip { top: auto !important; bottom: 196px; max-width: calc(100vw - 48px); }
+  .gt.has-touch :is(.gt-flag, .gt-call) { top: 350px; } .gt.has-touch .gt-call { font-size: 52px; }
+  .gt.has-touch .gt-note { top: 416px !important; } .gt.has-touch .gt-delta { left: auto; right: 24px; top: 176px; transform: rotate(-2deg); }
+}
 /* A window half a screen wide, on keys: the lamps stood on the clock, what is
  * said on the order, and the first tip beside the dash had room for one word a
  * line. The lamps go beside the order, what is said under it, and the tip

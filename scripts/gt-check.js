@@ -56,7 +56,7 @@ import { EVERY_MS, Heard, Teller, pairsOf } from '../src/game/gt/tell.js';
 import { LapWire } from '../src/net/lapwire.js';
 import { createRoomBots } from '../src/net/roombots.js';
 import { Driver, DRIVERS, habitOf, laned } from '../src/game/gt/driver.js';
-import { Hands } from '../src/game/gt/hands.js';
+import { Hands, padFeel } from '../src/game/gt/hands.js';
 import { BIAS_MOST, SET, setCar,
   AIDS, HELP_WERE, MANUAL, Nowhere, assist, mind, Wheel, LEAD, FEET,
 } from '../src/game/gt/help.js';
@@ -900,6 +900,47 @@ async function hands() {
     help: 0, who: 'keys', car: 'shiden', laps: 1, asleep: true,
   });
   check('Full help and only the throttle held is a lap', z.laps.length === 1 && z.laps[0] < (MAP.real ? speedsFor(GT3_CARS.shiden, 1).time * 1.9 : 110) && z.spins === 0, told(z));
+}
+
+async function pad() {
+  /* what a pad says of the car: it buzzed through nine tenths of a clean lap */
+  const race = new Race({ laps: 9, bots: 1, level: 5, seed: 3, goIn: 0.3 });
+  const him = race.cars[0];
+  let felt = 0;
+  let all = 0;
+  while (race.clock < 100) {
+    race.step(1 / 60, null);
+    const F = padFeel(him.model, him.bot.input.brake, him.bot.input.throttle);
+    all += race.clock > 8 ? 1 : 0;
+    felt += race.clock > 8 && F.strong + F.weak + F.left + F.right > 0.05 ? 1 : 0;
+  }
+  check('a clean lap is quiet in a pad', felt / all < 0.25, `${((felt / all) * 100).toFixed(0)}% of it`);
+  const most = (aids, brake, throttle, steer, v) => {
+    const m = new CarModel(GT3_CARS.shiden, {});
+    Object.assign(m.aids, aids);
+    m.vx = v;
+    m.gear = v > 40 ? 5 : 1;
+    for (const w of m.wheels) {
+      w.omega = v / m.spec.tyreR;
+    }
+    const S = { strong: 0, weak: 0, left: 0, right: 0 };
+    for (let k = 0; k < 480; k += 1) {
+      m.step(CAR_STEP, {
+        throttle, brake, steer, hand: 0, clutch: 0, shift: 0,
+      });
+      const F = padFeel(m, brake, throttle);
+      /* (once its engine is at the speed of its wheels) */
+      for (const q of k < 96 ? [] : Object.keys(S)) {
+        S[q] = Math.max(S[q], F[q]);
+      }
+    }
+    return S;
+  };
+  const stop = most({ abs: 0, steer: 0 }, 1, 0, 0, 55);
+  const go = most({ tc: 0, steer: 0 }, 0, 1, 0.35, 12);
+  const wide = most({ steer: 0 }, 0, 0.2, 0.6, 40);
+  const easy = most({ abs: 1, steer: 0 }, 0.2, 0, 0, 55);
+  check('a locked wheel is in the left trigger, a spinning one in the right, and a front that is going in the light side', stop.left > 0.5 && stop.right === 0 && go.right > 0.3 && go.left === 0 && wide.weak > 0.3 && easy.left + easy.weak + easy.strong === 0, JSON.stringify([stop, go, wide, easy].map((o) => Object.values(o).map((x) => +x.toFixed(2)))));
 }
 
 async function plans() {
@@ -2730,7 +2771,7 @@ async function wear() {
 }
 
 const PARTS = {
-  coach, wits, wear, thrown, gravel, tyres, road, place, cars, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

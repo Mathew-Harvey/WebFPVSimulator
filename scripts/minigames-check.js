@@ -4728,6 +4728,15 @@ async function sceneGt() {
       r.prefs.help = 1; look(); r.does('Digit4'); look(); r.prefs.help = was[0]; r.prefs.sets = JSON.parse(was[1]); r.save(); r.garage(); return out;`);
     check('traction control and brake balance are set from the wheel, on the car itself', set[0][0] === 0 && set[0][1] === 55 && set[1][0] === -2 && /^Brake balance: \d\d% front$/.test(set[1][2]) && set[2][1] === 66 && set[3][1] === 0 && /Off$/.test(set[3][2]), JSON.stringify(set));
     check('and with help on the car is its own again, and says why', set[4][0] === 0 && set[4][1] === 100 && set[5][0] === 0 && /Race car only/.test(set[5][2]), JSON.stringify(set.slice(4)));
+    /* a wheel at speed is drawn with its spokes run together: another shape, and
+     * nothing more to draw, no new program and no more triangles */
+    const spun = await ev(`${GR} const d = r.cars.bikes[r.player.k].car; const kit = d.pose.slice(); const w = d.wheels; const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+      const at = (v) => { const p = kit.slice(); p[21] = v; d.put(p); return w.geometry; };
+      const still = at(0); const out = { same: at(16) === still, fast: at(60) !== still, holds: at(16) !== still, back: at(10) === still };
+      const quick = at(60); out.tris = [tris(still), tris(quick)]; out.like = [still, quick].map((g) => Object.keys(g.attributes).sort().join()); out.kb = Object.values(quick.attributes).reduce((n, a) => n + a.array.byteLength, 0) / 1024;
+      d.thrown(kit); out.over = w.geometry === still; d.put(kit); return out;`);
+    check('a wheel at speed is a blur, and one at a walk or on its roof is not', spun.same && spun.fast && spun.holds && spun.back && spun.over, JSON.stringify(spun));
+    check('and it costs no more than the wheel it stands in for', spun.tris[1] <= spun.tris[0] && spun.like[0] === spun.like[1], JSON.stringify(spun));
     /* what was turned is on the dash as well, and a gap that is closing is told of */
     const dashed = await ev(`${GR} const was = r.prefs.help; const cam = r.prefs.cam; r.prefs.help = 3; r.prefs.cam = 'cockpit'; r.start(false); const out = [];
       for (let i = 0; i < 900 && !r.cockpit.says; i += 1) { r.cockpit.drawn = 0; r.frame(1000 / 60, null, false); }
@@ -5487,6 +5496,17 @@ async function sceneGtCup() {
     const end = await ev("return { title: document.querySelector('.gt-res h2').textContent, go: document.querySelector('.gt-res .gs-go').textContent, on: document.querySelector('.gt-res .ride-b-tabs .is-on').textContent };");
     check('with a winner', /^You win the cup!/.test(end.title) && end.go === 'Another cup' && end.on === 'Cup', JSON.stringify(end));
     await snap(page, 'gt-cup-end');
+    const won = await ev(`${GR} return { by: document.querySelectorAll('.gt-res h2 .gt-trophy').length, shelf: document.querySelectorAll('.gt-shelf .gt-trophy').length, kept: localStorage.getItem('webfpv.gt.trophies.v1'), place: r.cup.races.map((q) => q.place || 0).join() };`);
+    check('and a trophy, that is kept', won.by === 1 && won.shelf === 1 && won.kept === '[1,0,0]', JSON.stringify(won));
+    await button('Manga page');
+    const cover = "const c = document.querySelector('.rp canvas[role=img]'); const b = document.querySelector('.rp .gs-go');";
+    check('whose page is the front of a magazine', await until(`${cover} return Boolean(c && b && !b.disabled);`, 40000) && await ev(`${cover} return /^You win the cup!/.test(c.getAttribute('aria-label')) && Math.abs(c.width / c.height - 0.8) < 0.001;`), await ev(`${cover} return c ? c.getAttribute('aria-label') : 'none';`));
+    /* the car is in it: its own yellow, where the picture is */
+    const seen = await ev(`${cover} const w = 60; const h = 75; const k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d'); g.drawImage(c, 0, 0, w, h); const d = g.getImageData(4, 18, 34, 30).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] > 95 && d[i + 2] < 90) n += 1; return n;`);
+    check('with the car on it', seen > 25, `${seen} of 1020`);
+    await snap(page, 'gt-cup-cover');
+    await button('Back');
+    check('and Back is the results again', await ev("return !document.querySelector('.rp') && Boolean(document.querySelector('.gt-res'));"));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {

@@ -182,7 +182,7 @@ function lodSwap(props, r) {
   };
 }
 
-function drawSheet(kit, S, low) {
+function drawSheet(kit, S, low, one = null) {
   for (const b of S.bins.values()) {
     if (low && b.fine) {
       continue;
@@ -190,7 +190,7 @@ function drawSheet(kit, S, low) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
     g.computeVertexNormals();
-    kit.begin(0, 0, 0, 0, b.chunk);
+    kit.begin(0, 0, 0, 0, one || b.chunk);
     kit.add(b.mat, g);
   }
 }
@@ -211,11 +211,13 @@ export async function buildMap(shell, onProgress, options) {
   const planMs = performance.now() - t0;
   const extra = {
     el: { id: 'earth', type: 'earth' },
-    parts: I.P.list,
+    parts: flying ? [] : I.P.list,
     draw: (kit) => {
       streets(kit, place);
-      drawSheet(kit, S, low);
-      drawIsle(kit, I, low);
+      drawSheet(kit, S, low, flying ? 'mmhome' : null);
+      if (!flying) {
+        drawIsle(kit, I, low);
+      }
     },
     floor: () => 0,
     chunkOf: (x, z) => chunkName(x, z),
@@ -233,8 +235,8 @@ export async function buildMap(shell, onProgress, options) {
   }
   const props = map.scene.getObjectByName('props');
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
-  const near = props && !low ? nearCull(props, NEAR_R[qualityFor(options && options.quality).id] || NEAR_R.high) : null;
-  const lod = props ? lodSwap(props, WHOLE_R[qualityFor(options && options.quality).id] || WHOLE_R.high) : null;
+  const near = props && !low && !flying ? nearCull(props, NEAR_R[qualityFor(options && options.quality).id] || NEAR_R.high) : null;
+  const lod = props && !flying ? lodSwap(props, WHOLE_R[qualityFor(options && options.quality).id] || WHOLE_R.high) : null;
   let ahead = null;
   if (flying) {
     let look = null;
@@ -246,8 +248,16 @@ export async function buildMap(shell, onProgress, options) {
     const group = new THREE.Group();
     group.name = 'ahead';
     map.scene.add(group);
-    ahead = new Ahead(place, look, group);
-    ahead.squares.set(`${home[0] / SIZE},${home[1] / SIZE}`, { key: 'home', d: 0, up: {}, data: null, home: true });
+    ahead = new Ahead(place, look, group, map.colliders, qualityFor(options && options.quality).id);
+    /* the start's own square was built for its material and its shaders,
+     * and the worker makes it again like any other */
+    for (const g of props.children) {
+      if (g.name === 'props:mmhome') {
+        g.visible = false;
+      }
+    }
+    await ahead.ready(new THREE.Vector3(SPAWN.x, 2, SPAWN.z));
+    map.solidTurn = () => ahead.turn;
     window.__ahead = () => ahead;
     const dispose = map.dispose;
     map.dispose = (...a) => {

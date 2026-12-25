@@ -79736,3 +79736,19 @@ Checks this turn, all pass: `npm run check:earth` (new), `lint:preload`, `lint:b
 - PAUSED by the owner, 2026-12-24 06:37Z: "Pause all the work on vr and fly the earth while you focus all token on making this great" (the bike and surf games).
 
 Checks on this tree: `check:earth` and `lint:preload` pass, `check:ahead` has the one failing line above. `npm run verify` not run.
+
+## 2026-12-25: new streets in flight, finished as a test, and the globe
+
+The owner, 02:11Z: "lets also start the 'fly the world project' or restart it, I was thinking we should use the globe as the place to located the maps, so give each map a home that you can navigate to , like an open world", with pilots' own maps in the world too, and people adding to what is generated. 02:12Z: "don't dox anyone and i'm thinking the mtb tracks waves and race tracks should be correctly located".
+
+### New streets in flight
+
+- The streets made in flight are solid: `ahead.js` gathers the solids within 100 m into the map's own `Colliders`, at most 300 a frame, and swaps them in, and `src/main.js` hands the plant the same ones between two frames, through the calls it has. No module change.
+- Trees, lamps and columns come with them. The first ring is made behind the loading screen, and the first frame draws every slot so the card makes no buffer later.
+- `npm run check:ahead` on Low passes every line: 59 squares made in 1,046 frames, no buffer made, no shader compiled, none late. In the last run ahead.js added 0.00 ms in the middle frame, 0.90 at the 99th in 100 and 1.8 at worst; over the runs of the day the worst frame was between 1.4 and 10.8 ms, so this machine, whose processor also draws the picture, cannot settle the worst one. A real PC has to.
+- LATENCY: only with `?ahead`, as above. Every other map gains one test of a missing function a frame.
+
+What went wrong
+- Every number passed while every wall was torn. A slot held 8,192 vertices, which is not a whole number of triangles, so all after the first slot was cut in the wrong places. It was seen in the first picture. The check now compares every triangle drawn with those made.
+- "No buffer made in flight" failed by three: the quad's own propeller shadow, made by any map the first time it is in view. The check has it seen first.
+- With `?ahead` there is no New art style yet (its tiles and kept shadows are made for whole maps), and one place file stands in for the network.

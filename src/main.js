@@ -1891,7 +1891,9 @@ export async function boot({ loading, bootStart, mapId }) {
 
   /* Hand the current map's solids to the plant. Called whenever a map is
    * adopted, before the reset that seats the craft in it. */
+  let solidTurnSeen = 0;
   function uploadPlantWorld() {
+    solidTurnSeen = view.solidTurn ? view.solidTurn() : 0;
     /* The world scale first: every solid below is converted through it. */
     seatWorldScale();
     passStats.shapes = uploadWorld(sim, view.colliders);
@@ -14620,6 +14622,13 @@ export async function boot({ loading, bootStart, mapId }) {
         ? shell.camera.position
         : (mode === 'title' ? shell.quad.position : pCurr);
       view.updateShadowFocus(focus);
+      /* A place that builds itself as it is flown (src/maps/earth/ahead.js)
+       * has refilled view.colliders: the plant gets the same solids, between
+       * two frames and so between two steps. */
+      if (view.solidTurn && view.solidTurn() !== solidTurnSeen) {
+        solidTurnSeen = view.solidTurn();
+        passStats.shapes = uploadWorld(sim, view.colliders);
+      }
       /* Wash used to drive grass propwash. Blades are not drawn. The
        * argument stays on the call so every map has one updateWind shape. */
       const meanRpm = (Math.abs(stateCurr[14]) + Math.abs(stateCurr[15])

@@ -127,6 +127,10 @@ export function boxesOf(ring, cuts = []) {
 /* A front drawn a second time, for far off, adds no solids. */
 const NONE = { box() {}, cap() {} };
 
+/* The kinds of solid a place has, by number, for the worker's arrays. The
+ * names are src/game/collide.js's, which cannot be read in a worker. */
+export const SOLID_KINDS = ['wall', 'tree', 'canopy', 'pole', 'obstacle'];
+
 /* Where a wall's solids go: boxes on the axes, stepped along a slant. */
 function solidsOf(I) {
   return {

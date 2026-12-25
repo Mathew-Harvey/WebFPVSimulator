@@ -23,10 +23,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { layout } from './plan.js';
+import { layout, SOLID_KINDS } from './plan.js';
 import { LOOKS } from './looks/fremantle.js';
 import { MATERIALS } from '../../props/earth.js';
-import { KINDS } from './near.js';
 
 let place = null;
 
@@ -157,9 +156,10 @@ self.onmessage = ({ data }) => {
     nn: pack(bins.filter((b) => b.fine)),
   };
   /* nine numbers a solid: its kind, box or not, two corners or ends, r */
+  const kind = (p) => Math.max(0, SOLID_KINDS.indexOf(p.kind));
   const list = I.P.list.filter((p) => p.solid !== false);
   const solids = new Float64Array(list.length * 9);
-  list.forEach((p, i) => solids.set(p.t === 'box' ? [KINDS.indexOf(p.kind), 1, ...p.lo, ...p.hi, 0] : [KINDS.indexOf(p.kind), 0, ...p.a, ...p.b, p.r], i * 9));
+  list.forEach((p, i) => solids.set(p.t === 'box' ? [kind(p), 1, ...p.lo, ...p.hi, 0] : [kind(p), 0, ...p.a, ...p.b, p.r], i * 9));
   const move = [solids.buffer, ...Object.values(tiers).flatMap((t) => [t.pos.buffer, t.normal.buffer, t.color.buffer, t.tint.buffer])];
   self.postMessage({ key, tiers, solids, ms: performance.now() - t0 }, move);
 };

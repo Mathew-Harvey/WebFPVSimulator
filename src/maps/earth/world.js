@@ -544,6 +544,20 @@ export class World {
     return T;
   }
 
+  /* A tile given again with more in it: what was worked out from it is
+   * forgotten, and the box that has to be drawn again is the answer. */
+  again(i, j, layers) {
+    const T = this.give(i, j, layers);
+    const box = boxOf([[0, 0], [1, 0], [1, 1], [0, 1]].map((p) => this.site(...this.flat(i, j, [p])[0])));
+    for (const key of [...this.blocks.keys()]) {
+      const [a, b] = key.split(',').map((v) => v * BLOCK);
+      if (meet([a - 60, b - 60, a + BLOCK + 60, b + BLOCK + 60], box)) {
+        this.blocks.delete(key);
+      }
+    }
+    return T && box;
+  }
+
   /* Where the water ends at land, and not at a tile's edge or at more
    * water: lines with the water on their left. */
   shore(T) {

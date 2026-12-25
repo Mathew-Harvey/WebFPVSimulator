@@ -151,17 +151,28 @@ export async function canopy(i, j) {
       return null;
     }
     const high = new Uint8Array(SIDE * SIDE);
-    await Promise.all([0, 1, 2, 3].map(async (k) => {
-      const [c, r] = [k & 1, k >> 1];
-      const at = ((j & 15) * 2 + r) * book.across + (a & 15) * 2 + c;
-      if (!book.size[at]) {
-        return;
-      }
-      const zip = new Blob([await part(book.url, book.at[at], book.size[at])]).stream().pipeThrough(new DecompressionStream('deflate'));
+    const put = async (c, r, bytes) => {
+      const zip = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
       const u = new Uint8Array(await new Response(zip).arrayBuffer());
       for (let y = 0; y < PIECE; y += 1) {
         high.set(u.subarray(y * PIECE, (y + 1) * PIECE), (r * PIECE + y) * SIDE + c * PIECE);
       }
+    };
+    await Promise.all([0, 1].map(async (r) => {
+      const k = ((j & 15) * 2 + r) * book.across + (a & 15) * 2;
+      const has = [0, 1].filter((c) => book.size[k + c]);
+      if (!has.length) {
+        return;
+      }
+      /* two side by side lie one after the other in the file: one question
+       * for both, since a browser has only a few open to a server at once */
+      const [from, to] = [Math.min(...has.map((c) => book.at[k + c])), Math.max(...has.map((c) => book.at[k + c] + book.size[k + c]))];
+      const near = to - from < book.size[k] + book.size[k + 1] + 4096;
+      const both = near ? await part(book.url, from, to - from) : null;
+      await Promise.all(has.map(async (c) => {
+        const [o, l] = [book.at[k + c], book.size[k + c]];
+        await put(c, r, both ? both.slice(o - from, o - from + l) : await part(book.url, o, l));
+      }));
     }));
     const lat = Math.atan(Math.sinh(Math.PI * (1 - (2 * (j + 0.5)) / n)));
     return crownsOf(high, SIDE, (40075017 / n / SIDE) * Math.cos(lat));

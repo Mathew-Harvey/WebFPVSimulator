@@ -80166,3 +80166,21 @@ rainforest, the primids the red sea , hawaii".
   the line. Taken out again.
 - After: 18.6, 21.3 and 17.4 s against 17.8, 18.3 and 16.5 on the version before the roofs, in turns. Still about a
   second more, and noisy. check:live passes. Not run: verify.
+
+### 25 December, late night: a place no longer waits for its trees and roofs
+
+- Timed on the owner's PC, AMD graphics, before and after the shadow change: High 3 to 5% less (Positano 12.2 to 11.8 ms,
+  its 99th 21.3 to 19.6; Paris over the roofs 20.9 and 20.5 against 19.7 and 20.8, inside the noise), Medium the same.
+  At a quarter of the dots High takes 11.3 ms where it takes 17 to 20 at full HD.
+- The same run found something worse: a place took 24 to 42 s to start on that PC, where it was 2 to 4 that morning. A
+  tile waited for its trees, its traced houses and its roof pictures, each several questions one after another to servers
+  far from Perth, up to six seconds a question.
+- Now a start waits for the streets and the ground, and 1.5 s more for the rest. A tile that lacked something is given
+  again whole once the pilot is flying (`mend`, builder.js; `again`, world.js), and its squares are made again one at a
+  time, the old one drawn until the new one is all there (`was`, stream.js). In flight a tile waits for all, as before.
+- The trees ask half as many questions: two pieces side by side in the file come in one.
+- What went wrong: redrawing them all at once ran the card's pieces short, and the detail was cut for it as if in a
+  crowded city. One at a time, and a square that waits only for its own successor counts for nothing.
+- Here (Lyon on Low, headless): ready in 12.9 and 13.2 s, from 17 to 21. Flown at 25 m/s: no holes, nothing late, ticks
+  1.0 ms at the 99th on Low and High, against 1.1 and 1.4 before. On High 126 waits for a free piece against 11.
+- check:live has a new line (late makes the same square as in time) and passes, with lint:preload. Not run: verify.

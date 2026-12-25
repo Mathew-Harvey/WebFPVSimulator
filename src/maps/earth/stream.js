@@ -76,6 +76,18 @@ const sizeOf = (level) => LEAF * 2 ** level;
 /* A square's number: 65536 to a side of each size reach round the Earth. */
 const keyOf = (level, i, j) => (level * 65536 + i + 32768) * 65536 + j + 32768;
 
+const whole = (q) => {
+  if (!q.up.g || !q.up.g.done) {
+    return false;
+  }
+  for (let k = 0; !q.level && k < PARTS * PARTS; k += 1) {
+    if (!(q.up[FF[k]] && q.up[FF[k]].done) && !(q.up[MM[k]] && q.up[MM[k]].done)) {
+      return false;
+    }
+  }
+  return true;
+};
+
 export class Stream {
   constructor(lat, lon, level, look = null) {
     this.seen = SEEN[level] || SEEN.high;
@@ -106,6 +118,11 @@ export class Stream {
         if (data.credit) {
           this.credit = data.credit;
           this.onCredit?.();
+        } else if (data.took) {
+          this.stats.took = data.took;
+          this.stats.owing = data.late;
+        } else if (data.again) {
+          this.redo(data.again);
         } else if (data.started) {
           yes(data.started);
         } else if (data.failed) {
@@ -135,7 +152,7 @@ export class Stream {
     this.again = () => {
       this.pages.make();
       for (const q of this.nodes.values()) {
-        for (const u of Object.values(q.up)) {
+        for (const u of [...Object.values(q.up), ...Object.values(q.was || {})]) {
           u.at = 0;
           u.pieces.forEach((s) => {
             s.n = 0;
@@ -157,6 +174,16 @@ export class Stream {
       this.tell(false);
       this.stats.workerMs.push(data.made.ms);
       if (q) {
+        if (q.data) {
+          /* the old one is drawn until the new one is all there */
+          if (q.was || !whole(q)) {
+            this.clear(q, 'up');
+          } else {
+            q.was = q.up;
+            q.up = {};
+          }
+        }
+        q.stale = false;
         q.data = data.made;
         this.solidNews = this.solidNews || (q.level === 0 && q.d < SOLID_R);
       }
@@ -178,6 +205,20 @@ export class Stream {
     if (this.heard) {
       this.heard();
     }
+  }
+
+  /* More is known of what stands in a box than when its squares were made:
+   * they are made again, after whatever is still missing. One that is being
+   * made now is not: the builder knew by then. */
+  redo(b) {
+    for (const q of this.nodes.values()) {
+      if (q.data && q.x < b[2] + 60 && q.x + q.s > b[0] - 60 && -q.z > b[1] - 60 && -q.z - q.s < b[3] + 60) {
+        q.stale = true;
+        q.asked = false;
+      }
+    }
+    this.stats.redone = (this.stats.redone || 0) + 1;
+    this.news = true;
   }
 
   tell(late) {
@@ -216,6 +257,7 @@ export class Stream {
     }
     this.heard = null;
     this.warm = 0;
+    this.worker.postMessage({ flying: true });
   }
 
   /* Called once a frame, with the camera. */
@@ -290,18 +332,21 @@ export class Stream {
     const now = performance.now();
     const shown = [];
     const todo = [];
+    /* what is there and could be better: one square at a time, since both
+     * are kept while the new one comes, and only when nothing is missing */
+    const stale = [];
+    let swaps = 0;
     const away = (q) => Math.hypot(Math.max(q.x - eye.x, 0, eye.x - q.x - q.s), Math.max(q.z - eye.z, 0, eye.z - q.z - q.s));
-    /* a node is up when its ground and, of a leaf, every part is */
+    /* a node is up when its ground and, of a leaf, every part is; or while
+     * what stood there before is still up */
     const isUp = (q) => {
-      if (!q.up.g || !q.up.g.done) {
-        return false;
-      }
-      for (let k = 0; !q.level && k < PARTS * PARTS; k += 1) {
-        if (!(q.up[FF[k]] && q.up[FF[k]].done) && !(q.up[MM[k]] && q.up[MM[k]].done)) {
-          return false;
+      if (q.was) {
+        if (!whole(q)) {
+          return true;
         }
+        this.clear(q, 'was');
       }
-      return true;
+      return whole(q);
     };
     const wanted = (q) => {
       q.want = this.round;
@@ -312,9 +357,13 @@ export class Stream {
         }
         return;
       }
+      if (q.stale && !q.asked && !q.was && !(q.after > now)) {
+        stale.push(q);
+      }
+      swaps += q.was || (q.stale && q.asked) ? 1 : 0;
       this.want(q, 'g', true);
       if (q.level) {
-        this.owed += q.up.g && q.up.g.done ? 0 : 1;
+        this.owed += isUp(q) ? 0 : 1;
         return;
       }
       const half = q.s / PARTS;
@@ -400,9 +449,8 @@ export class Stream {
     for (const [key, q] of this.nodes) {
       const on = q.show === this.round;
       if (q.want !== this.round && !on && q.hold !== this.round) {
-        for (const t of Object.keys(q.up)) {
-          this.drop(q, t);
-        }
+        this.clear(q, 'up');
+        this.clear(q, 'was');
         if (q.seen !== this.round) {
           q.d = away(q);
           if (!q.asked && (!q.data || q.d > (q.level ? split[q.level] ?? reach : split[0]) * 1.12 + 60)) {
@@ -413,18 +461,23 @@ export class Stream {
         }
         continue;
       }
-      for (const t in q.up) {
-        const u = q.up[t];
+      const up = q.was || q.up;
+      for (const t in up) {
+        const u = up[t];
         if (u.done) {
-          const full = t[0] === 'f' ? q.up[MM[t[2]]] : null;
-          const whole = full && full.done;
-          if (on && !whole && u.src.n) {
+          const full = t[0] === 'f' ? up[MM[t[2]]] : null;
+          const all = full && full.done;
+          if (on && !all && u.src.n) {
             drawn.push(u);
           }
         }
       }
     }
     this.pages.sort(eye, drawn);
+    if (this.tight) {
+      this.tight = false;
+      this.news = true;
+    }
     if (this.stats.starved > short) {
       if (now - this.eased > 400) {
         this.fit = Math.max(0.25, this.fit * 0.85);
@@ -443,6 +496,9 @@ export class Stream {
       const toward = (cx * this.going[0] + cz * this.going[1]) / l;
       return (q.d * (1.35 - 0.35 * toward)) / q.s - q.level * 0.2;
     };
+    if (!todo.length && stale.length && !swaps) {
+      todo.push(stale.reduce((a, b) => (need(b) < need(a) ? b : a)));
+    }
     while (this.asked < ASK && todo.length) {
       let best = 0;
       for (let k = 1; k < todo.length; k += 1) {
@@ -540,7 +596,12 @@ export class Stream {
     const src = q.data.tiers[tier];
     const many = Math.ceil(src.n / PIECE);
     if (this.pages.free < many) {
-      this.stats.starved += 1;
+      if (q.was) {
+        /* only waiting to take over from itself: no sign of a crowd */
+        this.tight = true;
+      } else {
+        this.stats.starved += 1;
+      }
       return;
     }
     const pieces = Array.from({ length: many }, () => this.pages.take(q.x, q.z));
@@ -553,9 +614,17 @@ export class Stream {
     }
   }
 
-  drop(q, tier) {
-    const u = q.up[tier];
-    delete q.up[tier];
+  /* All a square has up now, or had `was`. */
+  clear(q, which) {
+    for (const tier of Object.keys(q[which] || {})) {
+      this.drop(q, tier, q[which]);
+    }
+    q[which] = which === 'was' ? null : {};
+  }
+
+  drop(q, tier, up = q.up) {
+    const u = up[tier];
+    delete up[tier];
     if (!u.done) {
       this.queue = this.queue.filter((x) => x !== u);
     }

@@ -57,29 +57,85 @@ const untold = (list) => {
   return rings(5) > Math.max(12, rings(0) * 0.2);
 };
 
+/*
+ * A tile of the map is its streets, and three things that come from other
+ * places: houses traced from the air, pictures of the roofs, and the trees.
+ * Each of those is several questions one after another to a far off server.
+ * From Australia the slowest of them held up a start for half a minute, so
+ * at the start they are waited for this long and no longer: what is late is
+ * put in once the pilot is flying (`mend`), and the squares drawn again.
+ * In flight a tile is asked for long before it is seen, and waits for all.
+ */
+const HURRY = 1500;
+let flying = false;
+const late = [];
+/* how long each took to come, for whoever wants to know: ms */
+const took = { file: [], traced: [], above: [], crowns: [] };
+
 const tile = async (i, j) => {
   const n = world.n;
+  const t0 = performance.now();
+  const timed = (name, job) => Promise.resolve(job).then((v) => {
+    took[name].push(Math.round(performance.now() - t0));
+    return v;
+  });
   /* the trees come with it, and never hold it up by failing */
-  const trees = canopy(i, j);
-  const file = await fetched(shape.replace('{z}', 14).replace('{x}', ((i % n) + n) % n).replace('{y}', j));
+  const trees = timed('crowns', canopy(i, j));
+  const file = await timed('file', fetched(shape.replace('{z}', 14).replace('{x}', ((i % n) + n) % n).replace('{y}', j)));
   const layers = file ? readTile(new Uint8Array(file), LAYERS) : {};
   /* what colour the roofs are, where there is a street to have some */
-  const seen = layers.building || layers.transportation ? above(i, j) : null;
+  const jobs = { crowns: trees, above: layers.building || layers.transportation ? timed('above', above(i, j)) : null };
   if (world.bare(i, j, layers) || untold(layers.building || [])) {
-    layers.traced = await traced(i, j);
+    jobs.traced = timed('traced', traced(i, j));
   }
-  layers.above = await seen;
-  if (layers.above && !credited.has(layers.above.by)) {
-    credited.add(layers.above.by);
-    self.postMessage({ credit: [...credited] });
+  let here = 0;
+  const all = Object.entries(jobs).map(async ([name, job]) => {
+    const v = await job;
+    here += 1;
+    if (name === 'above' && v) {
+      if (!credited.has(v.by)) {
+        credited.add(v.by);
+        self.postMessage({ credit: [...credited] });
+      }
+      if (gfx === 'low') {
+        /* a slow computer has the taller trees only */
+        v.leaves = null;
+      }
+    }
+    layers[name] = v;
+  });
+  const done = Promise.all(all);
+  await (flying ? done : Promise.race([done, new Promise((yes) => setTimeout(yes, HURRY))]));
+  if (here === all.length) {
+    return layers;
   }
-  if (gfx === 'low' && layers.above) {
-    /* a slow computer has the taller trees only */
-    layers.above.leaves = null;
-  }
-  layers.crowns = await trees;
-  return layers;
+  /* the world is given what there is, and the rest is added to its own copy */
+  const now = { ...layers };
+  done.then(() => {
+    if (['traced', 'above', 'crowns'].some((k) => layers[k] && !now[k])) {
+      late.push([i, j, layers]);
+      mend();
+    }
+  });
+  return now;
 };
+
+/* A tile whose trees or roofs came late, given again whole, one at a time so
+ * the squares ahead of the pilot are not kept waiting behind them. */
+let mending = 0;
+function mend() {
+  if (!flying || mending || !late.length) {
+    return;
+  }
+  mending = setTimeout(() => {
+    mending = 0;
+    const [i, j, layers] = late.shift();
+    if (world.tiles.has(`${i},${j}`)) {
+      self.postMessage({ again: world.again(i, j, layers) });
+    }
+    mend();
+  }, 150);
+}
 
 /* Every tile and height a box of the plan needs, or it throws. */
 async function ready(box) {
@@ -125,6 +181,12 @@ async function start({ lat, lon, look, gfx: g }) {
 }
 
 self.onmessage = async ({ data }) => {
+  if (data.flying) {
+    flying = true;
+    self.postMessage({ took, late: late.length });
+    mend();
+    return;
+  }
   if (data.start) {
     try {
       self.postMessage({ started: await start(data.start) });

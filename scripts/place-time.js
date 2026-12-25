@@ -108,6 +108,12 @@ for (const gfx of opt('gfx', 'low,high').split(',')) {
           console.log(await page.evaluate("(()=>{const g=window.__time.gl;const e=g&&g.getExtension('WEBGL_debug_renderer_info');return g?g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)+(window.__time.ext?'':' (no card clock)'):'no context'})()"));
         }
         const load = Date.now() - t;
+        /* what each source of a place took to answer, first tiles first, and
+         * how many tiles were still waiting for something at the start */
+        const net = await page.evaluate('(() => { const s = window.__ahead && window.__ahead() && window.__ahead().stats; return s && s.took ? JSON.stringify({ owing: s.owing, ...s.took }) : ""; })()');
+        if (net) {
+          console.log(`${name}: ${net}`);
+        }
         await page.sleep(2500);
         for (const [view, up, out, down] of [['street', 3, 0, 0], ['roofs', 40, 0, -14]]) {
           await page.evaluate(`(() => {

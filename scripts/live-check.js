@@ -269,6 +269,24 @@ const w = town([40.6, 14.5]);
   });
   say(same, 'a square is the same from whichever way a pilot comes to it');
 }
+/* Trees and roofs that come after the start: a square made again with them is
+ * the one it would have been, whatever was made of it before. */
+{
+  const at = [40.6, 14.5];
+  const crowns = Float32Array.from({ length: 1200 }, (_, k) => (k % 3 === 2 ? 5 + (k % 11) : ((k * 7919) % 4096) / 4096));
+  const above = { by: 'a check', roof: (ring, id) => (String(id).length % 2 ? 'ewTile' : 'ewSlate'), green: new Float32Array(LUSH * LUSH).fill(1), leaves: null };
+  const whole = { ...layers, crowns, above };
+  const [there, came] = [town(at), town(at)];
+  const [i, j] = came.tileAt(0, 0);
+  there.again(i, j, whole);
+  const squares = [[0, 0, 0], [0, -1, 0], [1, 0, 0]];
+  const before = squares.map((q) => make(came, ...q, 'high'));
+  const box = came.again(i, j, whole);
+  const after = squares.map((q) => make(came, ...q, 'high'));
+  const like = (p, q) => Object.keys(p.tiers).every((k) => p.tiers[k].n === q.tiers[k].n && p.tiers[k].pos.every((v, n) => v === q.tiers[k].pos[n]) && p.tiers[k].tint.every((v, n) => v === q.tiers[k].tint[n]));
+  const told = squares.map((q) => make(there, ...q, 'high'));
+  say(after.every((m, k) => like(m, told[k])) && !before.every((m, k) => like(m, after[k])) && box[0] < 0 && box[2] > 0, 'what comes late makes the square it would have made in time');
+}
 /* Nowhere at all is still a place to fly; and what is famous stands. */
 {
   const sea = new World(0, -30);

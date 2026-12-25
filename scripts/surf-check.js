@@ -1590,6 +1590,30 @@ console.log('the film');
   const mine = G.filter((q) => q.cut);
   check('a friend who had them in shot is used, through a blink, and named', by.has('Kaia') && mine.length > 3 * 7 * 30 * 0.9 && mine.every((q) => q.f), String(mine.length));
   check('and not for a glance', !G.some((q) => q.cut && q.t - G.find((g) => g.w === q.w).t > 19 && q.t - G.find((g) => g.w === q.w).t < 21));
+
+  /* A wave cut short, by the set up page in a room or a setting changed on the
+   * pause, is a film all the same: one with a single moment in it stopped the
+   * results from coming up. */
+  const all = film().F;
+  const waves = [0, 1, 2].map((w) => all.filter((q) => q.w === w));
+  const odd = [];
+  for (const n of [1, 2, 3, 7, 25, 60, 140, 400]) {
+    for (const [i, W] of waves.entries()) {
+      for (const from of [0, Math.floor(W.length / 3), W.length - n]) {
+        const H = [...waves[(i + 1) % 3].slice(0, 200), ...W.slice(Math.max(0, from), Math.max(0, from) + n)].map((q) => ({ ...q }));
+        try {
+          H.reduce((t, q, k) => { q.at = k ? t + (q.w === H[k - 1].w ? 1 / 30 : 0.001) : 0; return q.at; }, 0);
+          const long = planEdit(H);
+          if (!(long > 0) || !H.every((q) => SHOTS[q.shot] && Number.isFinite(q.at) && Number.isFinite(q.cx))) {
+            odd.push(`${n} from ${from} of wave ${i + 1}`);
+          }
+        } catch (e) {
+          odd.push(`${n} from ${from} of wave ${i + 1}: ${e.message}`);
+        }
+      }
+    }
+  }
+  check('and a wave cut short anywhere is still a film', odd.length === 0, `${odd.length}: ${odd.slice(0, 3).join(', ')}`);
 }
 
 console.log('the goals');

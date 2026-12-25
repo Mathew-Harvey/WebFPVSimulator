@@ -55,7 +55,7 @@ import {
   Race, LEVELS, LEVELS_WERE, gridOf, inOrder, slotIn, stepFor, wallsOf,
 } from './race.js';
 import {
-  CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor, trophies,
+  CUP_RACES, FLOOR, Night, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor, trophies,
 } from './keep.js';
 import { Heard, Teller } from './tell.js';
 import {
@@ -146,6 +146,8 @@ const rideOf = (car) => {
   const i = Math.max(0, GT3_ORDER.indexOf(car));
   return 0x20 | ((i & 1) << 6) | ((i & 2) << 6);
 };
+/* (outlives the game: a room goes from one track to another) */
+const NIGHT = new Night();
 const CAMS = ['chase', 'far', 'bonnet', 'cockpit'];
 /* How the seat is set up, its height, its distance, its field of view, what
  * is drawn in front of it, is the shared ../../car/seatview.js. */
@@ -2345,6 +2347,9 @@ export class GtGame {
       if (this.titled) {
         this.titled.textContent = this.titleOf();
       }
+      if (this.night) {
+        this.tonight();
+      }
       return;
     }
     this.table = true;
@@ -2567,6 +2572,24 @@ export class GtGame {
     return T;
   }
 
+  /* The room's own cup: who has the most points since this player came in. */
+  tonight() {
+    const seat = this.env.seat && this.env.seat();
+    const { list } = this.result;
+    NIGHT.run(seat ? seat.room : '', this.race, list.filter((q) => q.done).map((q) => ({ key: q.player ? 'me' : (q.bot ? q.name : `${q.id} ${q.name}`), name: q.name, me: q.player })));
+    const all = NIGHT.table();
+    const mine = all.findIndex((q) => q.me);
+    this.night.replaceChildren(make('b', '', trf('Points after {0} races', NIGHT.races.length)));
+    all.forEach((q, i) => {
+      if (i < 4 || i === mine) {
+        const line = el('p', q.me ? 'is-me' : '');
+        line.append(el('b', '', `${i + 1}  ${q.name}`), el('i', '', String(q.points)));
+        this.night.append(line);
+      }
+    });
+    this.night.hidden = NIGHT.races.length < 2;
+  }
+
   titleOf() {
     const { place } = this.result;
     if (this.cupOver) {
@@ -2635,7 +2658,13 @@ export class GtGame {
       });
       left.append(row);
     }
-    const finds = this.finds(this.coach && this.coach.best);
+    this.night = null;
+    if (this.inRoom) {
+      this.night = make('div', 'gt-find gt-night');
+      this.tonight();
+      left.append(this.night);
+    }
+    const finds = this.night && !this.night.hidden ? [] : this.finds(this.coach && this.coach.best);
     if (finds.length) {
       const box = make('div', 'gt-find');
       const alone = !this.cup && !this.inRoom;
@@ -3497,6 +3526,7 @@ export class GtGame {
       L.pull = 0;
       L.up = p[1];
       L.near = -1;
+      L.over = this.crest(5.35, 1.95);
       L.ready = true;
     }
     let d = yaw - L.yaw;
@@ -3523,6 +3553,7 @@ export class GtGame {
     L.near = L.near < 0 ? hung - room : L.near + (hung - room - L.near) * near(5);
     const back = hung - L.near;
     const high = (far ? 2.55 : 1.82) + Math.min(0.42, L.near * 0.32);
+    L.over += (this.crest(back, high + 0.13) - L.over) * near(2.6);
     const hx = Math.cos(L.yaw);
     const hz = Math.sin(L.yaw);
     const fast = clamp((v - 12) / 58, 0, 1);
@@ -3531,7 +3562,7 @@ export class GtGame {
     const jx = q * Math.sin(t * 61);
     const jy = q * Math.sin(t * 73 + 1);
     cam[0] = p[0] - hx * back + jx * hz;
-    cam[1] = L.up + high - fast * 0.16 - L.pull * 0.22 + jy;
+    cam[1] = L.up + high + L.over - fast * 0.16 - L.pull * 0.22 + jy;
     cam[2] = p[2] - hz * back + jx * hx;
     if (this.here) {
       this.closeIn(p, cam);
@@ -3540,9 +3571,28 @@ export class GtGame {
     cam[3] = p[0] + hx * 6;
     /* (come in because of a car on one's tail, it looks down and wider, or all
      * there is of one's own car is its roof) */
-    cam[4] = L.up + (far ? 1.05 : 0.98) - L.near * 0.5 + jy * 0.5;
+    cam[4] = L.up + (far ? 1.05 : 0.98) - L.near * 0.5 - L.over * 0.12 + jy * 0.5;
     cam[5] = p[2] + hz * 6;
     this.fov = (far ? 52 : 57) + 15 * fast + L.near * 3;
+  }
+
+  /* How far up the lens has to go for the road ahead to be seen over one's
+   * own car: none on the level, and most of a metre and a half as the road
+   * falls away over a crest, which is where the wing hid the whole bend. */
+  crest(back, high) {
+    const R = this.R;
+    if (!R.y || !this.player || this.here) {
+      return 0;
+    }
+    const at = (s) => R.y[Math.floor((((s % R.length) + R.length) % R.length) / R.step) % R.n];
+    const s = this.player.s;
+    const y = at(s);
+    let up = 0;
+    for (let d = 14; d < 50; d += 12) {
+      const k = back / (back + d);
+      up = Math.max(up, (1.42 - (at(s + d) - y) * k) / (1 - k) - high);
+    }
+    return Math.min(up, 1.5);
   }
 
   /* The lens over the ground, and over a wall. */

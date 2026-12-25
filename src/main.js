@@ -13157,7 +13157,7 @@ export async function boot({ loading, bootStart, mapId }) {
         seat: () => {
           const who = together && together.room && together.room() ? together.ribbonWho() : null;
           const bots = who ? together.roomBots() : null;
-          return who && { you: who.you, host: who.host, hostId: mpHostId, bots: bots ? bots.seats() : [] };
+          return who && { room: together.room().code, you: who.you, host: who.host, hostId: mpHostId, bots: bots ? bots.seats() : [] };
         },
         /* false: there is nothing to start, or nobody to start it with, and
          * the button is this player's own */

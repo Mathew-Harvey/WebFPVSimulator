@@ -4702,7 +4702,9 @@ async function sceneGt() {
     const chip = await ev(`${GR} const b = r.hud.assists.box; const say = () => [b.querySelector('b').textContent, b.querySelectorAll('u.is-on').length].join(' '); const o = [say()]; r.key('KeyM', false); o.push(say()); r.key('KeyN', false); r.key('KeyN', false); o.push(say()); return o.join();`);
     check('M is more assists and N is fewer, on the road', chip === 'Race car only 0,Some help 1,Race car only 0', chip);
     check('with the help off it is nobody\'s best yet', await ev(`${GR} return r.best === null && !r.player.lapOk;`));
-    await ev("window.__stopAt = (r) => r.player.lap === 3; await window.__lapAt(200, 0.93); return 1;");
+    await ev("window.__over = [9, 0]; window.__stopAt = (r) => { const o = r.look.over; if (Number.isFinite(o)) window.__over = [Math.min(window.__over[0], o), Math.max(window.__over[1], o)]; return r.player.lap === 3; }; await window.__lapAt(200, 0.93); return 1;");
+    const over = await ev('return window.__over;');
+    check('from behind the car, the lens goes up where the road falls away and is down on the level', over[0] < 0.05 && over[1] > 0.5 && over[1] < 1.51, over.map((v) => v.toFixed(2)).join(' to '));
     const two = await ev(`${GR} const g = (k) => JSON.parse(localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car + k)); return { helped: g('').t, raw: g('.raw') && g('.raw').t, lap3: r.player.last };`);
     check('and a lap of it is kept apart, the helped one as it was', two.helped === kept.best && two.raw === two.lap3, JSON.stringify(two));
 

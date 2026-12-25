@@ -138,6 +138,42 @@ export function cupRun(cup, names) {
   return cup.at >= CUP_RACES;
 }
 
+/* A room's own cup, for as long as it lasts: the same points for the same
+ * places in every race this player was in. `room` is which room, and another
+ * one starts afresh. A race is told as often as somebody comes home in it. */
+export class Night {
+  constructor() {
+    this.room = '';
+    this.races = [];
+  }
+
+  /* `list` who has come home so far, [{ key, name, me }], first to last. */
+  run(room, race, list) {
+    if (room !== this.room) {
+      this.room = room;
+      this.races.length = 0;
+    }
+    const was = this.races.find((r) => r.race === race);
+    if (was) {
+      was.list = list;
+    } else {
+      this.races.push({ race, list });
+    }
+  }
+
+  /* Everybody by their points, and then by who was in front last. */
+  table() {
+    const by = new Map();
+    for (const { list } of this.races) {
+      list.forEach((q, i) => {
+        const t = by.get(q.key) || { key: q.key, points: 0, last: 0 };
+        by.set(q.key, { ...t, name: q.name, me: q.me, points: t.points + (POINTS[i] || 0), last: i });
+      });
+    }
+    return [...by.values()].sort((a, b) => b.points - a.points || a.last - b.last);
+  }
+}
+
 /* The trophies there are: how many of the first, the second and the third
  * place. `won` is one more, for the place a cup has just ended in. */
 export function trophies(won = 0) {

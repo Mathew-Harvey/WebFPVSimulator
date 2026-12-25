@@ -88087,6 +88087,29 @@ over the end of the name on seven of the drift tiles. The tags are smaller on a 
 room for, past an edge or under a tag, is set smaller until it has (src/ui/trackpage.js). Checks: minigames-check words
 (new line, fails before, passes after) and tracks; seen in en, de and fr. Latency: none, menus only.
 
+## 2026-12-25, GT: Christmas Day, the twentieth list: words on a phone, and what was looked at
+
+Faults only. **Mended:** on a phone what a race says lay on what else it said: the call on the order of the cars, the lap's
+gap on the flag, the driving tip on the note about the start, worst held upright and in Russian. An upright phone has a
+place for each (src/game/gt/hud.js), a tip waits while a call or a note is where it would be, and a phone on its side
+shows four of the field where the fifth was under the steering thumb. minigames-check gttouch has a new line: nothing said
+on the road lies on anything, at 844x390, 667x375, 1024x768, 390x844 and 390x664, in English and Russian, from the lights to
+the race. It fails at all five on the page as it was and passes now.
+
+**Mended:** with everybody else home, a slow driver was told in the order that they were sixteen laps ahead in a race of three,
+and was shown a blue flag for cars that had finished, because those roll round and round until the last is in. A car that
+is home did its laps and no more (`went` in race.js), and nobody who is home is waved by. gt-check part `counts` has a line
+for it, which fails without the mend (blue flag, 13 laps, 900 s) and passes with it. A seeded race is what it was to the bit,
+so the films stand.
+
+**Looked at, and nothing found:** 40 whole races on 20 maps and tracks that players built (two of the twenty three have no
+room for a lap and say so, one has no ground, one is indoors); the player standing in the road, crawling, parked beside it and
+braking hard in front of all eleven, at Ryusei Ring, the mountain and Golden Ridge (nobody over, nobody thrown, all of
+them past); the longest race of five tracks, eight to twelve laps where a track has them, with the tyres and the fuel going down;
+races by night on six tracks, from the seat and as films; whole races at two phone sizes in Russian by night.
+
+Checks: minigames-check gttouch, gtshots, gtquali, anywhere passed, gt-check whole on Ryusei Ring 381 passed. Latency: none, styles and the words a phone shows.
+`npm run verify` was not run (no plant, ABI or build change).
 ## 2026-12-25 16:26Z, the button presser drives the wharf and the station street
 
 `ride-monkey --end=1` runs each game to its results first, but Kamome Wharf and Ekimae were not in its list and were
@@ -88172,6 +88195,15 @@ menu under it only asks for that row while the page is up (src/ui/ui.js pollPad)
 a pad's press open the store's tab, which a fake pad cannot tell. Checks: minigames-check steampage, new, two lines fail
 before and pass after. Latency: none, title pages only.
 
+## 2026-12-25, the check on the bikes' edges takes its pad out of the rider's hand first
+
+`minigames-check rideedges` failed two times in three beside other browsers, at Enter on "Watch your film", and passed
+alone. Two longer waits did not mend it, and the first of them went in on a guess. What it was: the check's own pretend
+pad is taken away just before a whole run is stepped in one go, the game pauses for a pad pulled out half a second of
+play later, as it should (`BodyHands.pulled`, with its own check), and on a slow machine that half second fell inside the
+stepped run, so the pause lay over the results. The check puts the pad down first now, and waits as briefly as before.
+Three at once beside the rest: all passed. No game code. Latency: none.
+
 ### 2026-12-25, bikes, round 28: hands at the tape, and mud
 
 A rider who comes close along the tape holds a hand out to whoever stands there, one after another along a row
@@ -88242,7 +88274,7 @@ Looked at and found nothing in: the set up page, the run, the results and the fi
 and glass in five lights, and on phones in all nine other languages but Korean. The film's own page and its buttons fit in
 each. **Went wrong:** `rideedges` failed at Enter on Watch your film beside other browsers, and was first put down to the
 moment the results do not answer Enter for. It was not that: the check pulls a pad out a few lines above, the game pauses
-for it as it should, and on a slow machine the pause came up over the results and took the Enter. The check waits for the
-pause now, and asks for it.
+for it as it should, and on a slow machine the pause came up over the results and took the Enter. (The release thread found
+the same on the same evening, and its mend of the check is the one kept: the pad is put down first.)
 Shared files touched: `src/game/lesson.js` (its rules), `src/ui/gamesheet.js` (a set up page 400 wide or less, or on its side
 700 or less), `index.html` (the bikes' own rules).

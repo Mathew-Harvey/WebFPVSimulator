@@ -2708,7 +2708,7 @@ export class Ride {
     }
     /* and up off what is under them as fast as a neck goes, not in a picture */
     const lift = Math.max(0, floor - this.v3.y);
-    L.lift = L.lift < 0 ? lift : Math.min(lift, Math.max(L.lift, lift - 0.2) + dt * 9);
+    L.lift = L.lift < 0 ? lift : Math.min(lift, Math.max(L.lift, lift - 0.1) + dt * 9);
     this.v3.y += L.lift;
     this.cam[0] = this.v3.x;
     this.cam[1] = this.v3.y;

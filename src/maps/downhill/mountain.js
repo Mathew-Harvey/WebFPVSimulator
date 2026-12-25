@@ -158,17 +158,22 @@ function road(B, R, K, ground, course, t) {
     const b = alongX ? [u, t.z1 - 1.2] : [t.x1 - 1.2, u];
     K.crowd(B, R, ground, a, b, 2, alongX ? [sd, 0] : [0, sd], { barrier: 'dhTimber' });
   }
-  const u = at + 16;
+  /* All of it on the uphill side of the jump, side by side: a cut runs out
+   * into the air on the other, where the hill has gone down from under it, and
+   * a truck stood there with four metres of nothing under its wheels. */
+  const u = at - 14.6;
+  const aside = Math.min(3.4, (alongX ? t.z1 - t.z0 : t.x1 - t.x0) / 2 - 2.6);
+  const lane = mid + aside;
   const y = t.floor;
   const log = t.name === 'Logging road gap';
   const box = (m, a0, a1, y0, y1, w, o) => (alongX
-    ? B.box(m, u + a0, y + y0, mid - w, u + a1, y + y1, mid + w, o)
-    : B.box(m, mid - w, y + y0, u + a0, mid + w, y + y1, u + a1, o));
+    ? B.box(m, u + a0, y + y0, lane - w, u + a1, y + y1, lane + w, o)
+    : B.box(m, lane - w, y + y0, u + a0, lane + w, y + y1, u + a1, o));
   if (log) {
     box('dhIron', -4.4, 1.6, 0.62, 0.86, 1.05, { name: 'lorry bed' });
     box('dhRed', 1.7, 3.7, 0.5, 2.7, 1.1, { name: 'lorry cab' });
     box('dhWindow', 3.7, 3.74, 1.6, 2.4, 0.9, { solid: false });
-    const L = (k, h) => (alongX ? [[u - 4.6, y + h, mid + k], [u + 1.3, y + h, mid + k]] : [[mid + k, y + h, u - 4.6], [mid + k, y + h, u + 1.3]]);
+    const L = (k, h) => (alongX ? [[u - 4.6, y + h, lane + k], [u + 1.3, y + h, lane + k]] : [[lane + k, y + h, u - 4.6], [lane + k, y + h, u + 1.3]]);
     for (const [k, h] of [[-0.7, 1.12], [-0.1, 1.12], [0.55, 1.12], [-0.4, 1.62], [0.25, 1.62], [-0.08, 2.1]]) {
       const [a, b] = L(k, h);
       B.cap('dhTimber', a, b, 0.28, { kind: 'wall', name: 'logs' });
@@ -188,11 +193,11 @@ function road(B, R, K, ground, course, t) {
   B.dress(() => {
     for (const k of log ? [-3.8, -2.8, 0.9, 2.8] : [-1.8, 1.6]) {
       for (const sd of [-1, 1]) {
-        B.ball('dhIron', alongX ? u + k : mid + sd, y + 0.42, alongX ? mid + sd : u + k, 0.42, 1);
+        B.ball('dhIron', alongX ? u + k : lane + sd, y + 0.42, alongX ? lane + sd : u + k, 0.42, 1);
       }
     }
   });
-  K.tent(B, ...(alongX ? [at - 16, mid] : [mid, at - 16]), y, 4, 4, log ? 'dhTent' : 'dhTentRed', { table: true });
+  K.tent(B, ...(alongX ? [at - 16, mid - aside] : [mid - aside, at - 16]), y, 4, 4, log ? 'dhTent' : 'dhTentRed', { table: true });
 }
 
 /*
@@ -227,10 +232,14 @@ function waterfall(B, R, K, ground, course, t) {
   /* the rock it falls down: a step you hit, and the shoulders either side */
   const [sx0, sz0] = at(end + up * 1.5, -w - 0.8);
   const [sx1, sz1] = at(face + up * 0.25, w + 0.8);
-  B.box('dhRockDark', Math.min(sx0, sx1), t.floor - 1, Math.min(sz0, sz1), Math.max(sx0, sx1), top - 0.1, Math.max(sz0, sz1), { name: 'fall' });
+  B.hidden(Math.min(sx0, sx1), t.floor - 1, Math.min(sz0, sz1), Math.max(sx0, sx1), top - 0.1, Math.max(sz0, sz1), 'wall', 'fall');
+  /* drawn as the other rock beside a jump is (./nature.js drawLedges) */
+  const rockAt = (front, half, y1) => B.ledges.push({ alongX: !alongX, u0: mid - half, u1: mid + half, front, sd: up, y0: t.floor - 1, y1 });
+  rockAt(face + up * 0.25, w + 0.8, top - 0.1);
   const [lx0, lz0] = at(face + up * 0.4, -w - 0.5);
   const [lx1, lz1] = at(face - up * 1.0, w + 0.5);
-  B.box('dhRockDark', Math.min(lx0, lx1), t.floor - 1, Math.min(lz0, lz1), Math.max(lx0, lx1), ledge, Math.max(lz0, lz1), { name: 'fall ledge' });
+  B.hidden(Math.min(lx0, lx1), t.floor - 1, Math.min(lz0, lz1), Math.max(lx0, lx1), ledge, Math.max(lz0, lz1), 'wall', 'fall ledge');
+  rockAt(face - up * 1.0, w + 0.5, ledge);
   sheet('dhWater', face, w * 0.8, ledge - 0.1, top + 0.02);
   sheet('dhWater', face - up * 1.12, w * 0.98, t.floor - 0.2, ledge + 0.06);
   B.dress(() => {

@@ -3028,6 +3028,11 @@ export class Surf {
       const row = this.card.add(q);
       if (row.kind === 'turn' || row.kind === 'air') {
         this.did.push(row.kind);
+        /* nobody jumps off a lip they have not been up to: on a long low
+         * shoulder they were still being asked to, all the way down again */
+        if (row.kind === 'air') {
+          this.did.push('up');
+        }
       }
       if (row.kind === 'tube' && earns(row.secs)) {
         this.proudAt = this.t;

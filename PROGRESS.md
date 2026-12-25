@@ -87341,3 +87341,11 @@ metres. The first field drew its two from all twelve names, and two of those had
 Latency: none in a run. Behind the results one filmed bike stands in for the player's own, which is hidden meanwhile.
 Held by `minigames-check --only=rideday` (one bike on the hill, not the player's, the one named, before the line and after
 it) and a line a track in `check:ride` (all five in the field, each with a run with no fall).
+
+## 2026-12-25, a friend's code that does not work, from a game's page
+
+A wrong code typed on a game's track page ended on NO SUCH ROOM with "Back to rooms" and "Fly solo", neither of which
+was the page it was typed on (Escape was). The card offers Back to that page now, for any reason the join fails, and the
+tracks scene checks the card and both ways off it.
+
+Checks: minigames-check --only=tracks all passed. Latency: none.

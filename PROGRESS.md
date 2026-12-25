@@ -88561,3 +88561,15 @@ The two seeds are `--map=dhridge --by=touch --hour=night --mode=manual --seed=1.
 --mode=manual --seed=1.55`: both fail on the code before (2c1321b7) and pass with only this put into it.
 
 Latency: no change while riding. One small sum more, ten times a second, while a rider is down.
+
+### The fan runs again (2026-12-25)
+
+The mend for the fan loaded in the middle of a run ("The fan who runs beside you, loaded in the middle of a run", above)
+stopped the fan from running at all, on every track, and I handed it over like that. The mesh for them was visible from
+the moment it was made, so the first stride was taken for shown already and never waited for, and `look` never came to
+its end. The load check passed, because with nobody running nothing is loaded. The GT thread found it: `rideday`, which
+has the check for the fan, failed three times out of three. I had run the scene `downhill` for it, which has none.
+
+The mesh is hidden until it is shown on purpose. `rideday` passes, and `rideloads` on Kaiserhang now also asks that
+somebody did run, so it cannot pass on nothing again. Timber Hollow and Pic de l'Ours rode with the same question put
+to them: a fan ran, and nothing was loaded on the way.

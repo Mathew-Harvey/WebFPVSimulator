@@ -1999,6 +1999,12 @@ async function sceneRideLoads() {
       await sleep(2500);
       const one = await ev('return window.__made;');
       check('nothing is made on the way, or for the edit', one.length === 0, `${one.length} ${one.slice(0, 6).join(', ')}`);
+      /* and somebody did run beside them, or that was said of nothing: with the
+       * fan never ready it passed (2026-12-25) */
+      if (map === 'dhkaiser') {
+        const ran = await ev('return window.__ride().dh.runner.stats();');
+        check('with a fan running along on the way', ran.started > 0, JSON.stringify(ran));
+      }
       await ev(`${R} ${BEST_BESIDE} r.prefs.ghost = true; r.restart(); r.held = false; return 1;`);
       await until(`${R} return r.state === 'run' && r.model.s > 60;`, 60000);
       /* THE CLOCK IS WRITTEN OVER, not taken out and put in: a node put in

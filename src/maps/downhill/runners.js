@@ -247,6 +247,9 @@ export function buildRunner(crowd, course, ground, parts, low) {
     if (!mesh) {
       mesh = new THREE.InstancedMesh(geos[0], crowd.mat, 1);
       mesh.name = 'runner';
+      /* (till look() shows it: taken for shown already, the first stride was
+       * never waited for and nobody ever ran) */
+      mesh.visible = false;
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3);

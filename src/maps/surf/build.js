@@ -538,7 +538,7 @@ export async function buildBreak(def, shell, onProgress, options) {
   };
   water.spray = buildSpray(brk, sea, { low, fine });
   map.scene.add(water.spray.group);
-  const surfers = buildSurfers(water, low);
+  const surfers = buildSurfers(water, low, fine);
   map.scene.add(surfers.group);
   await step(0.8, 'Sending the first surfers out');
   /* half a second of rides to work out, and the page breathes between: all in

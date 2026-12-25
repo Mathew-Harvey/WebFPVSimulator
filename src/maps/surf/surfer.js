@@ -93,6 +93,9 @@ const DECK = 0;
 const OWN = 1;
 const REST = 2;
 const HEADS = 3;
+/* And what is on their own hands that nobody else is near enough to see: first
+ * in the list, and left off the front of it for everybody but themselves. */
+const CLOSE = 4;
 
 /*
  * A body's corners as they are made. A `loft` is rings of `round` corners
@@ -104,7 +107,7 @@ const HEADS = 3;
 export class Body {
   constructor() {
     this.p = [];
-    this.tris = [[], [], [], []];
+    this.tris = [[], [], [], [], []];
     /* what each corner hangs on: a bone, another, and how much on that one */
     this.on = [];
     /* the same of a whole ring, for whatever is being laid */
@@ -513,6 +516,19 @@ function build(low) {
         const p3 = add(p2, lay(turned(0.42 + shut * 3.1)), 0.024 * size);
         B.hang = (n) => [[HANDS + i, FINGERS + i, 0.5], [FINGERS + i, TIPS + i, 0.5], [TIPS + i, TIPS + i, 0], [TIPS + i, TIPS + i, 0]][n];
         strand(B, [p0, p1, p2, p3], bk, [0.0132, 0.0132, 0.012, 0.007], 6, SKIN, REST, 2);
+        /* THEIR OWN HAND IS THE NEAREST THING THERE IS from on the board, half a
+         * picture wide, and it was a mitten. So it is inked as one is drawn: a
+         * crease at each knuckle, and a line down between two of them on the
+         * back of it. */
+        const lies = turned(0.3 + shut * 2.1);
+        const n1 = unit(add(bk, lies, -(bk[0] * lies[0] + bk[1] * lies[1] + bk[2] * lies[2])));
+        const joint = add(p1, n1, 0.0122);
+        strand(B, [add(joint, a, -0.0085), add(joint, n1, 0.0012), add(joint, a, 0.0085)], n1, [0.0008, 0.0019, 0.0008], 4, DARK, CLOSE, 2);
+        if (k < 3) {
+          B.hold(HANDS + i);
+          const gap = add(add(wrist, a, o + 0.0108), bk, 0.0188);
+          strand(B, [add(gap, point, 0.052), add(add(gap, point, 0.074), bk, -0.002), add(add(gap, point, 0.094), bk, -0.0075)], bk, [0.0006, 0.0018, 0.0024], 4, DARK, CLOSE, 2);
+        }
       }
     }
     B.hold(HANDS + i);
@@ -521,6 +537,16 @@ function build(low) {
     const t1 = add(add(t0, point, 0.034), a, 0.032 * th * (1 - 0.4 * shut));
     const t2 = add(add(add(t1, point, 0.036), a, 0.012 * th * (1 - 2 * shut)), bk, -0.03 * shut);
     strand(B, [t0, t1, t2], bk, [0.018, 0.0155, 0.009], 6, SKIN, REST, 2);
+    if (!low && i === 0) {
+      /* and a watch, on the arm that is out in front */
+      B.hold(WRISTS + i);
+      B.loft([[-0.03, 0.029, 0.026], [-0.027, 0.032, 0.029], [-0.013, 0.031, 0.028], [-0.01, 0.028, 0.025]].map(([z, w, f]) => ({
+        c: add(wrist, point, z), a, b: bk, w, f, k: f,
+      })), 10, DARK, CLOSE, 2);
+      B.loft([[0.024, 0.016], [0.034, 0.018], [0.0375, 0.0145]].map(([h, w]) => ({
+        c: add(add(wrist, point, -0.02), bk, h), a, b: point, w, f: w, k: w,
+      })), 8, (k) => (k > 0 ? WHITE : PANEL), CLOSE, 2);
+    }
   }
 
   /* THE HEAD, looking where the board is going next */
@@ -600,7 +626,8 @@ function bodyOf(low, turned) {
   const index = [];
   const ends = [];
   const flip = turned ? [0, 2, 1] : [0, 1, 2];
-  for (const list of still.tris) {
+  for (const part of [CLOSE, DECK, OWN, REST, HEADS]) {
+    const list = still.tris[part];
     for (let t = 0; t < list.length; t += 4) {
       const h = list[t + 3];
       for (const c of flip) {
@@ -644,8 +671,9 @@ function bodyOf(low, turned) {
     skinWeight: new THREE.BufferAttribute(much, 4, true),
     index: new THREE.BufferAttribute(from.length < 65536 ? new Uint16Array(index) : new Uint32Array(index), 1),
     hue,
-    /* how far down the list the board goes, and what they see of themselves */
-    eyes: { board: ends[0], own: ends[2] },
+    /* where in the list everybody else begins, how far down it the board goes,
+     * and what they see of themselves */
+    eyes: { from: ends[0], board: ends[1], own: ends[3] },
   };
   bodies.set(key, one);
   return one;
@@ -665,6 +693,7 @@ export function surferGeometry(kit, low, turned = false) {
   g.setIndex(b.index);
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 2.2);
   g.userData.eyes = b.eyes;
+  g.setDrawRange(b.eyes.from, Infinity);
   return g;
 }
 

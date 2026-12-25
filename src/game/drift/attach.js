@@ -155,7 +155,7 @@ class Guests {
       const mine = kit >= 0 ? kit : (n * 5 + 5) % DRIFT_KITS;
       const car = this.build(mine);
       g = {
-        id: -1, kit: mine, car, on: false, seen: 0, at: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, yaw: 0, yawRate: 0, dist: 0, still: 0, clear: false, moved: true, felt: null, steer: 0, name: '', body: car.body, spec: { length: 4.45, width: 1.8 }, said: undefined, smoke: 0, dye: null,
+        id: -1, kit: mine, car, on: false, seen: 0, at: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, yaw: 0, yawRate: 0, dist: 0, still: 0, clear: false, moved: true, felt: null, steer: 0, name: '', body: car.body, spec: { length: 4.45, width: 1.8 }, said: undefined, smoke: 0, dye: null, horn: 0, honks: 0,
       };
       this.list.push(g);
     }
@@ -167,8 +167,14 @@ class Guests {
       g.body = g.car.body;
     }
     if (g.said !== pose.said) {
+      const { smoke, horn } = toldOf(pose.said);
+      /* what somebody's was when they came in was pressed for others */
+      if (g.id === id && g.said && horn && horn !== g.horn) {
+        g.honks += 1;
+      }
       g.said = pose.said;
-      g.smoke = toldOf(pose.said).smoke;
+      g.smoke = smoke;
+      g.horn = horn;
     }
     g.dye = dyeOf(g.smoke, now);
     const fresh = g.id !== id || !g.on;

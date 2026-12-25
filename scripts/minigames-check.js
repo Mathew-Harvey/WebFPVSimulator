@@ -4114,6 +4114,15 @@ async function sceneDriveCircuit() {
       r.score = [[V(70), V(50)], [V(70), V(50)]]; r.round = 1; r.leading = false; r.state = 'run'; r.done(); go(200); const soon = Boolean(r.next); go(2000); const made = r.next && [r.next.skill, r.next.car.visible, r.drawn.them === first]; const car = r.next && r.next.car;
       r.begin(); go(200); const met = [r.them.skill, r.drawn.them === car, car && car.visible, r.next, r.gone.length, first.root.parent]; P.linkProgram = link; Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ soon, made, met, links });`));
     check('a cup\'s next rival is made ready while the results are read, and no program again', !next.soon && next.made && next.made.join() === '1,false,true' && next.met.join() === '1,true,true,,0,' && next.links === 0, JSON.stringify(next));
+    /* CALLED OUT: whoever only ever drives alone is asked by the first of them
+     * they have not beaten, not every time, whose car is made while they read
+     * it, and by all three once they have; and one press is the battle */
+    const call = JSON.parse(await ev(`${R} const was = { ...r.prefs }; const all = r.rivalry.kept; const cups = r.cups; const V = (t) => ({ total: t, line: 20, angle: 10, style: 10, points: 9000, best: 4000, topAngle: 0.9, topSpeed: 30, door: 0, fine: 0, bends: [], worst: null, run: t / 2, close: 0, copy: 0, spins: 0, hits: 0, grade: 'D' });
+      const go = (ms) => { for (let t = 0; t < ms; t += 33) r.frame(33, null, false); }; const one = (won, marks = 40) => { r.rivalry.kept = [0, 1, 2].map((k) => ({ won: k < won ? 1 : 0, lost: 0, row: 1, by: 3, manner: 0 })); r.prefs.mode = 'run'; r.begin('run'); r.result = { v: V(marks), was: 99, pb: false, aided: true, help: true, late: false, top: {}, up: [] }; r.state = 'run'; r.done(); const b = r.hud.panel.querySelector('.dr-call'); return b && [b.querySelector('b').textContent, b.querySelector('q').textContent, r.result.call.manner]; };
+      r.runs = 0; const asks = [one(0), one(0), one(0), one(0)].map(Boolean); r.runs = 0; const pro = one(1); r.runs = 0; r.recall = () => { r.cups = 0; }; const three = one(3); r.runs = 0; r.recall = () => { r.cups = 1; }; const none = one(3); delete r.recall; r.runs = 0; const poor = one(0, 4); r.runs = 0;
+      const rookie = one(0); go(2200); const ready = r.next && r.next.skill === 0 ? true : r.them && r.them.skill === 0; const b = r.hud.panel.querySelector('.dr-call'); const inRow = b.getBoundingClientRect().height > 30; b.click(); const met = [r.mode, r.skill, r.manner === rookie[2], r.prefs.mode, r.caller];
+      r.rivalry.kept = all; r.cups = cups; Object.assign(r.prefs, was); r.recall(); r.toGarage(); return JSON.stringify({ asks, pro, three, none, poor, rookie, ready, inRow, met });`));
+    check('after a run alone whoever has not been beaten yet asks for a battle, once in three runs, and one press is it', call.asks.join() === 'true,false,false,true' && call.rookie && call.pro && call.three && /Rookie/.test(call.rookie[0]) && /Pro/.test(call.pro[0]) && call.three[0] === 'Cup' && !call.none && !call.poor && call.ready && call.inRow && call.met.join() === 'battle,0,true,battle,', JSON.stringify(call));
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
     /* laid on the plane of the car, one in six was under a road with crests in it */
@@ -6847,10 +6856,19 @@ async function sceneTracks() {
       await join();
       await sleep(450);
       await ev("document.querySelector('#tg [data-k=\"keep\"]')?.click(); return 1;");
-      check('met, the code is tried and the board is not there', await until(`const m = ${sheet}; return Boolean(m && m.querySelector('[data-k="solo"]'));`, 30000), await ev(`const m = ${sheet}; return m ? m.textContent.slice(0, 80) : 'no sheet';`));
+      check('met, the code is tried and the board is not there', await until(`const m = ${sheet}; return Boolean(m && m.querySelector('[data-k="door"]'));`, 30000), await ev(`const m = ${sheet}; return m ? m.textContent.slice(0, 80) : 'no sheet';`));
+      /* A game's page asked for the code, so the card offers Back to it
+       * and not the Rooms shelf or a solo flight. */
+      check('and the card offers Back, not the Rooms shelf or a solo flight', await ev(`const m = ${sheet}; return !m.querySelector('[data-k="lobby"]') && !m.querySelector('[data-k="solo"]');`));
       await sleep(450);
       await page.tap('Escape');
       check('and Back from that card is the track page too', await until(`return Boolean(${P}) && !${sheet};`, 8000) && await ev(card) === was, await ev(card));
+      await sleep(450);
+      await join();
+      await until(`const m = ${sheet}; return Boolean(m && m.querySelector('[data-k="door"]'));`, 30000);
+      await sleep(450);
+      await ev(`${sheet}.querySelector('[data-k="door"]').click(); return 1;`);
+      check('and so does its Back button', await until(`return Boolean(${P}) && !${sheet};`, 8000) && await ev(card) === was, await ev(card));
       await sleep(450);
       await page.tap('Escape');
       check('and Back from there is Mini games, once', await until(`return !${P} && window.__ui.gatePageNow() === 'games';`, 8000));

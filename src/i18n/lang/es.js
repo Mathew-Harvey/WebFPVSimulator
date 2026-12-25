@@ -7573,5 +7573,6 @@ export default {
 "dabu0b": "Dónut x{0}",
 "1ro1uk1": "Prueba un dónut",
 "1oeklcb": "Gas, volante a tope y freno de mano",
-"ebkaps": "Desde parado: gas, volante a tope y freno de mano hacen un dónut."
+"ebkaps": "Desde parado: gas, volante a tope y freno de mano hacen un dónut.",
+"1939c8f": "en total"
 };

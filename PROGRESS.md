@@ -85820,3 +85820,11 @@ A barrel that has shut keeps the view it had, for from in front it was as white.
 - Tried: closing a film or the manga page puts the light back on the button that opened it. Taken out again: the shipped way is the run-again button, so one press after the film is the next run, and the ride and surf checks hold it.
 
 Checked: minigames-check ride, rideedges, surf without the change: one fail, "from behind, the way out of every corner is in the picture" (rideedges), which fails on the release branch alone too. lint:i18n (7548 strings), lint:preload. Latency: none.
+
+## 2026-12-25: list twelve, a won battle's results
+
+- Walked a whole drift battle driven by the bot, English and German: the donuts behind the results, the film and the manga page all work.
+- "together" under a battle's totals was English in every language.
+- At 1280x720 the third score bar stood under the buttons by 20 to 28 pixels in German and Russian. The results pack closer under 760 high, German's "Watch your film" and Russian's and its "Take on" are shorter.
+
+Checked: the panel measured after a driven battle at 1280x720 in de, fr, ru, es and hi: nothing under the buttons. lint:i18n (7549 strings). Latency: none.

@@ -5059,7 +5059,7 @@ export default {
 "wczuys": "{0} und {1} weitere",
 "1yvbpj3": "Ziele, {0} von {1}",
 "1645ps1": "Noch mal surfen",
-"3i5u9z": "Deinen Film ansehen",
+"3i5u9z": "Film ansehen",
 "isr2rg": "Einrichten",
 "gm8qs9": "Vom Quad aus filmen",
 "9ks652": "Dein bester Heat hier ist {0}",
@@ -7573,5 +7573,6 @@ export default {
 "dabu0b": "Donut x{0}",
 "1ro1uk1": "Probier einen Donut",
 "1oeklcb": "Gas, voll einlenken, Handbremse ziehen",
-"ebkaps": "Aus dem Stand: Gas, voll eingelenkt und Handbremse ergibt einen Donut."
+"ebkaps": "Aus dem Stand: Gas, voll eingelenkt und Handbremse ergibt einen Donut.",
+"1939c8f": "zusammen"
 };

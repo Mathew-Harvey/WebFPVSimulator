@@ -7573,5 +7573,6 @@ export default {
 "dabu0b": "Donut x{0}",
 "1ro1uk1": "Tente un donut",
 "1oeklcb": "Les gaz, braque à fond, tire le frein à main",
-"ebkaps": "À l’arrêt : les gaz, braquage à fond et frein à main, et c’est un donut."
+"ebkaps": "À l’arrêt : les gaz, braquage à fond et frein à main, et c’est un donut.",
+"1939c8f": "au total"
 };

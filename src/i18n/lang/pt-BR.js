@@ -7573,5 +7573,6 @@ export default {
 "dabu0b": "Zerinho x{0}",
 "1ro1uk1": "Tente um zerinho",
 "1oeklcb": "Acelere, vire tudo e puxe o freio de mão",
-"ebkaps": "Parado: acelerar, virar tudo e puxar o freio de mão dá um zerinho."
+"ebkaps": "Parado: acelerar, virar tudo e puxar o freio de mão dá um zerinho.",
+"1939c8f": "no total"
 };

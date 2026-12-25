@@ -86619,3 +86619,25 @@ Checked: minigames-check tracks, menu, gt all passed. Not flown.
 Also the drift thread's eight new rival lines in nine languages
 (lint:i18n ok). Latency: none (menus and one saved field, written when a
 lap is set or a page is opened).
+
+## 2026-12-25, bikes: Christmas Day round 14, room in front of the rider, and where the trail ends
+
+The film of a run was watched at Raijin Ridge and Mont Renard, shot by shot. The lens beside the track kept the rider in
+the dead middle of the picture from one end of its stretch to the other, which is what a machine that points a camera
+looks like. It leaves room in front of them now (`aim()` in `src/game/ride.js`): across the picture they are on the side
+they come from, by up to three tenths of half its width, and in its middle coming at it or going away. It goes by which
+way they cross it, so it moves over by itself as they pass and nothing is kept. On the film's own screen only: beside the
+results the rider is in the half the results leave free, as before.
+
+**Past the finish the trail runs out into the gravel.** On all eight real tracks it stopped in a straight cut right across
+the finish area with a dark step along it, and every run ends with the camera looking at exactly that. `trailMeshes` in
+`real/terrain.js` tells the paint of less and less trail over the last eleven metres (never before the finish line), so
+the ragged edge it already has at its sides closes round the end, and the ribbon's far end meets the hill's height as its
+sides do (`ribbon()` in `real/ground.js`, the last 0.7 m, past where anybody is timed). Timber Hollow had a flat brown
+card laid over its cut to hide it, which looked worse than the cut: gone.
+
+What went wrong: on Plan du Loup the end kept its line worn in grass, which does not go by the trail's width; that fades
+over the same metres. And closing in evenly left a spike on the wide tracks, so it closes as the end of an oval does.
+
+Latency: none. The lens is in the film, not in a run nor in flight; the trail's end is numbers at corners that were there
+already, with no triangle, draw or line of shader more, and one mesh less at Timber Hollow.

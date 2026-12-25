@@ -362,6 +362,7 @@ export function trailMeshes(ground, relief, material, { tier, fine, near, sun, l
   /* where the light comes from, along the ground */
   const far1 = Math.sqrt(sun[0] * sun[0] + sun[2] * sun[2]) || 1;
   const [sx, sz] = [sun[0] / far1, sun[2] / far1];
+  const over = Math.max(3, Math.min(11, course.length - course.finishS - 1.5));
   const rows = st.map(({ s, side, own }) => {
     const i = Math.min(course.length - 1, Math.floor(s));
     const f = s - i;
@@ -385,7 +386,13 @@ export function trailMeshes(ground, relief, material, { tier, fine, near, sun, l
     };
     const half = course.halfAt(s);
     const track = relief.trackAt(s);
-    const k = [kindAt(course, s), half, track];
+    /* past the finish it runs out: the paint is told of less and less trail,
+     * and what it has at an edge, a ragged one, closes over the last of it.
+     * It stopped in a straight cut across the gravel, and every run ends
+     * looking at that */
+    const gone = Math.max(0, 1 - (course.length - s) / over);
+    const kind = kindAt(course, s);
+    const k = [gone && !kind[2] ? kind.map((v) => v * (1 - gone)) : kind, (half + 2.2) * Math.sqrt(1 - gone * gone) - 2.2, track];
     for (const sd of acrossOf(tier, track, half, wr, wl)) {
       const px = x + hz * sd;
       const pz = z - hx * sd;

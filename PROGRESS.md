@@ -85766,3 +85766,21 @@ GT's thread found its first race three times dearer than its second. Drift's fir
   moved by hand: 0.1 to 0.2 ms of script a picture here (0.3 before the ground was only asked after near the ground).
 - Checked: check:swing 16; minigames-check drive 81, drivetouch 19, anywhere 38; together-shots drive; ride-monkey Hoshizaka
   seed 51; lint:preload; all passed (the last cut to paper.js came after them, and was looked at). verify not run.
+
+## 2026-12-25 07:45Z, drift, Christmas round 12: the slide shown whole, and the results on time
+
+- The chase lenses hung behind a mix of where the car points and where it goes, so thirty degrees looked like twenty. They
+  hang behind where it is going now and look a quarter of the way to the nose, which is where the road goes next
+  (`cams.js`, `share` and `inside`).
+- The release thread timed the results at 80 to 100 ms on Mat's card at 4K, the one hitch left in the flow. Half of it was
+  ours: the whole film was cut into shots before the page opened, places to stand looked for by the hundred, 36 to 50 ms
+  here, for a film nobody had asked for. It is cut 2 ms a picture behind the results now, and at once if somebody asks to
+  see it (`take.js`, `planned`). The next run's ghost car, 27 ms, waits till the page is open. The frame that opens the
+  results: 68 ms before and 25 now the first time, 52 and 7 the second.
+- The manga page was painted at twice the size it is shown on a 4K screen, three times over. It is painted as large as it
+  is shown, and the poster when somebody saves it. The look for a black picture read a whole 4K picture back; it reads
+  thirty six dots.
+- "You win" sat on the rival's car when they crossed right ahead. Over the line there is nothing else on the picture, so
+  the word goes up into the sky.
+- Draws on High, counted at Hoshizaka: a run 78 (80 last night), a battle 76 (79).
+- LATENCY: lower at the results, no change in a run.

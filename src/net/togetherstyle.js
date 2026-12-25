@@ -157,6 +157,25 @@ export const TOGETHER_CSS = `
 }
 #tg .switch[aria-checked="true"] .knob { background: var(--mint); }
 #tg .switch[aria-checked="true"] .knob::after { content: "ON"; left: 24px; }
+/* The knob in the pilot's language: the catalogue cannot reach CSS text. */
+#tg:lang(zh-Hans) .switch .knob::after { content: "关"; }
+#tg:lang(zh-Hans) .switch[aria-checked="true"] .knob::after { content: "开"; }
+#tg:lang(ja) .switch .knob::after { content: "オフ"; }
+#tg:lang(ja) .switch[aria-checked="true"] .knob::after { content: "オン"; }
+#tg:lang(ko) .switch .knob::after { content: "끔"; }
+#tg:lang(ko) .switch[aria-checked="true"] .knob::after { content: "켬"; }
+#tg:lang(hi) .switch .knob::after { content: "बंद"; }
+#tg:lang(hi) .switch[aria-checked="true"] .knob::after { content: "चालू"; }
+#tg:lang(es) .switch .knob::after { content: "NO"; }
+#tg:lang(es) .switch[aria-checked="true"] .knob::after { content: "SÍ"; }
+#tg:lang(pt-BR) .switch .knob::after { content: "NÃO"; }
+#tg:lang(pt-BR) .switch[aria-checked="true"] .knob::after { content: "SIM"; }
+#tg:lang(de) .switch .knob::after { content: "AUS"; }
+#tg:lang(de) .switch[aria-checked="true"] .knob::after { content: "AN"; }
+#tg:lang(fr) .switch .knob::after { content: "NON"; }
+#tg:lang(fr) .switch[aria-checked="true"] .knob::after { content: "OUI"; }
+#tg:lang(ru) .switch .knob::after { content: "НЕТ"; }
+#tg:lang(ru) .switch[aria-checked="true"] .knob::after { content: "ДА"; }
 #tg .switch[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 #tg .switch .why { display: block; font-size: 11.5px; color: var(--red); font-weight: 800; }
 

@@ -28,6 +28,7 @@ import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
 import { buildDolphins, STAY } from './dolphins.js';
 import { buildWhale, UP_S } from './whale.js';
+import { buildGull } from './gull.js';
 import {
   KITS, ropeGeometry, skiGeometry, surferGeometry,
 } from './surfer.js';
@@ -197,8 +198,9 @@ const HALF = 2048;
 const packs = (v) => Math.max(0, Math.min(4095, Math.round(v * FINE / 2) + HALF));
 const unpacks = (n) => ((n - HALF) * 2) / FINE;
 
-/* `at` is { get brk(), spray, now(), eye() }, the last where the lens is. */
-export function buildSurfers(at, low = false) {
+/* `at` is { get brk(), spray, now(), eye() }, the last where the lens is.
+ * `inked` is for a machine with room for what is on the pilot's own hands. */
+export function buildSurfers(at, low = false, inked = false) {
   const group = new THREE.Group();
   group.name = 'surfers';
   const paint = () => cel({
@@ -243,8 +245,8 @@ export function buildSurfers(at, low = false) {
     loose.frustumCulled = false;
     loose.castShadow = true;
     loose.visible = false;
-    const only = (r, scene, camera, g) => g.setDrawRange(0, g.userData.eyes.board);
-    const all_ = (r, scene, camera, g) => g.setDrawRange(0, Infinity);
+    const only = (r, scene, camera, g) => g.setDrawRange(g.userData.eyes.from, g.userData.eyes.board - g.userData.eyes.from);
+    const all_ = (r, scene, camera, g) => g.setDrawRange(g.userData.eyes.from, Infinity);
     loose.onBeforeRender = only;
     loose.onAfterRender = all_;
     loose.onBeforeShadow = (r, o, camera, shadow, g) => only(r, null, camera, g);
@@ -280,7 +282,8 @@ export function buildSurfers(at, low = false) {
   const less = all[SELF].mesh.onBeforeRender;
   all[SELF].mesh.onBeforeRender = (r, scene, camera, g) => {
     if (peek) {
-      g.setDrawRange(0, g.userData.eyes.own);
+      const { from, own } = g.userData.eyes;
+      g.setDrawRange(inked ? 0 : from, inked ? own : own - from);
     } else {
       less(r, scene, camera, g);
     }
@@ -313,7 +316,9 @@ export function buildSurfers(at, low = false) {
   const pod = buildDolphins(at, skiMat, low);
   /* and of whoever would be there while the rope is out */
   const whale = buildWhale(at, skiMat, low);
-  group.add(skis, rope, leash, pod.mesh, whale.mesh);
+  /* and for whoever is sat waiting when it is over */
+  const gull = buildGull(skiMat, low);
+  group.add(skis, rope, leash, pod.mesh, whale.mesh, gull.body, gull.wings);
 
   const X = new THREE.Vector3();
   const Y = new THREE.Vector3();
@@ -1563,6 +1568,18 @@ export function buildSurfers(at, low = false) {
     } else {
       hide(SELF);
     }
+    /* (whoever fell has their head in white water, and is nowhere to land) */
+    if ((self.gull || gull.out) && self.on && self.pick > 0.25 && self.state !== DOING.down && !peek) {
+      if (self.gull) {
+        /* from the side the ski does not come from */
+        self.gull = false;
+        gull.come(t, Math.atan2(-dir, 0.35));
+      }
+      headOf(all[SELF], H0);
+      gull.frame(H0[0] + self.x, H0[1] + self.y, H0[2] + self.z, t);
+    } else if (gull.out) {
+      gull.gone();
+    }
     tieUp();
     skis.count = towed;
     skis.visible = towed > 0;
@@ -1966,6 +1983,7 @@ export function buildSurfers(at, low = false) {
     },
     pod,
     whale,
+    gull,
     /* the lens is in the pilot's own head, or it is not */
     inside(on) {
       if (low && on !== peek) {
@@ -2114,6 +2132,7 @@ export function buildSurfers(at, low = false) {
       rope.dispose();
       pod.dispose();
       whale.dispose();
+      gull.dispose();
       group.clear();
     },
   };

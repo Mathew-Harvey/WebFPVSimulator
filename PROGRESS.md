@@ -87405,3 +87405,39 @@ Checked: a new check in the drive scene (still on a straight, out in a bend, sti
 put down elsewhere, the needles one mesh), and pictures in all three cars, by day, dusk and moonlight, High and Low.
 
 Latency: one draw fewer from the seat, none anywhere else. Forty eight points and three steps of a pendulum a frame.
+
+The room switches' knob said ON and OFF in every language, because it is CSS text the catalogue cannot reach: a rule per
+language now. Seen in Russian at 844x390.
+
+Room titles lettered in capitals (RESULTS, PIT, RACE, PILOTS, READY, OVERVIEW, THANKS, BUSY, TOMORROW, the OPEN stamp)
+had no key of their own, so they stayed English beside translated pages. Added in nine languages; every lettered title in
+the game, menus and rooms now has a translation.
+
+## 2026-12-25 Surf, round twelve: a gull, a mark that is kept back, and a phone that shows you
+
+A heat from on the board, one by hands that cannot surf, one on a phone, every picture.
+
+- **A gull lands on your head.** Once a heat, while whoever has ridden a wave sits and waits for the ski: down it comes,
+  folds its wings, looks one way and the other, says what it thinks and is off, and the lens goes in close to see it
+  (src/maps/surf/gull.js, `mew` in src/game/surfsound.js). Never after a fall: their head is under white water, and a gull
+  over nobody was only a gull. Never in a room, whose clock waits for nobody.
+- **A rival's mark is said when they have surfed for it.** The table had them in front of you before they had stood up. It
+  is a question mark now, the table is as it was, and then the mark is stamped on it and they go past you or they do not.
+- **A phone showed the score and nobody who had got it.** The card lies over the middle, which is where they were. The lens
+  looks down by as much as puts them over it (`above`), on a short screen on its side only.
+- **After a fall the page turned over the advice while it was being read,** and stood there covered till it would have been.
+  The page waits for it now.
+- **From on the board** the advice lay under the lesson's card: it goes below it. And your own hand, half a picture wide,
+  was a mitten: creases at the knuckles, lines down the back of it, and a watch.
+
+What went wrong: `headOf` is from where they are and not where they are, so the first gull landed at the middle of the bay.
+The phone's new lens was first inside of the test for a mouse. The gull went to somebody who had fallen three ways before
+it was plain that there is nobody to be seen there.
+
+Checked: check:surf 174 passed (two new), minigames surf (one press of a pad was missed with both running, passed alone), the
+four lints. Heard by nobody. Not flown.
+
+Latency: nothing in the input path. The gull is two draws in a paint that is there already, for five seconds between two
+waves, when nobody is riding. The ink on the hand is 390 triangles, in the one draw of the pilot's own figure, from on
+the board, on High and Ultra: first in the list and left off the front of it for everybody else, so nothing on Low or Medium.
+Not timed on a GPU.

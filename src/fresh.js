@@ -879,6 +879,7 @@
     'src/maps/surf/fleet.js',
     'src/maps/surf/folk.js',
     'src/maps/surf/ground.js',
+    'src/maps/surf/gull.js',
     'src/maps/surf/index.js',
     'src/maps/surf/marks.js',
     'src/maps/surf/moves.js',

@@ -704,7 +704,9 @@ export class Driver {
        * not where this car is across the road now */
       const slow = c.speed < 12 && g > 12;
       const across = c.d - (slow ? clamp(this.line((i + Math.round(g / R.step)) % R.n) + this.off, -room, room) : me.d);
-      const lies = lying(c);
+      /* (off the lights everybody is slow and a little crooked, and gone by
+       * the time this one is there) */
+      const lies = calm && !stopped(c) ? 0 : lying(c);
       const his = c.bot ? c.bot.lane : 0;
       const apart = this.lane !== 0 && his === -this.lane && this.laneAt !== null && c.bot.laneAt !== null && across * his > 1.9;
       /* beside, and for a moment before and after: longer when the two are

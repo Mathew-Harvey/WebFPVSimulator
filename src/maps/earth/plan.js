@@ -716,6 +716,12 @@ export function layout(place, looks, only = null) {
         }
       }
       if (f.kind === 'party') {
+        if (place.live) {
+          /* a neighbour near enough to hide this wall need not touch it, or
+           * stand along all of it: left out, a street could be seen through
+           * the house. Two triangles, and unseen where they do touch. */
+          W.rect(R.wall, 0, f.len, 0, Math.min(H, Math.max(0, f.nb - 0.4)));
+        }
         if (place.live && f.nb < H - 3) {
           /* what stands clear of a lower neighbour has its windows too */
           let from = 0;

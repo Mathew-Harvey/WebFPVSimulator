@@ -80184,3 +80184,10 @@ rainforest, the primids the red sea , hawaii".
 - Here (Lyon on Low, headless): ready in 12.9 and 13.2 s, from 17 to 21. Flown at 25 m/s: no holes, nothing late, ticks
   1.0 ms at the 99th on Low and High, against 1.1 and 1.4 before. On High 126 waits for a free piece against 11.
 - check:live has a new line (late makes the same square as in time) and passes, with lint:preload. Not run: verify.
+
+### 25 December, late night: a wall was missing
+
+- Eight more places looked at (Lagos, Dhaka, Lima, Cairo, Hanoi, Reykjavik, Kwinana, La Paz), 61 so far. In Lagos the sky
+  showed through a house: a wall with a neighbour within 2.5 m was left out up to the neighbour's roof, though the two
+  need not touch. A plain wall stands there now (plan.js, live places only), two triangles each.
+- check:live and check:earth pass. Not run: verify.

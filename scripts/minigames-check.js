@@ -7934,8 +7934,45 @@ async function sceneWords() {
   }
 }
 
+/* The web's Browser or Steam page with a pad and nothing else: A was dead on
+ * it and the D-pad walked the menu behind it. */
+async function sceneSteamPage() {
+  console.log('steampage: the Browser or Steam page, with a pad');
+  const seed = `window.__pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => [window.__pad]; window.__went = 0;
+    addEventListener('click', (e) => { if (e.target.closest && e.target.closest('a[href*="store.steampowered"]')) { window.__went += 1; e.preventDefault(); } }, true);
+    localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false, airframe: '5inch', airframeAsked: true }));`;
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html', seed: [seed] });
+  const { ev, until } = asks(page);
+  const press = async (i) => {
+    await ev(`window.__pad.buttons[${i}] = { pressed: true, value: 1 }; window.__pad.timestamp += 1; return 1;`);
+    await sleep(250);
+    await ev(`window.__pad.buttons[${i}] = { pressed: false, value: 0 }; window.__pad.timestamp += 1; return 1;`);
+    await sleep(700);
+  };
+  try {
+    await until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+    await sleep(1500);
+    await ev("window.__ui.openSteamPage('title'); return 1;");
+    await until("return Boolean(document.querySelector('.steam-page'));", 30000);
+    await sleep(900);
+    const before = await ev('return window.__ui.cursor;');
+    await press(13);
+    const at = await ev("return [window.__ui.cursor, Boolean(document.activeElement && document.activeElement.closest('.steam-page'))];");
+    check('the D-pad walks the page, not the menu behind it', at[0] === before && at[1], `cursor ${before} to ${at[0]}`);
+    await ev("document.querySelector('.steam-page-buy').focus(); return 1;");
+    await press(0);
+    check('A on the store\'s button goes to the store', await ev('return window.__went > 0;'));
+    await press(1);
+    check('and B closes the page', await ev("return !document.querySelector('.steam-page');"));
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   if (wanted('pattern')) await scenePattern();
+  if (wanted('steampage')) await sceneSteamPage();
   if (wanted('words')) await sceneWords();
   for (const [map, card, verb] of [['dhsteps', 'mg-dhsteps', 'Ride'], ['surf', 'mg-surf', 'Surf'], ['drhoshi', 'mg-drive', 'Drive'], ['gtring', 'mg-gtring', 'Race']]) {
     if ([wanted('hands'), picked(`hands-${map}`)].some(Boolean)) {

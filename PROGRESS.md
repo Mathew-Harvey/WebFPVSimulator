@@ -88163,3 +88163,11 @@ a whole wave. And the first way of sending whoever waits was cut off at 85 m at 
 said and I would not have seen at the spot I was looking at.
 
 Five new checks. Latency: one class put on and off at the ends of a wave. Nothing on the way from the hands to the board.
+
+## 2026-12-25, a pad works the web's Browser or Steam page
+
+With a pad, A did nothing on the page "Get it on Steam" opens, its button included, and the D-pad walked the gate behind it.
+The page now holds a pad row of its own (the cross, the store's button, Keep flying free; src/share/steampage.js) and the
+menu under it only asks for that row while the page is up (src/ui/ui.js pollPad). Not checked: whether a real browser lets
+a pad's press open the store's tab, which a fake pad cannot tell. Checks: minigames-check steampage, new, two lines fail
+before and pass after. Latency: none, title pages only.

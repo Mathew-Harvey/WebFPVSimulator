@@ -2488,6 +2488,7 @@ export default {
 "92k1do": "Dejó pasar {0} olas para esperar esta",
 "1b72843": "Disponible a partir de tu próxima mejor bajada.",
 "xxuwkv": "{0}. Transparente, con el mismo cronómetro.",
+"16ufhjm": "A tope",
 "1s1q49f": "Esa bajada no se pudo cargar. Elige otra.",
 "equ2pn": "La lista no responde.",
 "1uzkm5h": "Nadie de la lista ha dejado una bajada todavía.",

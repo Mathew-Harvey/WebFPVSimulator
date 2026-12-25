@@ -30,7 +30,7 @@
  */
 
 import * as THREE from 'three';
-import { RideSound } from './ridesound.js';
+import { RideSound, hearAt } from './ridesound.js';
 import { earOf } from './ridecrowd.js';
 import { TAKE_MS } from './film.js';
 import { FilmScreen } from '../ui/filmscreen.js';
@@ -122,12 +122,13 @@ export class Reel {
     this.v = new THREE.Vector3();
     this.fov = 90;
     this.hearing = {
-      v: 0, air: false, surface: dh.id === 'dhsteps' ? 'cobble' : 'dirt', braking: 0, pedalling: 1, scrape: 0, slip: 0, down: false, crowd: 0, ear: { x: 0, z: 0, rx: 1, rz: 0 },
+      v: 0, air: false, surface: dh.id === 'dhsteps' ? 'cobble' : 'dirt', braking: 0, pedalling: 1, scrape: 0, slip: 0, down: false, crowd: 0, near: 0, side: 0, wind: 0.05, lean: 0, ear: { x: 0, z: 0, rx: 1, rz: 0 },
     };
+    this.lens = new THREE.Matrix4();
     /* what goes by is the map's to say: `passing` gives a car's voice
      * (../car/passing.js), and without one it is a bike */
     this.car = env.audio && dh.passing ? dh.passing(env.audio) : null;
-    this.sound = env.audio && !this.car && dh.kind !== 'drift' ? new RideSound(env.audio, dh.crowds) : null;
+    this.sound = env.audio && !this.car && dh.kind !== 'drift' ? new RideSound(env.audio, dh.crowds, true) : null;
     this.bikes.filmOn(true);
     this.screen = new FilmScreen(root, {
       kicker: 'Your film', title: dh.course.name, line: env.line, ms: tape.ms, canvas: env.canvas, audio: env.audio, file: `webFPV ${dh.course.name}`,
@@ -178,9 +179,16 @@ export class Reel {
     }
     if (this.sound) {
       const H = this.hearing;
-      const k = 1 / (1 + near.d * near.d * 0.02);
-      H.v = near.v * k;
+      H.v = near.v;
       H.air = near.air;
+      H.near = 0;
+      if (near.k >= 0) {
+        const b = this.bikes.bikes[near.k];
+        this.lens.makeRotationFromQuaternion(this.quat).setPosition(cam[0], cam[1], cam[2]);
+        hearAt(H, b.x, b.y, b.z, this.lens.elements);
+        H.surface = this.bikes.under(near.k);
+        H.pedalling = b.springs.spins ? 1 : 0;
+      }
       earOf(H.ear, cam, null);
       this.sound.frame(dt, H, paused || this.rate === 0);
     }

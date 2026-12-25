@@ -30,6 +30,7 @@
 import { mapById } from '../../maps/registry.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import { carsAt } from '../../maps/gtring/venue.js';
+import { CIRCUITS } from '../../maps/gtring/circuits.js';
 import { VENUES } from '../../maps/gtring/venues.js';
 import { CarFx, rubber, smokeIn } from '../../car/fx.js';
 import { driftersOf } from './attach.js';
@@ -112,6 +113,7 @@ export function driftOf(dh, map) {
     id: dh.id,
     course: { name },
     litter,
+    view: (CIRCUITS[dh.id] || {}).lens,
     map,
     quality: dh.quality,
     light: { ...own, cheap: low },

@@ -39,7 +39,7 @@ import { TRACKS_UNLOCKED } from '../steam/edition.js';
 import { miniSvg } from './miniart.js';
 
 const CSS = `
-.mp-wrap { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(11,17,22,.72); font-family: var(--ui-font, system-ui, sans-serif); }
+.mp-wrap { position: fixed; inset: 0; z-index: 80; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(11,17,22,.72); font-family: var(--ui-font, system-ui, sans-serif); }
 .mp-page { --i: var(--ink-line, #0b1116); display: grid; grid-template-rows: auto auto minmax(0, 1fr); width: min(1180px, 100%); height: min(860px, 100%); background: #fffdf4; border: 5px solid var(--i); box-shadow: 8px 8px 0 var(--i); color: var(--i); }
 .mp-head { display: flex; align-items: end; gap: 14px; padding: 14px 20px 10px; border-bottom: 5px solid var(--i); background: var(--sakura, #f39ab8); }
 .mp-title { margin: 0; flex: 1; font: 900 italic clamp(26px, 4vw, 46px)/1 var(--ui-font, system-ui, sans-serif); color: var(--cream, #fff6dc); -webkit-text-stroke: 7px var(--i); paint-order: stroke fill; text-shadow: 4px 5px 0 var(--i); }

@@ -87337,3 +87337,28 @@ metres. The first field drew its two from all twelve names, and two of those had
 Latency: none in a run. Behind the results one filmed bike stands in for the player's own, which is hidden meanwhile.
 Held by `minigames-check --only=rideday` (one bike on the hill, not the player's, the one named, before the line and after
 it) and a line a track in `check:ride` (all five in the field, each with a run with no fall).
+
+## 2026-12-25, bikes: Christmas Day round 22, the fan who runs along
+
+**Nobody at the tape ever left their spot.** At every race there is somebody who runs beside a rider for as long as they
+can keep up. Now there is one here: where the track is slow a fan comes off the tape with a flag up, runs out in front
+shouting, and stops and jumps as the rider goes by. Two to five times a run on nine tracks, never within 24 seconds of the
+last one, and not at Plan du Loup, where it rains and they stand under capes. If the rider falls the runner stops and has
+their hands to their head like everybody else. `src/maps/downhill/runners.js`.
+
+Where somebody can run is found, not placed: from everybody at the tape, seventeen metres on along their own side, over
+ground a person can run on, with nothing solid, nobody else and no trail in the way. 7 to 19 places a track. It is looked
+for on the set up page, a millisecond a frame, and the eight poses of the stride are made and shown to the card there too,
+so nothing is built or sent up in a run. Only for somebody riding: a solid stays where the person stood, so with a quad in
+the air nobody runs.
+
+What went wrong: the shader tells one person from another by where their instance stands, so a runner moved the usual way
+would have changed shirts at every step: the mesh is moved and the instance is not. The first version set off so late that
+the rider was past before the arms were up. The search was held to a time by a clock, and a page whose clock is stood still
+(every one of our own films is) would have looked for ever: it counts as well. Also: one line of Race day in Russian reads
+right now (the menus thread).
+
+Latency: looking for places costs a millisecond a frame on the set up page and at the gate, and nothing in a run. While
+somebody runs, their own draw is made up for by the crowd, who only cheer and do not clap meanwhile: 118 draws before and
+118 with a runner on Low at Mont Renard, 230 and 229 on Medium at Timber Hollow, triangles within half a hundredth either
+way. Counted, not timed on a card. New checks: a line a track in `check:downhill`, two in `minigames-check --only=rideday`.

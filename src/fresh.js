@@ -576,6 +576,7 @@
     'src/maps/downhill/ridge.js',
     'src/maps/downhill/rig.js',
     'src/maps/downhill/roost.js',
+    'src/maps/downhill/runners.js',
     'src/maps/downhill/shape.js',
     'src/maps/downhill/shocks.js',
     'src/maps/downhill/sight.js',

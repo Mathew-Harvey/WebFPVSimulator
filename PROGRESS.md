@@ -86577,3 +86577,30 @@ Checked: pressed from all four set up pages before (nothing, or a wave) and afte
 - "Match me", the rival buttons and "Points after {0} races" (one pattern added).
 
 Checked: lint:i18n; lint:preload; run through tr() in German. Latency: none.
+
+## 2026-12-25 Surf, round eight: the lip at the tallest spots, foam up a face, the track in a barrel, and a ski in the wrong place
+
+Found by playing two whole heats again and looking at every picture, and one of them by the release thread.
+
+- **The ski that comes for you was under a rival in the middle of their best wave.** Round six brought it in: `takeAt`
+  (src/maps/surf/takes.js) left the last one's `pick` where it was. A check in check:surf holds it, 4662 pictures of a
+  ski without the fix and none with it.
+- **The falling lip at Forte Grande and Hundred Mile Bank was a crumpled sheet of paper.** White water stands up in
+  heaps, a lump to each corner of the cloth, and a thrown lip is let off them; but only as far as the wave pitches, and
+  three quarters of those two waves hardly do. They hang over all the same. Every lip in the air is one sheet now
+  (`heap` in src/maps/surf/sea.js, and `proud` beside it, which floats people on it). The first guess was wrong: four
+  rows for each of the table's, on a curve, made no difference that could be seen and was taken out.
+- **Foam on a tall face was ruled strips of tape from the trough to the lip.** The water is pulled out as it goes up and
+  the lace on it was pulled as far. Up a face it is drawn by the strokes now, thin and coming to a point. Tried first: a
+  finer lace (more strips), and the strokes at full strength (road markings).
+- **The board's track inside a barrel was a stiff pole with a kink, cut off square.** It had a corner to a mark, a metre
+  and a half apart, on a wall no wider round than somebody is tall. It is as long as what the wall has not taken yet,
+  thinner, comes to nothing, and all its corners are spent on that much of it, on a curve. What a turn throws is a third
+  of itself in there.
+
+Checked: check:surf 163 passed. The same rides drawn before and after at Forte Grande, Motu Mana, Cannon Reef, Hundred
+Mile Bank, Ryujin Point, Devil's Stair and Banshee Head, and a heat at Niho Nui on Medium. Not flown.
+
+Latency: nothing in the input path. In a barrel the track costs less script than it did (4.6 thousandths of a millisecond
+a picture against 6.5, timed in the page here). The sea's paint has a mix and a step more to a dot of a wave's face and
+one step less to a corner of its cloth, no reads and no draws added. Not timed on a GPU.

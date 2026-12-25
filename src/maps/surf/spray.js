@@ -414,6 +414,8 @@ export function buildSpray(brk, sea, { low = false, fine = false } = {}) {
   const LEN = low ? 24 : 34;
   const EVERY = low ? 0.09 : 0.07;
   const LIFE = LEN * EVERY;
+  /* how many marks of it there are to see inside of a barrel */
+  const IN_TUBE = 0.28 / EVERY;
   /*
    * AND THE WATER A TURN THROWS, which is one sheet. A rail laid over ploughs
    * a furrow, and what comes out of it leaves all along the rail and goes on
@@ -579,7 +581,7 @@ void main() {
   wake.visible = false;
   group.add(wake);
   const trails = Array.from({ length: TRAILS }, () => ({
-    id: null, k: 0, n: 0, last: -1e9, seen: false, live: false, run: 0, fast: 14, u: new Float32Array(LEN), z: new Float32Array(LEN), at: new Float64Array(LEN), way: new Float32Array(LEN), w: new Float32Array(LEN), m: new Float32Array(LEN),
+    id: null, k: 0, n: 0, last: -1e9, seen: false, live: false, run: 0, fast: 14, tube: false, deep: 0, u: new Float32Array(LEN), z: new Float32Array(LEN), at: new Float64Array(LEN), way: new Float32Array(LEN), w: new Float32Array(LEN), m: new Float32Array(LEN),
     fan: Array.from({ length: FANS }, () => ({
       u: 0, z: 0, at: -1e9, x: 0, y: 0, w: 0, run: 0, much: 0,
     })),
@@ -592,7 +594,7 @@ void main() {
   let then = 0;
   /* A board on the water this frame: its wave, its column, how wide it is
    * ploughing, and how fast over the water. */
-  function mark(id, k, u, z, t, wideness, on, fast = 14) {
+  function mark(id, k, u, z, t, wideness, on, fast = 14, tube = false) {
     let T = null;
     let free = null;
     for (let i = 0; i < TRAILS; i += 1) {
@@ -615,6 +617,7 @@ void main() {
       T.last = -1e9;
     }
     T.seen = true;
+    T.tube = tube;
     if (T.k !== k) {
       T.k = k;
       T.n = 0;
@@ -732,6 +735,20 @@ void main() {
     }
   }
 
+  /* Where the line through the marks is, `v` of the way from the j'th to the
+   * next, and which way it goes there. */
+  const AT2 = [0, 0];
+  function curl(l, j, n, v) {
+    const p1 = l[j];
+    const p2 = l[j + 1];
+    const m1 = j > 0 ? (p2 - l[j - 1]) / 2 : p2 - p1;
+    const m2 = j + 2 < n ? (l[j + 2] - p1) / 2 : p2 - p1;
+    const a = 2 * (p1 - p2) + m1 + m2;
+    const b = 3 * (p2 - p1) - 2 * m1 - m2;
+    AT2[0] = p1 + v * (m1 + v * (b + v * a));
+    AT2[1] = m1 + v * (2 * b + v * 3 * a);
+  }
+
   function wakes(t) {
     const dt = t - then;
     then = t;
@@ -767,8 +784,59 @@ void main() {
         const to = u[i] + D.v * dt;
         u[i] = to < C_CREST + 4 ? to : C_CREST + 4;
       }
+      /*
+       * IN A BARREL the water goes by under them and up the wall and over in
+       * half a second, round a bend no wider than they are tall. A ribbon with a
+       * corner to each mark was a pole there with a kink in it, cut off square.
+       * So it is as long as that and comes to nothing, and all the corners the
+       * ribbon has are spent on that much of it, on the curve through the marks.
+       */
+      T.deep = jump ? 0 : Math.min(1, Math.max(0, T.deep + (T.tube ? dt : -dt) / 0.4));
+      if (T.deep === 1 && T.n > IN_TUBE + 3) {
+        /* and the rest of it is let go, or it was there again as they came out */
+        T.n = Math.ceil(IN_TUBE + 3);
+      }
+      const most = n - 1;
+      const span = most > IN_TUBE ? most + (IN_TUBE - most) * T.deep : most;
+      const bent = T.deep > 0 && span < LEN - 1;
       let o = q * LEN * 16;
       for (let i = 0; i < LEN; i += 1) {
+        if (bent) {
+          const p = (span * i) / (LEN - 1);
+          const j = Math.min(n - 2, Math.floor(p));
+          const v = p - j;
+          curl(u, j, n, v);
+          const [cu0, du0] = AT2;
+          curl(z, j, n, v);
+          const [cz0, dz0] = AT2;
+          const mj = m[j] + (m[j + 1] - m[j]) * v;
+          const du = -du0 * mj;
+          const dz = -dz0;
+          const l = Math.sqrt(du * du + dz * dz) || 1;
+          const up = dz < 0 ? -1 : 1;
+          const way1 = T.way[j] + (T.way[j + 1] - T.way[j]) * v;
+          const s = T.way[0] - way1;
+          const end = p / span;
+          const spread = s < 24 ? s : 24;
+          let w = (0.17 * (s < 1.6 ? 0.3 + 0.44 * s : 1) + 0.082 * spread) * (0.6 + 1.3 * (T.w[j] + (T.w[j + 1] - T.w[j]) * v));
+          const start = (most - p) * 0.3;
+          w *= start < 1 ? 0.05 + 0.95 * start : 1;
+          w *= 1 - T.deep * (0.45 + 0.55 * end * end);
+          const cq = ((up * dz) / l) * w / mj;
+          const age = Math.max((t - T.at[j] - (T.at[j + 1] - T.at[j]) * v) / LIFE, T.deep * end * 0.9);
+          for (let e = 0; e < 2; e += 1) {
+            lay[o] = cu0;
+            lay[o + 1] = cz0;
+            lay[o + 2] = cq > 5 ? 5 : (cq < -5 ? -5 : cq);
+            lay[o + 3] = ((-up * du) / l) * w;
+            lay[o + 4] = way1;
+            lay[o + 5] = s;
+            lay[o + 6] = age < 1 ? age : 1;
+            lay[o + 7] = w;
+            o += 8;
+          }
+          continue;
+        }
         const j = i < n ? i : n - 1;
         const a = j > 0 ? j - 1 : 0;
         const b = j < n - 1 ? j + 1 : n - 1;

@@ -479,8 +479,10 @@ void main() {
   vR = seaRoll( q.p, aWave.y, z );
   float heap = smoothstep( 0.55, 1.0, q.foam ) * step( aCol, 90.0 ) * mix( 1.0, smoothstep( 1.05, 1.7, q.ph ), q.pit );
   /* and a lip in the air is one sheet and no heap: lumps in it, a corner of the
-   * cloth to each, had every stroke down it going in elbows */
-  heap *= 1.0 - smoothstep( ${f(C_ROOF - 8)}, ${f(C_ROOF - 2)}, aCol ) * ( 1.0 - smoothstep( ${f(C_CREST + 2)}, ${f(C_CREST + 8)}, aCol ) ) * ( 1.0 - smoothstep( 1.3, 2.1, q.ph ) ) * smoothstep( 0.1, 0.4, q.pit );
+   * cloth to each, had every stroke down it going in elbows. That goes for a
+   * wave that crumbles as well: it hangs over as it goes, and the lip of the
+   * tallest there is was a crumpled sheet of paper until it did */
+  heap *= 1.0 - smoothstep( ${f(C_ROOF - 8)}, ${f(C_ROOF - 2)}, aCol ) * ( 1.0 - smoothstep( ${f(C_CREST + 2)}, ${f(C_CREST + 8)}, aCol ) ) * ( 1.0 - smoothstep( 1.3, 2.1, q.ph ) );
   if ( heap > 0.0 ) {
     /* the same folds the paper has painted on it, there where they are painted */
     float front = smoothstep( -0.1, 0.3, q.n.x );
@@ -774,6 +776,12 @@ void main() {
    * Over whoever is under it it is water and not paper, thinned out, with the
    * light coming through between the strokes */
   float tip = smoothstep( ${f(C_CREST - 2)}, ${f(C_TIP + 1)}, vU.w );`}
+  ${far ? '' : `/* up a face it is pulled out with the water it lies on: long thin streaks
+   * that come to a point, as the strokes are. The threads of the lace pulled as
+   * far were strips of tape, ruled from the trough to the lip */
+  float drawn = face * ( 1.0 - smoothstep( -0.4, 0.3, vU.z ) );
+  web = mix( web, ${tier === 'low' ? 'm.b * 0.8 + wide.r * 0.2 - 0.1' : 'm.b * 0.42 + b.b * 0.42 + m.r * 0.14 - 0.08'}, drawn );
+  boil *= 1.0 - drawn;`}
   /* and where it is going out it goes by great ragged patches */
   web *= 0.84;
   float want = clamp( foam + ( wide.r + wide.g - 1.05 ) * 2.6 * foam * ( 1.0 - foam ), 0.0, 1.0 );
@@ -1203,7 +1211,7 @@ export function buildSea(brk, sky, {
       const pat = uniforms.uPat.value.image;
       heaps = heaps || heapsOf(pat.data, pat.width);
       const k = smooth(0.55, 1, foam) * (1 + (smooth(1.05, 1.7, P.ph) - 1) * P.pit)
-        * (1 - smooth(C_ROOF - 8, C_ROOF - 2, u) * (1 - smooth(C_CREST + 2, C_CREST + 8, u)) * (1 - smooth(1.3, 2.1, P.ph)) * smooth(0.1, 0.4, P.pit));
+        * (1 - smooth(C_ROOF - 8, C_ROOF - 2, u) * (1 - smooth(C_CREST + 2, C_CREST + 8, u)) * (1 - smooth(1.3, 2.1, P.ph)));
       const front = smooth(-0.1, 0.3, P.nx);
       const roll = 0.62 * (P.x - brk.crestX(k0, t) + bowAt(P.z)) - 0.78 * P.y - ROLL * (t - k0 * brk.period);
       const up = heaps(P.run * 0.034, z * 0.037) * (1 - front) + heaps(roll * 0.05, z * 0.045) * front;

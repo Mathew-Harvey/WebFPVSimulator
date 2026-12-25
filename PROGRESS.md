@@ -86451,6 +86451,26 @@ Latency: nothing in the input path. The spit goes into the pool of drops that is
 three and a half seconds on the rope, in the place of the surfers who would be sat out there. The lens on a phone is a few
 sums a picture. Not timed on a GPU.
 
+## 2026-12-25: the four games read in Japanese for English left
+
+- Set up (every row turned), race, pause and results of all four games walked with the Steam collector. What is left in English is names (tracks, cars, riders, music) and the loading screen's jokes, which are puns and were never translated.
+- Added: drift's cup lines, the track length lines on a long drift track ("13 bends, 1.8 km", "3 laps, 1.2 km", gates counted on a player's map) and surf's "{0} passes you".
+
+Checked: lint:i18n; lint:preload; lines run through tr() in Japanese and German. Latency: none.
+
+## 2026-12-25: your best on the Mini games cards, on a laptop's screen too
+
+- Under 761 high the cards hid every chip, and with them the player's own best at each game. The best stays now; the other chips and the blurb still stand aside.
+- "Best lap", "Best heat" and "Best ride" on those cards were half English in the Steam languages (three patterns added).
+
+Checked: minigames-check menu, fit and tracks all passed; lint:i18n; lint:preload; seen at 1280x720 in English, German and Japanese. Latency: none (a menu page's styles).
+
+### 2026-12-25 10:01Z, release thread: another check behind its own game
+
+gthours failed "its seat is made in the garage, not when Race is pressed". The seat was made: what says whose it is has
+held the car and its paint since the paint shop, and the check compared it with the car alone. It asks the game's own
+seatFor now. Run again: all passed. Latency: none, a check.
+
 ## 2026-12-25, bikes: Christmas Day round 12, the town's bare walls
 
 **Sakamichi Steps, looked at from top to bottom.** The front of a house by the track had always had its doors, shops and
@@ -86472,6 +86492,37 @@ triangles, 742.3k and 744.3k, 399.5k and 400.2k, 737.3k and 737.5k, the draws th
 23,000 triangles fewer. On Low 330.6k and 330.5k, 59 draws and 59. Not timed on a graphics card. No solid moved: the
 10,882 of them are the same to the last number, and so are the people.
 
+## 2026-12-25, GT: Christmas Day, the tenth list
+
+- **The lens rises where the road falls away.** From behind the car the player's own wing hid the whole bend at a crest
+  (Lookout and Goanna on Mount Banksia, The Laundry Chute on Golden Ridge): the lens stood so far over the car whatever the
+  road did. It goes up as far as it takes to see the road 14 to 38 m ahead over the roof, 1.5 m at the most, and not at all
+  on the level (`crest()` in gt.js). A twentieth to a quarter of a lap has more than 0.3 m of it.
+- **Match me.** At the wrong level a driver was alone from lap two: on Grande Nuit nobody was within 40 m for the whole of
+  it. The game has said the right level after a race for days, on a button. That is the first choice of How quick now, and
+  the rivals change by themselves, up for whoever comes in the first three and down for the back half, with "Same rivals" a
+  press away. Whoever won was measured against themselves, so a runaway win went up one level: against the quickest of the
+  others now, and three levels at the most. Four paces of driver over six races each on five tracks: from the third or
+  fourth race somebody was near for 80 to 100 in a hundred of laps two and three, bar one win on the straights of Reiho
+  Speedway (36). Cups, rooms and practice are as they were. The nine levels can still be picked by hand.
+- **A room keeps points from race to race**, the cup's, for as long as the player is in it (`Night` in keep.js). The
+  results show them from the second race on. Nothing is sent or stored.
+
+Latency: three look ups in an array a picture for the lens, nothing else in the drive. No draw more.
+
+Checked: gt-check rules, counts, wire, room and steps on Ryusei Ring; minigames-check gt, gtshots, gtcup, gttouch, gtload;
+together-shots gt; lint:preload; lint:i18n; ride-monkey 67 and 68. `npm run verify` not run: no change to the plant, the
+ABI or the build.
+
+What went wrong: a method called `changed` took the place of the garage's own of that name, and the arrows no longer
+stood the picked car there. The check of the keys caught it.
+
+## 2026-12-25: a new best is stamped onto its Mini games card
+
+- Beat your time, leave, and the card stamps it down as you watch. Only one that changed; nothing on the first look; off for reduced motion.
+
+Checked: walked with a stored best changed between visits (only that card is marked fresh); minigames-check menu all passed. Latency: none (a menu page's style).
+
 ## 2026-12-25, bikes: Christmas Day round 13, Raijin Ridge's blocks
 
 **The square red blocks beside the jumps are rock.** Every hole a jump goes over at Raijin Ridge was walled with a row of
@@ -86491,6 +86542,18 @@ and there is none on a block that lies steep.
 Latency: none more. Proxies, counted at three places on each: Medium 679.0k and 679.6k triangles, 623.5k and 624.3k,
 604.8k and 605.3k, a tenth of one in a hundred, with the same draws; Low 171.9k and 172.0k, 207.6k and 207.6k, 137.9k and
 138.1k, the same draws. The shader is as it was. Not timed on a graphics card.
+
+## 2026-12-25: no dead rows on the pause over a set up page
+
+- Paused on a set up page, "Start again" and "Set up" led back to the page already up, and on the surf "Start again" towed off a heat. Both rows are left out there; they are on the pause of a go as before.
+
+Checked: pressed from all four set up pages before (nothing, or a wave) and after (rows gone); minigames-check gt, drive, ride, surf, menu, tracks, pausetrack, overpause, gtcup, afterpause all passed. Latency: none (menu rows).
+
+## 2026-12-25: GT's "Match me" words in nine languages
+
+- "Match me", the rival buttons and "Points after {0} races" (one pattern added).
+
+Checked: lint:i18n; lint:preload; run through tr() in German. Latency: none.
 
 ## 2026-12-25, bikes: Christmas Day round 14, room in front of the rider, and where the trail ends
 

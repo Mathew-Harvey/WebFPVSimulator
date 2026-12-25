@@ -4721,7 +4721,9 @@ async function sceneGt() {
     const chip = await ev(`${GR} const b = r.hud.assists.box; const say = () => [b.querySelector('b').textContent, b.querySelectorAll('u.is-on').length].join(' '); const o = [say()]; r.key('KeyM', false); o.push(say()); r.key('KeyN', false); r.key('KeyN', false); o.push(say()); return o.join();`);
     check('M is more assists and N is fewer, on the road', chip === 'Race car only 0,Some help 1,Race car only 0', chip);
     check('with the help off it is nobody\'s best yet', await ev(`${GR} return r.best === null && !r.player.lapOk;`));
-    await ev("window.__stopAt = (r) => r.player.lap === 3; await window.__lapAt(200, 0.93); return 1;");
+    await ev("window.__over = [9, 0]; window.__stopAt = (r) => { const o = r.look.over; if (Number.isFinite(o)) window.__over = [Math.min(window.__over[0], o), Math.max(window.__over[1], o)]; return r.player.lap === 3; }; await window.__lapAt(200, 0.93); return 1;");
+    const over = await ev('return window.__over;');
+    check('from behind the car, the lens goes up where the road falls away and is down on the level', over[0] < 0.05 && over[1] > 0.5 && over[1] < 1.51, over.map((v) => v.toFixed(2)).join(' to '));
     const two = await ev(`${GR} const g = (k) => JSON.parse(localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car + k)); return { helped: g('').t, raw: g('.raw') && g('.raw').t, lap3: r.player.last };`);
     check('and a lap of it is kept apart, the helped one as it was', two.helped === kept.best && two.raw === two.lap3, JSON.stringify(two));
 
@@ -4984,7 +4986,7 @@ async function sceneGtShots() {
     await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
     await sleep(400);
     check('the car in the garage has its wing clear of the plan of the track', hidden === 0, clear.join(', '));
-    await ev(`${GR} const f = r.frame.bind(r); window.__go = f; r.frame = () => {}; r.prefs.cam = 'cockpit'; r.prefs.laps = 1; r.prefs.level = 1; r.prefs.next = -1; r.lesson = null; r.start(false); return 1;`);
+    await ev(`${GR} const f = r.frame.bind(r); window.__go = f; r.frame = () => {}; r.prefs.cam = 'cockpit'; r.prefs.laps = 1; r.prefs.level = 1; r.prefs.next = -1; r.prefs.match = false; r.lesson = null; r.start(false); return 1;`);
     await run(12);
     const grid = await see();
     check('a race begins with the car from the front', grid.ahead > 3 && grid.shell && grid.dash === 'hidden' && grid.phase === 'grid', JSON.stringify(grid));
@@ -5061,6 +5063,12 @@ async function sceneGtShots() {
     for (const [next, level, place, said] of [[1, 3, 9, 'Slower rivalsClub'], [1, 3, 4, ''], [4, 3, 3, 'Quicker rivalsNational'], [4, 3, 10, ''], [3, 3, 1, ''], [-1, 3, 1, '']]) {
       const b = await ev(`${GR} r.prefs.next = ${next}; r.level = ${level}; r.result = { place: ${place}, list: { length: 12 } }; const n = r.nearer(); return n ? n[0] + n[1] : '';`);
       check(`${place} of 12 at ${level} that says ${next} is offered ${said || 'nobody else'}`, b === said, b);
+    }
+    /* and Match me goes with them by itself */
+    for (const [next, place, said] of [[4, 2, 'Race quicker rivals/Same rivalsRegional/4'], [1, 11, 'Race slower rivals/Same rivalsRegional/1'], [4, 9, 'Race again//2']]) {
+      const b = await ev(`${GR} r.prefs.match = true; r.level = 2; r.prefs.level = 2; r.prefs.next = ${next}; r.result = { place: ${place}, list: r.race.rank().slice() }; if (r.fits()) r.prefs.level = r.prefs.next; const n = r.nearer(); r.results(); const go = document.querySelector('.gt-res .gs-go').textContent; const o = [go.replace(/R$/, ''), n ? n[0] + n[1] : '', r.prefs.level].join('/'); r.prefs.match = false; return o;`);
+      check(`with Match me, ${place} of 12 that says ${next} is ${said}`, b === said, b);
+      await snap(page, `gt-match${next}-${place}`);
     }
     /* Lost: dug in along a fence at a walk, which is not standing still and was
      * told nothing, and the wrong way round. With all of the help they are put
@@ -5730,7 +5738,7 @@ async function sceneGtLamps() {
     const w = gl.drawingBufferWidth; const h = gl.drawingBufferHeight; const d = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
     let t = 0; let n = 0; for (let y = Math.floor(0.46 * h); y < 0.52 * h; y += 2) for (let x = Math.floor(0.43 * w); x < 0.57 * w; x += 2) { const i = (y * w + x) * 4; t += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; n += 1; } return t / n; };`;
   try {
-    check('its seat is made in the garage, not when Race is pressed', await until(`${GR} return r.state === 'garage' && Boolean(r.cockpit) && r.cockpitOf === r.me && !r.cockpit.group.visible && r.cars.bikes[r.me].car.shell.visible;`, 20000));
+    check('its seat is made in the garage, not when Race is pressed', await until(`${GR} return r.state === 'garage' && Boolean(r.cockpit) && r.cockpitOf === r.seatFor && !r.cockpit.group.visible && r.cars.bikes[r.me].car.shell.visible;`, 20000));
     check('it is the pen of a car that draws', await ev('const p = window.__downhill().hours.map.post; return p.enabled.ink && Boolean(p.lie) && p.ink.quad.material === p.lie;'));
     await ev(`${GR} r.prefs.help = 0; r.prefs.rivals = 0; const i = r.rowsOf().findIndex((q) => q.name === 'Light'); for (let k = 0; k < 5 && r.prefs.hour !== 'night'; k += 1) r.sheet.turn(i, 1);
       r.start(true); r.race.placeCar(r.player, 300, 0, 50); r.camPos = null; r.look.ready = false; for (let k = 0; k < 20; k += 1) r.frame(1000 / 60, null, false); return 1;`);

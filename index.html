@@ -3073,7 +3073,11 @@
       /* A 720 high window too: the panels are strips there, and the chosen
          one's words covered its whole picture (2026-12-24). */
       @media (min-width: 901px) and (max-height: 760px) {
-        .gate-page-games .gate-card .gate-card-blurb, .gate-page-games .gate-card .gate-card-chips { display: none; }
+        .gate-page-games .gate-card .gate-card-blurb, .gate-page-games .gate-card .gate-chip:not(.is-best) { display: none; }
+        /* but what you have done stays: your own time was on no card at all
+           on a laptop, the one thing there worth coming back to see */
+        .gate-page-games .gate-card .gate-card-chips { display: none; }
+        .gate-page-games .gate-card .gate-card-chips:has(.is-best) { display: flex; margin-top: 3px; }
       }
       .gate-card-mg-dogfight { grid-area: dog; }
       .gate-card-mg-ribbon { grid-area: rib; }
@@ -3419,6 +3423,9 @@
       .gate-chip.is-friends { background: var(--gc-ink); color: var(--cream); border-color: var(--cream); }
       /* A mini game's best, the pilot's own: a gold stamp, cocked. */
       .gate-chip.is-best { background: var(--amber); transform: rotate(-3deg); box-shadow: 2px 2px 0 var(--gc-ink); text-transform: none; letter-spacing: 0.04em; font-size: 11px; }
+      .gate-chip.is-best.is-fresh { animation: gc-stamp .35s .3s cubic-bezier(.3,1.5,.5,1) both; }
+      @keyframes gc-stamp { from { transform: rotate(-14deg) scale(2.4); opacity: 0; } 40% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .gate-chip.is-best.is-fresh { animation: none; } }
       .gp-ribbon { right: 3%; top: 4%; width: 46%; max-width: 300px; }
       /* In a card a third of the page wide, the quad rides the right half,
          clear of the title and caption on the left. */

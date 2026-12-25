@@ -13157,7 +13157,7 @@ export async function boot({ loading, bootStart, mapId }) {
         seat: () => {
           const who = together && together.room && together.room() ? together.ribbonWho() : null;
           const bots = who ? together.roomBots() : null;
-          return who && { you: who.you, host: who.host, hostId: mpHostId, bots: bots ? bots.seats() : [] };
+          return who && { room: together.room().code, you: who.you, host: who.host, hostId: mpHostId, bots: bots ? bots.seats() : [] };
         },
         /* false: there is nothing to start, or nobody to start it with, and
          * the button is this player's own */
@@ -13340,7 +13340,10 @@ export async function boot({ loading, bootStart, mapId }) {
     ...(rideGame.pauseValues ? rideGame.pauseValues() : null),
     /* the letters its lines name, where they have been moved */
     on: rideGame.rig ? rideGame.rig.pauseKeys() : null,
-    'ride-garage': rideGame.setUp || rideGame.garage ? '' : false,
+    /* on the set up page both of these lead to the page that is already up,
+     * or nowhere at all, and on the surf Start again towed off a heat */
+    'ride-garage': (rideGame.setUp || rideGame.garage) && !(rideGame.onSetUp && rideGame.onSetUp()) ? '' : false,
+    'ride-restart': rideGame.onSetUp && rideGame.onSetUp() ? false : '',
     /* Change track, where there is another to go to: not on a player's own
      * road or in a cup, and a room's is the host's (together.js). */
     'ride-track': rideGame.canChangeTrack && rideGame.canChangeTrack() ? '' : false,

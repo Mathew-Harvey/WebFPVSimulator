@@ -141,8 +141,9 @@ export function paceFor(id, lap) {
 /*
  * WHICH OF THEM TO RACE NEXT, from the race just done: the step whose field
  * has this pace a little up from the middle of it. `was` the step it was
- * raced at, `mine` and `best` the driver's time and the winner's. No more
- * than two steps from it at once: one race is one race. And nobody goes up
+ * raced at, `mine` and `best` the driver's time and that of the quickest of the
+ * others. No more than two steps from it at once, one race being one race, but
+ * for whoever was never seen again by anybody: that is three. And nobody goes up
  * from the back two thirds of a field: the first two have such tails that a
  * middle of theirs is not far from anybody.
  */
@@ -152,7 +153,7 @@ export function stepFor(was, mine, best) {
   if (mine <= best) {
     /* whoever has won it has done with it, and with the next one too who won
      * by a mile */
-    return Math.min(most, was + (mine < best * 0.97 ? 2 : 1));
+    return Math.min(most, was + (mine < best * 0.94 ? 3 : (mine < best * 0.97 ? 2 : 1)));
   }
   let to = was;
   let least = 9;

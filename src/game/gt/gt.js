@@ -62,7 +62,7 @@ import { ADVICE, Coach } from './coach.js';
 import {
   AIDS, BIAS_MOST, HELP_WERE, MANUAL, Nowhere, SET, TC_MOST, Wheel, assist, mind, setCar, setOf,
 } from './help.js';
-import { Hands } from './hands.js';
+import { Hands, padFeel } from './hands.js';
 import {
   Hud, Plan, colourOf, el, fmt, lapLong, roundsOf, signed, says,
 } from './hud.js';
@@ -1757,15 +1757,14 @@ export class GtGame {
     this.rumbleT = (this.rumbleT || 0) - dt;
     if (this.rumbleT <= 0) {
       this.rumbleT = 0.1;
-      const lock = m.wheels.reduce((a, w) => Math.max(a, w.slide), 0);
-      const a = this.kerb ? 0.45 : (this.loose ? 0.5 : 0);
-      const b = clamp((lock - 1) * 0.35, 0, 0.6);
+      const { input } = this.hands;
+      const F = padFeel(m, input.brake, input.throttle);
       const shift = m.gear !== this.wasGear;
       this.wasGear = m.gear;
-      if (shift && m.speed > 6 && !a) {
+      if (shift && m.speed > 6 && F.strong < 0.3) {
         this.hands.rumble(0.35, 0.2, 90);
-      } else if ((a || b) && m.speed > 6) {
-        this.hands.rumble(a, Math.max(a * 0.5, b), 110);
+      } else if (F.strong > 0.03 || F.weak > 0.03 || F.left > 0.03 || F.right > 0.03) {
+        this.hands.rumble(F.strong, F.weak, 110, F.left, F.right);
       }
     }
   }

@@ -238,6 +238,7 @@
     'src/game/gt/keep.js',
     'src/game/gt/knocks.js',
     'src/game/gt/line.js',
+    'src/game/gt/pacer.js',
     'src/game/gt/page.js',
     'src/game/gt/plans.js',
     'src/game/gt/race.js',

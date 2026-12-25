@@ -4554,6 +4554,12 @@ async function sceneGt() {
     check('R is the run up to the line again', await until(`${GR} const c = r.player; return c.lap === 0 && c.dist < 0 && c.dist > -200;`, 3000));
     const GHOST = `${GR} const g = r.cars.bikes[0].car.root.parent.getObjectByName('ghost');`;
     check('the ghost is made before there is a lap to chase, and out of sight', await ev(`${GHOST} return Boolean(g && !g.visible);`));
+    /* nobody has a lap of their own to chase on their first: it is a car on
+     * the time of the first medal that goes round with them */
+    await ev("window.__stopAt = (r) => r.player.lap === 1 && r.player.dist > 330; await window.__lapAt(60); return 1;");
+    await until("const d = document.querySelector('.gt-delta'); return Boolean(d && !d.hidden);", 3000);
+    const first = await ev(`${GR} const b = r.beside(); const m = r.goal(); const d = document.querySelector('.gt-delta'); return { with: b && b.on && b.tint === m.colour, last: b && b.by[b.by.length - 1] < m.t && b.by[b.by.length - 1] > m.t - 4, medal: m.name, gap: d.hidden ? '' : d.textContent, best: Boolean(r.best) };`);
+    check('on a first lap it is the car of the first medal that is beside you', first.with && first.last && first.medal === 'Bronze' && !first.best && /^[+-]\d+\.\d\d$/.test(first.gap), JSON.stringify(first));
     /* a lap, with all the help */
     await ev("window.__stopAt = (r) => r.player.lap === 2; await window.__lapAt(120); return 1;");
     const kept = await ev(`${GR} return { car: r.prefs.car, help: r.prefs.help, best: r.best && r.best.t, own: localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car), raw: localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car + '.raw'), last: r.player.last };`);
@@ -4597,6 +4603,19 @@ async function sceneGt() {
     await press(page, 'Escape', 'Escape', 27);
     check('Escape is the pause again', await until("return !document.querySelector('.gt-over') && window.__ui.screen === 'paused' && document.querySelectorAll('.gt-over').length === 0", 3000));
     await ev("window.__ui.act('resume'); return 1;");
+    /* who that is, round and round: the best, the next medal's, nobody */
+    const whos = [];
+    await ev(`${GR} r.fast = r.best.t; r.best.t = 70; return 1;`);
+    for (let i = 0; i < 5; i += 1) {
+      if (i === 3) {
+        /* and for whoever has gold there is no next */
+        await ev(`${GR} r.best.t = 60; return 1;`);
+      }
+      whos.push(await ev(`${GR} const b = r.beside(); return [r.pauseValues()['ride-ghost'], b ? (b.path === r.ghost ? 'own' : b.tint === (r.goal() || {}).colour ? 'medal' : '?') : 'none'].join(': ');`));
+      await ev(`${GR} r.toggleGhost(); return 1;`);
+    }
+    await ev(`${GR} r.best.t = r.fast; return 1;`);
+    check('who drives beside you is your best, a car on the next medal\'s time, or nobody', whos.join() === 'Your best: own,Next medal: medal,Nobody: none,Your best: own,Nobody: none' && await ev(`${GR} return r.prefs.ghost === 1;`), whos.join());
     /* what to press, for what is in the hand */
     const tips = await ev(`${GR} const was = r.hands.who; const first = r.hands.first; const o = {}; for (const k of ['keys', 'pad', 'radio', 'wheel', 'touch']) { r.hands.who = k; r.hands.first = false; o[k] = r.tips(); } r.hands.who = was; r.hands.first = first; return o;`);
     check('the tips are for the one thing in the hand', /^W to go/.test(tips.keys) && !/stick|trigger/i.test(tips.keys) && /^Right trigger/.test(tips.pad) && /^Stick forward/.test(tips.radio) && !/\bW\b/.test(tips.radio) && /^Pedals/.test(tips.wheel) && /^Drag/.test(tips.touch), JSON.stringify(tips));
@@ -4633,7 +4652,8 @@ async function sceneGt() {
     const went = await ev(`${GR} const D = r.drill; const k = JSON.parse(localStorage.getItem('webfpv.gt.bends.v1.' + r.prefs.car + '.raw') || '{}'); return { ok: D.ok, time: D.time, kept: k.Taki, best: D.best, of: document.querySelector('.gt-pos').parentNode.parentNode.textContent, note: document.querySelector('.gt-note').textContent, lap: r.player.last };`);
     check('it is timed, and the best of it is kept', went.ok && went.time > 4 && went.time < 9 && Math.abs(went.kept - went.time) < 0.002 && went.best === went.time && went.note.includes('Taki: 0:0'), JSON.stringify(went));
     await ev("window.__stopAt = (r) => r.drill.run === 2 && r.drill.time > 1; await window.__lapAt(20, 0.9); return 1;");
-    check('and there it is again, with the best to chase', await ev(`${GR} return r.drill.run === 2 && r.drill.path.length > 40 && /Go 2/.test(document.querySelector('.gt').textContent);`));
+    /* (the words are painted by the page's clock, and the lap is not run off it) */
+    check('and there it is again, with the best to chase', await until(`${GR} return r.drill.run === 2 && r.drill.path.length > 40 && /Go 2/.test(document.querySelector('.gt').textContent);`, 3000));
     await press(page, 'KeyR', 'r', 82);
     check('R is another go', await until(`${GR} return r.drill.run === 3 && r.drill.time < 1;`, 3000));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('ride-laps'); return 1;");

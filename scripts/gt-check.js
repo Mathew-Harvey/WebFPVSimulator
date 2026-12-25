@@ -63,6 +63,7 @@ import { BIAS_MOST, SET, setCar,
 import { racePath, speedsFor } from '../src/game/gt/line.js';
 import { ADVICE, Coach } from '../src/game/gt/coach.js';
 import { Drill, bendsOf } from '../src/game/gt/drill.js';
+import { pacer } from '../src/game/gt/pacer.js';
 import { DEVICES, drive } from './gt-hands.js';
 import { fmt, signed } from '../src/game/gt/hud.js';
 import { Tyres, warmOf } from '../src/game/gt/tyres.js';
@@ -1008,6 +1009,40 @@ async function learnt() {
   check('and a bend it has been done at twice is a door that is shut', once.shut === none.shut && twice.shut >= none.shut + 12 && !once.said && /knows your move here/.test(twice.said), `${none.shut}, ${once.shut} and ${twice.shut} times in 40`);
   const all = nothingKnown();
   check('what is known goes on into the next race', new Race({ laps: 3, bots: 2, seed: 1, known: all }).cars[0].bot.known === all);
+}
+
+/* A car on the time of each medal, to chase. */
+async function pace() {
+  const spec = GT3_CARS.shiden;
+  const { ideal } = new Coach(spec);
+  const R = ring();
+  const seen = (P, ms) => {
+    let far = 0;
+    let top = 0;
+    let least = 1e9;
+    let out = 0;
+    const at = {};
+    for (let i = 0; i < P.path.length; i += 4) {
+      const [x, z] = [P.path[i] / 100, P.path[i + 1] / 100];
+      if (i) {
+        const v = (Math.hypot(x - P.path[i - 4] / 100, z - P.path[i - 3] / 100) * 1000) / ms;
+        top = Math.max(top, v);
+        least = Math.min(least, v);
+        far += (v * ms) / 1000;
+      }
+      out = nearest(x, z, -1, at) ? Math.max(out, Math.abs(at.d) - R.half[at.i]) : 99;
+    }
+    return { far, top, least, out };
+  };
+  const T = targetsFor(ideal);
+  const laps = T.map((q) => pacer(spec, q.share, 0, R.length, q.t, 100, 100));
+  const looks = laps.map((P) => seen(P, 100));
+  check('there is a car on the time of every medal', laps.every((P, i) => Math.abs((P.path.length / 4 - 1) / 10 - T[i].t) <= 0.11 && Math.abs(P.by[P.by.length - 1] - T[i].t) < 4), T.map((q) => q.t).join());
+  check('on the road all the way round, and home where it began', looks.every((q) => q.out < 0.6) && laps.every((P) => Math.hypot(P.path[0] - P.path[P.path.length - 4], P.path[1] - P.path[P.path.length - 3]) < 1500), looks.map((q) => q.out.toFixed(1)).join());
+  check('as quick as a car can be on the straights, and slower where it is the bends that make it so', looks.every((q, i) => q.top < 92 && q.top > speedsFor(spec, 1).v.reduce((m, v) => Math.max(m, v), 0) * (0.86 + i * 0.03) && q.least > 5) && looks[0].least < looks[2].least, looks.map((q) => `${(q.top * 3.6).toFixed(0)}/${(q.least * 3.6).toFixed(0)}`).join());
+  check('and gone by each hundred metres later than the last', laps.every((P) => P.by.every((t, i) => !i || t > P.by[i - 1])));
+  const bends = bendsOf(spec).flatMap((b) => targetsFor(b.ideal).map((q) => ({ q, P: pacer(spec, q.share, b.from, b.end, q.t, 60) })));
+  check('and one for every bend that is driven by itself', bends.every(({ q, P }) => Math.abs((P.path.length / 4 - 1) * 0.06 - q.t) <= 0.07 && seen(P, 60).out < 0.6), `${bends.length}`);
 }
 
 /* One bend, over and over: every one of them, by somebody slow and by
@@ -2908,7 +2943,7 @@ async function wear() {
 }
 
 const PARTS = {
-  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, hands, plans, parked, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

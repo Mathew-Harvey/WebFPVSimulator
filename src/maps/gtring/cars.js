@@ -663,8 +663,12 @@ export function buildCars({
     ghost.mesh.geometry = shell;
     ghost.side.geometry = shell;
   }
-  function ghostPut(k, pose) {
+  /* `tint`: mint for a lap of the player's own, a medal's colour for its car.
+   * `there`, 0 to 1: how much of it is */
+  function ghostPut(k, pose, tint = 0x5cf0b4, there = 1) {
     ghostMake(k);
+    ghost.flat.color.set(tint);
+    ghost.flat.opacity = 0.46 * there;
     const m = ghost.mesh;
     m.position.set(pose[0], pose[1], pose[2]);
     m.rotation.set(0, Math.atan2(-pose[4], pose[3]), 0);

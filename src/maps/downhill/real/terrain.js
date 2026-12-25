@@ -282,6 +282,29 @@ export function farMesh(ground, material) {
 const KINDS = {
   dirt: [0, 0, 0, 0], hard: [0, 0, 0, 0], grass: [1, 0, 0, 0], rock: [0, 1, 0, 0], wood: [0, 0, 1, 0], loam: [0, 0, 0, 1],
 };
+/* One kind goes over into the next in a few strides, and the paint makes a
+ * ragged edge of that. From one row to the next it was a straight cut right
+ * across the trail, a line worn in grass one side of it and a whole bed of
+ * earth on the other. Boards end where they end. */
+const EASE = [-2.7, -1.8, -0.9, 0, 0.9, 1.8, 2.7];
+function kindAt(course, s) {
+  const own = KINDS[course.groundAt(s)] || KINDS.dirt;
+  if (own === KINDS.wood) {
+    return own;
+  }
+  const sum = [0, 0, 0, 0];
+  let n = 0;
+  for (const d of EASE) {
+    const k = KINDS[course.groundAt(Math.max(0, Math.min(course.length, s + d)))] || KINDS.dirt;
+    if (k !== KINDS.wood) {
+      n += 1;
+      sum[0] += k[0];
+      sum[1] += k[1];
+      sum[3] += k[3];
+    }
+  }
+  return sum.map((v) => v / n);
+}
 
 /*
  * WHERE THE CORNERS OF A ROW GO, from its right edge to its left. They keep
@@ -362,7 +385,7 @@ export function trailMeshes(ground, relief, material, { tier, fine, near, sun, l
     };
     const half = course.halfAt(s);
     const track = relief.trackAt(s);
-    const k = [KINDS[course.groundAt(s)] || KINDS.dirt, half, track];
+    const k = [kindAt(course, s), half, track];
     for (const sd of acrossOf(tier, track, half, wr, wl)) {
       const px = x + hz * sd;
       const pz = z - hx * sd;

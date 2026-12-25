@@ -2313,6 +2313,29 @@ console.log('how it is drawn');
     check('nobody comes flying in to the start of a wave', off < 0.5, `${off.toFixed(2)} m from where they are at the most`);
   }
   {
+    /* ANOTHER SIZE OF WAVE PICKED, AND STRAIGHT OUT WITH THE QUAD: there was
+     * nobody on it for the whole round (2026-12-25). */
+    const at = { brk: makeBreak('heavy', RYUJIN), spray: null, now: () => 0, eye: null };
+    const people = buildSurfers(at, true);
+    people.self.on = false;
+    people.learn();
+    at.brk = makeBreak('giant', RYUJIN);
+    const out = () => {
+      let n = 0;
+      for (let i = 0; i < 40; i += 1) {
+        people.frame(100 + i);
+        n += people.all.some((f, j) => j < people.SELF && f && f.on) ? 1 : 0;
+      }
+      return n;
+    };
+    const none = out();
+    people.learnRest();
+    for (let i = 0; i < 2000 && !people.learnt(); i += 1) await new Promise((go) => { setTimeout(go, 2); });
+    const some = out();
+    people.dispose();
+    check('a new size of wave has surfers on it for whoever films it', none === 0 && some > 30, `somebody up in ${some} of 40 seconds, ${none} before they had learnt it`);
+  }
+  {
     /*
      * A GULL LANDS ON WHOEVER HAS RIDDEN ONE, while the ski comes: on their
      * head and nowhere near it, for long enough to be laughed at, and gone when

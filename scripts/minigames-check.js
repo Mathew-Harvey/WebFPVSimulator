@@ -4385,6 +4385,20 @@ async function sceneGt() {
     }
     await ev(`${GR} delete r.race.flagFor; return 1;`);
     check('and put away when it is over', await until("return document.querySelector('.gt-flag').hidden", 5000));
+    /* what to do about a rival, once somebody has sat behind them a while:
+     * the race is held still, and only this is asked of it */
+    const told = JSON.parse(await ev(`${GR} const { DRIVERS } = await import('/src/game/gt/driver.js'); const R = r.race; const c = r.player; const H = r.hud;
+      const was = { clock: R.clock, lap: c.lap, speed: c.speed, corner: H.cornerMs, tell: H.tell, gap: R.gapOf, practice: R.practice };
+      const said = []; H.tell = (t) => { said.push(t); }; R.gapOf = () => 0.5; R.practice = false; R.clock = 60; c.lap = 1; c.speed = 50; H.cornerMs = 0; H.note.hidden = true;
+      const rival = (name) => { const who = DRIVERS.find((w) => w.name === name); return { name, done: false, bot: { who } }; };
+      const [shut, late, plain] = ['Corvo', 'Kestrel', 'Aoki'].map(rival); r.habits = new Set(); r.habitAt = 0; r.after = null; r.before = null;
+      const sit = (list, from, to) => { const n = said.length; for (let t = from; t <= to; t += 250) r.rivalry(list, list.indexOf(c), t); return said.slice(n); };
+      const out = { soon: sit([shut, c], 0, 4750), then: sit([shut, c], 5000, 6000), again: sit([shut, c], 6250, 90000), behind: sit([c, late], 100000, 106000), plain: sit([plain, c], 200000, 230000) };
+      R.gapOf = () => 3; out.far = sit([rival('Hinode'), c], 300000, 330000);
+      Object.assign(R, { clock: was.clock, practice: was.practice }); Object.assign(c, { lap: was.lap, speed: was.speed }); delete R.gapOf; delete H.tell; if (R.gapOf !== was.gap) R.gapOf = was.gap; if (H.tell !== was.tell) H.tell = was.tell; H.cornerMs = was.corner; r.after = null; r.before = null;
+      return JSON.stringify(out);`));
+    check('five seconds behind a rival says what to do about them, and once', told.soon.length === 0 && told.then.length === 1 && /^Corvo shuts the inside/.test(told.then[0]) && told.again.length === 0, JSON.stringify(told));
+    check('and so does one sat behind you, but not one far off or with nothing to tell', told.behind.length === 1 && /^Kestrel brakes late/.test(told.behind[0]) && told.plain.length === 0 && told.far.length === 0, JSON.stringify(told));
     check('away, with the order down the side and the place on the page', mid.phase === 'race' && mid.tower >= 6 && /P\d/.test(mid.p) && mid.v > 5, JSON.stringify(mid));
     await ev('await window.__lapAt(500, 0.97); return 1;');
     check('the flag is the results', await until(`${GR} return r.state === 'done' && Boolean(document.querySelector('.gt-res'));`, 10000));

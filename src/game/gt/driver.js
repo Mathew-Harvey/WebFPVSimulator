@@ -190,6 +190,29 @@ export const DRIVERS = [
   },
 ];
 
+/* What there is to know about a rival, off the same numbers they are driven by
+ * (DRIVERS, above): what to do about one who is in front, or about one
+ * who is behind. '' where there is nothing much to say. */
+export function habitOf(who, ahead) {
+  const n = who.name;
+  if (ahead) {
+    if (who.hold >= 0.9) {
+      return `${n} shuts the inside: go round, or cut back under`;
+    }
+    if (who.hold <= 0.15) {
+      return `${n} leaves the inside open: go for it`;
+    }
+    return who.head <= 0.72 ? `${n} slips up when hurried: stay close` : '';
+  }
+  if (who.late >= 0.7) {
+    return `${n} brakes late: cover the inside`;
+  }
+  if (who.cut >= 0.7) {
+    return `${n} cuts back under out of slow bends: early on the power`;
+  }
+  return who.nerve >= 0.75 ? `${n} is bold: leave them room beside you` : '';
+}
+
 /* How far behind a car the hole it leaves in the air can be felt, metres. */
 export const TOW = 55;
 const SOFT = 1.6;

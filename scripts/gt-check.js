@@ -55,7 +55,7 @@ import { CUP_RACES, FLOOR, POINTS, TARGETS, cupRun, cupTable, newCup, ordinal, r
 import { EVERY_MS, Heard, Teller, pairsOf } from '../src/game/gt/tell.js';
 import { LapWire } from '../src/net/lapwire.js';
 import { createRoomBots } from '../src/net/roombots.js';
-import { Driver, DRIVERS, laned } from '../src/game/gt/driver.js';
+import { Driver, DRIVERS, habitOf, laned } from '../src/game/gt/driver.js';
 import { Hands } from '../src/game/gt/hands.js';
 import {
   AIDS, HELP_WERE, MANUAL, Nowhere, assist, mind, Wheel, LEAD, FEET,
@@ -2426,6 +2426,13 @@ async function wits() {
   const R = ring();
   const L = R.length;
   check('every driver has a manner, and no two the same', new Set(DRIVERS.map((w) => `${w.hold} ${w.late} ${w.cut}`)).size === DRIVERS.length && DRIVERS.every((w) => [w.hold, w.late, w.cut].every(Number.isFinite)));
+  /* what a player is told of them is what they are driven by */
+  const lines = DRIVERS.flatMap((w) => [habitOf(w, true), habitOf(w, false)].filter(Boolean).map((t) => ({ w, t })));
+  const mean = (key) => DRIVERS.reduce((a, w) => a + w[key], 0) / DRIVERS.length;
+  const TRUE = [[/shuts the inside/, 'hold', 1], [/leaves the inside open/, 'hold', -1], [/slips up/, 'head', -1], [/brakes late/, 'late', 1], [/cuts back under/, 'cut', 1], [/is bold/, 'nerve', 1]];
+  const wrong = lines.filter(({ w, t }) => !t.startsWith(`${w.name} `) || !TRUE.some(([re, key, way]) => re.test(t) && (w[key] - mean(key)) * way > 0));
+  check('what is said of a rival is so', wrong.length === 0, wrong.map((e) => e.t).join('; '));
+  check('and there is something to say of most of them', new Set(lines.map((e) => e.w.name)).size >= 8, `${new Set(lines.map((e) => e.w.name)).size} of ${DRIVERS.length}`);
   const slow = R.corners.map((c) => ({ c, g: ((c.s0 - R.startS) % L + L) % L })).filter((e) => e.c.radius < 45 && e.g > 60).sort((a, b) => a.g - b.g)[0];
   /* the slowest each goes in there, one by itself and twelve at once */
   const through = (bots, seed) => {

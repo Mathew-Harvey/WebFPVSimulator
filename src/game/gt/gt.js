@@ -56,7 +56,7 @@ import {
   CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor,
 } from './keep.js';
 import { Heard, Teller } from './tell.js';
-import { Driver, DRIVERS } from './driver.js';
+import { Driver, DRIVERS, habitOf } from './driver.js';
 import { racePath, speedsFor } from './line.js';
 import {
   AIDS, HELP_WERE, MANUAL, Nowhere, Wheel, assist, mind,
@@ -202,6 +202,7 @@ const OWN_HOUR = {
   gtring: 'Golden hour', gtparco: 'Golden hour', gteifel: 'Morning', gteifelgp: 'Morning', gtardennes: 'After the rain',
   gtreiho: 'Winter morning', gtmount: 'Midday', gtridge: 'Late afternoon', gtnuit: 'Sundown',
 };
+
 /* A lap with the brakes done for you, or the car kept tidy, is not a lap in
  * the race car only: each has a best and a ghost of its own. And so has each
  * circuit; Ryusei Ring, which was the first, has the short name. */
@@ -1135,6 +1136,8 @@ export class GtGame {
     this.t = 0;
     this.heatSaid = 0;
     this.wornSaid = false;
+    this.habits = new Set();
+    this.habitAt = 0;
     this.steerSaid = false;
     this.wheel = new Wheel();
     this.nowhere = new Nowhere();
@@ -3521,6 +3524,37 @@ export class GtGame {
         gap = laps ? `${laps > 0 ? '+' : ''}${laps} lap${Math.abs(laps) === 1 ? '' : 's'}` : signed(R.gapOf(c, q), 1);
       }
       H.row(i, n + 1, q.player ? 'You' : q.name, this.colour(q), gap, q === c);
+    }
+    this.rivalry(list, list.indexOf(c), now);
+  }
+
+  /* WHO IT IS. The rivals are not one driver eleven times, and somebody who
+   * has sat behind one of them for a while is told what to do about them:
+   * once a race for each, on the way down a straight, and not in the crowd of
+   * the first bends. */
+  rivalry(list, i, now) {
+    const c = this.player;
+    const R = this.race;
+    if (R.practice || c.done || R.clock < 25 || c.lap < 1) {
+      return;
+    }
+    const near = (q, ahead) => (q && q.bot && !q.done && Math.abs(R.gapOf(c, q)) < (ahead ? 0.9 : 0.6) ? q : null);
+    const a = near(list[i - 1], true);
+    const b = near(list[i + 1], false);
+    /* for five seconds together */
+    this.after = a && this.after && this.after.q === a ? this.after : { q: a, t: now };
+    this.before = b && this.before && this.before.q === b ? this.before : { q: b, t: now };
+    if (now < (this.habitAt || 0) || !this.hud.note.hidden || this.hud.cornerMs > 0 || c.speed < 35) {
+      return;
+    }
+    for (const [e, ahead] of [[this.after, true], [this.before, false]]) {
+      const said = e.q && now - e.t > 5000 && !this.habits.has(e.q.name) ? habitOf(e.q.bot.who, ahead) : '';
+      if (said) {
+        this.habits.add(e.q.name);
+        this.habitAt = now + 25000;
+        this.hud.tell(said, 3600);
+        return;
+      }
     }
   }
 

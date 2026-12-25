@@ -81,7 +81,7 @@ function panel(ctx, P, pic, zoom = 1) {
     const y = y0 + (h - pic.height * k) / 2;
     ctx.drawImage(pic, x, y, pic.width * k, pic.height * k);
     ctx.restore();
-    return (pic.marks || []).map((m) => m && [x + m[0] * pic.width * k, y + m[1] * pic.height * k]);
+    return (pic.marks || [pic.mark]).map((m) => m && [x + m[0] * pic.width * k, y + m[1] * pic.height * k]);
   }
   ctx.restore();
   return [];

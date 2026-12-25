@@ -2389,8 +2389,8 @@ export class Surf {
     this.water(dtMs);
     this.padPress(dtMs, paused || Boolean(this.edit || this.setup) || this.busy());
     if (this.edit) {
-      if (this.still) {
-        this.still.snapped();
+      if (this.snap) {
+        this.snap.snapped();
       } else {
         this.playEdit(paused ? 0 : dt);
       }

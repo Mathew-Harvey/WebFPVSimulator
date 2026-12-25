@@ -85,7 +85,9 @@ export function moments(F) {
     got.push({ i: Math.max(0, a), lens: 'drop' });
   }
   /* off the ground, or the hardest they had it over */
-  let b = best((q) => (q.state === DOING.air ? 5 + q.vy * -Math.sign(q.vy) * 0.2 : 0));
+  /* (with the wave behind them: whoever has gone off the back of it is somebody
+   * low over flat water, and the whole of the picture is that) */
+  let b = best((q) => (q.state === DOING.air && q.x > -1.5 ? 5 + q.vy * -Math.sign(q.vy) * 0.2 : 0));
   if (b < 0) {
     b = best((q) => (q.state === DOING.ride && !q.tube && q.since > 1 ? Math.abs(q.lean) * q.rel * (q.fy < 0 ? 1.2 : 1) : 0));
   }
@@ -135,8 +137,8 @@ export function heatPage(G, back) {
     return e[1] > 0.5;
   };
   const snapped = () => {
-    const { k, done } = G.still;
-    G.still = null;
+    const { k, done } = G.snap;
+    G.snap = null;
     const { i, lens } = looks[k];
     const e = G.edit;
     const to = F[i].at;
@@ -150,6 +152,8 @@ export function heatPage(G, back) {
     G.people.filmCut();
     for (let s = 0; s < 60 && e.t < to - 1e-4; s += 1) {
       G.playEdit(Math.min(1 / 30, to - e.t));
+      /* (no rope across it that they let go of two seconds ago) */
+      G.people.self.since = 9;
       G.people.frame(G.t);
     }
     e.rate = 0;
@@ -158,8 +162,10 @@ export function heatPage(G, back) {
     const S = G.people.self;
     const h = B.size.h;
     const head = G.people.eyes([0, 0, 0]);
-    const p = [S.x + head[0] * 0.55, S.y + head[1] * 0.55, S.z + head[2] * 0.55];
-    const tries = LENSES[lens].map(([[x, y, z], fov, up]) => [[S.x + x, Math.max(1, S.y + y), S.z + z * B.dir], fov, up]);
+    /* (and whoever falls is drawn out in front of what has them) */
+    const out = S.board ? G.people.out : 0;
+    const p = [S.x + out + (head[0] - out) * 0.55, S.y + head[1] * 0.55, S.z + head[2] * 0.55];
+    const tries = LENSES[lens].map(([[x, y, z], fov, up]) => [[S.x + out + x, Math.max(1, S.y + y), S.z + z * B.dir], fov, up]);
     const [eye, fov, up] = tries.find((q) => dry(q[0], p)) || tries[tries.length - 1];
     const at = [p[0], p[1] + up * (lens === 'drop' ? Math.min(1.2, h / 12) : 1), p[2]];
     if (k === 2) {
@@ -188,19 +194,20 @@ export function heatPage(G, back) {
       c.height = Math.round(tall * u);
       c.getContext('2d').drawImage(from, (from.width - w) / 2, 0, w, tall, 0, 0, c.width, c.height);
       if (k === 2) {
-        c.mark = placeOf(eye, at, G.fov, [S.x + head[0], S.y + head[1] + 0.25, S.z + head[2]], w / tall);
+        /* who says it, and the rest of them, which it keeps off */
+        c.marks = [1, 0.3].map((v) => placeOf(eye, at, G.fov, [S.x + out + (head[0] - out) * v, S.y + head[1] * v + 0.25, S.z + head[2] * v], w / tall));
       }
       done(c);
     });
   };
   return openPage(G.env.root || G.hud.box.parentNode, {
     take: (k) => new Promise((done) => {
-      G.still = { k, done, snapped };
+      G.snap = { k, done, snapped };
     }),
     words,
     file: `webfpv-${G.course.id}-${r.total.toFixed(1)}`,
     back: () => {
-      G.still = null;
+      G.snap = null;
       if (G.edit) {
         Object.assign(G.edit, { t: was.t, i: 0, set: -1, rate: 1, view: 0 });
         G.off = null;

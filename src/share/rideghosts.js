@@ -33,7 +33,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { TAPE_HZ, tapeOf, tapeRows, tapeWrong } from './ridetape.js';
+import {
+  TAPE_HZ, ghostWrong, lapPath, lapRows, lapTape, tapeOf, tapeRows, tapeWrong,
+} from './ridetape.js';
 
 const KEY = 'webfpv.ride.ghost.v2.';
 const keyOf = (track, mode) => `${KEY}${track}.${mode}`;
@@ -105,10 +107,22 @@ export function keepGhost(track, mode, ms, tape) {
 export function ownGhost(track, mode, ms) {
   try {
     const g = JSON.parse(localStorage.getItem(keyOf(track, mode)) || 'null');
-    return g && g.ms === ms && !tapeWrong(g.tape, ms) ? g.tape : '';
+    return g && g.ms === ms && !ghostWrong(g.tape, ms) ? g.tape : '';
   } catch (e) {
     return '';
   }
+}
+
+/* A lap of a race car as a tape, '' for what is none; and a tape as the game
+ * keeps a lap, { path, ms } a place every `ms`, or null for one that is not of
+ * this circuit as it is laid now. */
+export function tapeOfLap(path, step, length, ms) {
+  const tape = lapTape(path, step, length);
+  return tape && !ghostWrong(tape, ms) ? tape : '';
+}
+export function lapOn(tape, length) {
+  const g = tape ? lapRows(tape) : null;
+  return g && Math.abs(g.length - length) < 1 ? { path: lapPath(g), ms: g.step } : null;
 }
 
 /* A tape as it is ridden beside, or null for one that is not of this track as
@@ -173,7 +187,7 @@ export async function ghostList({ track, mode, web }) {
 const tapes = new Map();
 export function ghostRead(row, web) {
   if (!tapes.has(row.id)) {
-    const got = (async () => from(web).read(row.id))().then((tape) => (tapeWrong(tape, row.ms) ? '' : tape)).catch(() => {
+    const got = (async () => from(web).read(row.id))().then((tape) => (ghostWrong(tape, row.ms) ? '' : tape)).catch(() => {
       tapes.delete(row.id);
       return '';
     });

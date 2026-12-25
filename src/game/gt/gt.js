@@ -37,7 +37,7 @@ import { GT3_BODIES } from '../../car/cars-gt3.js';
 import { COLOURS, NUMBERS, PATTERNS, heardPaint, markOf, nextNumber, saidPaint } from '../../car/ownpaint.js';
 import { paintOf, takenBut } from '../../car/paintshop.js';
 import {
-  circuit, pointAt, ring,
+  circuit, nearest, pointAt, ring,
 } from '../../maps/gtring/course.js';
 import { HOURS } from '../../maps/gtring/hours.js';
 import { blink } from '../../maps/gtring/cars.js';
@@ -64,6 +64,9 @@ import {
 import { racePath, speedsFor } from './line.js';
 import { ADVICE, Coach } from './coach.js';
 import { Drill, bendsOf } from './drill.js';
+import {
+  ghostList, ghostRead, hasGhostList, keepGhost, lapOn, ownGhost, tapeOfLap,
+} from '../../share/rideghosts.js';
 import { pacer } from './pacer.js';
 import {
   AIDS, BIAS_MOST, HELP_WERE, MANUAL, Nowhere, SET, TC_MOST, Wheel, assist, mind, setCar, setOf,
@@ -206,8 +209,9 @@ function readPrefs(id) {
     next: old ? -1 : int(p.next, LEVELS.length, -1),
     manual: p.manual === true,
     line: p.line !== false,
-    /* who is beside you in practice: nobody, your best lap, or the next medal */
-    ghost: p.ghost === 2 ? 2 : (p.ghost === false || p.ghost === 0 ? 0 : 1),
+    /* who is beside you in practice: nobody, your best lap, a car on the next
+     * medal's time, or whoever is one above you on the track's list */
+    ghost: p.ghost === 2 || p.ghost === 3 ? p.ghost : (p.ghost === false || p.ghost === 0 ? 0 : 1),
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
     hour: HOURS.includes(p.hour) ? p.hour : 'own',
     ...lessonPrefs(p),
@@ -271,7 +275,8 @@ const GHOST_BEND = 60;
 /* a paint in little, for a row that picks one */
 const half = (a, b) => `linear-gradient(90deg, ${[a, b].map((n) => `#${n.toString(16).padStart(6, '0')} 55%`).join(', ')})`;
 const OWN_GHOST = 0x5cf0b4;
-const GHOSTS = ['Nobody', 'Your best', 'Next medal'];
+const RIVAL_GHOST = 0xff7fb0;
+const GHOSTS = ['Nobody', 'Your best', 'Next medal', 'Next on the list'];
 
 /* What a friend's lens is given, and what it counts as having in frame:
  * as ../ride.js has it, for something longer and quicker than a bike. */
@@ -1423,6 +1428,7 @@ export class GtGame {
     this.offs = 0;
     this.coach = this.here ? null : new Coach(m.spec);
     this.toFind = 0;
+    this.drill = null;
     this.recall();
     this.gi = 0;
     /* one bend of it, if that is what was asked for */
@@ -1479,6 +1485,9 @@ export class GtGame {
   recall() {
     const p = this.prefs;
     this.best = bestOf(p.car, p.help);
+    if (this.prefs.ghost === 3 && this.listed && !this.oneBend) {
+      this.findRival();
+    }
     this.ghost = this.race.practice && this.best ? read(GHOST_KEY + listOf(p.car, p.help), null) : null;
     this.gi = 0;
   }
@@ -2142,6 +2151,12 @@ export class GtGame {
     this.lapGhost = [];
     this.marks = [];
     this.gi = 0;
+    /* past the one above them on the list: who is next */
+    const foe = better && this.who() === 3 ? this.rival : null;
+    const beat = foe && Math.round(e.time * 1000) < foe.ms ? `You beat ${foe.name}!` : '';
+    if (beat) {
+      this.findRival();
+    }
     if (this.coach) {
       this.coach.lap(e.time, this.player.lapStart, e.ok, e.n === 1 && !this.race.practice);
       /* a lap of practice is told of by itself, once its time has been read */
@@ -2160,6 +2175,8 @@ export class GtGame {
       const fast = e.fast && !this.race.practice;
       if (fresh) {
         H.say(`${TARGETS[medal - 1].name} lap!`, 1700, 'good');
+      } else if (better && beat) {
+        H.say(beat, 1700, 'good');
       } else if (better && was) {
         H.say(fast ? 'Fastest lap!' : 'New best!', 1300, 'good');
       }
@@ -2344,6 +2361,7 @@ export class GtGame {
     }
     const mode = modeOf(this.prefs.help);
     const laps = GT3_ORDER.map((car) => bestOf(car, this.prefs.help)).filter(Boolean).map((b) => b.t);
+    this.tapeBest();
     const which = el('p', 'gt-which');
     which.append(el('b', '', LISTS[mode][0]), el('span', '', LISTS[mode][1]));
     const host = el('div', 'gt-board');
@@ -2770,6 +2788,16 @@ export class GtGame {
     const B = this.besides || (this.besides = {});
     const own = one ? one.path : this.ghost;
     const goal = this.pacers && this.goal();
+    const r = this.prefs.ghost === 3 && !one ? this.rival : null;
+    if (r && r.path) {
+      B.path = r.path;
+      B.by = r.by;
+      B.tint = RIVAL_GHOST;
+      B.from = c.lapStart;
+      B.on = true;
+      B.ms = r.step;
+      return B;
+    }
     if (goal && (this.prefs.ghost === 2 || !Array.isArray(own))) {
       const p = this.pacers.find((q) => q.id === goal.id);
       B.path = p.path;
@@ -4434,7 +4462,7 @@ export class GtGame {
       'ride-cam': this.camMode === 'friend' ? 'A friend' : CAM_NAMES[p.cam],
       'ride-mode': HELP[p.help].name,
       'ride-steady': p.line ? 'On' : 'Off',
-      'ride-ghost': GHOSTS[this.who()],
+      'ride-ghost': this.who() === 3 && this.rival ? this.rival.name : GHOSTS[this.who()],
       /* only of practice, which has no results to have them on */
       'ride-laps': this.race && this.race.practice && !this.here && !(this.env.room && this.env.room()) ? (this.best ? fmt(this.best.t) : 'None yet') : false,
     };
@@ -4487,13 +4515,109 @@ export class GtGame {
   /* (0 nobody, 1 the best, 2 the next medal's: which is the best again for
    * whoever has all three) */
   who() {
-    return this.prefs.ghost === 2 && !this.goal() ? 1 : this.prefs.ghost;
+    const g = this.prefs.ghost;
+    return (g === 2 && !this.goal()) || (g === 3 && !this.listed) ? 1 : g;
   }
 
   toggleGhost() {
-    this.prefs.ghost = (this.who() + 1) % (this.goal() ? 3 : 2);
+    const all = [0, 1, ...(this.goal() ? [2] : []), ...(this.listed ? [3] : [])];
+    const to = all[(all.indexOf(this.who()) + 1) % all.length];
+    this.prefs.ghost = to;
     this.save();
-    this.say(['Nobody beside you', this.best ? 'Your best beside you' : 'Your best beside you, once you have one', 'The next medal beside you'][this.prefs.ghost]);
+    if (to === 3) {
+      this.findRival(true);
+      return;
+    }
+    this.say(['Nobody beside you', this.best ? 'Your best beside you' : 'Your best beside you, once you have one', 'The next medal beside you'][to]);
+  }
+
+  /*
+   * THE NEXT ONE UP (../../share/rideghosts.js): the lap of whoever is one
+   * above this driver on the track's list, or, for somebody who is not on it,
+   * the last there is. Beaten, it is the one above that. The list and then the
+   * one lap are read when they are asked for, and it joins in wherever it is
+   * by then. Until it has, or if there is nobody, it is the best that is there.
+   */
+  get listed() {
+    return Boolean(this.race && this.race.practice && !this.drill && !this.here && !this.inRoom && hasGhostList(Boolean(this.env.board)));
+  }
+
+  async findRival(tell = false) {
+    const ask = {};
+    this.asking = ask;
+    const web = Boolean(this.env.board);
+    const mode = modeOf(this.prefs.help);
+    const { id } = this.R;
+    const say = (w) => {
+      if (tell) {
+        this.say(w);
+      }
+    };
+    if (this.rival && (this.rival.mode !== mode || this.rival.track !== id)) {
+      this.rival = null;
+    }
+    if (!this.rival) {
+      say('Reading the list');
+    }
+    const got = await ghostList({ track: id, mode, web });
+    if (this.asking !== ask || this.gone) {
+      return;
+    }
+    const top = this.quickest();
+    const mine = top ? Math.round(top.b.t * 1000) : Infinity;
+    const rows = got.rows.filter((r) => r.ms !== mine).sort((a, b) => a.ms - b.ms);
+    const row = rows.filter((r) => r.ms < mine).at(-1);
+    if (!row) {
+      this.rival = null;
+      say(got.away ? 'The list is not answering' : (rows.length ? 'Nobody on the list is quicker than you' : 'Nobody on the list has left a lap yet'));
+      return;
+    }
+    if (!this.rival || this.rival.id !== row.id) {
+      const lap = lapOn(await ghostRead(row, web), this.R.length);
+      if (this.asking !== ask || this.gone) {
+        return;
+      }
+      this.rival = lap && {
+        id: row.id, name: row.name, ms: row.ms, mode, track: id, path: lap.path, step: lap.ms, by: this.passedBy(lap.path, lap.ms),
+      };
+    }
+    say(this.rival ? `${this.rival.name} beside you, ${fmt(row.ms / 1000)}` : 'That lap did not come');
+  }
+
+  /* When a lap that is only places went by each hundred metres. */
+  passedBy(path, step) {
+    const by = [0];
+    const q = { i: -1 };
+    const L = this.R.length;
+    let was = 0;
+    for (let i = 1; i * 4 < path.length; i += 1) {
+      if (nearest(path[i * 4] / 100, path[i * 4 + 1] / 100, q.i, q) || nearest(path[i * 4] / 100, path[i * 4 + 1] / 100, -1, q)) {
+        const at = (((q.s - this.R.startS) % L) + L) % L;
+        /* (the first of it can be a hair short of the line) */
+        const to = i < 20 && at > L / 2 ? 0 : at;
+        while (to > was && by.length * MARK <= to && by.length * MARK > was - 1) {
+          by.push(((i - 1 + (by.length * MARK - was) / (to - was)) * step) / 1000);
+        }
+        was = Math.max(was, to);
+      }
+    }
+    return by;
+  }
+
+  /* The quickest lap in this browser on the list these assists are for, and
+   * the car it was in; and that lap beside its time, for the list. */
+  quickest() {
+    return GT3_ORDER.map((car) => ({ car, b: bestOf(car, this.prefs.help) })).filter((q) => q.b).sort((a, b) => a.b.t - b.b.t)[0] || null;
+  }
+
+  tapeBest() {
+    const top = this.quickest();
+    const mode = modeOf(this.prefs.help);
+    const ms = top ? Math.round(top.b.t * 1000) : 0;
+    if (top && !ownGhost(this.R.id, mode, ms)) {
+      const path = read(GHOST_KEY + listOf(top.car, this.prefs.help), null);
+      keepGhost(this.R.id, mode, ms, Array.isArray(path) ? tapeOfLap(path, this.ghostMs, this.R.length, ms) : '');
+    }
   }
 
   /* A room's race, counted in: `at` on this page's clock, the room's `n`th,

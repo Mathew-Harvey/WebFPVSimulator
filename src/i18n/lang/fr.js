@@ -2514,6 +2514,11 @@ export default {
 "j4dpzi": "au-dessus de l’eau",
 "15petx9": "Il fallait {0}, alors à fond",
 "92k1do": "{0} vagues laissées passer pour attendre celle-ci",
+"1b72843": "Disponible dès votre prochaine meilleure descente.",
+"xxuwkv": "{0}. Transparent, sur le même chrono.",
+"1s1q49f": "Cette descente n'a pas pu être chargée. Choisissez-en une autre.",
+"equ2pn": "La liste ne répond pas.",
+"1uzkm5h": "Personne dans la liste n'a encore laissé de descente.",
 "1llbwfw": "Une vague laissée passer pour attendre celle-ci",
 "4l3nbx": "Mousse",
 "8gid2f": "Image plus fluide : Plus nette",
@@ -7542,5 +7547,9 @@ export default {
 "d8ppz0": "Ce rival est culotté : collé à toi, et un peu fou.",
 "rqdrug": "Ce rival est propre : il se trompe très rarement.",
 "1s66g6o": "Ce rival se met en travers tard.",
-"1i20omr": "Ce rival reste en retrait, puis fond sur toi."
+"1i20omr": "Ce rival reste en retrait, puis fond sur toi.",
+"4vmxly": "Freins avant trop chauds : freine plus tôt",
+"17jfs1l": "Pneus avant à moitié usés : moins de volant, plus de patience",
+"1dfq52x": "Pneus arrière à moitié usés : doucement sur les gaz en sortie de virage",
+"1vu6pac": "ABS et antipatinage, comme la vraie. Les pneus s'usent, les freins faiblissent et le carburant pèse, pour tout le monde."
 };

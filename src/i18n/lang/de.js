@@ -2514,6 +2514,11 @@ export default {
 "j4dpzi": "über dem Wasser",
 "15petx9": "Brauchte {0} und ging aufs Ganze",
 "92k1do": "Ließ {0} Wellen durch und wartete auf diese",
+"1b72843": "Verfügbar ab deiner nächsten Bestfahrt.",
+"xxuwkv": "{0}. Durchsichtig, auf derselben Uhr.",
+"1s1q49f": "Diese Fahrt ließ sich nicht laden. Wähle eine andere.",
+"equ2pn": "Die Liste antwortet nicht.",
+"1uzkm5h": "Noch niemand auf der Liste hat eine Fahrt hinterlassen.",
 "1llbwfw": "Ließ eine durch und wartete auf diese",
 "4l3nbx": "Weißwasser",
 "8gid2f": "Flüssigeres Bild: Schärfer",
@@ -7542,5 +7547,9 @@ export default {
 "d8ppz0": "Dieser Rivale ist mutig: dicht dran und etwas wild.",
 "rqdrug": "Dieser Rivale fährt sauber: fast nie ein Fehler.",
 "1s66g6o": "Dieser Rivale stellt sein Auto spät quer.",
-"1i20omr": "Dieser Rivale lauert hinten und schlägt dann zu."
+"1i20omr": "Dieser Rivale lauert hinten und schlägt dann zu.",
+"4vmxly": "Vorderbremsen zu heiß: früher bremsen",
+"17jfs1l": "Vorderreifen halb runter: weniger lenken, mehr Geduld",
+"1dfq52x": "Hinterreifen halb runter: aus den Kurven sanft ans Gas",
+"1vu6pac": "ABS und Traktionskontrolle, wie beim echten. Reifen verschleißen, Bremsen lassen nach und Sprit wiegt, für alle."
 };

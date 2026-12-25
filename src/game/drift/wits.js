@@ -57,7 +57,9 @@
  *     hands(input)                        and what a mistake does to the pedals
  *     slips, caught   how many mistakes, and how many of them it drove out of
  *   MANNERS, mannered(S, manner)          what a manner does to a level; says is
- *           what a player is told of it on the line
+ *           what a player is told of it on the line; end what they say
+ *           themselves after half a battle, when they lost it and when they won
+ *           it, from under a helmet as `hat`
  */
 
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
@@ -84,18 +86,26 @@ export const MANNERS = [
   {
     id: 'bold', angle: 1.08, line: 0, gap: 0.75, slip: 1.6, minds: 1.3, push: 0.07, late: 0,
     says: 'This rival is bold: close, and a little wild.',
+    hat: '#e8483f',
+    end: ['I will not lift. Will you?', 'Good fight! Next time I bring more tyres.', 'Told you I would be on your door.'],
   },
   {
     id: 'tidy', angle: 0.97, line: 0.1, gap: 1, slip: 0.35, minds: 1, push: 0, late: 0,
     says: 'This rival is tidy: hardly ever wrong.',
+    hat: '#7ff0c0',
+    end: ['I counted two mistakes. One was mine.', 'Not a wheel wrong. I have to give you that.', 'Tidy beats loud. Every time.'],
   },
   {
     id: 'late', angle: 1.03, line: 0, gap: 0.95, slip: 1.1, minds: 1.2, push: 0.03, late: 0.16,
     says: 'This rival throws it in late.',
+    hat: '#ffcf5a',
+    end: ['Wait until you see how late I go next time.', 'Later than me? Nobody goes in later than me!', 'You blinked first.'],
   },
   {
     id: 'cool', angle: 1, line: 0, gap: 1.25, slip: 0.7, minds: 0.4, push: 0, late: 0,
     says: 'This rival hangs back, then pounces.',
+    hat: '#7f86e0',
+    end: ['No hurry. I am right behind you.', 'I waited for your mistake. It never came.', 'I only needed one mistake. Thank you.'],
   },
 ];
 

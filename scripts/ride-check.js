@@ -40,6 +40,8 @@ import { KEEPS, Shocks, beneath, primed } from '../src/maps/downhill/shocks.js';
 import { ANKLE, BONES, FORE, REST, SHIN, THIGH, UPPER, WRIST, jointNow, jointsNow, pose } from '../src/maps/downhill/rig.js';
 import { ANKR, BODY_N, ELBR, HANR, HIPR, KNER, SHOR, Tumble } from '../src/maps/downhill/tumble.js';
 import { coach, medalTimes, medalsOf, nextMedal } from '../src/game/ridegoals.js';
+import { ghostAt, ghostOn, tapeOfTake } from '../src/share/rideghosts.js';
+import { TAPE_CHARS, tapeWrong } from '../src/share/ridetape.js';
 
 /* Every track, the two that were drawn and the ones measured from real ones,
  * each built once. --only=dhkaiser is one of them. */
@@ -617,6 +619,66 @@ for (const id of HILLS_ASKED) {
   check(`${id}: and there is more than one jump to do it off`, six.filter((q) => q.out > 15).length >= 2, six.map((q) => q.out.toFixed(0)).join(', '));
   check(`${id}: half the turn is a small one, and none, or one long before the lip, is nothing`, Math.abs(half.out) < Math.abs(hard.out) * 0.6 && Math.abs(none.out) < 2 && Math.abs(soon.out) < Math.abs(hard.out) * 0.4);
   check(`${id}: on Assisted it is straight again to land, and by hand that is the rider's to do`, !hard.why && Math.abs(hard.land) < 4 && Math.abs(own.land) > Math.abs(hard.land) + 2);
+}
+
+/* HELD OUT BY HAND over a jump of any size the back goes to one side and comes
+ * home. On one of about half a second it went from side to side every few steps
+ * till the ground, and the rider with it. */
+console.log('\na whip held by hand');
+for (const id of HILLS_ASKED) {
+  const m = new RideModel(courseOf(id), 'assist');
+  const st = {};
+  let was = 0;
+  let snaps = 0;
+  let held = 0;
+  let jumps = 0;
+  let side = 1;
+  let quick = 0;
+  for (let t = 0; t < 300 && m.s < m.course.finishS; t += RIDE_STEP) {
+    riderSticks(m, 0.8, st);
+    Object.assign(st, { hop: false, flip: 0, pop: false, whip: m.air ? side : 0 });
+    const flew = m.air;
+    m.step(st);
+    if (!flew && m.air) {
+      jumps += 1;
+      side = -side;
+      held = 0;
+    }
+    if (m.air && flew) {
+      quick = Math.max(quick, Math.abs(m.whip - was) / RIDE_STEP);
+      snaps += Math.abs(m.whip) > 0.2 && Math.sign(m.whip) === -Math.sign(held) ? 1 : 0;
+      held = Math.abs(m.whip) > 0.2 ? m.whip : held;
+    }
+    was = m.whip;
+  }
+  check(`${id}: it goes out to one side and comes home, on every jump there is`, jumps > 5 && snaps === 0 && quick < 14, `${jumps} jumps, ${snaps} times across, ${quick.toFixed(1)} rad/s at the most`);
+}
+
+/* A GHOST is the run it was made of, small enough to send, and nothing that is
+ * not a run is one: the board asks with the same file. */
+console.log('\nghosts');
+for (const id of HILLS_ASKED) {
+  const take = [];
+  let k = 0;
+  const p = {};
+  const { m, ms } = run(id, 'assist', (q, st, t) => {
+    if (k % 4 === 0) {
+      q.pose(p);
+      take.push({ t: Math.round(t * 1000), s: p.s, d: p.d, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, whip: p.whip, flip: p.flip, tuck: p.tuck, air: p.air, down: q.down });
+    }
+    k += 1;
+  });
+  const tape = tapeOfTake(take, m.course, ms);
+  const g = ghostOn(tape, m.course);
+  const at = {};
+  let far = 0;
+  for (const q of take) {
+    if (g && q.t > 200 && q.t < ms - 400 && ghostAt(g, q.t, at)) {
+      far = Math.max(far, Math.hypot(at.s - q.s, at.d - q.d, at.y - q.y));
+    }
+  }
+  check(`${id}: a run is a ghost, and rides where the run did`, Boolean(g) && tapeWrong(tape, ms) === '' && far < 0.35 && tape.length < TAPE_CHARS, `${far.toFixed(2)} m out at the most, ${(tape.length / 1024).toFixed(0)} KB`);
+  check(`${id}: and not of another time, nor of half the track, nor on another one`, tapeWrong(tape, ms - 4000) !== '' && tapeWrong(tapeOfTake(take.slice(0, take.length >> 1), m.course, ms / 2), ms / 2) !== '' && tapeWrong(`${tape}!`, ms) !== '' && ghostOn(tape, { finishS: m.course.finishS + 30 }) === null);
 }
 
 /* A BEND IS THE RIDER'S. Nothing done about it on Assisted, the bike is on the

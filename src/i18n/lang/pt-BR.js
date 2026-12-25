@@ -2514,6 +2514,11 @@ export default {
 "j4dpzi": "acima da água",
 "15petx9": "Precisava de {0} e foi com tudo",
 "92k1do": "Deixou passar {0} ondas para esperar esta",
+"1b72843": "Disponível a partir da sua próxima melhor descida.",
+"xxuwkv": "{0}. Transparente, no mesmo cronômetro.",
+"1s1q49f": "Essa descida não carregou. Escolha outra.",
+"equ2pn": "A lista não responde.",
+"1uzkm5h": "Ninguém da lista deixou uma descida ainda.",
 "1llbwfw": "Deixou passar uma para esperar esta",
 "4l3nbx": "Espuma",
 "8gid2f": "Imagem mais fluida: Mais nítida",
@@ -7542,5 +7547,9 @@ export default {
 "d8ppz0": "Este rival é ousado: vem colado e é meio doido.",
 "rqdrug": "Este rival é caprichoso: quase nunca erra.",
 "1s66g6o": "Este rival fica de lado bem tarde.",
-"1i20omr": "Este rival fica atrás e depois dá o bote."
+"1i20omr": "Este rival fica atrás e depois dá o bote.",
+"4vmxly": "Freios dianteiros quentes demais: freie mais cedo",
+"17jfs1l": "Pneus dianteiros na metade: menos volante, mais paciência",
+"1dfq52x": "Pneus traseiros na metade: pegue leve no acelerador na saída das curvas",
+"1vu6pac": "ABS e controle de tração, como no de verdade. Os pneus gastam, os freios perdem força e o combustível pesa, para todos."
 };

@@ -2514,6 +2514,11 @@ export default {
 "j4dpzi": "sobre el agua",
 "15petx9": "Necesitaba {0} y fue a por todas",
 "92k1do": "Dejó pasar {0} olas para esperar esta",
+"1b72843": "Disponible a partir de tu próxima mejor bajada.",
+"xxuwkv": "{0}. Transparente, con el mismo cronómetro.",
+"1s1q49f": "Esa bajada no se pudo cargar. Elige otra.",
+"equ2pn": "La lista no responde.",
+"1uzkm5h": "Nadie de la lista ha dejado una bajada todavía.",
 "1llbwfw": "Dejó pasar una para esperar esta",
 "4l3nbx": "Espuma",
 "8gid2f": "Imagen más fluida: Más nítida",
@@ -7542,5 +7547,9 @@ export default {
 "d8ppz0": "Este rival es atrevido: va pegado y un poco a lo loco.",
 "rqdrug": "Este rival es muy limpio: casi nunca falla.",
 "1s66g6o": "Este rival cruza el coche tarde.",
-"1i20omr": "Este rival espera detrás y luego se lanza."
+"1i20omr": "Este rival espera detrás y luego se lanza.",
+"4vmxly": "Frenos delanteros muy calientes: frena antes",
+"17jfs1l": "Gomas delanteras medio gastadas: menos volante, más paciencia",
+"1dfq52x": "Gomas traseras medio gastadas: cuidado con el gas al salir de las curvas",
+"1vu6pac": "ABS y control de tracción, como el de verdad. Las gomas se gastan, los frenos pierden fuerza y la gasolina pesa, para todos."
 };

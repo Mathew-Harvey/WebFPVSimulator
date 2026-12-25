@@ -52,6 +52,7 @@
     "check:surfsolids": "node scripts/surf-solids-check.js",
     "check:gt": "node scripts/gt-check.js",
     "wits:gt": "node scripts/gt-wits.js",
+    "film:bikes": "node scripts/bike-film.js",
     "film:gt": "node scripts/gt-film.js",
     "film:drift": "node scripts/drift-film.js",
     "check:carrig": "node scripts/car-rig.js",

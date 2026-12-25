@@ -38,11 +38,13 @@
 import { GRASS_CODE } from './light.js';
 import * as THREE from 'three';
 import { legAt, pointAt, rampsOf } from './course.js';
-import { ROLL, WHO, hash01 } from './riders.js';
+import { WHO, hash01 } from './riders.js';
 import { Roost } from './roost.js';
 import { KEEPS, Shocks, beneath, primed } from './shocks.js';
 import { RiderKit, WHEEL_R, colourOf } from './rider.js';
-import { REST, jointNow, jointsNow, pose } from './rig.js';
+import { Afoot, GRIPS } from './afoot.js';
+import { UP_MS } from './filmed.js';
+import { AXLE_F, AXLE_R, REST, jointNow, jointsNow, pose } from './rig.js';
 import { BODY_N, Tumble } from './tumble.js';
 
 export { WHEEL_R };
@@ -51,7 +53,8 @@ export { WHEEL_R };
 const FLIP_AXIS = 0.85;
 const LAY_AXIS = 0.8;
 /* The head of a rider stood still. */
-pose(new Float32Array(1024), { ...REST }, 0, 0);
+const SCRATCH = new Float32Array(1024);
+pose(SCRATCH, { ...REST }, 0, 0);
 const HEAD_AT = jointNow('head');
 
 /* The pilot's own kits, [name, bike, jersey]: the first is in none of the
@@ -63,6 +66,7 @@ export const KITS = [
 export const kitColours = (k) => [colourOf(KITS[k][1]), colourOf(KITS[k][2])];
 const PLAYER_LIVERY = KITS[0].slice(1);
 
+const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const DUST_EVERY = 32;
 /*
  * WHAT COMES OFF THE BACK TYRE (./roost.js). How much each kind of ground has
@@ -262,7 +266,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     poseOn(bikes[k], x, z, hx, hz, rd, distance, steer);
   }
   function poseOn(bike, x, z, hx, hz, rd, distance, steer) {
-    if (rd.down > 0 && rd.fell && tumbled(bike, rd, distance)) {
+    if (rd.down > 0 && rd.fell && tumbled(bike, rd, distance, x, z, hx, hz)) {
       return;
     }
     bike.fell = null;
@@ -311,7 +315,7 @@ export function buildRiders(look, R, low = false, light = {}) {
   let around = null;
   const JOINTS = new Float64Array(BODY_N * 3);
   const FELL = new THREE.Matrix4();
-  function tumbled(bike, rd, distance) {
+  function tumbled(bike, rd, distance, x, z, hx, hz) {
     const f = rd.fell;
     if (!floorAt || !f.at) {
       return false;
@@ -338,7 +342,8 @@ export function buildRiders(look, R, low = false, light = {}) {
     }
     const dt = Math.max(0, t - bike.fellAt);
     bike.fellAt = t;
-    T.to(t);
+    /* and no further than till they lie: from there they get up by themselves */
+    T.to(Math.min(t, f.ms / 1000));
     /* the springs go home, the wheels run down, the bars fall over */
     const p = bike.springs;
     const k = 1 - Math.exp(-dt * 9);
@@ -354,6 +359,9 @@ export function buildRiders(look, R, low = false, light = {}) {
     bike.went = distance;
     bike.at = performance.now();
     lain(bike, T.bike, T.joints, Math.min(1, t / 0.18));
+    if (rd.up > 0) {
+      stood(bike, x, z, hx, hz, rd);
+    }
     for (const h of T.hits) {
       bump(bike, h);
     }
@@ -361,7 +369,66 @@ export function buildRiders(look, R, low = false, light = {}) {
     T.hits.length = 0;
     return true;
   }
-  /* A bike and its rider where a fall has them. */
+  /* AND UP AGAIN (./afoot.js): on their feet, over to the bike, the bike up and
+   * on. It begins from how the fall left the two of them and ends as they sit
+   * where the run goes on from, which is what a recording has here. */
+  function stood(bike, x, z, hx, hz, rd) {
+    const T = bike.tumble;
+    const A = bike.afoot || (bike.afoot = new Afoot());
+    if (bike.risen !== rd.fell) {
+      bike.risen = rd.fell;
+      A.lain = new THREE.Vector3();
+      A.lainQ = new THREE.Quaternion();
+      FELL.fromArray(T.bike).decompose(A.lain, A.lainQ, POS);
+      for (let i = 0; i < JOINTS.length; i += 3) {
+        POS.fromArray(T.joints, i).applyMatrix4(FELL).toArray(JOINTS, i);
+      }
+      POS.set((AXLE_F[0] + AXLE_R[0]) / 2, WHEEL_R, 0).applyMatrix4(FELL);
+      A.begin(JOINTS, POS.x, POS.z, { x, z, hx, hz }, UP_MS / 1000, floorAt);
+      /* how they sit on it, in the bike's own frame */
+      const { steer, roll, springs: p } = bike;
+      const kept = KEEPS.map((n) => p[n]);
+      p.inside = false;
+      pose(SCRATCH, p, 0, roll);
+      jointsNow(JOINTS, FELL.identity().elements);
+      A.seat = Float64Array.from(JOINTS);
+      KEEPS.forEach((n, k) => {
+        p[n] = kept[k];
+      });
+      bike.steer = steer;
+      A.went = 0;
+      A.yaw = Math.atan2(-hz, hx);
+    }
+    const moved = (B) => {
+      const nose = floorAt(B.x + hx * 0.6, B.z + hz * 0.6);
+      const tail = floorAt(B.x - hx * 0.6, B.z - hz * 0.6);
+      E.set(0, A.yaw, Math.atan2(nose - tail, 1.2), 'YZX');
+      Q.setFromEuler(E);
+      POS.set(B.x, (nose + tail) / 2, B.z);
+      if (B.up < 1) {
+        Q.slerpQuaternions(A.lainQ, Q, B.up);
+        POS.lerpVectors(A.lain, POS, B.up);
+      }
+      BODY.compose(POS, Q, ONE);
+      bike.steer *= 1 - B.up;
+      bike.roll -= (B.gone - A.went) / WHEEL_R;
+      A.went = B.gone;
+    };
+    const grips = () => GRIPS.map((g) => POS.set(...g).applyMatrix4(BODY).toArray());
+    const sat = (out) => {
+      for (let i = 0; i < out.length; i += 3) {
+        POS.fromArray(A.seat, i).applyMatrix4(BODY).toArray(out, i);
+      }
+    };
+    const t = (rd.up * UP_MS) / 1000;
+    A.to(t, moved, grips, sat);
+    FELL.copy(BODY).invert();
+    for (let i = 0; i < JOINTS.length; i += 3) {
+      POS.fromArray(A.now, i).applyMatrix4(FELL).toArray(JOINTS, i);
+    }
+    lain(bike, BODY.elements, JOINTS, clamp((UP_MS / 1000 - t) / 0.2, 0, 1));
+  }
+
   function lain(bike, M, joints, u) {
     FELL.fromArray(M);
     bike.mesh.matrix.copy(FELL);
@@ -414,9 +481,7 @@ export function buildRiders(look, R, low = false, light = {}) {
   for (const w of WHO) {
     kit.of(w.slice(1));
   }
-  let shift = 0;
-  function wearWho(bike, lap) {
-    const n = (R.who(bike.slot, lap) + shift) % WHO.length;
+  function wearWho(bike, n) {
     if (bike.who !== n) {
       bike.who = n;
       bike.label = WHO[n][0];
@@ -484,6 +549,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     }
   }
 
+  const at = { on: true, run: 0, t: 0 };
   function place(prev, curr, alpha, now, eye = null) {
     clock = now;
     if (filming) {
@@ -507,35 +573,17 @@ export function buildRiders(look, R, low = false, light = {}) {
         hide(k);
         continue;
       }
-      const dist = p.distance * b + q.distance * a;
-      const v = p.speed * b + q.speed * a;
-      R.rideAt(bike.slot, dist, v, (p.curvature || 0) * b + (q.curvature || 0) * a, ride);
-      ride.v = ride.still ? 0 : v;
+      /* the same run a step on, and drawn at the moment between: a bike's two
+       * places are not put together, its run is asked again */
+      at.run = q.run;
+      at.t = p.run === q.run ? p.t * b + q.t * a : q.t;
+      R.ride(at, ride);
       if (!ride.on || away) {
         hide(k);
         continue;
       }
-      wearWho(bike, ride.lap);
-      if (ride.still || ride.s < ROLL) {
-        /* on the line itself, off a stand (riders.js) */
-        ride.pedal = ride.still ? false : undefined;
-        poseBike(k, ride.x, ride.z, ride.hx, ride.hz, ride, ride.s, 0);
-        continue;
-      }
-      ride.pedal = undefined;
-      const x = p.x * b + q.x * a;
-      const z = p.z * b + q.z * a;
-      let hx = p.hx * b + q.hx * a;
-      let hz = p.hz * b + q.hz * a;
-      const hl = Math.sqrt(hx * hx + hz * hz);
-      if (hl > 1e-9) {
-        hx /= hl;
-        hz /= hl;
-      } else {
-        hx = q.hx;
-        hz = q.hz;
-      }
-      poseBike(k, x, z, hx, hz, ride, dist, ride.steer);
+      wearWho(bike, ride.who);
+      poseBike(k, ride.x, ride.z, ride.hx, ride.hz, ride, ride.s, ride.steer);
     }
     dust.draw(now, bikes[threw]);
   }
@@ -669,8 +717,8 @@ export function buildRiders(look, R, low = false, light = {}) {
       if (!pose || !pose.on || !(pose.speed > 3)) {
         continue;
       }
-      R.rideOf(bike.slot, pose, ride);
-      if (!ride.on || ride.still) {
+      R.ride(pose, ride);
+      if (!ride.on || ride.still || ride.down > 0 || ride.up > 0) {
         continue;
       }
       const landed = bike.wasAir > 0 && ride.air === 0;
@@ -1012,10 +1060,6 @@ export function buildRiders(look, R, low = false, light = {}) {
     inside,
     playerBike: own - 1,
     friendOut,
-    /* the next take is somebody else's: who, by the take */
-    turn(n) {
-      shift = n;
-    },
     solo(k) {
       soloK = k;
     },

@@ -7504,5 +7504,6 @@ export default {
 "fa8u0f": "La tercera pareja",
 "6ck8mo": "La cuarta pareja",
 "13v7w17": "El camino del parque",
-"1d1vshx": "La carretera del puerto"
+"1d1vshx": "La carretera del puerto",
+"g5vfap": "{0} de {1}"
 };

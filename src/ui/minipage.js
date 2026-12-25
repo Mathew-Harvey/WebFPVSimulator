@@ -27,7 +27,12 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { tr, trf } from '../i18n/i18n.js';
+import { tr, translating, trf } from '../i18n/i18n.js';
+
+/* How many of how many. A template of its own: "{0} of {1}" is also how a
+ * turn of so much about an axis is said, and in half the languages that
+ * reads as one number run into the other. */
+const count = (n, m) => (translating() ? trf('{0} of {1}, done', n, m) : `${n} of ${m}`);
 import { MINI_GROUPS } from '../game/minilist.js';
 import { keeper } from '../share/minikeep.js';
 import { TRACKS_UNLOCKED } from '../steam/edition.js';
@@ -96,7 +101,7 @@ export function openMiniPage({ group = '', onClose = null } = {}) {
   const head = el('div', 'mp-head');
   const back = el('button', 'mp-back', tr('Back'));
   back.type = 'button';
-  head.append(el('h2', 'mp-title', tr('Achievements')), el('div', 'mp-count', trf('{0} of {1}', counts.got, counts.all)), back);
+  head.append(el('h2', 'mp-title', tr('Achievements')), el('div', 'mp-count', count(counts.got, counts.all)), back);
   const tabs = el('div', 'mp-tabs');
   tabs.setAttribute('role', 'tablist');
   const body = el('div', 'mp-list');
@@ -131,7 +136,7 @@ export function openMiniPage({ group = '', onClose = null } = {}) {
       /* and how far through this game, beside its name: the count at the
        * top is of all of them */
       const h = el('h3', '', tr(label));
-      h.append(el('small', '', trf('{0} of {1}', rows.filter((a) => a.got).length, rows.length)));
+      h.append(el('small', '', count(rows.filter((a) => a.got).length, rows.length)));
       sec.append(h);
       const grid = el('div', 'mp-grid');
       for (const a of rows) {
@@ -146,7 +151,7 @@ export function openMiniPage({ group = '', onClose = null } = {}) {
           const bar = el('div', 'mp-bar');
           bar.append(el('i'));
           bar.firstChild.style.width = `${Math.round((100 * a.value) / a.max)}%`;
-          words.append(bar, el('div', 'mp-note', trf('{0} of {1}', a.value, a.max)));
+          words.append(bar, el('div', 'mp-note', count(a.value, a.max)));
         } else {
           words.append(el('div', 'mp-note', a.got ? trf('Earned {0}', a.day) : tr('Not yet')));
         }

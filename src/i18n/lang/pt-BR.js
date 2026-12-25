@@ -7504,5 +7504,6 @@ export default {
 "fa8u0f": "A terceira dupla",
 "6ck8mo": "A quarta dupla",
 "13v7w17": "O caminho do parque",
-"1d1vshx": "A estrada da serra"
+"1d1vshx": "A estrada da serra",
+"g5vfap": "{0} de {1}"
 };

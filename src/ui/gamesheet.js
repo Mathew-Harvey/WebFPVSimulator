@@ -87,7 +87,7 @@ const CSS = `
 .gs-pips { display: flex; justify-content: center; gap: 5px; margin: 5px 0 3px; } .gs-pips i { flex: 0 1 38px; box-sizing: border-box; height: 12px; border: 3px solid var(--i); background: #fff; transform: skewX(-14deg); } .gs-pips i.is-on { background: var(--mint); }
 .gs-row button:disabled { opacity: .3; box-shadow: none; cursor: default; }
 .gs.is-short:not(.is-mum) .gs-row > b:has(small) { padding-block: 3px; }
-.gs-paints { display: flex; justify-content: center; gap: 7px; margin-top: 5px; }
+.gs-paints { display: flex; justify-content: center; gap: 7px; margin: 5px 5px 0; }
 .gs-paints i { flex: 0 1 34px; box-sizing: border-box; min-width: 0; height: 23px; border: 3px solid var(--i); transform: skewX(-14deg); }
 .gs-paints i.is-on { outline: 3px solid var(--sakura); outline-offset: 1px; }
 .gs-acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 14px; }

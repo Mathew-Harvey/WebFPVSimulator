@@ -679,4 +679,6 @@ export default [
 "{0} up on your best",
 "{0} down on your best",
 "Most to find: {0}, {1} s",
+"{0} in frame",
+"Best take {0}",
 ];

@@ -1474,6 +1474,32 @@ async function rules() {
       check('and nobody is warned for where they were pushed', told.join() === '0,1', told.join());
     }
     {
+      /* whose good minutes come when: ten of them, a player in the middle, and
+       * a second between each */
+      const r = new Race({ laps: 3, bots: 10, level: 1, seed: 6, player: { car: 'shiden' } });
+      r.phase = 'race';
+      const me = r.player;
+      const bots = r.cars.filter((c) => c.bot);
+      const spread = (gap) => {
+        me.speed = 40;
+        me.dist = 4000;
+        bots.forEach((c, i) => {
+          c.dist = 4000 + (i < 5 ? 5 - i : 4 - i) * gap * 40;
+        });
+        r.rank();
+        r.company();
+        return bots.map((c) => c.bot.keep);
+      };
+      const apart = spread(1.5);
+      const close = spread(0.1);
+      const only = apart.map((k, i) => (i < 5 ? k <= 0 : k >= 0) && Math.abs(k) <= 1).every(Boolean);
+      spread(1.5);
+      r.cars[1].guest = true;
+      r.company();
+      const room = bots.map((c) => c.bot.keep);
+      check('the rivals nearest to you wait for a fight, and the others and a room do not', only && apart[4] === -1 && apart[5] === 1 && apart[0] === 0 && apart[9] === 0 && close[4] === 0 && close[5] === 0 && room.every((k) => k === 0), apart.map((k) => k.toFixed(1)).join());
+    }
+    {
       const { remark } = await import('../src/game/gt/page.js');
       const race = (o) => remark({ ahead: false, gap: 4, hit: 0, passed: 0, offs: 0, up: 0, ...o }, 0);
       const each = [{ hit: 5 }, { gap: 0.4 }, { passed: 1 }, { gap: 20 }, {}, { ahead: true, hit: 5 }, { ahead: true, passed: 2 }, { ahead: true, gap: 0.4 }, { ahead: true, offs: 3 }, { ahead: true, up: 6 }, { ahead: true }, { ahead: true, gap: 20 }];

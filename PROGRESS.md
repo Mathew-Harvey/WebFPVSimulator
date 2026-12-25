@@ -85365,9 +85365,134 @@ same presses pass with it. Latency: none.
 Also of this join: `together-shots` gt and surf each failed once with fourteen browsers on this machine (a car half
 way round after four minutes, a heat a minute late) and passed alone.
 
+## 2026-12-25 05:03Z, drift, Christmas round 6: who won, and who is behind you
+
+- The deciding half of a battle says who won as the car crosses the line in slow motion, with both marks. The dial, map, assists and rival's card fade for those two seconds (`.is-line`, hud.js). The results stamp it.
+- In the seat, while leading a battle, the rival is in the cabin's own three mirrors. The glass's shader draws it from the sheet the big mirror already makes (mirror.js `putInGlass`), so there is no draw call more. Cost, by counting and not by timing, as there is no graphics card here: one branch for each mirror pixel, in the seat only, and a 2 MB texture in a battle.
+- No roadside lens of the results stands with a clip post between it and the car (take.js `behindPost`).
+- Phones: the dial is off the car in landscape, and results under 480 high put the skill chips in a second column.
+- Went wrong: `ride-monkey --end=1 --map=drfuta` failed because `scripts/lib/runout.js` had no hands for that track, not because of the game. Any track of a game now uses the hands written for that game. A check's variable `glass` clashed with one already in the scene.
+- Checked: minigames-check drive (81, two of them new), drivetouch, drivecircuit, drivering, together-shots --only=drive, ride-monkey --end=1 on drhoshi and drfuta, lint:i18n, lint:preload. Not run: verify (no physics touched), check:drive (nothing it measures changed).
+
 ### 2026-12-25 04:50Z, release: the stars over the lights
 
 Changing track inside a mini game goes by the title for a moment, and after two minutes on a place that counted as
 leaving it: "How was Ryusei Ring?" opened 0.7 s later over whatever had loaded, which between two races of a cup is the
 next grid. Found by the GT thread. Not asked on the way to another track now, and asked when they do leave.
 `check:rateask` has a line for it, which fails on the code before. Latency: none.
+
+
+
+## 2026-12-25: filming menus on a phone (list four), and more words
+
+Walked Film it on a phone, upright in German and on its side in Russian, from the track page to the round's table. Mended:
+
+- The round's table pushed its notes off the side of an upright phone: they go under the table now.
+- The pause's two quads lay over the word "Quad" on an upright phone: under it now. A long tune name on a sideways phone goes to a second line.
+- The quad picker on a sideways phone: the Recommended stamp covered the end of a long quad name.
+- English in other languages: "Restart / Leave the round, match, fight", "Ends the round.", the takeoff and radio lines with "left" or "right" in them, "Best take N", "{name} in frame", the drift course's section names and a few others. Each left and right has its own line, so no English word is left in a hole.
+- The friend's code box cut its words on small phones (shorter wording in four languages, a smaller line, a wider box), and the shortest sideways phones cut the top of the track page's panel.
+- The surf's first colour swatch touched its arrow (the surf thread saw it).
+
+Words for drift's long straight, GT's eight new rival lines, and one Russian surf word ("MADE IT" was in the masculine).
+
+Left: a course's corner names stay as they are, like proper names. The film HUD's top left crowds on an upright phone, which the game asks to be turned.
+
+Checked: the walks again after the mends; lint:i18n (7472 strings), lint:preload, minigames-check fit, menu, overpause, driftbots passed; lint:shell the same 7 as before. Not flown. Latency: none (words, CSS, and one string now put in its language where the name changes, never per frame).
+
+## 2026-12-25: a phone held either way up, and dolphins that are dolphins
+
+A whole heat was looked at on a phone, on Low, held both ways.
+
+- Held upright the surfer was half out of the picture, because what the lens
+  keeps in the middle is the wave ahead of them. `middle` in surf.js turns the
+  lens to them by as much as they are too far over, and it is a little wider
+  there (`TALL`), for the marks are over their head and not beside them.
+- Held on its side the marks lay under what there is to learn, a tip lay over
+  the surfer, and the speed ran into the meter. Each has a place of its own.
+- Between waves the tip is over (or beside) the one button it is about, and
+  the pads that do nothing then are gone, on a tablet as well.
+- The release thread said the dolphins read as swordfish from the side. The
+  beak is half as long, the forehead is round and over it, the back fin is
+  curved, and on High they smile. The eyes and the smile floated off the head
+  at first: a tube's radii are spaced evenly along it, not one to a point.
+
+What went wrong: the tip was given a bottom and the upright rule further down
+still gave it a top, so it was a card as tall as the page. The pictures found
+it. Then the tip lay on Pop on a tablet, which `surftouch` found.
+
+Latency: no draw, no program. A dolphin on Low has 958 triangles where it had
+932, for eight seconds a heat; the lens on an upright phone is one sum more.
+Checked in pictures at 844 x 390, 740 x 360 and 390 x 844 on Low, and with
+minigames-check surftouch, which now passes at all four of its sizes.
+
+## 2026-12-25: filming menus on a phone (list four), and more words
+
+
+
+## 2026-12-25 05:07Z: GT, the fourth list: somebody to race
+
+ASKED by the release thread, who watched a race on a real card: from 35 seconds on it was "a time trial with a leaderboard". MEASURED with a throwaway: six circuits, eight drivers from 1.3 laps of the ideal to 1.05, four seeds, 192 races, from 25 s to the flag.
+
+| driver, level | ahead within 40 m | alone (90 m in front, 60 behind) | place |
+| --- | --- | --- | --- |
+| 1.30, Beginner | 45 to 88 | 11 to 0 | 11.6 to 11.8 |
+| 1.20, Beginner | 44 to 64 | 23 to 2 | 8.2 to 8.2 |
+| 1.15, Beginner | 50 to 69 | 17 to 3 | 6.8 to 6.9 |
+| 1.15, State | 36 to 75 | 23 to 1 | 12.0 to 11.9 |
+| 1.12, Regional | 72 to 79 | 5 to 1 | 8.2 to 8.1 |
+| 1.05, Elite | 78 to 84 | 2 to 1 | 10.8 to 10.9 |
+
+Checked: the walks again after the mends; lint:i18n (7472 strings), lint:preload, minigames-check fit, menu, overpause, driftbots passed; lint:shell the same 7 as before. Not flown. Latency: none (words, CSS, and one string now put in its language where the name changes, never per frame).
+
+## 2026-12-25: list five, the lists and achievements on a phone
+
+- The achievements counts read "0 45" in German, "45 0" in Korean and "450" in Chinese: "{0} of {1}" is also a trick's "so much about an axis", and was translated for that. Counts have their own line now.
+- The Leaderboard and achievements pages on an upright phone otherwise held, and Back returns to the track page with its button lit.
+
+Checked: GT's track page walked into both pages on 390x844; achievements again in German after the mend; lint:i18n (7480 strings). Latency: none.
+
+## 2026-12-25: The downhill bikes, improvement round 4
+
+The first three of its list came from the release thread's look on a real graphics card.
+
+- THE LENS ON A FALL. It looked at the bike as well as the rider, by up to 1.2 metres, while the picture narrowed to twenty degrees: whoever slid away from their bike was off the edge of it,
+  for 7 frames in a hundred at Sakamichi. The bike's share is held to what leaves the rider well inside (`thrown()` in `ride.js`). And it stood where it stood whatever was between: a banner in 9 frames of a
+  hundred, the red leg of a gate from beside the stairs. Now it asks ten times a second whether it sees them, and when it does not, looks from 48 places round them for the nearest that does.
+  `clear.small()` in `sight.js` is what the other sight test lets through (a gate's leg, crates). 0 off the edge, 2 behind a banner for as long as it takes to go over it. `minigames-check --only=ridefall`, forty falls a hill,
+  and a cut to somebody already down, which had stopped the game (the release thread's mend).
+- A RIDER ON THE STRAIGHTS STOOD LIKE A POST. Past 47 km/h they stopped pedalling and stood up, and nothing else moved. Now half a dozen strokes with the bike rocking under them, away from the foot that pushes, and then down over the bars
+  with their weight never quite still (`rock`, `tuck`, `find` in `shocks.js`). From the helmet a fifth of the rocking. A friend's bike comes with its roll already in it.
+- THE CROWD: a fist up and the other arm bent, clapping, bells, flags, phones, and three shapes among the people behind, where every arm in the row was straight up. The same meshes, so the same draws.
+
+WHAT WENT WRONG: the first tuck was put in the same number that folds a landing, and check:ride found the landing a centimetre shallower and the elbows level with the shoulders. The tuck waits half a second after a landing now, and the elbows hang.
+The release thread saw the lens "under the stairs". It was beside them, 2.4 m down, looking at the gate's leg.
+
+LATENCY: nothing on the way from hand to picture, no draw more. Two sines a rider a step; the 48 places are only looked at while somebody is down with something in the way.
+
+CHECKS: check:ride on all ten, check:downhill, check:crowd (one new), minigames-check ridefall (new: dhsteps, dhridge, dhrenard), ride, film, rideloads, ride-monkey --end=1 at three seeds, lint:i18n, lint:preload, lint:quality.
+Verify was not run. Nobody has ridden it.
+
+(in a hundred; the second numbers are over four of the six circuits, so this is a direction and a size and not a third figure.)
+
+HOW. A rival has always had good minutes and bad ones, FORM either side of what they are worth, and when was a draw. `Race.company` says when, for the three nearest in front of the player and the three nearest behind: the bad ones when they are getting away, the good ones when they are being left. Never beyond FORM, some seconds to come round to it, nothing inside a third of a second, nothing in a room with friends in it, nothing in a filmed race, which has no player. The slow half of Beginner is nearly three in a hundred of a lap from one driver to the next, which no form bridged: theirs goes as wide as that now. A check in `rules`.
+
+ALSO: the manga page's rival speaks of the race (`remark`, a check that twelve races get twelve lines); the cup's five tracks under its table (a check in gtcup); practice's next medal; the arrow; gtshots waits for the row with Post in it, which had failed it twice on a busy machine.
+
+FOUND AND HANDED ON: the stars for a map over the next race's grid (ui.js, the release thread's).
+
+CHECKS: the whole of check:gt on all nine tracks, on e270fc70 (after it: the check for company, and none of it once a friend is in the room; rules run again, 24 passed). gt, gtcup, gtshots, gttouch, together-shots --only=gt against the board, ride-monkey --end=1 --map=gtring seeds 11 and 12: all passed. verify was not run.
+
+LATENCY: none to measure. Ten times a second, one subtraction and a clamp for each rival. No draw.
+
+### 2026-12-25 05:27Z, release: the same lens, one place earlier
+
+The bikes' new search for a place that sees a fallen rider asks how far the lens is from each, and on a cut to somebody
+who is already down there is no lens: the mend of 04:40Z stood a few lines below it. `minigames-check --only=ridefall`
+caught it at Raijin Ridge. It counts from where the lens would be. Latency: none.
+
+## 2026-12-25: list six, Back from the quad is one step
+
+- Filming a mini game (and goat herding, Infected's kind, a fight) asks how the round goes, then which quad. Back from the quad left the game altogether. It is the set up page again now, with what was picked, and Back from there is the track page or the Mini games page as before.
+
+Checked: drift's Film it walked (set up, Roll, quad, Back, set up with 5 bots kept, Back to the tracks, then flown with those rules); minigames-check menu, with the new step for goat herding. Latency: none.

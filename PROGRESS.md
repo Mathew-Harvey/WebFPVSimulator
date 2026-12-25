@@ -86540,6 +86540,38 @@ ABI or the build.
 What went wrong: a method called `changed` took the place of the garage's own of that name, and the arrows no longer
 stood the picked car there. The check of the keys caught it.
 
+## 2026-12-25, GT: Christmas Day, the eleventh and twelfth lists
+
+- **Keys tapped to and fro off the start held the car at 22 km/h.** A key is all the lock there is, and at full lock to
+  one side and then the other every bit of what the engine gave went into the front tyres: with the throttle flat the
+  speed at which the steering help begins never came. Below 7 m/s and pointing down the road, a key or a thumb is eased
+  to less than half of the lock (`Wheel.hold` in help.js). Somebody new on four keys goes from 9.7th to 1.8th on Ryusei
+  Ring and from 10.1st to 4.3rd on Golden Ridge, 14 to 19 s quicker over three laps.
+- **Full help holds off the car in front** (`mind()`): with help on every pedal it still let a beginner drive into the back
+  of a queue. Hard hits into somebody's back went from 25 to 14 over four set ups, and no place was lost by it.
+- "Contacts" in the results counts one long lean once, where it counted each time the two shapes met.
+- **The car is heard off what stands round it.** A wall gives the engine and the tyres back from its own side, as much
+  later as it is far off (over ten metres is nothing), and under a roof or a bridge they go on a moment after they stop
+  (`echo` in src/car/carsound.js, the player's own race car only: drift's cars and the rivals are as they were). The roofs
+  are asked for once per four metres of a lap and kept.
+- Somebody new on a pad was driven too: with Full help 1st and 2nd, never off the road. With less help they run wide,
+  because a trigger held flat is taken as meant, which is what those settings are. Left as it is.
+
+Latency: the input path has one multiplication more below 7 m/s and a loop over the cars in front with Full help. The
+echo is seven sound nodes on the browser's own sound thread and three values a frame, and a sight line up to the roof
+once per four metres, 2 to 17 ms for a whole lap of asking, in node. No draw more. Proxies: there is no GPU here.
+
+What went wrong: the new check, "somebody a little late on two keys gets away from the start", asked for 75 km/h after
+eight seconds at every help setting, and missed on Mount Banksia with no help at all (56 and 67). Looked at second by
+second the car slid once by 22 degrees, touched two cars and was past 125 km/h at 14 s: not the trap. So there it is asked
+whether it gets over 100 at all within 14 s, and the other three settings are asked what they were. It fails on the
+code before this on all three tracks tried, with the car held at 22, 23 and 33 km/h.
+
+Checked: check:gt on all nine tracks on the eleventh list's code (one miss, the one above), then its first race part again
+on all nine with the check as it now stands and the echo in; minigames-check gt, gtshots, gttouch, gtwheel, gtload, gtcup,
+gtsound and drift; together-shots gt; check:loud (before the merge of the release branch); ride-monkey 69 and 70;
+lint:preload; lint:i18n; a seeded race is the same as before, so the filmed ones stand. `npm run verify` not run: no change
+to the plant, the ABI or the build. Nobody has listened to the echo: it is measured, not heard.
 ## 2026-12-25: a new best is stamped onto its Mini games card
 
 - Beat your time, leave, and the card stamps it down as you watch. Only one that changed; nothing on the first look; off for reduced motion.
@@ -86604,3 +86636,40 @@ Mile Bank, Ryujin Point, Devil's Stair and Banshee Head, and a heat at Niho Nui 
 Latency: nothing in the input path. In a barrel the track costs less script than it did (4.6 thousandths of a millisecond
 a picture against 6.5, timed in the page here). The sea's paint has a mix and a step more to a dot of a wave's face and
 one step less to a corner of its cloth, no reads and no draws added. Not timed on a GPU.
+
+## 2026-12-25: GT's medals on the track page, and eight drift words
+
+Menus thread. GT's cards on the track page showed only a lap time where
+Downhill's and Sideways' show a medal, though GT gives Bronze, Silver and
+Gold on its results. The medal cannot be worked out there (it needs the
+circuit's road), so GT now keeps it with the best lap (`m`), when a lap is
+set and, for laps set before, when the track's set up page is next opened.
+The track page reads it (src/ui/trackpage.js). Bronze, silver and gold are
+now in their own colours on GT and Downhill. Seen at 1280x720 (GT and
+Downhill) and 390x844: a seeded 1:06.8 reads Silver after the set up page.
+Checked: minigames-check tracks, menu, gt all passed. Not flown.
+Also the drift thread's eight new rival lines in nine languages
+(lint:i18n ok). Latency: none (menus and one saved field, written when a
+lap is set or a page is opened).
+
+## 2026-12-25, bikes: Christmas Day round 14, room in front of the rider, and where the trail ends
+
+The film of a run was watched at Raijin Ridge and Mont Renard, shot by shot. The lens beside the track kept the rider in
+the dead middle of the picture from one end of its stretch to the other, which is what a machine that points a camera
+looks like. It leaves room in front of them now (`aim()` in `src/game/ride.js`): across the picture they are on the side
+they come from, by up to three tenths of half its width, and in its middle coming at it or going away. It goes by which
+way they cross it, so it moves over by itself as they pass and nothing is kept. On the film's own screen only: beside the
+results the rider is in the half the results leave free, as before.
+
+**Past the finish the trail runs out into the gravel.** On all eight real tracks it stopped in a straight cut right across
+the finish area with a dark step along it, and every run ends with the camera looking at exactly that. `trailMeshes` in
+`real/terrain.js` tells the paint of less and less trail over the last eleven metres (never before the finish line), so
+the ragged edge it already has at its sides closes round the end, and the ribbon's far end meets the hill's height as its
+sides do (`ribbon()` in `real/ground.js`, the last 0.7 m, past where anybody is timed). Timber Hollow had a flat brown
+card laid over its cut to hide it, which looked worse than the cut: gone.
+
+What went wrong: on Plan du Loup the end kept its line worn in grass, which does not go by the trail's width; that fades
+over the same metres. And closing in evenly left a spike on the wide tracks, so it closes as the end of an oval does.
+
+Latency: none. The lens is in the film, not in a run nor in flight; the trail's end is numbers at corners that were there
+already, with no triangle, draw or line of shader more, and one mesh less at Timber Hollow.

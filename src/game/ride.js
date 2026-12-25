@@ -2622,6 +2622,16 @@ export class Ride {
       /* the results are on the left: the rider goes in the right of the
        * frame while they are up */
       camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * this.besides()));
+    } else if (this.screen && !this.paged && this.edit && this.edit.shot >= 0 && !this.useQuat) {
+      /* THE FILM'S LENS BESIDE THE TRACK leaves room in front of the rider, as
+       * whoever holds one does: across the picture they are on the side they
+       * come from, and in its middle coming at it or going away. Always in the
+       * middle is what a machine that points a camera looks like. */
+      const { cam, pose: p } = this;
+      const fx = cam[3] - cam[0];
+      const fz = cam[5] - cam[2];
+      const over = (p.hz * fx - p.hx * fz) / Math.max(0.5, Math.sqrt(fx * fx + fz * fz));
+      camera.rotateY(-Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * 0.3 * over));
     }
     if (Math.abs(camera.fov - this.fov) > 0.02) {
       camera.fov = this.fov;

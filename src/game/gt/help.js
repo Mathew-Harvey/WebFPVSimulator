@@ -125,9 +125,14 @@ const HARD = 15;
  * somebody who brakes later than it does */
 const LIGHTS = 0.45;
 const PART = 0.7;
+/* m/s faster than it a metre behind it may be: the last car's length is closed
+ * at a walk. Two in three of the times somebody new was into a back were none
+ * of the above, but a foot kept down behind a car no slower than all that. */
+const NEARS = 0.9;
 export function mind(I, c, cars, L) {
   const v = c.speed;
   let most = 0;
+  let fast = 0;
   for (let i = 0; i < cars.length; i += 1) {
     const o = cars[i];
     if (o === c || !o.on) {
@@ -144,15 +149,25 @@ export function mind(I, c, cars, L) {
      * who is on the way out from behind it is on the way by */
     const t = Math.min(0.5, left / Math.max(1, close));
     const over = o.d - c.d + ((o.vz * c.vx - o.vx * c.vz) / v) * t;
-    if (Math.abs(over) > 2 || Math.abs(o.d - c.d) > 3) {
+    if (Math.abs(over) > 2.25 || Math.abs(o.d - c.d) > 3) {
       continue;
     }
     const slows = o.model && left < v * LIGHTS ? Math.max(0, -o.model.accX) * PART : 0;
+    const much = close - left * NEARS;
+    if (much > 0) {
+      /* (what it is shedding itself, and the rest of the difference with it) */
+      fast = Math.max(fast, much / 3 + slows / HARD);
+    }
     most = Math.max(most, (close > 0 ? (close * close) / (2 * left) : 0) + (close > 1.5 || left < 3 ? slows : 0));
   }
   if (most > 0.55 * HARD) {
     I.throttle = 0;
     I.brake = Math.max(I.brake, Math.min(1, most / HARD));
+    return true;
+  }
+  if (fast > 0) {
+    I.throttle = 0;
+    I.brake = Math.max(I.brake, Math.min(1, fast));
     return true;
   }
   return false;
@@ -257,6 +272,14 @@ export class Wheel {
     const lead = (LEAD[who] || LEAD.stick)[h];
     const on = (keys || h < MANUAL) && m.gear > 0 && this.steer(I, m, c, R, I.steer, lead, room, keys || who === 'touch' || who === 'mouse' || h === 0 ? FEET[h] : 0, dt);
     m.aids.steer = on ? 0 : AIDS[h].steer;
+    if (!on && (keys || h < MANUAL) && m.gear > 0 && m.speed < 7 && Math.abs(m.slip) < 0.5 && m.hx * R.hx[c.at.i] + m.hz * R.hz[c.at.i] > 0.3) {
+      /* Too slow for that, a key or a thumb is all the lock there is, and tapped to
+       * and fro off the grid held the car at 22 km/h with the throttle flat:
+       * every bit of what the engine gave went into the front tyres, and the
+       * speed where the help begins never came. Pointing down the road, it is
+       * less than half of it by then, which is what the help begins with. */
+      I.steer *= 1 - 0.58 * clamp((m.speed - 2) / 3, 0, 1);
+    }
   }
 
   /* A key is all or nothing, and any of it is meant. */

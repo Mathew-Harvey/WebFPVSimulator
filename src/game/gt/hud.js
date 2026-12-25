@@ -148,7 +148,7 @@ body.is-gt .df-hud { display: none !important; }
 @media (min-width: 1101px) and (min-height: 811px) { .gt-find p b, .gt-find p i { font-size: 25px; } .gt-find p span { font-size: 16.5px; } }
 @media (min-width: 521px) and (min-height: 811px) { .gt-res .gt-table div { height: 25px; } }
 @media (max-height: 480px), (max-width: 520px) { .gt-find { margin-top: 6px; padding: 4px 8px 5px; box-shadow: none; } .gt-find > b { font-size: 10.5px; } .gt-find p + p { display: none; } .gt-find p { margin: 0; } .gt-find p b, .gt-find p i { font-size: 14px; } .gt-find p span { font-size: 11px; } }
-@media (max-height: 480px) { .gt-find .gt-bend { margin-top: 3px; padding: 1px 6px; } .gt-find .gt-bend + .gt-bend, .gt-find .gt-bend span { display: none; } .gt-find .gt-bend :is(b, i) { font-size: 14px; } }
+@media (max-height: 480px) { .gt-find .gt-bend { margin-top: 3px; padding: 1px 6px; min-height: 34px; align-content: center; } .gt-find .gt-bend + .gt-bend, .gt-find .gt-bend span { display: none; } .gt-find .gt-bend :is(b, i) { font-size: 14px; } }
 @media (max-width: 520px) { .gt-find p { grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; } .gt-find p span { grid-area: 1 / 2; } .gt-find p i { grid-area: 1 / 3; } }
 @media (max-width: 480px) { .gt-res .gs-facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 4px; font-size: 11px; } .gt-res .gs-facts b { font-size: 17px; white-space: nowrap; } }
 .gt-table { margin: 6px 0 4px; font: 800 14px/1 var(--ui-font); font-variant-numeric: tabular-nums; }

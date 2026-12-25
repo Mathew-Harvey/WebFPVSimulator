@@ -1402,20 +1402,22 @@ function flatPen(pipeline, on) {
   const mat = ink.mat;
   let pen = mat;
   if (on && mat.fragmentShader.includes(INK_TEST) && mat.fragmentShader.includes(INK_HOLLOW)) {
-    if (!pipeline.lie || pipeline.lie.userData.of !== mat.fragmentShader) {
-      if (pipeline.lie) {
-        pipeline.lie.dispose();
-      }
+    if (!pipeline.lie) {
       pipeline.lie = new THREE.ShaderMaterial({
         uniforms: mat.uniforms,
         defines: { ...mat.defines },
         vertexShader: mat.vertexShader,
-        fragmentShader: mat.fragmentShader.replace(INK_TEST, INK_LIE).replace(INK_HOLLOW, INK_HOLLOW_LIE),
         depthTest: false,
         depthWrite: false,
       });
       pipeline.lie.name = 'inkLie';
+    }
+    if (pipeline.lie.userData.of !== mat.fragmentShader) {
+      /* the same material with other words, and so it keeps the program it had:
+       * a new one for every turn from day to night and back made it again */
+      pipeline.lie.fragmentShader = mat.fragmentShader.replace(INK_TEST, INK_LIE).replace(INK_HOLLOW, INK_HOLLOW_LIE);
       pipeline.lie.userData.of = mat.fragmentShader;
+      pipeline.lie.needsUpdate = true;
     }
     pen = pipeline.lie;
   }

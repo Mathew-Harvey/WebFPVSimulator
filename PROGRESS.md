@@ -86723,3 +86723,47 @@ picker on an upright phone shows two countries to a row (it was one, about
 12000 px of thumbing).
 Checked: minigames-check gt all passed; lists-check all passed (flags).
 Latency: none (results page and a style rule).
+
+## 2026-12-25: 11:35Z, drift, rounds 24 to 26: a page for the Cup, a horn, and no work done twice
+
+The owner, 2026-12-25 01:09Z: "use this time to polish and keep generating
+improvement lists and doing them".
+
+- **A Cup won has a manga page of its own.** The page was the one any battle
+  has. Its large picture is the car now, where it stopped (`Win.rest`), the cup
+  on its roof, whoever it beat behind it, and four fireworks open over them
+  (`Fireworks.still`, `Take.podium`); the finest slide is the small one, and it
+  says that the Cup was won, and in which metal. At Yamagiri, where there is no
+  room for the win, it has the words and the pictures it had. `runpage.js` has
+  one new word, `room`, for a call that is words and not a number.
+- **The cup was a brown thing on a roof at night.** It has a shine of its own
+  after dark, on its corners' colours, so with no light and no program.
+- **A horn** (`src/game/drift/horn.js`): H, or up on a pad's cross, and a row on
+  the Controls page. A rival within 45 m answers half a second later with one of
+  their own, by manner, and in the balloon; company that you go past sounds it
+  unasked. Two oscillators while it sounds and nothing at all between.
+- **No program made twice.** Three.js drops a program with the last material
+  that has it. Each change of rival, of car, of paint or of light let go of the
+  old car, its seat and its pen BEFORE the new one was sent, so the card linked
+  the same words again: four or five of them at the press that starts the next
+  battle of a cup, which is where a late frame is seen. The old one waits now
+  till the new one is sent (`sendOff`), a cup's next rival is made while the
+  results are read (`coming`), and the flat pen (`flatPen` in
+  `src/render/comic.js`, every ground game's) keeps its material and changes its
+  words, so night and back costs a link once and never again.
+
+Latency: nothing added to a frame while driving, no draw, no program, no
+picture; five links fewer at a press. Counted by wrapping `linkProgram` and
+`texStorage2D` through a cup here, where there is no card to time it on.
+
+Went wrong: the first check of the page read an empty canvas, because it called
+the game's frame itself and nothing had drawn it; it waits for the real one.
+
+Left: the FIRST time a cup's light goes to night on High three programs are
+made at that press (the sky, the pen, the grade), once a visit. A friend in a
+room does not hear your horn: a room has no word for it.
+
+Checks: drivecircuit 37, drive 81, drivesound 20, controls-drift 106, swing 23, ride 55,
+gt 100 (one failed the first time, a ghost read as it was fading, and passed again),
+together-shots drive, ride-monkey drhoshi 91 and drfuta 92, names,
+preload, i18n. The sound and controls ones ran before the last of the three pieces.

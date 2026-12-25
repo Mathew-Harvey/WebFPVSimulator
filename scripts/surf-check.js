@@ -2172,6 +2172,7 @@ console.log('how it is drawn');
    */
   let offs = 0;
   let sawIt = 0;
+  let skied = 0;
   const missed = [];
   for (const id of ['surf', ...Object.keys(SPOTS)]) {
     const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
@@ -2190,12 +2191,16 @@ console.log('how it is drawn');
       const G = Object.assign(Object.create(Surf.prototype), {
         at: sea, people, cam: [0, 0, 0, 0, 0, 0], state: 'rival', off: null, give: 0, pull: 1, shake: 0, fov: 48, sound: null, hud: null, k, marks: [1], field: { all: [] }, rivals: [{ name: 'Isla', kit: 2, marks: [take.mark], rides: [take], let: [0], push: [0], needs: [0] }], prefs: { kit: 0 }, wave: 0, nextWave() { this.done = true; },
       });
+      /* (the player's ski was on its way when the page was turned, and it was
+       * drawn coming for the rival, on the face of their wave, until 2026-12-25) */
+      people.self.pick = 3;
       G.showRival();
       let all = 0;
       let ok = 0;
       for (let i = 0; i < 900 && !G.done; i += 1) {
         G.playRival(1 / 60, { drive: 0, pop: false });
         t = G.t;
+        skied += people.self.pick >= 0 && !G.done ? 1 : 0;
         const since = G.t - G.rival.falls;
         if (since > -1 && since < 0.5) {
           const S = people.self;
@@ -2217,6 +2222,7 @@ console.log('how it is drawn');
     }
   }
   check('a rival who comes off is seen to', offs > 10 && sawIt > 0.85 * offs, `${sawIt} of ${offs}${missed.length ? `, not ${missed.join(', ')}` : ''}`);
+  check('and no ski comes for them in the middle of it', offs > 10 && !skied, `${skied} pictures of one`);
   check('the board is on the water, the whole length of it', at(gaps[1], 0.5) < 5 && at(gaps[0], 0.5) < 5 && at(gaps[2], 0.5) < 5.5 && Math.max(at(gaps[0], 0.9), at(gaps[2], 0.9)) < 9, `${gaps.map((g) => `${at(g, 0.5).toFixed(1)} (${at(g, 0.9).toFixed(1)})`).join(', ')} cm of nose, feet and tail, and nine pictures in ten`);
 
   /*

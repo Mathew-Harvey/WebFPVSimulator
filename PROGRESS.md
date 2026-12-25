@@ -86429,3 +86429,10 @@ sums a picture. Not timed on a GPU.
 - Added: drift's cup lines, the track length lines on a long drift track ("13 bends, 1.8 km", "3 laps, 1.2 km", gates counted on a player's map) and surf's "{0} passes you".
 
 Checked: lint:i18n; lint:preload; lines run through tr() in Japanese and German. Latency: none.
+
+## 2026-12-25: your best on the Mini games cards, on a laptop's screen too
+
+- Under 761 high the cards hid every chip, and with them the player's own best at each game. The best stays now; the other chips and the blurb still stand aside.
+- "Best lap", "Best heat" and "Best ride" on those cards were half English in the Steam languages (three patterns added).
+
+Checked: minigames-check menu, fit and tracks all passed; lint:i18n; lint:preload; seen at 1280x720 in English, German and Japanese. Latency: none (a menu page's styles).

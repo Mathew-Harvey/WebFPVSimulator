@@ -70,6 +70,8 @@ body .gl .gs { top: auto; transform: none; }
 .gl-flags { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 7px; min-height: 0; overflow: auto; padding: 6px; }
 .gl .gs.is-flags { display: flex; flex-direction: column; } .gl-flags button { min-height: 44px; padding: 5px 9px; font: 800 14px/1.2 var(--ui-font); text-align: left; color: var(--ri); background: #fff; border: 3px solid var(--ri); cursor: pointer; }
 .gl-flags button.is-on { background: var(--mint); } .gl-flags button.is-at { outline: 4px solid var(--sakura); }
+/* two to a row on an upright phone: one was 12000 px of countries to thumb */
+@media (max-width: 480px) { .gl-flags { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gl-flags button { padding: 5px 7px; font-size: 13px; overflow-wrap: anywhere; } }
 @media (max-width: 760px) and (min-height: 481px) {
   .gl { padding: 10px; } .gl .gs.is-setup { display: flex; flex-direction: column; height: calc(100vh - 20px); height: calc(100dvh - 20px); max-height: 760px; padding: 14px 16px; }
   .gl .gs.is-setup > .gl-body { order: 1; flex: 1 1 auto; padding: 10px 0 0; margin-top: 8px; border-left: 0; border-top: 4px solid var(--ri); } .gl .gs.is-setup > .gs-acts { order: 2; }

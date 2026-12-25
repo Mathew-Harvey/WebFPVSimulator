@@ -732,7 +732,8 @@ export class CarSound {
     if (quiet) {
       return;
     }
-    const bend = this.lite ? clamp(1 + (h.closing || 0) / 340, 0.85, 1.18) : 1;
+    /* (`slow` under 1 is time that has been slowed: every note goes down) */
+    const bend = (this.lite ? clamp(1 + (h.closing || 0) / 340, 0.85, 1.18) : 1) * (h.slow || 1);
     const rpm = Math.max(600, h.rpm);
     let sum = 0;
     const L = this.loops;
@@ -757,7 +758,7 @@ export class CarSound {
     const r = clamp(rpm / this.redline, 0, 1);
     /* from the seat there is a bulkhead between, and the gears are under it */
     const inside = h.inside || 0;
-    to(this.tone.frequency, (620 + 1500 * r + h.load * (1200 + 4000 * r)) * (1 - 0.22 * inside), 0.03);
+    to(this.tone.frequency, (620 + 1500 * r + h.load * (1200 + 4000 * r)) * (1 - 0.22 * inside) * (h.slow || 1), 0.03);
     /* the limiter: the spark cut, heard as holes in the note, and the bark
      * of it coming back on what fuel went by */
     this.stut = h.cut > 0 ? 1 : this.stut * 0.5;

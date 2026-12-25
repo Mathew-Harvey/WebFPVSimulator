@@ -222,6 +222,9 @@ export class Wits {
     this.eyes = 0;
     this.lots = 0;
     this.swings = 0;
+    /* and how many there have been of them, for a script that looks for the
+     * ones to film */
+    this.sways = 0;
     this.sways = 0;
   }
 
@@ -567,6 +570,7 @@ export class Wits {
         this.swungT = 0.0001;
         this.flung = true;
         this.swings -= 1;
+        this.sways += 1;
       }
       const dir = this.swing;
       const out = -car.slip * dir;

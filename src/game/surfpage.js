@@ -135,7 +135,7 @@ export function heatPage(G, back) {
     return e[1] > 0.5;
   };
   const snapped = () => {
-    const { k, done } = G.still;
+    const { k, done, grab } = G.still;
     G.still = null;
     const { i, lens } = looks[k];
     const e = G.edit;
@@ -180,22 +180,16 @@ export function heatPage(G, back) {
     G.fov = shape < wide ? Math.min(110, (Math.atan(Math.tan((fov * Math.PI) / 360) * (wide / shape)) * 360) / Math.PI) : fov;
     /* it is drawn when this frame's work is done, and still there after it */
     queueMicrotask(() => {
-      const tall = from.height;
-      const w = Math.min(from.width, Math.round(tall * 2));
-      const u = Math.min(1, 1300 / w);
-      const c = document.createElement('canvas');
-      c.width = Math.round(w * u);
-      c.height = Math.round(tall * u);
-      c.getContext('2d').drawImage(from, (from.width - w) / 2, 0, w, tall, 0, 0, c.width, c.height);
+      const c = grab(from);
       if (k === 2) {
-        c.mark = placeOf(eye, at, G.fov, [S.x + head[0], S.y + head[1] + 0.25, S.z + head[2]], w / tall);
+        c.marks = [placeOf(eye, at, G.fov, [S.x + head[0], S.y + head[1] + 0.25, S.z + head[2]], c.width / c.height)];
       }
       done(c);
     });
   };
   return openPage(G.env.root || G.hud.box.parentNode, {
-    take: (k) => new Promise((done) => {
-      G.still = { k, done, snapped };
+    take: (k, grab) => new Promise((done) => {
+      G.still = { k, done, grab, snapped };
     }),
     words,
     file: `webfpv-${G.course.id}-${r.total.toFixed(1)}`,

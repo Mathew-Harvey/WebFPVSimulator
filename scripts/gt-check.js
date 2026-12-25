@@ -1473,6 +1473,12 @@ async function rules() {
       });
       check('and nobody is warned for where they were pushed', told.join() === '0,1', told.join());
     }
+    {
+      const { remark } = await import('../src/game/gt/page.js');
+      const race = (o) => remark({ ahead: false, gap: 4, hit: 0, passed: 0, offs: 0, up: 0, ...o }, 0);
+      const each = [{ hit: 5 }, { gap: 0.4 }, { passed: 1 }, { gap: 20 }, {}, { ahead: true, hit: 5 }, { ahead: true, passed: 2 }, { ahead: true, gap: 0.4 }, { ahead: true, offs: 3 }, { ahead: true, up: 6 }, { ahead: true }, { ahead: true, gap: 20 }];
+      check('what a rival says on the page of the race is of the race', new Set(each.map(race)).size === each.length && race({ gap: 0.4 }) === 'One more lap and I had you' && race({ ahead: true, gap: 0.4 }) === 'My mirrors were full of you');
+    }
     check('a lap that did not count is nobody\'s best', race.cars[0].best >= race.L / 50 - 0.05 && seen.good === 4);
   }
   {

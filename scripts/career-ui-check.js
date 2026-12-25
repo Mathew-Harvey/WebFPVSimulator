@@ -330,6 +330,33 @@ async function run(size) {
     await tap('Enter');
     await page.until(state('cover'), 60000);
 
+    /* with a mouse and keys in hand: a pad met here changes which keys the
+     * career's pages say, which the phone's checks read */
+    if (!size.touch) {
+      /* a pad's B out of Career goes back one page, as Escape does: the menu
+       * under it heard the same press and turned back again, to the gate's
+       * cover */
+      await page.evaluate(`(() => {
+        window.__pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+        window.__gp = navigator.getGamepads;
+        navigator.getGamepads = () => [window.__pad];
+        return 1;
+      })()`);
+      const padB = async (on) => page.evaluate(`(() => { window.__pad.buttons[1] = { pressed: ${on}, value: ${on ? 1 : 0} }; window.__pad.timestamp += 1; return 1; })()`);
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      await wait(900);
+      await padB(true);
+      await wait(500);
+      await padB(false);
+      await wait(1500);
+      const left = await page.evaluate("`${window.__ui.screen} ${window.__ui.onGate() ? window.__ui.gatePageNow() : ''} ${window.__career.state()}`");
+      check('a pad\'s B out of Career is Fly solo again, not the cover', left === 'title solo idle', left);
+      await page.evaluate('(() => { navigator.getGamepads = window.__gp; return 1; })()');
+      await wait(500);
+      await tap('Enter');
+      await page.until(state('cover'), 60000);
+    }
+
     /* ---------------- the cover ---------------- */
     v = await view();
     const first = lessonById('1-1');
@@ -480,6 +507,7 @@ async function run(size) {
     await tap('Escape');
     await page.until(state('cover'));
     check('Esc from the lessons, then from the parts, is the cover', true);
+
 
     /* ---------------- into flight, from the cover ---------------- */
     await tap('Enter');

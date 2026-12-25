@@ -27858,6 +27858,13 @@ export class Ui {
    * use pitch and roll for the cursor: those screens pose the airframe.
    */
   pollPad(nav) {
+    /* The Browser or Steam page over this menu walks its own row. */
+    if (this.steamPage && this.steamPage.steamPageOpen()) {
+      pollPadRow(performance.now());
+      /* and what was pressed on it is nothing to the menu under it */
+      this.padRearm = true;
+      return;
+    }
     if (this.screen === 'flight') {
       this.padPrev = { up: false, down: false, left: false, right: false, select: false, back: false };
       return;

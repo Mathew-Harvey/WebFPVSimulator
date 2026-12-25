@@ -1890,6 +1890,48 @@ console.log('how it is drawn');
     }
     check('whoever waits for a wave is sat on the water where its rope will be', !odd && worst < 0.01 && far < 0.5, `${odd}${worst.toFixed(3)} m off it, ${far.toFixed(2)} m from the rope's place`);
     check('and alone their eyes are on the sea, out of the water and on no spring', !wet && jumps < 0.4, `${wet} ${jumps.toFixed(2)} m in one picture at the most`);
+    /* and the friends of whoever waits in a room see them sat there too, beside
+     * them and not in them: they were stood on their next wave, far out */
+    let lost = '';
+    let apart = 9;
+    for (const id of ['surf', ...Object.keys(SPOTS)]) {
+      const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+      const k = B.set.length + 1;
+      const from = atRope(B, k);
+      let t = from - 11;
+      const people = buildSurfers({ brk: B, spray: null, now: () => t, eye: null }, true);
+      people.alone(true);
+      const m = new SurfModel(B, 'manual');
+      m.reset(k, from);
+      const W = Object.assign(Object.create(Surf.prototype), {
+        at: { brk: B }, people, model: m, W: {}, state: 'sit', acc: 0, startAt: from, t, shared: () => 0, sent: {}, fm: new Matrix4(), fq: new Quaternion(),
+      });
+      for (; t < from; t += 1 / 30) {
+        W.t = t;
+        W.show();
+        const w = W.wire();
+        const at = [];
+        for (const who of [7, 8, 9]) {
+          const p = unwire({ px: Math.round(w.x * 50) / 50, py: w.y, pz: w.z, qx: w.qx, qy: w.qy, qz: w.qz, qw: w.qw, ride: 0x20 }, B, t);
+          const drawn = people.guestPut(who, p, 'Kiri', t * 1000);
+          at.push([p.px, p.pz]);
+          if (!drawn || Math.abs(p.px - people.self.x) > 2 || Math.abs(p.py - B.depth(p.px, 0, p.pz, t).top) > 0.01) {
+            lost = `${id} ${(from - t).toFixed(1)} s before, ${(p.px - people.self.x).toFixed(1)} m off`;
+          }
+        }
+        at.push([people.self.x, people.self.z]);
+        for (let i = 0; i < 4; i += 1) {
+          for (let j = 0; j < i; j += 1) {
+            apart = Math.min(apart, Math.hypot(at[i][0] - at[j][0], at[i][1] - at[j][1]));
+          }
+        }
+      }
+      if (!people.all.slice(-3).every((f) => f.on)) {
+        lost = lost || `${id}: not drawn`;
+      }
+      people.dispose();
+    }
+    check('and friends see them sat there, a board\'s length from one another', !lost && apart > 2, `${lost} ${apart.toFixed(1)} m apart at the least`);
     const G = Object.assign(Object.create(Surf.prototype), { shared: null, state: 'tow', startAt: 100, t: 100 });
     G.opens();
     const first = [G.state, G.t < 96, G.held].join();

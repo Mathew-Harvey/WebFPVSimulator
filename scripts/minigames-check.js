@@ -7077,9 +7077,12 @@ async function sceneTracks() {
       await up(at);
       const moving = "[...document.querySelectorAll('.tp-pic img, .tp-pic h3')].map((e) => e.getAnimations().length).join()";
       const came = await ev(`return ${moving};`);
+      /* (counted as they start: a fifth of a second is over between two looks
+       * on a busy machine) */
+      await ev("window.__came = new Set(); const E = Element.prototype; const was = E.animate; E.animate = function (...a) { if (this.matches('.tp-pic img, .tp-pic h3')) { window.__came.add(this.tagName); } return was.apply(this, a); }; return 1;");
       await page.tap('ArrowRight');
       /* the next track settles in: its name at once, its picture as it loads */
-      check('the next track arrives, where the first came with the page', came === '0,0' && await until(`return ${moving} === '1,1';`, 2000) && await until(`return ${moving} === '0,0';`, 3000), came);
+      check('the next track arrives, where the first came with the page', came === '0,0' && await until('return window.__came.size === 2;', 4000) && await until(`return ${moving} === '0,0';`, 3000), came);
       const shut = JSON.parse(await ev(`return JSON.stringify({ name: document.querySelector('.tp-pic h3').textContent, go: document.querySelector('.tp-page .qp-fly').textContent, slip: !document.querySelector('.tp-pic .sl-slip').hidden, on: [...document.querySelectorAll('.tp-page .qp-caption > .qp-btn')].filter((b) => getComputedStyle(b).visibility !== 'hidden').map((b) => b.textContent).join() });`));
       check('a locked track says so and its button is the shop\'s', shut.slip && shut.go === 'Get it on Steam' && shut.on === 'Get it on Steam,Back', JSON.stringify(shut));
       const got = await ev(`const id = '${TRACKS.car.find((t) => t.name === shut.name).map}'; return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(id) && !n.includes('assets/thumbs/')).join(' ');`);

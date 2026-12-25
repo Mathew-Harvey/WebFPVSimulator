@@ -88013,3 +88013,9 @@ and 360x640. Latency: none, menus only.
 The nine language read also found Spanish "Encendido" cut to "Encen..." in the pause on a phone held sideways, beside a
 long name. The answer now keeps its longest word whole and the name wraps (index.html, the game pause only). Check:
 minigames-check words, fails before, passes after. Latency: none.
+
+## 2026-12-25, a track's arrival is counted as it starts
+
+`minigames-check tracks` looked for the next track's picture and name in the middle of a fifth of a second's movement, and on
+a busy machine it was over between two looks. It counts the two as they start now. Checks: tracks passed with a random
+tester and the packed Steam build running beside it. Latency: none, a check.

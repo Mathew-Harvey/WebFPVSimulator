@@ -2182,7 +2182,7 @@ export class GtGame {
       }
       /* a lap of practice has no results page to be put on a list from */
       if (!last) {
-        H.tell(better && this.race.practice && this.env.board && !this.here ? `Lap ${e.n}: ${fmt(e.time)}. Post it from Best laps, in the pause` : `Lap ${e.n}: ${fmt(e.time)}`, better && this.race.practice ? 4200 : 2600);
+        H.tell(beat && fresh ? `Lap ${e.n}: ${fmt(e.time)}. ${beat}` : better && this.race.practice && this.env.board && !this.here ? `Lap ${e.n}: ${fmt(e.time)}. Post it from Best laps, in the pause` : `Lap ${e.n}: ${fmt(e.time)}`, better && this.race.practice ? 4200 : 2600);
       }
     }
     const S = this.sounds.get('me');
@@ -2467,6 +2467,19 @@ export class GtGame {
     acts.append(press('Back', () => close(), 'gs-go'));
     if (bends) {
       N.append(bends);
+      /* and whoever is one above them on the list, once that has been read */
+      if (hasGhostList(Boolean(this.env.board))) {
+        this.nextUp().then(({ row }) => {
+          if (row && shade.isConnected) {
+            acts.append(press(`Race ${row.name}, ${fmt(row.ms / 1000)}`, () => {
+              p.ghost = 3;
+              this.save();
+              this.oneBend = '';
+              close(true);
+            }, 'gt-foe'));
+          }
+        });
+      }
     }
     N.appendChild(make('div', 'gt-acts')).append(acts);
     this.paging = { close };
@@ -2793,6 +2806,8 @@ export class GtGame {
       B.path = r.path;
       B.by = r.by;
       B.tint = RIVAL_GHOST;
+      B.who = r.name;
+      B.hue = '#ff9ec4';
       B.from = c.lapStart;
       B.on = true;
       B.ms = r.step;
@@ -2803,6 +2818,8 @@ export class GtGame {
       B.path = p.path;
       B.by = p.by;
       B.tint = p.colour;
+      B.who = tr(p.name);
+      B.hue = p.colour;
       /* (in a bend it comes to where the clock starts as the player does) */
       B.from = one ? one.t0 : c.lapStart;
       B.on = !one || one.t0 >= 0;
@@ -2810,6 +2827,8 @@ export class GtGame {
       B.path = own;
       B.by = this.best && this.best.by;
       B.tint = OWN_GHOST;
+      B.who = tr('Your best');
+      B.hue = '#7ff5c4';
       B.from = one ? one.began : c.lapStart;
       B.on = Array.isArray(own) && own.length >= (one ? 12 : 240);
     }
@@ -4146,7 +4165,7 @@ export class GtGame {
     const M = B ? B.by : (!one && this.best && this.best.by);
     if (M && this.marks.length && this.marks.length <= M.length && c.lap > 0 && !c.done && now - (this.gapAt || 0) > 200 && !(H.deltaMs > 1200)) {
       this.gapAt = now;
-      H.gapTo(this.marks[this.marks.length - 1] - M[this.marks.length - 1], 1200);
+      H.gapTo(this.marks[this.marks.length - 1] - M[this.marks.length - 1], 1200, B ? B.who : tr('Your best'), B ? B.hue : '');
     }
     H.put('t', H.timeN, c.done ? fmt(c.time + c.penalty, 1) : fmt(t, one && one.over ? 2 : 1));
     H.flag('void', H.time, 'is-void', one ? !one.ok : !c.lapOk && !c.done && c.lap > 0 && R.practice);
@@ -4542,6 +4561,16 @@ export class GtGame {
     return Boolean(this.race && this.race.practice && !this.drill && !this.here && !this.inRoom && hasGhostList(Boolean(this.env.board)));
   }
 
+  /* { row } of the list, or { why } there is none. */
+  async nextUp() {
+    const got = await ghostList({ track: this.R.id, mode: modeOf(this.prefs.help), web: Boolean(this.env.board) });
+    const top = this.quickest();
+    const mine = top ? Math.round(top.b.t * 1000) : Infinity;
+    const rows = got.rows.filter((r) => r.ms !== mine).sort((a, b) => a.ms - b.ms);
+    const row = rows.filter((r) => r.ms < mine).at(-1) || null;
+    return { row, why: got.away ? 'The list is not answering' : (rows.length ? 'Nobody on the list is quicker than you' : 'Nobody on the list has left a lap yet') };
+  }
+
   async findRival(tell = false) {
     const ask = {};
     this.asking = ask;
@@ -4559,17 +4588,13 @@ export class GtGame {
     if (!this.rival) {
       say('Reading the list');
     }
-    const got = await ghostList({ track: id, mode, web });
+    const { row, why } = await this.nextUp();
     if (this.asking !== ask || this.gone) {
       return;
     }
-    const top = this.quickest();
-    const mine = top ? Math.round(top.b.t * 1000) : Infinity;
-    const rows = got.rows.filter((r) => r.ms !== mine).sort((a, b) => a.ms - b.ms);
-    const row = rows.filter((r) => r.ms < mine).at(-1);
     if (!row) {
       this.rival = null;
-      say(got.away ? 'The list is not answering' : (rows.length ? 'Nobody on the list is quicker than you' : 'Nobody on the list has left a lap yet'));
+      say(why);
       return;
     }
     if (!this.rival || this.rival.id !== row.id) {

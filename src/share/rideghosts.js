@@ -45,6 +45,9 @@ const FRESH_MS = 60000;
 let source;
 export function setGhostSource(s) {
   source = s;
+  /* what the last one said is not this one's */
+  lists.clear();
+  tapes.clear();
 }
 const WEB = {
   async list({ track, mode }) {

@@ -204,6 +204,14 @@ body.is-gt .df-hud { display: none !important; }
   .gt-list .ride-b-post ~ p { flex: 1 1 150px; margin: 0; font-size: 11.5px; line-height: 1.2; } }
 @media (max-height: 760px) { .gt-plan { padding: 8px 14px 10px; } .gt-plan svg { width: 190px; height: 124px; } .gt-plan b { margin-top: 6px; font-size: 20px; } .gt-table div { height: 20px; } }
 @media (min-width: 521px) { .gt-res { width: min(860px, calc(100vw - 36px)); display: grid; grid-template: 'said list' 1fr 'acts acts' auto / 1fr 1.35fr; column-gap: 24px; } .gt-said { grid-area: said; } .gt-list { grid-area: list; min-width: 0; } .gt-acts { grid-area: acts; } .gt-res .ride-b-tabs { margin-top: 0; } .gt-table div { height: 19px; grid-template-columns: 22px 8px minmax(0, 1fr) 54px 66px; gap: 7px; } .gt-list .ride-b-post ~ p { flex-basis: 100%; font-size: 11px; } }
+/* A low window on a laptop: all a race can say was fifty pixels taller than it.
+   There is width to spare, so the tag, the title with its badge and the four
+   numbers are a line each. */
+@media (min-width: 1000px) and (max-height: 680px) { .gs.gt-res:not(.gt-laps) { width: 790px; grid-template-columns: 1.3fr 1fr; } }
+@media (max-height: 380px) { .gs.gt-res:lang(ja) .gs-foot.is-results.is-results .gs-more.gs-more > button:nth-child(n) { font-size: 11px; letter-spacing: -.04em; padding-inline: 0; } }
+/* and a phone held upright: three buttons in a row, in languages with long words */
+@media (max-width: 520px) { .gs.gt-res .gs-foot.is-results .gs-first:has(.gs-next):has(> button:nth-child(3)) { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(max-content, .8fr); } .gs.gt-res .gs-first:has(.gs-next) button:not(.gs-go) { font-size: 12.5px; padding-inline: 3px; letter-spacing: -.02em; } }
+@media (max-width: 400px) { .gs.gt-res .gs-foot.is-results .gs-first:has(.gs-next):has(> button:nth-child(3)) { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } .gs.gt-res .gs-foot.is-results .gs-first:has(.gs-next) .gs-go { grid-column: 1 / -1; } }
 @media (min-width: 521px) { .gt-res.gt-laps { grid-template: 'said list' auto 'one one' 1fr 'acts acts' auto / 1fr 1.35fr; } .gt-one { grid-area: one; } }
 @media (max-height: 640px) and (min-width: 521px) {
   .gt-map { width: 150px; height: 106px; } .gt-where { bottom: 140px; } .gt-plan { display: none; } }

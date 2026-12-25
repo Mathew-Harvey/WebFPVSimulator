@@ -4187,9 +4187,11 @@ async function sceneDriveCircuit() {
       r.press(); const again = r.meet.on; r.prefs.skill = 2; r.press(); const next = r.meet.on; go(600); gas = 1; const cut = go(66); const barred = [r.held, r.me.car.speed]; gas = 0; r.nextRound(); const half = r.meet.on;
       r.met = null; r.press(); const on = r.meet.on; r.restart(); const back = [on, r.meet.on, r.hud.box.classList.contains('is-meet')];
       r.toGarage(); r.prefs.mode = 'battle'; r.met = null; r.press(); const card = r.hud.box.querySelector('.dr-meet'); const way = card ? [card.querySelector('.dr-skip').textContent, getComputedStyle(card).pointerEvents] : []; if (card) card.querySelector('.dr-skip').click(); const tap = [...way, go(66)[0], r.meet.on, r.hud.box.querySelectorAll('.dr-meet').length];
-      r.readHands = hands; Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 0, clutch: 0 }); Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ told, first, second, after, left, again, next, cut, barred, half, back, lens1, lens2, tap });`));
+      r.toGarage(); r.met = null; r.readHands = () => { Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 0 }); }; r.press(); go(400); r.readHands = () => { Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 1 }); }; const ab = [go(66)[0], r.meet.on]; r.readHands = () => { r.me.input.hand = 0; };
+      r.readHands = hands; Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 0, clutch: 0 }); Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ told, first, second, after, left, again, next, cut, barred, half, back, lens1, lens2, tap, ab });`));
     check('a rival is met before the count, from in front, and then your own car, and nobody twice', met.told === 'Pro' && met.first.join() === 'them,3000' && met.second.join() === 'me,3000' && met.after[0] === '' && met.after[1] < 3000 && met.left === 0 && !met.again && met.next && !met.half && [met.lens1, met.lens2].every(([f, d, up]) => f > 2 && d < 8 && up > 0.3), JSON.stringify(met));
     check('a press on the card ends it too, and it says Skip: a phone has no pedals drawn while it is up', met.tap.join() === 'Skip,auto,,false,0', JSON.stringify(met.tap));
+    check('and the hand brake, which is Space and a pad\'s A', met.ab.join() === ',false', JSON.stringify(met.ab));
     check('the gas ends it, and starts the count and not the car; so does going back to the line', met.cut[0] === '' && met.cut[1] > 2900 && met.barred[0] === true && met.barred[1] < 1 && met.back.join() === 'true,false,false', JSON.stringify([met.cut, met.barred, met.back]));
     const seen = JSON.parse(await ev(`${R} const V = { eye: [10, 60, 10], at: [80, 20, 40] }; const was = r.prefs.mode; r.toGarage(); r.prefs.mode = 'run'; r.press(); const unknown = r.meet.on;
       r.meet.track(V, r.hud.picture(), { kicker: 'Easy', name: 'Hoshizaka Drift Park', says: 'Start here.', tally: '540 m' }); const c = r.cams.cam; const go = (ms) => { for (let t = 0; t < ms; t += 33) r.frame(33, null, false); return [...c]; };
@@ -4380,6 +4382,30 @@ async function sceneDriveTouch() {
       check('a drag right steers right, with Gas held', await until(`${R} return r.touch.steer > 0.5 && r.touch.gas;`, 5000));
       await touch('touchEnd', []);
       check('and thumbs off lets go of both', await until(`${R} return r.touch.steer === 0 && !r.touch.gas;`, 5000));
+      /* one thumb has the gas and the hand brake to work, and the one is
+       * wanted with the other: it rolls */
+      const has = () => ev(`${R} await new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q))); const T = r.touch; return ['gas', 'hand', 'brake'].filter((k) => T[k]).join() + ' ' + [...document.querySelectorAll('.dr-touch .is-down')].map((b) => b.textContent).join();`);
+      const seen = [];
+      await touch('touchStart', [{ x: at.gas.x, y: at.gas.y, id: 4 }]);
+      seen.push(await has());
+      for (const to of ['hand', 'gas', 'brake', 'hand']) {
+        await touch('touchMove', [{ x: (at.gas.x + at[to].x) / 2, y: (at.gas.y + at[to].y) / 2, id: 4 }]);
+        await touch('touchMove', [{ x: at[to].x, y: at[to].y, id: 4 }]);
+        seen.push(await has());
+      }
+      await touch('touchEnd', []);
+      seen.push(await has());
+      check('a thumb rolls from Gas on to the hand brake with the gas still down, back, and on to the brake with it let go', seen.join('|') === 'gas Gas|gas,hand Gas,Hand|gas Gas|brake Brake|hand Hand| ', seen.join('|'));
+      const knocks = await ev(`${R} const own = navigator.vibrate; const said = []; navigator.vibrate = (n) => { said.push(n); return true; };
+        const { car } = r.me; const was = [car.slip, car.speed, r.touch.used, r.frame]; r.frame = () => {}; r.touch.used = true; Object.defineProperty(car, 'slip', { value: 0, writable: true, configurable: true }); Object.defineProperty(car, 'speed', { value: 15, writable: true, configurable: true });
+        r.felt.reset(); for (const slip of [0, 0, 0.5, 0.6, 0.6, 0.6, 0.05, 0.05]) { car.slip = slip; r.buzz(60); } const n = said.length;
+        r.touch.used = false; for (const slip of [0.5, 0.05]) { car.slip = slip; r.buzz(60); }
+        delete car.slip; delete car.speed; [, , r.touch.used, r.frame] = was; try { [car.slip, car.speed] = was; } catch (e) { /* read only there */ } navigator.vibrate = own; return [n, said.length, ...said];`);
+      check('a phone knocks once as the tail lets go and once as it comes back, and only one that is driven by thumbs', knocks[0] === 2 && knocks[1] === 2 && knocks.slice(2).every((n) => n > 8 && n < 60), knocks.join());
+      await touch('touchStart', [{ x: at.steer.x + 40, y: at.steer.y - 30, id: 6 }]);
+      const nub = await ev("const b = document.querySelector('.dr-steer i').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2];");
+      check('and the stick is under the thumb wherever it lands', Math.hypot(nub[0] - at.steer.x - 40, nub[1] - at.steer.y + 30) < 6, `${nub} for ${at.steer.x + 40},${at.steer.y - 30}`);
+      await touch('touchEnd', []);
       await touch('touchStart', [{ x: at.hand.x, y: at.hand.y, id: 5 }]);
       await until(`${R} return r.touch.hand;`, 3000);
       await ev("document.querySelector('.dr-t-hand').dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 5 })); return 1;");
@@ -4397,6 +4423,27 @@ async function sceneDriveTouch() {
           return all.length + ' buttons ' + out.join(', ');`);
         check('beside a notch no button is in it or on another', bad === '6 buttons ', bad);
         await page.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} }, page.sessionId);
+        /* At the lights of a battle a phone has to hold what to do, what the
+         * rival says and the count, in the longest of the languages. The first
+         * lay on the other two, which made the rival's words half a line and
+         * the count nothing at all. */
+        await ev(`${R} r.begin('battle'); return 1;`);
+        await until(`${R} if (r.meet && r.meet.on) r.touch.gas = true; return !(r.meet && r.meet.on);`, 20000);
+        await ev(`${R} r.touch.gas = false; r.count = 2500; r.__hold = r.frame; r.frame = () => {}; const H = r.hud;
+          H.tip.textContent = '\u0422\u044b \u0432\u043f\u0435\u0440\u0435\u0434\u0438. \u0417\u0430\u0439\u043c\u0438 \u0442\u0440\u0430\u0435\u043a\u0442\u043e\u0440\u0438\u044e \u0438 \u0440\u0430\u043d\u043e \u0432\u0441\u0442\u0430\u043d\u044c \u0431\u043e\u043a\u043e\u043c.\\nDieser Rivale lauert hinten und schl\u00e4gt dann zu.'; H.tip.hidden = false; H.says('So you are the new one here.'); H.flash('2', '', '', 9000); return 1;`);
+        for (const [pw, ph] of [[844, 390], [667, 375], [390, 844]]) {
+          await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: pw, height: ph, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+          await until(`return innerWidth === ${pw};`, 5000);
+          await sleep(350);
+          const on = await ev(`const words = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+            const see = (c) => [...document.querySelectorAll(c)].filter((e) => e.offsetParent && e.textContent.trim());
+            const tip = document.querySelector('.dr-tip').getBoundingClientRect(); const out = [];
+            for (const e of [...see('.dr-quip, .dr-flash.is-on, .dr-touch button, .touch-pause'), document.querySelector('.dr-vs')]) { const q = e.className === 'dr-vs' ? e.getBoundingClientRect() : words(e); if (q.width && tip.left < q.right - 1 && q.left + 1 < tip.right && tip.top < q.bottom - 1 && q.top + 1 < tip.bottom) out.push(e.className + ' ' + e.textContent); }
+            if (tip.left < 0 || tip.right > innerWidth || !tip.width) out.push('off the page'); return out.join(', ');`);
+          check(`at the lights of a battle nothing lies on anything at ${pw} by ${ph}`, on === '', on);
+        }
+        await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+        await ev(`${R} r.frame = r.__hold; r.toGarage && r.toGarage(); return 1;`);
       }
       /* come to by a link to the map, never by the Mini games page */
       await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('title'); return 1;");
@@ -4422,10 +4469,9 @@ async function sceneSurf() {
   const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?unlock=1', seed: [PAD_SEED] });
   const { ev, until } = asks(page);
   const hit = async (i) => {
-    const set = (on) => ev(`const b = window.__pad.buttons[${i}]; b.pressed = ${on}; b.value = ${on ? 1 : 0}; window.__pad.timestamp += 1; return new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => k(1)))));`);
-    await set(false);
-    await set(true);
-    await set(false);
+    /* down, a frame or two and up in one go: held while the answer came back,
+     * a busy machine's five frames were a button held, and one step was two */
+    await ev(`const b = window.__pad.buttons[${i}]; const set = async (on) => { b.pressed = on; b.value = on ? 1 : 0; window.__pad.timestamp += 1; for (let n = 0; n < 2; n += 1) { await new Promise((k) => requestAnimationFrame(k)); } }; await set(false); await set(true); await set(false); return 1;`);
   };
   const R = 'const r = window.__ride();';
   const row = (action) => ev(`window.__ui.act('pause'); window.__ui.act('${action}'); return 1;`);
@@ -4464,6 +4510,11 @@ async function sceneSurf() {
     await until(`${R} return r.at.brk.size.id === 'heavy';`, 10000);
     await page.tap('Enter');
     check('Enter is away', await until(`${R} return !r.setup && !document.querySelector('.gs.is-setup');`, 5000));
+    check('first a look at it coming, sat out there', await until(`${R} return r.state === 'sit' && r.people.self.sat && r.hud.tip.textContent.startsWith('The next wave is coming') && r.startAt - r.t < 4.5;`, 10000));
+    await key('keyDown', 'KeyW');
+    check('a press skips that, and does not let go of the rope as well', await until(`${R} return r.state !== 'sit';`, 1500) && await ev(`${R} return r.state === 'tow' && r.model.state === 'tow' && r.t - r.startAt < 1.4;`));
+    await key('keyUp', 'KeyW');
+    await sleep(200);
     check('on the rope, on the first wave', await until(`${R} return r.state === 'tow' && r.wave === 0;`, 30000));
     await key('keyDown', 'KeyW');
     check('W lets go of it', await until(`${R} return r.state === 'ride' || r.model.state === 'ride';`, 30000));
@@ -6439,6 +6490,13 @@ async function sceneFit() {
     await sleep(1500);
     const over = await ev(`const out = []; for (const c of document.querySelectorAll('.gate-page-games .gate-card')) { const k = c.querySelector('.gate-card-kicker'); const n = c.querySelector('.gate-card-name'); if (!k || !n || !k.offsetParent) continue; const a = k.getBoundingClientRect(); for (const e of [n, ...n.querySelectorAll('canvas')]) { const b = e.getBoundingClientRect(); /* the lettering's canvas has a margin of its own round the ink */ const top = e === n ? b.top : b.top + b.height * 0.12; if (top < a.bottom - 1) { out.push(n.textContent + ' ' + Math.round(a.bottom - top)); break; } } } return { cards: document.querySelectorAll('.gate-page-games .gate-card').length, out };`);
     check('no name is over its card\'s tag at 360 by 640', over.cards > 5 && over.out.length === 0, `${over.cards} cards: ${over.out.join(', ')}`);
+    /* on its side, the longest track's name lay the music over Controls */
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 667, height: 375, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(900);
+    const dock = await ev(`const d = document.querySelector('.music-dock'); if (!d || d.offsetParent === null) return 'no dock'; d.querySelector('.music-title').textContent = 'Neon Gate Take 2 (the long one)'; const a = d.getBoundingClientRect(); return [...document.querySelectorAll('.gate-tool, .gate-head button, .screen-title .title-tools button')].filter((e) => e.offsetParent).concat([...document.querySelectorAll('button')].filter((e) => /^(Settings|Controls)$/i.test(e.textContent.trim()) && e.offsetParent)).filter((e) => { const b = e.getBoundingClientRect(); return !(b.right <= a.left || b.left >= a.right || b.bottom <= a.top || b.top >= a.bottom); }).map((e) => e.textContent.trim()).join() || 'clear ' + Math.round(a.top);`);
+    check('the music is over nothing that can be pressed, on a phone on its side', /^clear /.test(dock), dock);
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(600);
     const stick = await ev("const u = window.__ui; u.act('controls'); await new Promise((q) => setTimeout(q, 300)); let r = u.items().find((i) => i.label === 'Choose joystick'); if (!r) { u.show('pilot'); r = u.items().find((i) => i.label === 'Choose joystick'); } return r ? r.note : u.screen;");
     check('a wheel on the desk is named beside Choose joystick', /^MOZA R9 Base is for driving\./.test(stick), stick);
     const list = await ev("const u = window.__ui; u.show('title'); u.act('way-freestyle-5inch'); for (let i = 0; i < 60 && !u.pickerLib; i += 1) await new Promise((q) => setTimeout(q, 250)); return u.pickerLib ? u.pickerLib.sortShelf(u.pickerEntries(), 'maps', 'rated').official.map((e) => e.item.action.slice(4)) : [u.screen];");
@@ -6565,6 +6623,9 @@ async function sceneHands(map, card, verb) {
   const S = 'window.__ui.screen';
   try {
     await until("return Boolean(window.__shellReady && window.__ui.onGate())", 120000);
+    /* a machine this slow is offered a smaller picture in the pause, a row of
+     * its own between two that are counted here */
+    await ev("Object.defineProperty(window.__ui, 'perfOffer', { get: () => null, set() {} }); return 1;");
     await ev("window.__ui.act('gate-games'); return 1;");
     await until("return window.__ui.gatePageNow() === 'games'", 8000);
     await sleep(900);
@@ -6638,14 +6699,20 @@ async function sceneHands(map, card, verb) {
       await (H === PAD ? H.back() : H.go());
       check(`from where it is carried on, ${by}`, await until(`return ${S} === 'flight';`, 5000));
       /* the results */
+      /* whole, and nobody but the player stops it: every second and third wave
+       * of a heat paused itself for a quarter of an hour on 2026-12-25, and a
+       * run of a few seconds never saw one */
+      await ev("const { env } = window.__ride(); window.__stops = []; if (!window.__waits) { window.__waits = env.pause; env.pause = (...a) => { const g = window.__ride(); window.__stops.push(`${g.state} ${Number(g.t).toFixed(2)}`); return window.__waits.apply(env, a); }; } return 1;");
       check(`a run is run, ${by}`, await ev(RUN_OUT(map)) === 'done');
+      const stops = await ev('return window.__stops.join();');
+      check(`and nothing paused it from the start to the end, ${by}`, stops === '', stops);
       if (!check(`and its results are up, ${by}`, await up('.gs:not(.is-setup) .gs-go'))) {
         return;
       }
       await sleep(500);
       const go = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-go')].find((q) => q.offsetParent).textContent;");
       const has = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-foot button')].filter((q) => q.offsetParent).map((q) => q.textContent).join();");
-      check(`the same buttons in the same order, ${by}`, /^[^,]+,Film it,Set up,Watch your film,(Leaderboard,)?(Change track,)?(Manga page,)?Leave$/.test(has), has);
+      check(`the same buttons in the same order, ${by}`, /^[^,]+,(Same rivals[^,]*,)?Film it,Set up,Watch your film,(Leaderboard,)?(Change track,)?(Manga page,)?Leave$/.test(has), has);
       if (H === PAD && map === 'gtring') {
         /* the windows a laptop's browser leaves: twelve cars and the Post
          * button over the yellow one, which stood on top of it */
@@ -6659,6 +6726,28 @@ async function sceneHands(map, card, verb) {
           await sleep(250);
           const deep = await ev("const e = [...document.querySelectorAll('.gs:not(.is-setup)')].find((q) => q.offsetParent); return e.scrollHeight - e.clientHeight;");
           check(`all of a race's results are in sight at ${width} by ${height}`, deep <= 1, `${deep} px under the fold`);
+        }
+        await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 450, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+        await until('return innerWidth === 800;', 5000);
+        await sleep(300);
+      }
+      if (H === PAD) {
+        /* the same words in the nine other languages, longer than English more
+         * often than not: a button that cuts one is one nobody can read */
+        for (const [width, height] of [[1280, 720], [844, 390], [667, 375], [390, 844]]) {
+          await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+          await until(`return innerWidth === ${width} && innerHeight === ${height};`, 5000);
+          await sleep(250);
+          const cut = await ev(`const { keyOf } = await import('/src/i18n/i18n.js'); const out = [];
+            const all = [...document.querySelectorAll('.gs:not(.is-setup) .gs-foot button')].filter((q) => q.offsetParent && !q.querySelector('*')); const was = all.map((q) => q.textContent); const lang = document.documentElement.lang;
+            for (const l of ['de', 'es', 'fr', 'hi', 'ja', 'ko', 'pt-BR', 'ru', 'zh-Hans']) {
+              const words = (await import('/src/i18n/lang/' + l + '.js')).default; document.documentElement.lang = l;
+              all.forEach((q, i) => { q.textContent = words[keyOf(was[i])] || was[i]; });
+              await new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q)));
+              for (const q of all) { const r = document.createRange(); r.selectNodeContents(q); const t = r.getBoundingClientRect(); const b = q.getBoundingClientRect(); if (t.width > b.width - 6 || t.height > b.height - 4) out.push(l + ' ' + q.textContent); }
+            }
+            all.forEach((q, i) => { q.textContent = was[i]; }); document.documentElement.lang = lang; return out.join(', ');`);
+          check(`the results' buttons hold their words in every language at ${width} by ${height}`, cut === '', cut);
         }
         await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 450, deviceScaleFactor: 1, mobile: false }, page.sessionId);
         await until('return innerWidth === 800;', 5000);
@@ -7000,9 +7089,12 @@ async function sceneTracks() {
       await up(at);
       const moving = "[...document.querySelectorAll('.tp-pic img, .tp-pic h3')].map((e) => e.getAnimations().length).join()";
       const came = await ev(`return ${moving};`);
+      /* (counted as they start: a fifth of a second is over between two looks
+       * on a busy machine) */
+      await ev("window.__came = new Set(); const E = Element.prototype; const was = E.animate; E.animate = function (...a) { if (this.matches('.tp-pic img, .tp-pic h3')) { window.__came.add(this.tagName); } return was.apply(this, a); }; return 1;");
       await page.tap('ArrowRight');
       /* the next track settles in: its name at once, its picture as it loads */
-      check('the next track arrives, where the first came with the page', came === '0,0' && await until(`return ${moving} === '1,1';`, 2000) && await until(`return ${moving} === '0,0';`, 3000), came);
+      check('the next track arrives, where the first came with the page', came === '0,0' && await until('return window.__came.size === 2;', 4000) && await until(`return ${moving} === '0,0';`, 3000), came);
       const shut = JSON.parse(await ev(`return JSON.stringify({ name: document.querySelector('.tp-pic h3').textContent, go: document.querySelector('.tp-page .qp-fly').textContent, slip: !document.querySelector('.tp-pic .sl-slip').hidden, on: [...document.querySelectorAll('.tp-page .qp-caption > .qp-btn')].filter((b) => getComputedStyle(b).visibility !== 'hidden').map((b) => b.textContent).join() });`));
       check('a locked track says so and its button is the shop\'s', shut.slip && shut.go === 'Get it on Steam' && shut.on === 'Get it on Steam,Back', JSON.stringify(shut));
       const got = await ev(`const id = '${TRACKS.car.find((t) => t.name === shut.name).map}'; return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(id) && !n.includes('assets/thumbs/')).join(' ');`);
@@ -7712,6 +7804,51 @@ async function sceneWords() {
     }
   } finally {
     await page.close();
+  }
+  console.log('words: a long word on a phone stays inside its tile and its button, and is whole');
+  /* the words of each thing against the edges of it */
+  const OUT = (sel) => `return [...document.querySelectorAll('${sel}')].filter((e) => e.offsetParent).flatMap((e) => {
+    const box = (e.closest('button') || e).getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(e);
+    return [...r.getClientRects()].some((t) => t.right > box.right + 3 || t.left < box.left - 3) ? [e.textContent.trim()] : [];
+  });`;
+  for (const [lang, width, height] of [['de', 390, 844], ['ru', 390, 844], ['es', 844, 390]]) {
+    const p = await openPage({ root: ROOT, width, height, url: `/index.html?unlock=1&edition=steam&lang=${lang}` });
+    const q = asks(p);
+    try {
+      await q.until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+      await q.ev("window.__ui.act('gate-games'); return 1;");
+      await sleep(600);
+      await q.ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-drive')); u.select(); return 1;");
+      await q.until("return Boolean(document.querySelector('.tp-page .tp-card > b'));", 60000);
+      await sleep(1200);
+      if (lang !== 'es') {
+        const tiles = await q.ev(OUT('.tp-page .tp-card > b'));
+        check(`the tracks' names are inside their tiles (${lang})`, tiles.length === 0, tiles.join(', '));
+      }
+      if (lang !== 'de') {
+        await q.ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
+        await q.until("return Boolean(document.querySelector('.gs.is-setup .gs-go'));", 150000);
+        await sleep(1200);
+        await q.ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+        await sleep(8000);
+      }
+      if (lang === 'ru') {
+        await q.ev('window.__ride().finish(); return 1;');
+        await q.until("return Boolean(document.querySelector('.gs-foot.is-results'));", 60000);
+        await sleep(1200);
+        const out = await q.ev(OUT('.gs-foot.is-results button'));
+        check('the buttons under the results keep their words (ru)', out.length === 0, out.join(', '));
+      }
+      if (lang === 'es') {
+        await p.tap('Escape');
+        await q.until("return window.__ui.screen === 'paused';", 15000);
+        await sleep(800);
+        const cut = await q.ev("return [...document.querySelectorAll('.screen-paused .row-value')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth).map((e) => e.textContent);");
+        check('the pause\'s answers are whole on a phone held sideways (es)', cut.length === 0, cut.join(', '));
+      }
+    } finally {
+      await p.close();
+    }
   }
 }
 

@@ -87827,6 +87827,42 @@ rides sees none of it. It is drawn with the flares, in the same draw: up to eigh
 where they are sent each frame at dusk and at night. By day nothing. Two tries went wrong first: behind the number
 plate, and then half a metre ahead of the bike, a spot in the air from the side. It is brought towards the lens instead.
 
+## 2026-12-25 15:18Z, drift, round 41: nine other languages, and a phone at the lights
+
+The Steam game is in ten languages and the drift screens had been looked at in one. Set up, a track's card, a rival's card,
+a battle and the results in German, French, Russian, Japanese and Hindi, on a desk and on phones both ways up:
+
+* At a battle's lights on a phone the advice lay on what the rival says and on the 3, 2, 1. In English too. It has a
+  place of its own now: beside the rival's card on a phone on its side, over the score and the map on one held upright.
+  On the smallest, which has no free place, the rival's words wait.
+* Restart is a longer word nearly everywhere and the first lesson's card lay on it, most of all in French.
+* On a phone 375 high five buttons of the results had 46 px each and cut their words in four languages. Two rows there
+  when the language is not English (`src/ui/gamesheet.js`, shared). Russian on a desk lost the end of one word.
+* "Best slide" stuck out from behind the results on a phone. Gone there.
+
+Checked: drivetouch measures the lights at three sizes (fails on the old styles at all three), and the hands scene
+measures the results' buttons of all four games in nine languages at four sizes (drift failed at one, passes now; bikes
+and surf pass; GT fails two of its own, told). Not looked at: whether the translations read well.
+
+Latency: styles only.
+
+## 2026-12-25 15:22Z, drift, round 42: three buttons and one thumb
+
+A drift is the hand brake pulled with the gas on, and on a phone both belong to the right thumb. It had to leave Gas,
+find Hand, press it and come back, and a thumb that slid across was still on Gas because the button held on to it. Now a
+thumb rolls: from Gas on to Hand with the gas still down and back, or on to Brake with the gas let go. What is pressed
+turns mint, which nothing showed before, and the stick comes to the thumb wherever on that side it lands instead of
+standing still somewhere else. A phone that can (Android; an iPhone has no such thing for a page) knocks once as the tail
+lets go, once as it comes back, and for a wall or a clip.
+
+Where the buttons are is asked as a thumb comes down and never as it moves, so a move costs three distances.
+
+Checked: drivetouch, with real touches, for the rolling, the stick and the knocks. Went wrong: the first of those passed
+once and failed once, because a move is handed to the page with the next frame and the check asked before it. It waits two
+frames now. Not tried: a real phone.
+
+Latency: none added. A press is the same one line it was, and there is nothing in a frame but one comparison.
+
 Later in the same round:
 
 - YOUR OWN BEST WAVE. The Set up page has always had somebody surfing behind it in the player's colours. Once there is
@@ -87871,6 +87907,15 @@ though the group they are in was hidden by day: on a slow machine the ride's own
 asks whether the group is shown as well. Nothing drawn is different. Checks: minigames-check ride passed alone. Latency:
 none.
 
+
+## 2026-12-25, a whole run of each game with nothing to stop it, looked for on keys and on a pad
+
+For a quarter of an hour `test` held a surf heat whose second and third waves paused themselves half a second in, and none
+of the page's checks saw it: they surf the first wave, or start and stop. The `hands` scenes already run a whole run of each
+of the four by the game's own bot, once on the keyboard and once on a pad, and now count every pause the game asks for from
+the start to the end. Tried on the version with the fault (surf on the keyboard: paused once, on the rope) and on this one:
+none in any of the four, on keys or on a pad. Latency: none, a check.
+
 **The animals beside the tracks were statues.** Cows on two hills, sheep on one, deer on one: capsules that never
 moved. `src/maps/downhill/herd.js` draws them again as one mesh a hill, a body, a neck, a head, four legs and a tail
 turned about their joints in the vertex shader, and they notice who rides by: a cow takes her head out of the grass
@@ -87888,6 +87933,93 @@ one draw while one of them is within 150 m and ahead, for triangles that were in
 is a rise on four hills and is written down for the owner's word; the shadow of them is drawn on Medium and High as the
 old ones' was. Counted on a machine without a graphics card.
 
+## 2026-12-25, the menus answer a mouse
+
+The title page's cards lift under a mouse and the set up sheet's buttons turn pink, and the track page and the picker's
+buttons did nothing at all. A track's card lifts with a pink edge, the page's and the picker's buttons lift a step, and
+the achievements tabs turn pink. Behind `(hover: hover)`, so a finger leaves nothing stuck lit.
+Checks: minigames-check tracks and achievements-car all passed; a mouse was switched on in headless Chrome to see the
+two on the track page move. Latency: none, CSS on menus.
+
+## 2026-12-25, Mini games' last card on an upright phone
+
+Eleven cards two across left the eleventh alone beside a hole. It takes the whole row, as Multiplayer's odd one does.
+Checks: minigames-check fit all passed; seen at 390x844 and 360x640. Latency: none, CSS on a menu.
+
+## 2026-12-25, the music over Controls on a phone on its side
+
+At 667x375 the music dock, wide with a long track's name, lay over the title page's Settings and Controls buttons. On a
+short landscape window it sits in the corner above that row. Checks: minigames-check fit, with a new line that fails on the
+old page; seen at 667x375 to 932x430. Latency: none, CSS on the title.
+
+## 2026-12-25, Fly solo on a phone held sideways
+
+Nine or ten cards in one row were slivers with half a name each ("Five inch racing" in letters nobody could read). Two rows
+of five, the career twice as wide where the week's card is not up, and only the career keeps its tag.
+Checks: lint:shell 7 problems with and without it (not this change's), seen at 667x375, 844x390, 932x430 with no card over
+another. Latency: none, CSS on the title.
+
+## 2026-12-25, Space and a pad's A pass the rival card too
+
+A finger's natural way past a card is Space or A, and both are the drift car's hand brake, which did nothing to the card.
+The hand brake ends it now, on its own edge: the car is held on the line with the hand brake on while the card is up, and
+a shared edge would have stopped the gas from ending it. Checks: minigames-check drivecircuit all passed, with a line for
+it; Space pressed on the real card. Latency: none, before the start.
+
+## 2026-12-25, surf round fifteen: sat out there, watching it come
+
+- In a room the sea is everybody's and waits for nobody, so there are up to eleven seconds between a surfer's waves. It
+  was a picture of water with nobody in it. They are sat on their board where the rope will be now, up and over whatever
+  comes, with the meter and the speed put away till there is something for them to say.
+- The first heat of a visit alone opens with five seconds of the same, from their own eyes: the spot's name across the
+  page, then the horizon, and the first wave standing up in it till it is all there is. How big it is had never been
+  seen from the water, because every heat began on the rope with the wave already up. Go or a jump skips it, that press
+  is spent on the skip, and whoever surfs again goes straight to the wave. The other three's surfing is worked out in
+  those seconds too, so there is less of it left for the rope.
+- The eight locked spots' films are drawn again, as the game looks now.
+- What went wrong: the first press that skipped it also let go of the rope, in the same frame. Found with a key on the
+  page. And my first check looked at the surfer after the figure was drawn, which rides on a spring, and called that
+  0.7 m of water: it looks before now, at where they are put.
+
+Three new checks in surf-check (nine spots, three sizes, alone and in a room) and two on the page. Latency: nothing while
+anybody surfs; one more figure in a room's wait, where there was no figure, and the same frame as a ride in the opening.
+
+## 2026-12-25, ready to ship: what was looked at, and two checks that a slow machine failed
+
+Mat, 15:25Z: "And ensure the new mini games are bug free, production ready". Looked at besides the games themselves:
+
+- **As Render serves it.** A copy squeezed by `scripts/minify.js --in-place` (with RENDER set, on a worktree): whole runs of
+  the bikes, drift and surf on keys and on a pad, the track pages, the films, GT's hours, a surf heat, drift on a circuit
+  and `orbit-check` all pass on it.
+- **A pilot who comes from live main.** One profile on main's tree, then on this one, then back: every setting is the same,
+  no stored key is lost, each of the four opens, and neither tree throws.
+- **The board on a real Postgres 16,** main's schema brought up to the new one, twice over: the same tables, columns and
+  indexes as a new one. All of the board's own tests pass on it.
+- **Two checks a slow machine failed.** The surf scene held a pad's button down while its answer came back, which at five
+  frames a second is a button held, and one step was two. It is down for two frames now. The hands scenes counted the
+  pause's rows from Start again, and a machine this slow is offered a smaller picture between them: the offer is off there.
+
+Checks: minigames-check surf and hands-gtring passed with three browsers at once. Latency: none, checks.
+
+## 2026-12-25, a long word stays in its tile and its button on an upright phone
+
+Every menu word of the four games read in nine languages at three shapes: two ran out. German "Rennstrecken" over its tile
+on the track page, and Russian "Подготовка" over its button under the results (four buttons in one row). The tile's name is
+now set smaller until it fits (src/ui/trackpage.js), and the results' second row goes two and two when a word is wider than
+its button (src/ui/gamesheet.js), measured by where the letters are, since a centred word spills both sides and the button's
+own width does not say. Checks: minigames-check words (both fail before, pass after), tracks, fit, lint:i18n; seen at 390x844
+and 360x640. Latency: none, menus only.
+
+The nine language read also found Spanish "Encendido" cut to "Encen..." in the pause on a phone held sideways, beside a
+long name. The answer now keeps its longest word whole and the name wraps (index.html, the game pause only). Check:
+minigames-check words, fails before, passes after. Latency: none.
+
+## 2026-12-25, a track's arrival is counted as it starts
+
+`minigames-check tracks` looked for the next track's picture and name in the middle of a fifth of a second's movement, and on
+a busy machine it was over between two looks. It counts the two as they start now. Checks: tracks passed with a random
+tester and the packed Steam build running beside it. Latency: none, a check.
+
 ### 2026-12-25, bikes, round 28: hands at the tape, and mud
 
 A rider who comes close along the tape holds a hand out to whoever stands there, one after another along a row
@@ -87902,3 +88034,34 @@ there were two hands on the whole hill; an arm that is up reaches that. The chec
 beside the bike at the height the bike had then, and it was on a flight of stairs. Checks: two lines a track in
 `check:downhill`, two in minigames-check rideedges. Latency: no change to a draw, a pass or a shader; one more number
 sent with the paint and a walk along a sorted list, too little to read on this machine, which has no graphics card.
+
+### 2026-12-25, bikes: whole runs, by hands that are not sure
+
+The owner, 15:25Z: "ensure the new mini games are bug free, production ready". `scripts/ride-whole.js`
+(`npm run check:wholerun`) rides a track from its set up page to the end of the film of the run, on the keys, a pad or the
+glass, in any light, with or without the assists: a rider from a seed who leans late and too far, hops where there is
+nothing to hop, changes the camera and falls. Every frame is held to what a stranger would call broken (the list is at
+the head of the file) and the writing on the screen twice a second. A run is about a minute here.
+
+**What it found, all of it there before today:**
+
+- **A fall put the rider back up to 613 m up the hill** (Mont Renard; 491 m at Edelweiss Park, 340 m at Mont Boreal). The
+  places to be put back at were only ever on a straight, and a hill that winds has none for half a kilometre. There are
+  others now at the easiest metre on the way, never more than 72 m apart (`openHill`), and `check:ride` rides on from
+  every one of them on all ten tracks, in both modes. No physics of the bike is different, so no filmed run is either.
+- The set up page of the two made up tracks, the free one among them: a post of the start hut slid across the rider for
+  some seconds of every turn of the camera. It stands where it can see them (`standAt`).
+- The model puts a few things right at once: a rider at the edge where a street runs into stairs, a landing a hand short,
+  a heading straightened by the tape. Up to half a metre sideways, a metre and a half down, or forty degrees, in one
+  picture. The run is right and is not touched; what is drawn is paid in over a fifth of a second (`owe`), in the film too.
+- From the helmet, coming in under a landing: the eye was lifted onto the deck, a metre up in one picture.
+- The film: a lens through a pole; and after a fall it flew to where the rider was put back. It cuts there.
+- A fall's lens going round to where it can see: up to 40 m/s. No quicker than an eye can follow.
+- The results: the stretch with the most to find had its name cut short by the number beside it, which the line above
+  says already.
+
+**Went wrong on the way:** the first rider of it was the one the other checks use, which on Assisted never touches the
+bars, so keys, pad and glass gave one time to the millisecond and found almost nothing. And four of its first finds were its
+own: letters measured by the line they stand on, a wipe not known to be over the picture, a turn of the head read as a
+compass bearing while looking straight down, and a film's cut. Latency: no draw, pass or shader; `owe` is a dozen sums a
+step of the model, too little to read here, on a machine with no graphics card.

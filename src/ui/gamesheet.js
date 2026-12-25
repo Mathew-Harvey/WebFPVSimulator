@@ -111,6 +111,8 @@ const CSS = `
 .gs-acts button { min-height: 44px; padding: 8px 6px; font: 900 15px/1.1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 4px 4px 0 var(--i); cursor: pointer; }
 .gs-acts button.gs-go { grid-column: 1 / -1; min-height: 56px; font: 900 italic 24px/1 var(--ui-font); background: var(--amber); border-width: 4px; }
 .gs-acts + .gs-acts { margin-top: 10px; }
+/* said over every width's own columns, a game's own among them */
+.gs .gs-foot.is-results.is-results .gs-acts.gs-more.is-two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gs-acts button { position: relative; } .gs-acts .sl-slip { position: absolute; right: -8px; top: -13px; padding: 3px 6px; border-width: 2px; font-size: 11px; transform: rotate(4deg); }
 .gs button:hover { background: var(--sakura); }
 .gs button:focus { outline: none; }
@@ -176,6 +178,7 @@ const CSS = `
    window, and off a phone */
 .gs .gs-foot.is-results .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .gs .gs-foot.is-results .gs-more button { font-size: 13.5px; padding-inline: 3px; }
+.gs:lang(ru) .gs-foot.is-results .gs-more:has(> button:nth-child(5)) button { font-size: 12.5px; letter-spacing: -.03em; padding-inline: 1px; }
 @media (max-width: 480px) { .gs .gs-foot.is-results .gs-more:has(> button:nth-child(4)) { gap: 6px; } .gs .gs-foot.is-results .gs-more button { font-size: 12px; padding-inline: 1px; } }
 @media (max-height: 480px) { .gs .gs-foot.is-results .gs-more button { font-size: 12px; } }
 /* another go and Film it, side by side: two thirds and a third */
@@ -247,6 +250,13 @@ const CSS = `
   .gs .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(4)) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .gs .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(4)) .gs-first { grid-template-columns: minmax(0, 2fr) minmax(max-content, 1fr); }
   .gs .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(4)) .gs-more button { font-size: 12px; padding-inline: 2px; letter-spacing: 0; }
+}
+/* and a smaller one as well when there are five and the words are not English:
+ * each had 46 to stand in and Einrichten was Einrich. The rows above scroll. */
+@media (max-height: 380px) {
+  .gs:not(:lang(en)) .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(5)) { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .gs:not(:lang(en)) .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(5)) .gs-first { grid-template-columns: minmax(0, 2fr) minmax(max-content, 1fr); }
+  .gs:not(:lang(en)) .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(5)) .gs-acts button { min-height: 38px; }
 }
 /* and where that is still too much, a phone smaller again or one held
    upright, the rows scroll and the buttons do not */
@@ -355,21 +365,46 @@ export function resultActs(panel, {
   leave.hidden = !pageShell.leave;
   const foot = make('div', 'gs-foot is-results');
   foot.append(first, more);
+  /* Four in a row is narrower than a long word on an upright phone (Russian
+   * for Set up ran out over its button): there they go two and two. */
+  const roomFor = () => {
+    if (!foot.isConnected) {
+      window.removeEventListener('resize', roomFor);
+      return;
+    }
+    more.classList.remove('is-two-up');
+    /* by where the letters are: a word centred on its button spills out of
+     * both sides of it, which the button's own width does not say */
+    const spills = (b) => {
+      const box = b.getBoundingClientRect();
+      const words = document.createRange();
+      words.selectNodeContents(b);
+      return [...words.getClientRects()].some((r) => r.right > box.right + 1 || r.left < box.left - 1);
+    };
+    if ([...more.querySelectorAll('button')].some((b) => !b.hidden && spills(b))) {
+      more.classList.add('is-two-up');
+    }
+  };
   return {
     foot,
-    open: () => openPadRow(panel, {
-      cls: 'is-pick',
-      pedal,
-      first: again,
-      keys,
-      back: () => {
-        if (litNow() === leave) {
-          leave.click();
-        } else {
-          lightNow(leave);
-        }
-      },
-    }),
+    open: () => {
+      openPadRow(panel, {
+        cls: 'is-pick',
+        pedal,
+        first: again,
+        keys,
+        back: () => {
+          if (litNow() === leave) {
+            leave.click();
+          } else {
+            lightNow(leave);
+          }
+        },
+      });
+      /* measured once the page's translator has had it */
+      requestAnimationFrame(roomFor);
+      window.addEventListener('resize', roomFor);
+    },
   };
 }
 

@@ -129,6 +129,17 @@ export function behindBanner(lens, to, runs) {
  * ridden on the old one, and nobody would ever beat it. */
 const BEST_KEY = 'webfpv.downhill.best2.';
 const PREF_KEY = 'webfpv.downhill.ride';
+/* Round the rider on the set up page: how far off their nose the camera is, and
+ * to which side; and what of them it has to see, m across and up. */
+const STANDS = [[0.52, 1], [0.52, -1], [0.85, 1], [0.85, -1], [0.25, 1], [1.2, 1], [1.2, -1]];
+const LOOKED = [[0, 0.4], [0, 1], [0, 1.6], [-0.8, 0.9], [0.8, 0.9]];
+/* What is still owed of a step no bike could make (owe() in the ride), after
+ * one more of the model's: `by` is the step, `most` what is let go of it. */
+const PAID = Math.exp(-RIDE_STEP * 9);
+const owing = (o, by, most) => {
+  const n = (o + (by > most ? by - most : (by < -most ? by + most : 0))) * PAID;
+  return n < 0.004 && n > -0.004 ? 0 : n;
+};
 /* How much of the hill is on a rider at the gate, at the line, and more for
  * each time on the ground. */
 const CLEAN = 0.08;
@@ -437,6 +448,8 @@ export class Ride {
     this.outMs = 0;
     this.crashes = 0;
     this.mud = CLEAN;
+    this.owed = [0, 0, 0, 0];
+    this.wasAt = [0, 0, 0, 0, true, false];
     this.splits = [];
     this.flash = '';
     this.flashMs = 0;
@@ -1717,6 +1730,8 @@ export class Ride {
     this.clockMs = 0;
     this.crashes = 0;
     this.mud = CLEAN;
+    this.owed = [0, 0, 0, 0];
+    this.wasAt = [0, 0, 0, 0, true, false];
     this.splits = [];
     this.camPos = null;
     this.look.ready = false;
@@ -2057,6 +2072,7 @@ export class Ride {
         if (this.state === 'run') {
           this.warn();
           this.clockMs += RIDE_STEP * 1000;
+          this.owe();
           this.record();
           this.split();
         }
@@ -2094,6 +2110,7 @@ export class Ride {
      * screen of 144 a second the steps in a frame are one or two by turns,
      * and that beat was a shiver in everything near */
     m.pose(this.pose, paused || this.state === 'wait' ? 0 : this.acc);
+    this.shied();
     this.pose.cheer = this.glad();
     this.greet(paused ? 0 : dt);
     this.soil(paused ? 0 : dt);
@@ -2110,6 +2127,48 @@ export class Ride {
     if (this.lesson) {
       this.teach(paused ? 0 : dt / 1000, st);
     }
+  }
+
+  /* WHAT THE MODEL PUTS RIGHT AT ONCE is drawn put right over a moment. A rider
+   * at the very edge of a street that runs into a narrow flight of stairs, one
+   * who comes down a hand short and catches the landing's edge, one knocked
+   * straight by the tape: each is somewhere else from one picture to the next.
+   * It is right about where they are, and it looked like a fault. So a step no
+   * bike could make is kept as what is still owed, and paid in a fifth of a
+   * second. The run itself knows nothing of it. */
+  owe() {
+    const m = this.model;
+    const O = this.owed;
+    const W = this.wasAt;
+    const yaw = -m.whip - m.psi - m.tail;
+    const fresh = W[4] || this.state !== 'run' || m.down > 0 || Math.abs(m.s - W[0]) > 4;
+    const go = Math.max(m.v, Math.abs(m.vy)) * RIDE_STEP * 1.4;
+    O[0] = fresh ? 0 : owing(O[0], m.s - W[0], 0.06 + go);
+    O[1] = fresh ? 0 : owing(O[1], m.d - W[1], 0.06 + go);
+    O[2] = fresh ? 0 : owing(O[2], m.y - W[2], (W[5] ? 0.06 : 0.3) + go);
+    O[3] = fresh ? 0 : owing(O[3], yaw - W[3], 0.1);
+    W[0] = m.s;
+    W[1] = m.d;
+    W[2] = m.y;
+    W[3] = yaw;
+    W[4] = this.state !== 'run' || m.down > 0;
+    /* on its wheels it goes down flights of stairs a step at a time */
+    W[5] = m.air;
+  }
+
+  /* The pose with that still to come. */
+  shied() {
+    const O = this.owed;
+    const p = this.pose;
+    if (this.model.down > 0 || (!O[0] && !O[1] && !O[2] && !O[3])) {
+      return;
+    }
+    p.s -= O[0];
+    p.d -= O[1];
+    p.x -= p.hx * O[0] + p.hz * O[1];
+    p.z -= p.hz * O[0] - p.hx * O[1];
+    p.y -= O[2];
+    p.yaw -= O[3];
   }
 
   /* THE MUD: out of the wash at the gate, and by the line the hill is all over
@@ -2171,7 +2230,7 @@ export class Ride {
     if (!last || this.runMs - last.t >= this.takeMs) {
       const p = m.pose(this.pose);
       T.push({
-        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, whip: p.whip, lay: p.lay, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, stunt: p.stunt || 0, cheer: this.glad(), slap: this.five ? this.five.value : 0, mud: this.mud, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down, fell: m.down > 0 ? m.fell1 : null, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
+        t: this.runMs, s: m.s - this.owed[0], d: m.d - this.owed[1], v: m.v, y: p.y - this.owed[2], pitch: p.pitch, roll: p.roll, yaw: p.yaw - this.owed[3], whip: p.whip, lay: p.lay, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, stunt: p.stunt || 0, cheer: this.glad(), slap: this.five ? this.five.value : 0, mud: this.mud, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down, fell: m.down > 0 ? m.fell1 : null, on: m.air ? 0 : 1, brake: m.braking || 0, pedal: m.pedalling > 0, f: this.filmers.size ? this.shot(p) : null,
       });
     }
   }
@@ -2608,7 +2667,15 @@ export class Ride {
       this.v3.y += Math.sqrt(Math.max(0, tall - (out * EYE_LEAN) ** 2)) - Math.sqrt(Math.max(0, tall - out * out));
     }
     /* never into the ground, however the bike lies */
-    const floor = this.dh.ground.floor(this.v3.x, this.v3.z) + 0.35;
+    let floor = this.dh.ground.floor(this.v3.x, this.v3.z) + 0.35;
+    /* a landing they are coming in under has its face in front of them: the eye
+     * keeps back from it. Lifted onto the deck it was a metre up in one
+     * picture, and looking at what they were about to hit from above. */
+    for (let k = 0; k < 3 && floor - this.v3.y > 0.5; k += 1) {
+      this.v3.x -= p.hx * 0.35;
+      this.v3.z -= p.hz * 0.35;
+      floor = this.dh.ground.floor(this.v3.x, this.v3.z) + 0.35;
+    }
     if (this.v3.y < floor) {
       this.v3.y = floor;
     }
@@ -2653,11 +2720,15 @@ export class Ride {
     const cam = this.cam;
     const t = this.sheetMs / 1000;
     const in1 = 1 - Math.exp(-t * 2.2);
-    const a = 0.52 + 0.2 * Math.sin(t * 0.33);
     /* further back where the page leaves little room beside it */
-    const far = (3.7 + 0.5 * (1 - in1)) * (this.beside > 0.55 ? 1.45 : 1);
+    const back = this.beside > 0.55 ? 1.45 : 1;
+    if (!this.stood || this.stood.back !== back || this.stood.s !== this.model.s) {
+      this.stood = this.standAt(p, back);
+    }
+    const a = this.stood.a + 0.2 * Math.sin(t * 0.33);
+    const far = (3.7 + 0.5 * (1 - in1)) * back;
     const ds = far * Math.cos(a);
-    const sd = far * Math.sin(a);
+    const sd = far * Math.sin(a) * this.stood.side;
     cam[0] = p.x + p.hx * ds + p.hz * sd;
     cam[2] = p.z + p.hz * ds - p.hx * sd;
     cam[1] = Math.max(p.y + 0.95, this.dh.ground.floor(cam[0], cam[2]) + 0.6);
@@ -2671,6 +2742,45 @@ export class Ride {
       this.sound.frame(dtMs, this.heard(false, dtMs), dtMs === 0);
     }
     this.paint();
+  }
+
+  /* Where that camera stands: the gate of a hill is a hut with posts to it, and
+   * from the usual place one of them stood across half the picture and the
+   * rider. So the usual place, or the first with a clear view of them all the
+   * way across its drift. */
+  standAt(p, back) {
+    const s = this.model.s;
+    let best = { a: 0.52, side: 1, back, s };
+    let least = Infinity;
+    if (!this.env.clear) {
+      return best;
+    }
+    const from = this.eyeAt;
+    const to = this.lensAt;
+    for (const [a, side] of STANDS) {
+      let hid = 0;
+      for (const sway of [-0.2, -0.1, 0, 0.1, 0.2]) {
+        const c = Math.cos(a + sway);
+        const n = Math.sin(a + sway) * side;
+        const fx = p.hx * c + p.hz * n;
+        const fz = p.hz * c - p.hx * n;
+        from[0] = p.x + fx * 4.1 * back;
+        from[2] = p.z + fz * 4.1 * back;
+        from[1] = Math.max(p.y + 0.95, this.dh.ground.floor(from[0], from[2]) + 0.6);
+        for (const [over, up] of LOOKED) {
+          to[0] = p.x - fz * over;
+          to[1] = p.y + up;
+          to[2] = p.z + fx * over;
+          /* (a gate's own legs are let through where a lens only passes them) */
+          hid += this.env.clear(to, from) && (!this.env.clear.small || this.env.clear.small(to, from)) ? 0 : 1;
+        }
+      }
+      if (hid < least) {
+        least = hid;
+        best = { a, side, back, s };
+      }
+    }
+    return best;
   }
 
   /* Somebody else's run, from behind their bike, while this rider waits. */
@@ -2904,6 +3014,7 @@ export class Ride {
     if (this.fallOf !== bike.fell) {
       this.fallOf = bike.fell;
       L.fallT = 0;
+      L.fallLeft = 1;
       /* what the lens was turned to until now */
       if (!this.useQuat) {
         this.quat.setFromRotationMatrix(this.fm.lookAt(this.v3.fromArray(cam, 0), this.fv.fromArray(cam, 3), UP));
@@ -2988,8 +3099,12 @@ export class Ride {
     /* a cut to somebody who is already down: a film whose own shot was blind
      * comes here with no lens to ease from */
     this.camPos = this.camPos || w.slice();
+    /* no quicker than an eye can follow, whichever side it has to go round to */
+    const go = [0, 1, 2].map((k) => (w[k] - this.camPos[k]) * a);
+    const quick = Math.sqrt(go[0] * go[0] + go[1] * go[1] + go[2] * go[2]);
+    const slow = Math.min(1, ((11 + this.model.v) * dt) / Math.max(1e-6, quick));
     for (let k = 0; k < 3; k += 1) {
-      this.camPos[k] += (w[k] - this.camPos[k]) * a;
+      this.camPos[k] += go[k] * slow;
     }
     const floor = this.dh.ground.floor(this.camPos[0], this.camPos[2]) + 1.2 + Math.min(1, gone) * 1.2;
     /* and over them, not through them, on its way round */
@@ -3021,7 +3136,15 @@ export class Ride {
     cam[5] = A[2] + bz * some;
     const e = Math.min(1, L.fallT / 0.4);
     this.quat.setFromRotationMatrix(this.fm.lookAt(this.v3.fromArray(cam, 0), this.fv.fromArray(cam, 3), UP));
-    this.quat.slerp(this.fallQ, 1 - e * e * (3 - 2 * e));
+    /* on from where it looked a picture ago, by the share of the way that is
+     * due: from where it looked as they fell, a rider half way through a flip
+     * had it look round the one way and then, in one picture, the other */
+    const due = 1 - e * e * (3 - 2 * e);
+    /* and no quicker round than can be watched, from however far off */
+    const turned = (10 * dt) / Math.max(1e-4, this.fallQ.angleTo(this.quat));
+    this.fallQ.slerp(this.quat, Math.min(1, turned, L.fallLeft > 0.001 ? 1 - due / L.fallLeft : 1));
+    L.fallLeft = due;
+    this.quat.copy(this.fallQ);
     this.useQuat = true;
     const dist = Math.sqrt((cam[0] - x) ** 2 + (cam[1] - y) ** 2 + (cam[2] - z) ** 2);
     const tight = Math.max(20, Math.min(FOV_FALL, (Math.atan(FALL_TALL / 2 / Math.max(1, dist)) * 360) / Math.PI));
@@ -3205,8 +3328,10 @@ export class Ride {
       const here = find && find.i > Math.round(((j - 1) * n) / rows) - 1 && find.i <= i;
       i = here ? find.i : i;
       if (r.splits[i] !== undefined) {
+        /* (how much there is to find is said over the list: beside the name as
+         * well, it cut the name short) */
         const line = el('div', here ? 'is-find' : '');
-        line.append(el('span', '', this.marks[i].name), ...(here ? [el('i', '', delta(find.s * 1000))] : []), el('b', '', fmt(r.splits[i])));
+        line.append(el('span', '', this.marks[i].name), el('b', '', fmt(r.splits[i])));
         list.append(line);
       }
     }
@@ -3616,12 +3741,17 @@ export class Ride {
       this.camPos[0] += (x - this.camPos[0]) * near;
       this.camPos[1] += (y - this.camPos[1]) * near;
       this.camPos[2] += (z - this.camPos[2]) * near;
+      /* easing up to the top of a step it is not yet over is through the step */
+      this.camPos[1] = Math.max(this.camPos[1], this.dh.ground.floor(this.camPos[0], this.camPos[2]) + 0.3);
     }
     this.useQuat = false;
     this.bikes.inside(false);
     this.fov = S.fov;
     const from = [p.x, p.y + 1, p.z];
-    if (this.env.clear && !this.env.clear(this.camPos, from, true)) {
+    const c = this.camPos;
+    /* and what is thin is let through, unless the lens itself goes through it */
+    const nose = [c[0] + (p.x - c[0]) * 0.12, c[1] + (p.y + 1 - c[1]) * 0.12, c[2] + (p.z - c[2]) * 0.12];
+    if (this.env.clear && (!this.env.clear(c, from, true) || (this.env.clear.nose && !this.env.clear.nose(c, nose)))) {
       /* something came between: the chase, which looks after itself */
       if (this.blind !== this.edit.shot) {
         this.camPos = null;
@@ -3868,6 +3998,11 @@ export class Ride {
     p.pedal = a.pedal;
     /* landed, a whole turn is none: never unwound backwards */
     p.flip = Math.abs(b.flip - a.flip) > 2 ? a.flip : mix('flip');
+    if (Math.abs(s - this.editS) > 3) {
+      /* put back up the hill: the film cuts there, the lens does not fly */
+      this.camPos = null;
+      this.pull = 1;
+    }
     this.editS = s;
     this.editV = mix('v');
     this.editAir = a.air > 0;

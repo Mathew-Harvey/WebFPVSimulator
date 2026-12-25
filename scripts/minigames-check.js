@@ -1741,9 +1741,9 @@ async function sceneRideEdges() {
     /* THE RESULTS BY THE KEYBOARD: Enter on a button is that button. */
     await run(33);
     await until(`${R} return !r.hud.panel.hidden;`, 5000);
-    /* past the quiet moment a page that comes up under a hand has
-     * (QUIET_MS, src/ui/padkeys.js) */
-    await sleep(400);
+    /* past the quiet moment a page that comes up under a hand has, which
+     * a busy machine counts from a frame later (QUIET_MS, src/ui/padkeys.js) */
+    await sleep(1500);
     await ev("[...document.querySelectorAll('.ride-done .gs-acts button')].find((b) => b.textContent === 'Watch your film').focus(); return 1;");
     await page.tap('Enter');
     check('Enter on Watch your film watches it, and does not ride again', await until(`${R} return Boolean(r.screen);`, 5000), await ev(`${R} return r.state;`));
@@ -2882,10 +2882,13 @@ async function sceneDriveRing() {
     await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
     check('Drive is on the line there, on the stretch that was picked', await on('gtparco', 'wait') && await ev(`${R} return r.C.part;`) === 'Fountain Chicane', await ev(`${R} return r ? r.C.name : '';`));
     check('and it is the one the card opens again', await ev("return JSON.parse(localStorage.getItem('webfpv.drive.prefs.v1')).ring") === 'gtparco');
+    /* in the middle of a cup, which is a battle and is not only that */
+    await ev("const r = window.__ride(); r.prefs.cup = { on: r.C.id, at: 1, lost: 0 }; localStorage.setItem('webfpv.drive.prefs.v1', JSON.stringify(r.prefs)); r.begin('cup'); return 1;");
     await ev("window.__first = window.__ride(); window.__ui.act('pause'); const s = window.__ui.settings; s.graphicsAuto = false; s.graphics = s.graphics === 'low' ? 'medium' : 'low'; window.__ui.onSettings(s); return 1;");
     await until(`return window.__map().ready && window.__map().graphics === window.__ui.settings.graphics && !window.__ride();`, 150000);
     await ev("window.__ui.act('resume'); return 1;");
     check('a graphics setting leaves them in the drift car', await until(`${R} return Boolean(r && r !== window.__first && r.parts && r.dh.id === 'gtparco');`, 150000) && await ev('return window.__raced;') === 0, String(await ev('return window.__raced;')));
+    check('and in the race of the cup they were in', await ev(`${R} return Boolean(r.mode === 'battle' && r.cup && r.cup.at === 1);`), await ev(`${R} return JSON.stringify([r.mode, r.cup]);`));
     const errs = pageErrors(page);
     check('no errors on the page, nor from a shader', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
@@ -3085,7 +3088,11 @@ async function sceneDrive() {
     check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
     const fine = JSON.parse(await ev(`${R} const T = r.take; const E = T.edit; if (!E.fine) { return 'null'; } const { P } = await import('/src/car/drawncar.js'); T.top(); r.frame(16, null, false); const mean = (a, b) => { let n = 0, q = 0; for (let i = 0; i < T.n; i += 1) { const t = T.t[i] - E.t0; if (t >= a && t < b) { n += 1; q += Math.abs(T.me[i][P.slip]); } } return q / n; };
       const o = { ms: E.fine.t1 - E.fine.t0, there: E.t >= E.fine.t0 && E.t < E.fine.t1, slip: mean(E.fine.t0, E.fine.t1), all: mean(0, 1e9), said: r.hud.credit.textContent, smoke: Boolean(T.n) };
-      E.t = E.fine.t1; r.frame(16, null, false); o.then = E.t; o.fined = E.fined; return JSON.stringify(o);`));
+      /* and then it stands still while the lens goes up over it, if there is a way up */
+      E.t = E.fine.t1; r.frame(16, null, false); const c = r.cams.cam; const low = c[1]; o.over = Boolean(T.over(E.fine)); let at = 0; for (let i = 0; i < 230 && !E.fined; i += 1) { r.frame(16, null, false); if (E.rise) at = c[1] - low; }
+      o.up = at; o.stood = E.fined || E.t; for (let i = 0; i < 100 && !E.fined; i += 1) r.frame(16, null, false);
+      o.then = E.t; o.fined = E.fined; T.top(); E.t = E.fine.t1; r.frame(16, null, false); r.frame(16, null, false); o.mid = E.rise; T.seek(0); o.shut = E.rise; T.top(); return JSON.stringify(o);`));
+    check('then the car stands still and the lens goes up over what it drew', fine && (!fine.over || (fine.up > 8 && typeof fine.stood === 'number')) && (!fine.over || fine.mid > 0) && fine.shut === 0, JSON.stringify(fine));
     check('behind the verdict it opens on the finest slide of the run, and then plays from the start', fine && fine.ms > 2000 && fine.ms < 3000 && fine.there && fine.slip > 0.25 && fine.slip > fine.all && fine.said === 'Best slide' && fine.fined && fine.then < 100, JSON.stringify(fine));
     /* the run as a page of manga: three pictures of three moments, no panel of
      * one flat colour, and the results again when it is put away */
@@ -3222,6 +3229,19 @@ async function sceneDrive() {
     check('and the pause has the way back in', /Drive it yourself/.test(back), back);
     await ev("window.__ui.act('ride-start'); return 1;");
     check('which is the car again', await until('return Boolean(window.__ride())', 10000));
+    /* what a rival says is said on their card in a low window, and how far off
+     * they are was half under it */
+    await ev(`${R} r.begin('battle'); r.nextRound(); r.__hold = r.frame; r.frame = () => {}; const H = r.hud; H.vs.hidden = false; H.says('Get off my door!'); return 1;`);
+    for (const [w, h] of [[1024, 600], [960, 500], [1280, 720]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await until(`return innerWidth === ${w} && innerHeight === ${h};`, 5000);
+      await sleep(300);
+      const card = await ev(`${R} const { vsLine, vsName, quip } = r.hud; vsName.textContent = 'Stay on Legend'; vsLine.textContent = '2 m ahead'; const q = quip.getBoundingClientRect(); const at = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+        return { over: [vsName, vsLine].filter((e) => { const t = at(e); return !t.width || (q.top < t.bottom - 2 && q.bottom > t.top); }).map((e) => e.textContent), said: q.width > 60, led: r.hud.box.classList.contains('is-led') };`);
+      check(`what a rival says is not over how far off they are, at ${w} by ${h}`, card.said && !card.led && !card.over.length, JSON.stringify(card));
+    }
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await ev(`${R} r.frame = r.__hold; return 1;`);
     await ev("window.__ui.act('pause'); window.__ui.act('title'); return 1;");
     check('Quit to title is out of the car', await until("return window.__ride() === null && window.__ui.screen === 'title'", 20000));
     const errs = pageErrors(page);
@@ -4291,6 +4311,15 @@ async function sceneDriveCircuit() {
       slip.push(await ev("return window.__ui.screen === 'flight' && document.activeElement === document.body && [...document.querySelectorAll('.name-dialog')].every((d) => d.hidden);"));
     }
     check('the hand brake presses no button that Tab has lit', slip.every(Boolean), slip.join());
+    /* a road that does not come round again, on a free drive: at the foot of it R
+     * put the car back where it was, with its nose to a barrier */
+    const foot = await ev(`${R} const { C, me } = r; const was = C.closed; const hold = r.frame; const o = []; r.frame = () => {}; try {
+      r.prefs.pal = 0; r.begin('free'); r.held = false; r.state = 'run'; C.closed = false; const low = () => { r.state = 'run'; me.seat(C.length - 25, 0, 0); };
+      me.seat(C.length / 2, 0, 0); r.restart(); o.push(Math.abs(me.on.s - C.length / 2) < 3);
+      low(); r.restart(); o.push(me.on.s < C.length / 2);
+      low(); for (let i = 0; i < 50; i += 1) r.mind(0.1); o.push(me.on.s > C.length - 60); for (let i = 0; i < 20; i += 1) r.mind(0.1); o.push(me.on.s < C.length / 2);
+      C.closed = true; low(); const were = me.on.s; r.restart(); o.push(Math.abs(me.on.s - were) < 3 || [were, me.on.s, C.length, r.state, r.mode]); } finally { C.closed = was; r.frame = hold; } return o.join();`);
+    check('at the foot of a road that ends, R or standing about is the top of it again, and nowhere else', foot === 'true,true,true,true,true', foot);
     await ev(`${R} r.toGarage(); return 1;`);
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
@@ -6191,11 +6220,16 @@ async function sceneGtCup() {
     await snap(page, 'gt-cup-end');
     const won = await ev(`${GR} return { by: document.querySelectorAll('.gt-res h2 .gt-trophy').length, shelf: document.querySelectorAll('.gt-shelf .gt-trophy').length, kept: localStorage.getItem('webfpv.gt.trophies.v1'), place: r.cup.races.map((q) => q.place || 0).join() };`);
     check('and a trophy, that is kept', won.by === 1 && won.shelf === 1 && won.kept === '[1,0,0]', JSON.stringify(won));
+    /* (with most frames not drawn, as a cap or a card that is behind leaves
+     * them: what is on the canvas in one of those is the film behind the page,
+     * and one cover in six was of that) */
+    await ev('window.__fps = window.__ui.settings.fpsCap; window.__ui.settings.fpsCap = 8; return 1;');
     await button('Manga page');
     const cover = "const c = document.querySelector('.rp canvas[role=img]'); const b = document.querySelector('.rp .gs-go');";
     check('whose page is the front of a magazine', await until(`${cover} return Boolean(c && b && !b.disabled);`, 40000) && await ev(`${cover} return /^You win the cup!/.test(c.getAttribute('aria-label')) && Math.abs(c.width / c.height - 0.8) < 0.001;`), await ev(`${cover} return c ? c.getAttribute('aria-label') : 'none';`));
     /* the car is in it: its own yellow, where the picture is */
     const seen = await ev(`${cover} const w = 60; const h = 75; const k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d'); g.drawImage(c, 0, 0, w, h); const d = g.getImageData(4, 18, 34, 30).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] > 95 && d[i + 2] < 90) n += 1; return n;`);
+    await ev('window.__ui.settings.fpsCap = window.__fps; return 1;');
     check('with the car on it', seen > 25, `${seen} of 1020`);
     await snap(page, 'gt-cup-cover');
     await button('Back');
@@ -7087,9 +7121,12 @@ async function sceneTracks() {
       await up(at);
       const moving = "[...document.querySelectorAll('.tp-pic img, .tp-pic h3')].map((e) => e.getAnimations().length).join()";
       const came = await ev(`return ${moving};`);
+      /* (counted as they start: a fifth of a second is over between two looks
+       * on a busy machine) */
+      await ev("window.__came = new Set(); const E = Element.prototype; const was = E.animate; E.animate = function (...a) { if (this.matches('.tp-pic img, .tp-pic h3')) { window.__came.add(this.tagName); } return was.apply(this, a); }; return 1;");
       await page.tap('ArrowRight');
       /* the next track settles in: its name at once, its picture as it loads */
-      check('the next track arrives, where the first came with the page', came === '0,0' && await until(`return ${moving} === '1,1';`, 2000) && await until(`return ${moving} === '0,0';`, 3000), came);
+      check('the next track arrives, where the first came with the page', came === '0,0' && await until('return window.__came.size === 2;', 4000) && await until(`return ${moving} === '0,0';`, 3000), came);
       const shut = JSON.parse(await ev(`return JSON.stringify({ name: document.querySelector('.tp-pic h3').textContent, go: document.querySelector('.tp-page .qp-fly').textContent, slip: !document.querySelector('.tp-pic .sl-slip').hidden, on: [...document.querySelectorAll('.tp-page .qp-caption > .qp-btn')].filter((b) => getComputedStyle(b).visibility !== 'hidden').map((b) => b.textContent).join() });`));
       check('a locked track says so and its button is the shop\'s', shut.slip && shut.go === 'Get it on Steam' && shut.on === 'Get it on Steam,Back', JSON.stringify(shut));
       const got = await ev(`const id = '${TRACKS.car.find((t) => t.name === shut.name).map}'; return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(id) && !n.includes('assets/thumbs/')).join(' ');`);

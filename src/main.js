@@ -16017,6 +16017,9 @@ export async function boot({ loading, bootStart, mapId }) {
       timerYield.pause();
     }
     timerJudging = judging;
+    /* (said on the canvas, for whoever means to keep a picture of this frame:
+     * one that is not drawn leaves the one before it there: ui/runpage.js) */
+    shell.canvas.missed = !(worldLive && drawThis);
     if (worldLive && drawThis) {
       placePropView();
       /* The pilot's fisheye, on their own lens only (live, held on the

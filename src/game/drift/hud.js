@@ -149,8 +149,8 @@ const CSS = `${MIRROR_CSS}${MEET_CSS}
 @media (max-height: 480px), (max-width: 560px) { .dr-score { --news: 1.3; } }
 /* in a low window the dial comes up to the card, and what was said lay over the
  * top of it, and over the mirror of whoever sits: there it is said on the card
- * itself, over how far off they are */
-@media (min-height: 481px) and (max-height: 640px) and (min-width: 701px) { .dr-quip { left: 5px; right: 5px; top: auto; bottom: 5px; width: auto; max-width: none; min-height: 36px; box-sizing: border-box; padding: 5px 8px 6px; display: grid; place-items: center; font-size: 16px; border-width: 3px; border-radius: 16px; } .dr-quip::before, .dr-quip::after { display: none; } }
+ * itself, over the foot of it, and how far off they are can still be read */
+@media (min-height: 481px) and (max-height: 640px) and (min-width: 701px) { .dr-quip { left: 5px; right: 5px; top: auto; bottom: 5px; width: auto; max-width: none; min-height: 36px; box-sizing: border-box; padding: 5px 8px 6px; display: grid; place-items: center; font-size: 16px; border-width: 3px; border-radius: 16px; } .dr-quip::before, .dr-quip::after { display: none; } .dr:not(.is-led) .dr-quip { bottom: -15px; } }
 /* and under the card with the mirror in it, a dial with its top showing */
 @media (min-height: 481px) and (max-height: 590px) and (min-width: 701px) { .dr.is-led .dr-dial { transform: scale(.78); transform-origin: 100% 100%; } }
 /* the card is on the left of a small screen, and so is what it says */

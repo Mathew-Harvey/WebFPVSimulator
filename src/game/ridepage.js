@@ -124,14 +124,15 @@ export function lensOf(kind, k, p, floor, sees, shape) {
   if (shape < wide) {
     fov = Math.min(112, (Math.atan(Math.tan((fov * Math.PI) / 360) * (wide / shape)) * 360) / Math.PI);
   }
+  /* where the rider is mostly seen from is clear, or they would not see */
+  tries.push([Math.PI, 4.6, 1.6], [2.6, 4.4, 2.2], [-2.6, 4.4, 2.2], [Math.PI, 2.6, 1.5]);
   let eye = null;
   for (const [a, r, y] of tries) {
     const x = at[0] + Math.cos(go + a) * r;
     const z = at[2] + Math.sin(go + a) * r;
     const to = [x, Math.max(floor(x, z) + 0.35, at[1] + y), z];
-    eye = eye || to;
+    eye = to;
     if (sees(to, at)) {
-      eye = to;
       break;
     }
   }

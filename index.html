@@ -3289,7 +3289,8 @@
          top right, and on a phone held upright nothing over anything else */
       .is-bike .ride-t-again { left: auto; right: 194px; top: 8px; transform: none; } .is-bike .ride-t-cam { right: 98px; top: 8px; padding: 9px 12px; } .is-bike .ride-t-again, .is-bike .ride-t-cam { min-height: 44px; font-size: 15px; }
       .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; } .ride-done .ride-page:not(.is-pick) { background: var(--mint); }
-      @media (max-width: 480px), (max-height: 480px) { .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { grid-template-columns: repeat(6, minmax(0, 1fr)); } .ride-done .gs-more:has(> .ride-page) > button { grid-column: span 2; } .ride-done .gs-more:has(> .ride-page) > button:nth-last-child(-n + 2):nth-child(n + 4) { grid-column: span 3; } }
+      @media (max-width: 480px), (max-height: 480px) { .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { gap: 6px; } .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) button { font-size: 11.5px; line-height: 1.1; padding-inline: 1px; } }
+      @media (max-width: 480px) { .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { gap: 5px; } .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) button { font-size: 10.5px; letter-spacing: -.03em; padding-inline: 0; } }
       .ride-done { width: min(468px, calc(100vw - 40px)); } .ride-done .gs-facts { margin-bottom: 6px; } .ride-done .ride-b-tabs { margin-top: 8px; }
       /* a phone on its side: the list goes beside the time and not under it,
          so the buttons are never below the fold */

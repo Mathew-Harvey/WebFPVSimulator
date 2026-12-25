@@ -1623,7 +1623,7 @@ export class Ride {
       } else {
         this.playEdit(paused ? 0 : dt);
         if (this.sound) {
-          this.sound.frame(dt, this.heard(true), paused || this.edit.rate === 0);
+          this.sound.frame(dt, this.heard(true, dt), paused || this.edit.rate === 0);
         }
         return;
       }
@@ -1705,7 +1705,7 @@ export class Ride {
     this.race();
     this.lens(dt, paused);
     if (this.sound) {
-      this.sound.frame(dt, this.heard(false), paused);
+      this.sound.frame(dt, this.heard(false, dt), paused);
     }
     this.paint();
     if (this.lesson) {
@@ -1910,9 +1910,9 @@ export class Ride {
   }
 
   /* What the sound needs of this frame. */
-  heard(replay) {
+  heard(replay, dt) {
     const m = this.model;
-    const H = this.hearing || (this.hearing = { ear: { x: 0, z: 0, rx: 1, rz: 0 } });
+    const H = this.hearing || (this.hearing = { fork: 0, shock: 0, ear: { x: 0, z: 0, rx: 1, rz: 0 } });
     const s = replay ? this.editS || 0 : m.s;
     const leg = legAt(this.course, s);
     const S = surfaceOf(this.course, leg, m.onRamp(s), s);
@@ -1920,7 +1920,14 @@ export class Ride {
     H.air = replay ? this.editAir : m.air;
     H.surface = S.kind;
     H.braking = replay ? 0 : m.braking;
-    H.pedalling = replay ? 1 : m.pedalling;
+    /* the cranks and the springs as they are drawn, in a film of it too */
+    const P = this.bikes.springsOf(this.k);
+    const [f, b] = [P.fork, P.shock];
+    H.jolt = dt > 0 && !H.air ? Math.max(f - H.fork, b - H.shock) * 1000 / dt : 0;
+    H.fork = f;
+    H.shock = b;
+    H.pedalling = P.spins ? 1 : 0;
+    H.lean = Math.min(1, Math.abs(this.pose.roll || 0));
     H.scrape = replay ? 0 : m.scrape;
     H.slip = replay ? 0 : m.slip;
     H.down = !replay && m.down > 0;
@@ -2177,7 +2184,7 @@ export class Ride {
     this.bikes.inside(false);
     this.fov = 38;
     if (this.sound) {
-      this.sound.frame(dtMs, this.heard(false), dtMs === 0);
+      this.sound.frame(dtMs, this.heard(false, dtMs), dtMs === 0);
     }
     this.paint();
   }

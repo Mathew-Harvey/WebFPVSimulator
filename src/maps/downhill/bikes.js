@@ -203,8 +203,9 @@ export function buildRiders(look, R, low = false, light = {}) {
     const air = rd.air > 0;
     const rolled = rd.roll < 0 ? -rd.roll : rd.roll;
     const brake = rd.brake === undefined ? Math.max(0, Math.min(1, (-bike.ax - 1.5) / 6)) : rd.brake;
+    /* past a dozen metres a second the hill does it: level feet, and the hub */
     const ready = air || !(rd.s >= 0) ? -1 : primed(course.flights, rd.s, v);
-    const pedal = !air && ready < 0 && rolled < 0.25 && brake < 0.1 && (rd.pedal === undefined ? v > 0.5 && v < 11.5 && bike.ax > -0.8 : rd.pedal);
+    const pedal = !air && ready < 0 && rolled < 0.25 && brake < 0.1 && (rd.pedal === undefined ? v > 0.5 && v < 11.5 && bike.ax > -0.8 : rd.pedal && v < 13);
     OF.v = v;
     OF.vy = bike.vy;
     OF.ax = bike.ax;
@@ -1060,6 +1061,8 @@ export function buildRiders(look, R, low = false, light = {}) {
     inside,
     playerBike: own - 1,
     friendOut,
+    /* what a bike's springs and cranks are at, for what it sounds of */
+    springsOf: (k) => bikes[k].springs,
     solo(k) {
       soloK = k;
     },

@@ -419,8 +419,10 @@ export class Shocks {
   turn(dt, went, pedals, roll = 0) {
     const TAU = 6.283185307179586;
     /* nobody pedals out of a landing until they are up off it again */
-    if (pedals && this.calm > 0.4 && went > 0 && went < 3) {
-      this.crank += went * 1.15;
+    this.spins = Boolean(pedals) && this.calm > 0.4 && went > 0 && went < 3;
+    if (this.spins) {
+      /* up through the gears, and no legs go round faster than that */
+      this.crank += Math.min(went * 1.15, dt * 11.5);
     } else {
       const drop = clamp(-roll * 1.3, -0.62, 0.62);
       const k = Math.round((this.crank - drop) / TAU) * TAU + drop;

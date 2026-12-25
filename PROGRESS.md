@@ -88101,6 +88101,77 @@ The menu's poll now walks that row while such a page is up (src/ui/ui.js, pollPa
 minigames-check overpause, a new line that fails before and passes after; seen on GT and surf, B back to the pause and B
 again to the game. Latency: none, the row is polled only while that page is over the pause.
 
+## 2026-12-25 16:29Z, drift: the graphics changed in the middle of a Cup
+
+A graphics setting changed on the pause builds the place again and puts the driver back at the start line. In a Cup it put
+them in a battle that was not the Cup's: the race they had got to was still kept, and nothing on the road said so. It is
+the same race of the same Cup now. A line in the ring scene, which failed with the mend half made (the race lost).
+
+Also driven, and nothing found: whole Cups and a judged run by thumb alone on a page the size of a phone, with every
+assist, half of them and none. `npm run check:drive` whole after the join: 2,907 lines, 0 failed.
+
+Latency: none.
+
+## 2026-12-25 16:40Z, drift: the rival's words on a small laptop, and a correction
+
+In a window 481 to 640 px high what a rival says is said on their card, and it lay over half of "2 m ahead". It sits over
+the foot of the card now, where the bar is. A line in the drive scene at three sizes; it failed at the two low ones
+before the mend.
+
+**A correction to 16:10Z above.** The night there is called `moonlit` in src/game/drift/circuit.js, and the pretend
+players had been given `night`, which is no hour at all, so what was written down as "night" was driven by the track's
+own light (dusk was dusk). Driven again by moonlight: Cups at Kirigaoka, Port Calista, Palmera, Futamine and Kamome
+Wharf and a judged run with no help at Hoshizaka. Nothing found.
+
+Latency: none, one rule of the page.
+
+## 2026-12-25, a pad's B out of Career goes back one page
+
+B out of Career closed it and the menu under it, which had not been read while Career was up, took the same press and turned
+back again, past Fly solo to the cover. Escape and the Back button did not. The shell now rearms the menu's pad while
+Career has it, as it does for the Steam offer (src/main.js). Checks: career-ui-check, a new line that fails before and passes
+after, 104 and 105 passed (desktop, phone). Latency: none, one flag while Career is up.
+
+## 2026-12-25, surf round sixteen: whole heats by a robot, looking for what a stranger would call broken
+
+No new game in it, faults only. A robot on the page's own keys, pad and glass surfed 66 whole heats: all nine spots, all
+three sizes, Assisted and Manual, seen from behind and from the board, from 844 by 390 to 1920 by 1080, by hands from poor
+to good; then six by nobody, by one key held and by every button mashed; then ten more on phones held upright and on
+tablets. Every picture of every heat was asked: is the lens in the water, is the surfer in the picture, do they hang over
+the water, is anything not a number, is a word cut off or on top of another, has nothing happened for over a minute.
+Found and mended:
+
+- An achievement was said in the middle of a wave, over "Get out now". It waits for the wave to end, and is said with its
+  mark (`src/ui/minitoast.js`; no other game has the class it looks for).
+- What a fall was about could still be up on the next wave, on top of whoever was surfing it. It is up under the lesson.
+- On a phone on its side the lesson lay over the corner of the score; upright the tip lay over the wave's name; on a
+  tablet Restart lay over the lesson's Skip, and the tip over Restart and Camera; at 667 by 375 "Speed for the next wave"
+  lay over the marks. One check now says the longest there is to say at eight sizes and measures it. On the page as it was
+  that check fails at half of them or more.
+- In a room, a friend waiting for their wave was seen standing on it, far out at sea, all the while. They are sat in the
+  line up beside you. The wire carries metres off a crest and has room for 85, and half way between two waves is up to
+  170, so whoever is waiting is sent nearer to the nearest crest by a known share of it, with the nose straight out to
+  sea to be known by (`src/maps/surf/wire.js`).
+
+Looked at and nothing found: every heat ended, on its results, and the total is the best two waves; seven heats posted to
+a real board were on their own spot's list with the right mark, and Clean and Giant offer no post; a quad filming two whole
+rounds, on giants and on clean waves. The robot said "in the water" for up to a third of a second as a rival's wave comes
+over the lens and "over the water" of whoever is sat on the back of a giant, and the pictures of both are right.
+
+What went wrong: my robot surfs five times as fast as the clock, so its first list had an achievement over everything for
+a whole wave. And the first way of sending whoever waits was cut off at 85 m at seven of the nine spots, which the check
+said and I would not have seen at the spot I was looking at.
+
+Five new checks. Latency: one class put on and off at the ends of a wave. Nothing on the way from the hands to the board.
+
+## 2026-12-25, a pad works the web's Browser or Steam page
+
+With a pad, A did nothing on the page "Get it on Steam" opens, its button included, and the D-pad walked the gate behind it.
+The page now holds a pad row of its own (the cross, the store's button, Keep flying free; src/share/steampage.js) and the
+menu under it only asks for that row while the page is up (src/ui/ui.js pollPad). Not checked: whether a real browser lets
+a pad's press open the store's tab, which a fake pad cannot tell. Checks: minigames-check steampage, new, two lines fail
+before and pass after. Latency: none, title pages only.
+
 ### 2026-12-25, bikes, round 28: hands at the tape, and mud
 
 A rider who comes close along the tape holds a hand out to whoever stands there, one after another along a row

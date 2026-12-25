@@ -86030,3 +86030,11 @@ Checks: check:surf 155 of 155 (before the mark and the words), minigames-check s
 check:surfsolids, lints frame, preload, boot and i18n. Latency: nothing in a frame of riding but one division for each
 near mark; nine numbers copied thirty times a second while somebody is falling; the film plays after the heat. Not
 timed on a GPU.
+
+## 2026-12-25: list fifteen, Change track from the results, and Back
+
+- From the results, Change track took the run away for the set up page and laid the track page over that, so Back landed on set up. It asks over the results now, in all four games, as the pause and a filming round's table do: Back or the same track is the results as they were, another one is its set up page.
+- Leaving a won battle's donuts by set up, Change track and the next round: nothing stays behind.
+- One new drift line of advice in nine languages.
+
+Checked: minigames-check ride, surf, pausetrack, gt, gttrack, drive, with a new step in ride that fails before the change; a throwaway that opens the list from the results, backs out by pad and Escape and picks another, in all four games. lint:i18n, lint:preload. Latency: none.

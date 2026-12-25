@@ -1240,6 +1240,13 @@ async function sceneRide() {
     check('the three medals, none won by a time like this, and how far off the first is', medals[0] === 3 && medals[1] === 0 && /^\d+\.\d\d s to Bronze\. /.test(medals[2]), JSON.stringify(medals));
     const ways = await ev("return [...document.querySelectorAll('.ride-done .gs-acts button')].map((b) => b.textContent).join(', ')");
     check('and the ways on, the ride first', ways === 'Ride again, Film it, Set up, Watch your film, Change track, Manga page, Leave', ways);
+    /* Change track from the results is over them, and Back is the results:
+     * it went to the set up page, with the run behind it and gone */
+    await ev("[...document.querySelectorAll('.ride-done .gs-acts button')].find((b) => b.textContent === 'Change track').click(); return 1;");
+    check('Change track is over the results', await until(`${R} return Boolean(document.querySelector('.tp-page')) && r.state === 'done' && !r.sheet;`, 20000));
+    await sleep(600);
+    await page.tap('Escape');
+    check('and Back is the results as they were', await until(`${R} return !document.querySelector('.tp-page') && r.state === 'done' && !r.hud.panel.hidden && !r.sheet;`, 5000));
     /* Ten splits down a short window pushed the last buttons off the panel's
      * foot (2026-12-23, the longer tracks). */
     await page.cdp.send('Emulation.setDeviceMetricsOverride', {

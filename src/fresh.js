@@ -217,6 +217,7 @@
     'src/game/drift/smokes.js',
     'src/game/drift/splits.js',
     'src/game/drift/stands.js',
+    'src/game/drift/stickers.js',
     'src/game/drift/stretches.js',
     'src/game/drift/take.js',
     'src/game/drift/tarmac.js',

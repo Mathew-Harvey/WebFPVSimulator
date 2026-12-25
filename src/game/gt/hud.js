@@ -127,7 +127,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-time b { display: block; font: 900 italic 38px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
 .gt-time.is-void b { color: #d9302c; }
 .gt-time span { display: block; font: 800 13px/1.5 var(--ui-font); letter-spacing: .03em; font-variant-numeric: tabular-nums; }
-.gt-time span:has(+ .gt-cupn:not(:empty)), .gt-time .gt-cupn { display: inline-block; } .gt-time .gt-cupn:not(:empty) { margin-left: 9px; padding: 0 6px; background: var(--k); color: var(--p); } .gt-time .gt-cupn.is-first { color: var(--amber); }
+.gt-time span:has(+ .gt-cupn:not(:empty)), .gt-time .gt-cupn { display: inline-block; } .gt-time .gt-cupn:empty { display: none; } .gt-time .gt-cupn:not(:empty) { margin-left: 9px; padding: 0 6px; background: var(--k); color: var(--p); } .gt-time .gt-cupn.is-first { color: var(--amber); }
 .gt-time .gt-goal:not(:empty)::before { content: ''; display: inline-block; width: .62em; height: .62em; margin-right: .4em; border: 2px solid var(--k); border-radius: 50%; background: var(--medal, transparent); }
 .gt-tower { position: absolute; left: 24px; top: 170px; width: 216px; background: var(--k); border: 3px solid var(--k); box-shadow: 4px 4px 0 #17131f66; }
 .gt-delta { position: absolute; left: 50%; top: 24px; transform: translateX(-50%) rotate(-2deg); padding: 7px 14px; font: 900 italic 24px/1 var(--ui-font); color: var(--k); background: var(--mint); border: 4px solid var(--k); font-variant-numeric: tabular-nums; }
@@ -212,7 +212,8 @@ body.is-gt .df-hud { display: none !important; }
 /* A phone held upright: the pedals have the bottom to themselves, and the
  * speed is over them. */
 @media (orientation: portrait) and (max-width: 700px) { .gt.has-touch .gt-slip { top: 68px; } .gt.has-touch .gt-tower { top: 172px; } .gt.has-touch .gt-lights { top: 324px; } .gt.has-touch .gt-dash { right: 14px; margin-right: 0; bottom: 152px; transform-origin: 100% 100%; } .gt.has-touch .gt-tip { max-width: calc(100vw - 32px); width: calc(100vw - 32px); padding: 9px 12px; font-size: 14px; } .gt.has-touch .gt-tip, .gt.has-touch .gt-lights:not([hidden]) ~ .gt-tip { top: auto; bottom: 262px; } .gt-note { white-space: normal; width: max-content; max-width: calc(100vw - 40px); box-sizing: border-box; text-align: center; } }
-@media (max-height: 480px) { .gt-flag { top: 58px; padding: 5px 12px; border-width: 3px; font-size: 14px; } .gt-which span { display: none; }
+/* (under the word in the middle, which is as far down a low window as that) */
+@media (max-height: 480px) { .gt-note { top: 150px; } .gt-flag { top: 58px; padding: 5px 12px; border-width: 3px; font-size: 14px; } .gt-which span { display: none; }
   /* (and clear of the notch at either end: Pause steps in from it, on to Camera) */
   .gt-touch { left: env(safe-area-inset-left); right: env(safe-area-inset-right); } .gt-slip, .gt-tower { left: max(16px, env(safe-area-inset-left)); } .gt-side.is-l { left: calc(192px + max(16px, env(safe-area-inset-left))); } .gt-side.is-r { right: max(60px, env(safe-area-inset-right)); } }
 /* what is read at a glance is 1.17 times on a 1080p window, and taller than

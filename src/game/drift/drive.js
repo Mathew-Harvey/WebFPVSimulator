@@ -51,6 +51,7 @@ import {
 import { Mirror } from './mirror.js';
 import { Meet, helmet } from './meet.js';
 import { Rivalry } from './rivalry.js';
+import { badge, stick } from './stickers.js';
 import { MANNERS, Wits, mannered } from './wits.js';
 import { Banter } from './banter.js';
 import { Horn } from './horn.js';
@@ -829,6 +830,12 @@ export class Drive {
     });
   }
 
+  /* What everybody you have beaten left on it (./stickers.js), or just `one`
+   * of them, on to a car that has the rest. */
+  sticks(one = -1) {
+    stick(this.drawn.me, this.prefs.car, SKILLS.map((q, k) => (one < 0 || one === k) && this.rivalry.of(k).won > 0));
+  }
+
   /* The car in the garage, and its paint. */
   car(id, livery) {
     const n = DRIFT_BODIES[id].liveries.length;
@@ -840,6 +847,7 @@ export class Drive {
       this.leaves(this.drawn.me);
     }
     this.drawn.me = new DrawnCar(id, this.prefs.livery, { size: this.lite ? 1024 : 2048, light: this.dh.light, beam: true });
+    this.sticks();
     this.dress(this.drawn.me);
     this.me = new Entry(id, this);
     this.me.car.auto = this.prefs.auto;
@@ -1640,6 +1648,7 @@ export class Drive {
     }
     this.nextCup(mode === 'cup');
     this.cupWon = 0;
+    this.stuck = false;
     this.mode = mode === 'cup' ? 'battle' : mode;
     this.pal = this.company(mode);
     this.round = 0;
@@ -2242,6 +2251,12 @@ export class Drive {
     }
     if (T && T.last && !T.tie) {
       this.rivalry.told(this.skill, T.mine - T.theirs, this.manner);
+      if (T.won && this.rivalry.of(this.skill).won === 1) {
+        /* beaten for the first time: on it now, for the picture behind the
+         * results. Nobody is driving */
+        this.stuck = true;
+        this.sticks(this.skill);
+      }
       write(RIVALS, this.rivalry.kept);
     }
     this.win = T && T.last && !T.tie ? new Win(this, T.won) : null;
@@ -2395,6 +2410,9 @@ export class Drive {
       if (this.cupWon) {
         left.lastChild.append(make('span', 'gs-badge', this.cupWon === 2 ? 'Gold' : 'Silver'));
       }
+      if (this.stuck) {
+        left.lastChild.insertAdjacentHTML('beforeend', `<span class="dr-stuck">${badge(this.skill)}</span>`);
+      }
       const D = el('div', 'dr-duel');
       const pair = (x, y, z, kind = 'span') => D.append(el(kind, '', x), el('em', '', y), el(kind, '', z));
       pair(tr('You'), '', name);
@@ -2432,6 +2450,8 @@ export class Drive {
         left.append(make('p', 'gs-line dr-gift', 'Rainbow smoke is yours!'));
       } else if (this.cupWon) {
         left.append(make('p', 'gs-line dr-gift', this.cupWon === 2 ? 'In gold: you lost to none of them.' : 'In silver. Lose to none of the three and the cup is gold.'));
+      } else if (this.stuck) {
+        left.append(make('p', 'gs-line dr-gift is-one', 'Their sticker is on your car now.'));
       } else if (spare === left || tie || !last || told) {
         line(told ? 'You went past them. A chase is paid behind the car ahead, never in front of it.' : (b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v)), b ? spare : left);
       }

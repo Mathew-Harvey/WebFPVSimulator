@@ -86924,6 +86924,33 @@ place"), and the Hop button is quoted the same way in German, French, Spanish an
 Checks: lint:i18n ok, lint:preload passed, the hint lines translated in German and Japanese by the game's own translator.
 Latency: none, words only.
 
+## 2026-12-25 12:20Z, drift, Christmas rounds 27 and 28: a rival who waits for you, and the long driving check
+
+**A rival you had lost was gone for good.** Somebody helped halfway behind a Pro was 206 m back at the worst, chasing an
+empty road. A Rookie or a Pro more than 50 m ahead now strolls down the straights, down to a bit over half pace, and drives
+every bend at the pace and the angle they always do (`stroll` and `open()` in bot.js), so nothing you are near enough to
+see is slowed for you. A Legend waits for nobody. The worst is under 125 m. They say so too: four lines for a driver who has
+left you behind (`lost` in banter.js).
+
+What went wrong: slowing them everywhere cost a rival 16 of their 37 marks, because a slow bend is not a slide. And the
+first reading of it all was the tool's fault: the pretend player in check:tandem was never told of the car they chase,
+which the game does tell the help, so they drove through the rival half the time. The tool tells it now, and a new check
+holds the gap: within 26 m of a Rookie and a Pro all the way with all the help, never past them.
+
+**check:drive was red on 3 of 2,907**, found by the release thread and here at the same time. Two were this morning's help
+for a real wheel on Halfway (d33376e1): a learner in the V8 at Owl Wood 0.4 of a mark short, and one knock at Millers Drop.
+Swept over nine settings on both roads: CATCH 0.5 to 0.45 and BRINGS 0.5 to 0.7 pass both and every other road; more
+catching than that is what put the car in the bank.
+
+The third was there before this morning (it fails the same at 5e9f0500, whose entry above says "whole, no failures": that
+run was before the join, and was not run again after it. That was wrong of me). It is the step from Halfway to Manual, a
+mean over 38 roads with one driver on each, held to ten marks. ARGUED, not loosened: a Manual run is worth nought to 85, so
+one driver a road puts the mean out by two or three, and four sets of 38 gave steps of 10.4, 8.4, 9.6 and 8.8. The check
+now asks four drivers a road, in turn in each car, and the bar is the same ten. The step is 9.3. Said plainly: that is
+close to the bar, and a pretend driver on Manual does still hit something hard two or three times a run.
+
+Latency: one test a step of a rival's own reckoning, nothing drawn. No car's physics moved.
+
 ## 2026-12-25, a radio rider's results went away half a second after they came up
 
 On the downhill a pushed pedal stick presses the lit button on the results, after 0.45 s, so a radio with no button to
@@ -87057,6 +87084,31 @@ pole in the catalogue (German "Stange"); the GT thread was asked to use it.
 
 Checks: lint:i18n ok (7668 strings), the lines translated in German and Japanese by the game's translator. Latency: none.
 
+## 2026-12-25 12:53Z, drift, Christmas rounds 29 and 30: a critical look by every light, and stickers
+
+**Looked at** Futamine at midday, Momijisawa by moonlight on Low and High, Port Calista from low down, Palmera from the
+bonnet at dusk, Copper Hollow from the seat under cloud, Kirigaoka at night. One fault of the game's: at 960 wide, "Fast
+right! Throw it in early and stay on the gas" ran over the rival's card. With a card beside it a long small line goes under
+the big one now.
+
+What went wrong: half an hour went on a milky wash over every slide that was my own picture tool, started with no camera
+named. The smoke round a lens counts the driver's own only when nobody is driving, and an unknown camera is nobody. The game
+cannot be in that state (prefs are held to the list as they are read). The tool has a camera now.
+
+**Stickers** (stickers.js, new). A rival beaten for the first time leaves one on your car, for good: the Rookie the green and
+yellow leaf of a new driver, the Pro a bolt, the Legend a crown. Either side of the number plate, the crown in the back
+window (the V8 has slats there, so over its round badge), and all three up the doors. It is slapped on to "You win" in the
+results. Whoever has beaten them already has theirs at once: it is read from what the rivals remember.
+
+Painted into the car's own picture, so the car is drawn as before, in the same draws. While a car is made it goes up with it.
+At a win the picture is on the card already and is not sent again (8 MB on High): the three pieces go one a picture by the
+way a scrape goes, and under any scrape that is there, or mending the car would take a sticker off.
+
+The check of company on a free drive failed one run in six: its pretend follower went by the rival where that one was slow
+in a bend, which is allowed. It asks that they follow for most of the time now, and are never lost while they do.
+
+Latency: none in a run. No draw, no program, no upload while somebody drives.
+
 ## 2026-12-25, bikes: Christmas Day round 18, ridden as somebody new
 
 **The words under the clock lay on it for everybody still being taught.** While the lesson is up its own style moved them
@@ -87133,6 +87185,90 @@ first version of the new shapes cost up to 3.2 thousand triangles a frame more o
 
 Latency: none, by proxy. On Medium, frames that draw a shadow, before and now: Steinbock 449.7 to 447.5, 363.2 to 361.5,
 410.9 to 409.6 thousand triangles, Timber Hollow 495.6 to 492.6, 439.2 to 434.7, 482.8 to 479.0. Low has no such map.
+
+## 2026-12-25, friends' rooms in nine languages, and on a phone held sideways
+
+About 40 lines of the room pages and banners stayed English with another language picked (the host heading, "(optional)",
+welcome, room code, join, move and swap, ready counts, "Home in"). Added, with patterns where a name goes in. "Go to
+{0}" goes through trf, because "Go to" has no three letter run for a pattern to hold on to.
+
+Pilot counts were wrong rather than English: "{0} of {1}" is the trick film's rotation key, so "1 of 16" read "1 16" in
+German and "1 (16)" in Russian. The rooms now write 1/16 where the label beside it says what is counted, and "1 of 16
+pilots" where it does not. A full room with no name no longer says "Room That room".
+
+On a phone held sideways (max-height 520) the room's form pages left the fields about 100 px to scroll in, now about 220:
+smaller title, tighter rule, the note beside its button. The "In a room" card's Got it button fits without a scroll.
+
+Also four new drift rival lines, for the drift thread's balloons.
+
+## 2026-12-25 Surf, round eleven: the hand in the wall
+
+Five whole heats looked at a picture at a time.
+
+- **The hand cuts the wall.** In a barrel the back hand is held in the wall, and nothing came of it. A feather of spray comes
+  off it now, out over the board and back past them (`handOf` in src/maps/surf/surfers.js, out of the drops there are).
+- **The second wave began two hundred metres off.** The first picture of a wave can be of somewhere else, behind the page
+  that is being turned; what keeps a surfer from jumping took that for six thousand metres a second and brought them in
+  over a third of a second, behind their own wave. A first picture says nothing about how fast they go (`steady`).
+- **A rival is in the middle of their picture.** At the foot of a tall wave they were against the top edge, over half a
+  picture of dark water. They are no further up than a quarter of the way from the middle to the top (`HIGHEST`).
+- "Barrel +0.0" is "Barrel" until there is something to add.
+
+What went wrong: the feather was there from the first go and could not be seen. It was thrown out from the wall slower than
+the wave comes on, so the wall had it back in a picture or two.
+
+Checked: check:surf, and the new check of a wave's first pictures fails on the tree before this one (353 m). A phone on Low
+at Motu Mana looked at. Not flown.
+
+Latency: nothing in the input path. In a barrel six drops more every 22 thousandths of a second, two on Low, out of a pool
+that is drawn whole as it was: no draw added, less than a turn throws. Not timed on a GPU.
+
+## 2026-12-25, GT: Christmas Day, the sixteenth list
+
+- **Match me finds the driver's pace while the race is on** (`settle()` in src/game/gt/race.js). It picked the next race's rivals
+  off the last one, so the first race was a guess, and in a long one whoever led by lap five drove the rest alone. For
+  every stretch of road (LEG, 1.7 km or so) after the first, the player's time over it is put beside the rivals'. Quicker
+  than the best of them, they all find what is missing; slower than the last few, they give it; anywhere between, nothing.
+  With seconds of empty road there is a shade more. It is what they are worth that changes, over some seconds, as another
+  step of How quick would have: never where they are, nor anything of the player's car. Off in rooms, in cups (whose rivals are
+  picked once) and with a step of rivals picked by hand. The results take the step they had come to, so the next race starts there.
+  A robot too quick for its rivals, last lap of seven (four on the two long ones), the nearest car: 11.6 to 53.0 s off on eight
+  circuits and 1.6 on Ryusei Ring; now 0.2 to 1.1 s on all nine. One too slow for them: 0.4 to 0.8 s.
+- **"A lap to qualify" goes for a cup too**: each of its races starts with one, among the cup's own rivals, and the lap stands
+  for that race however often it is begun again.
+- **FAULT (list thirteen's): an empty line in the lap's card.** The place in the cup, with nothing in it, still took a line, and on a
+  phone on its side that pushed the best lap under the running order. And a word in the middle lay on its note there.
+- Looked at and left: night on two circuits from two cameras; draws and triangles on Low on all nine (46 to 148 draws,
+  106 to 269 thousand triangles with the pack in view, at or under what they were); rivals flashing their headlights,
+  which a mirror this size would not show.
+
+What went wrong. Looked at once a lap it did nothing for a race of three, or for one lap of Eifelwald; and rivals raised to the
+player's pace while they were stuck in a queue went off and won by nine seconds, so they give back what is too much when one
+is getting away. The check's own first version measured a last lap the two long circuits never reached, and said NaN.
+
+Checked: gt-check on all nine tracks, then the new part `settle` on each again after its last change; minigames-check gt, gtshots, gtcup, gtquali, gttouch;
+together-shots gt (its first run beside three others ran out of time waiting for the table, and passed by itself); ride-monkey seeds 73 and 74; the nine films run again and the same; lint:i18n, lint:preload.
+`npm run verify` not run: no change to the plant, the ABI or the build. Not driven.
+
+Latency: nothing in the input path and nothing drawn. A sort of twelve numbers when a car passes a mark every kilometre and a half.
+
+## 2026-12-25, the burst stickers and the empty Rooms shelf
+
+"NEW!" and "POW!" on the menu cards are SVG text, which the Steam translator skips, so burst() asks tr() itself and draws
+a longer word smaller. The empty Rooms shelf dropped a lower case kind into its sentence ("rooms freestyle" in Russian):
+three whole sentences now, same English. On a short screen the shelf's rows close up and the empty state drops the face,
+so the words and Pick a map are on the screen. Latency: none.
+
+One more drift line in nine languages for its thread ("Their sticker is on your car now.").
+
+## 2026-12-25, Mini games opens on the game last chosen
+
+Each game's track page remembers its track, but the Mini games page started on GT after every reload. The game chosen
+there is kept in the browser now (webfpv.games.last.v1) and the page starts on it. Held by a check in the menu scene,
+which failed on the old code (cursor on GT) and passes now.
+
+Checks: minigames-check --only=menu all passed; check:rooms 238 passed, 0 failed after the Rooms shelf change. Latency:
+none, one localStorage read on turning to the page.
 
 ## 2026-12-25, bikes: Christmas Day round 20, Race day
 

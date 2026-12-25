@@ -356,8 +356,9 @@ export class Person {
     return ask;
   }
 
-  /* And what the car is given for it, as src/game/drift/drive.js has it. */
-  drive(dt, car) {
+  /* And what the car is given for it, as src/game/drift/drive.js has it. `lead`
+   * is the car it chases, for the help, which was told of it with chase(). */
+  drive(dt, car, lead = null) {
     const { input: I } = this;
     const ask = this.hands(dt, car);
     const whole = this.kind === 'keys';
@@ -365,7 +366,7 @@ export class Person {
     if (this.kind === 'wheel' && !this.mode) {
       Object.assign(I, ask);
     } else if (this.mode === true) {
-      Object.assign(I, this.help.step(dt, car, ask));
+      Object.assign(I, this.help.step(dt, car, ask, lead));
     } else if (this.mode === 'half') {
       if (this.kind === 'wheel') {
         ask.steer = rimAsks(ask.rim);

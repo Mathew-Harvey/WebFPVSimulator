@@ -88087,6 +88087,29 @@ over the end of the name on seven of the drift tiles. The tags are smaller on a 
 room for, past an edge or under a tag, is set smaller until it has (src/ui/trackpage.js). Checks: minigames-check words
 (new line, fails before, passes after) and tracks; seen in en, de and fr. Latency: none, menus only.
 
+## 2026-12-25, GT: Christmas Day, the twentieth list: words on a phone, and what was looked at
+
+Faults only. **Mended:** on a phone what a race says lay on what else it said: the call on the order of the cars, the lap's
+gap on the flag, the driving tip on the note about the start, worst held upright and in Russian. An upright phone has a
+place for each (src/game/gt/hud.js), a tip waits while a call or a note is where it would be, and a phone on its side
+shows four of the field where the fifth was under the steering thumb. minigames-check gttouch has a new line: nothing said
+on the road lies on anything, at 844x390, 667x375, 1024x768, 390x844 and 390x664, in English and Russian, from the lights to
+the race. It fails at all five on the page as it was and passes now.
+
+**Mended:** with everybody else home, a slow driver was told in the order that they were sixteen laps ahead in a race of three,
+and was shown a blue flag for cars that had finished, because those roll round and round until the last is in. A car that
+is home did its laps and no more (`went` in race.js), and nobody who is home is waved by. gt-check part `counts` has a line
+for it, which fails without the mend (blue flag, 13 laps, 900 s) and passes with it. A seeded race is what it was to the bit,
+so the films stand.
+
+**Looked at, and nothing found:** 40 whole races on 20 maps and tracks that players built (two of the twenty three have no
+room for a lap and say so, one has no ground, one is indoors); the player standing in the road, crawling, parked beside it and
+braking hard in front of all eleven, at Ryusei Ring, the mountain and Golden Ridge (nobody over, nobody thrown, all of
+them past); the longest race of five tracks, eight to twelve laps where a track has them, with the tyres and the fuel going down;
+races by night on six tracks, from the seat and as films; whole races at two phone sizes in Russian by night.
+
+Checks: minigames-check gttouch, gtshots, gtquali, anywhere passed, gt-check whole on Ryusei Ring 381 passed. Latency: none, styles and the words a phone shows.
+`npm run verify` was not run (no plant, ABI or build change).
 ## 2026-12-25 16:26Z, the button presser drives the wharf and the station street
 
 `ride-monkey --end=1` runs each game to its results first, but Kamome Wharf and Ekimae were not in its list and were
@@ -88100,6 +88123,37 @@ moved no light, because the menu's poll stood down for the page over it and noth
 The menu's poll now walks that row while such a page is up (src/ui/ui.js, pollPad; the same for GT's Best laps). Checks:
 minigames-check overpause, a new line that fails before and passes after; seen on GT and surf, B back to the pause and B
 again to the game. Latency: none, the row is polled only while that page is over the pause.
+
+## 2026-12-25 16:29Z, drift: the graphics changed in the middle of a Cup
+
+A graphics setting changed on the pause builds the place again and puts the driver back at the start line. In a Cup it put
+them in a battle that was not the Cup's: the race they had got to was still kept, and nothing on the road said so. It is
+the same race of the same Cup now. A line in the ring scene, which failed with the mend half made (the race lost).
+
+Also driven, and nothing found: whole Cups and a judged run by thumb alone on a page the size of a phone, with every
+assist, half of them and none. `npm run check:drive` whole after the join: 2,907 lines, 0 failed.
+
+Latency: none.
+
+## 2026-12-25 16:40Z, drift: the rival's words on a small laptop, and a correction
+
+In a window 481 to 640 px high what a rival says is said on their card, and it lay over half of "2 m ahead". It sits over
+the foot of the card now, where the bar is. A line in the drive scene at three sizes; it failed at the two low ones
+before the mend.
+
+**A correction to 16:10Z above.** The night there is called `moonlit` in src/game/drift/circuit.js, and the pretend
+players had been given `night`, which is no hour at all, so what was written down as "night" was driven by the track's
+own light (dusk was dusk). Driven again by moonlight: Cups at Kirigaoka, Port Calista, Palmera, Futamine and Kamome
+Wharf and a judged run with no help at Hoshizaka. Nothing found.
+
+Latency: none, one rule of the page.
+
+## 2026-12-25, a pad's B out of Career goes back one page
+
+B out of Career closed it and the menu under it, which had not been read while Career was up, took the same press and turned
+back again, past Fly solo to the cover. Escape and the Back button did not. The shell now rearms the menu's pad while
+Career has it, as it does for the Steam offer (src/main.js). Checks: career-ui-check, a new line that fails before and passes
+after, 104 and 105 passed (desktop, phone). Latency: none, one flag while Career is up.
 
 ## 2026-12-25, surf round sixteen: whole heats by a robot, looking for what a stranger would call broken
 
@@ -88132,6 +88186,23 @@ a whole wave. And the first way of sending whoever waits was cut off at 85 m at 
 said and I would not have seen at the spot I was looking at.
 
 Five new checks. Latency: one class put on and off at the ends of a wave. Nothing on the way from the hands to the board.
+
+## 2026-12-25, a pad works the web's Browser or Steam page
+
+With a pad, A did nothing on the page "Get it on Steam" opens, its button included, and the D-pad walked the gate behind it.
+The page now holds a pad row of its own (the cross, the store's button, Keep flying free; src/share/steampage.js) and the
+menu under it only asks for that row while the page is up (src/ui/ui.js pollPad). Not checked: whether a real browser lets
+a pad's press open the store's tab, which a fake pad cannot tell. Checks: minigames-check steampage, new, two lines fail
+before and pass after. Latency: none, title pages only.
+
+## 2026-12-25, the check on the bikes' edges takes its pad out of the rider's hand first
+
+`minigames-check rideedges` failed two times in three beside other browsers, at Enter on "Watch your film", and passed
+alone. Two longer waits did not mend it, and the first of them went in on a guess. What it was: the check's own pretend
+pad is taken away just before a whole run is stepped in one go, the game pauses for a pad pulled out half a second of
+play later, as it should (`BodyHands.pulled`, with its own check), and on a slow machine that half second fell inside the
+stepped run, so the pause lay over the results. The check puts the pad down first now, and waits as briefly as before.
+Three at once beside the rest: all passed. No game code. Latency: none.
 
 ## 2026-12-25, surf round seventeen: a long sitting, full rooms and long words
 

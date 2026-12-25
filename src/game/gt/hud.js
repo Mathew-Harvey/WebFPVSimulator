@@ -224,7 +224,26 @@ body.is-gt .df-hud { display: none !important; }
 @media (max-width: 520px) { .gt-side { top: calc(52% - 44px); height: 88px; width: 38px; } .gt-side.is-l { left: 6px; } .gt-side.is-r { right: 6px; } }
 /* A phone held upright: the pedals have the bottom to themselves, and the
  * speed is over them. */
-@media (orientation: portrait) and (max-width: 700px) { .gt.has-touch .gt-slip { top: 68px; } .gt.has-touch .gt-tower { top: 172px; } .gt.has-touch .gt-lights { top: 324px; } .gt.has-touch .gt-dash { right: 14px; margin-right: 0; bottom: 152px; transform-origin: 100% 100%; } .gt.has-touch .gt-tip { max-width: calc(100vw - 32px); width: calc(100vw - 32px); padding: 9px 12px; font-size: 14px; } .gt.has-touch .gt-tip, .gt.has-touch .gt-lights:not([hidden]) ~ .gt-tip { top: auto; bottom: 262px; } .gt-note { white-space: normal; width: max-content; max-width: calc(100vw - 40px); box-sizing: border-box; text-align: center; } }
+@media (orientation: portrait) and (max-width: 700px) { .gt.has-touch .gt-slip { top: 68px; } .gt.has-touch .gt-tower { top: 172px; } .gt.has-touch .gt-lights { top: 324px; } .gt.has-touch .gt-dash { right: 14px; margin-right: 0; bottom: 152px; transform-origin: 100% 100%; } .gt.has-touch .gt-tip { max-width: calc(100vw - 32px); width: calc(100vw - 32px); padding: 9px 12px; font-size: 14px; } .gt.has-touch .gt-tip { top: auto !important; bottom: 250px; } .gt-note { white-space: normal; width: max-content; max-width: calc(100vw - 40px); box-sizing: border-box; text-align: center; }
+  /* upright there is one column, and what is said goes down it: the clock, the
+   * order, then a flag or the word in the middle, then a line of advice. The
+   * gap to the time to beat is beside the order, and the chip for the help
+   * over the dash and not on the gear. */
+  .gt.has-touch { --said: 320px; }
+  .gt.has-touch :is(.gt-flag, .gt-call) { top: var(--said); } .gt.has-touch .gt-note { top: calc(var(--said) + 46px); } .gt.has-touch:has(> .gt-lights:not([hidden])) .gt-note { top: calc(var(--said) + 96px) !important; }
+  .gt.has-touch .gt-delta { left: auto; right: 24px; top: 176px; transform: rotate(-2deg); }
+  .gt.has-touch .ac { bottom: 252px; } .gt.has-touch:has(> .gt-tip:not([hidden])) .ac { visibility: hidden; } }
+@media (orientation: portrait) and (max-width: 700px) and (max-height: 719px) { .gt.has-touch { --said: 264px; } .gt.has-touch .gt-lights { top: 262px; } .gt.has-touch .gt-note { top: 304px; font-size: 13.5px; padding-block: 6px; } .gt.has-touch .gt-call { font-size: 28px; top: 269px; } .gt.has-touch:has(.gt-note:not([hidden])) .gt-tip { visibility: hidden; } }
+/* how to steer waits for the word in the middle, and goes under the line that
+ * says when the car is one's own: it lay on both */
+.gt.has-touch .gt-call.on ~ .gt-tip { visibility: hidden; }
+.gt.has-touch:has(.gt-note:not([hidden])) .gt-lights ~ .gt-tip { top: 182px; }
+@media (max-height: 480px) { .gt.has-touch:has(.gt-note:not([hidden])) .gt-lights ~ .gt-tip { top: 208px; } }
+/* and in the longest of the languages it all keeps between what is down either
+ * side: the order and the clock, and the chip for the help */
+@media (orientation: landscape) { .gt.has-touch .gt-call { font-size: clamp(28px, 4.7vw, 84px); } .gt.has-touch .gt-tip { max-width: min(62vw, 490px); } }
+@media (min-height: 481px) and (orientation: landscape) { .gt.has-touch .gt-call { top: max(24%, 198px); } }
+@media (orientation: landscape) and (max-width: 760px) and (max-height: 480px) { .gt.has-touch .gt-lights { zoom: .74; } .gt.has-touch .gt-call { font-size: 27px; } .gt.has-touch .gt-tip { max-width: 276px; padding: 7px 10px; font-size: 13px; } .gt.has-touch .gt-note { box-sizing: border-box; width: max-content; max-width: 290px; white-space: normal; text-align: center; font-size: 13.5px; } }
 /* (under the word in the middle, which is as far down a low window as that) */
 @media (max-height: 480px) { .gt-note { top: 164px; } .gt-flag { top: 58px; padding: 5px 12px; border-width: 3px; font-size: 14px; } .gt-which span { display: none; }
   /* (and clear of the notch at either end: Pause steps in from it, on to Camera) */
@@ -548,8 +567,9 @@ export class Hud {
   /* How many rows of the order there is the height for. */
   fit() {
     const h = window.innerHeight;
-    /* (a phone held upright has the lamps under the first five) */
-    const most = this.box.classList.contains('has-touch') && window.innerWidth < Math.min(701, h) ? 5 : h < 480 ? (this.box.classList.contains('has-touch') ? 5 : 4) : (h < 640 ? 7 : 99);
+    /* (a phone held upright has the lamps under the first five, or three; one on
+     * its side has the thumb that steers under four) */
+    const most = this.box.classList.contains('has-touch') && window.innerWidth < Math.min(701, h) ? (h < 720 ? 3 : 5) : h < 480 ? 4 : (h < 640 ? 7 : 99);
     /* from the seat it ends over the mirror on that side, which has whoever is
      * behind in it: all twelve on a tall screen, and those round you on a laptop's */
     this.shown = Math.min(this.rows.length, most, this.seat ? Math.max(4, Math.floor(((h / (uiScale() * (window.innerWidth >= 1800 && h >= 940 ? 1.17 : 1))) * 0.48 - 180) / 26)) : 99);

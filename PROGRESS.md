@@ -85881,3 +85881,34 @@ Checked: the panel measured after a driven battle at 1280x720 in de, fr, ru, es 
 - Checked: minigames-check drive 81 and drivetouch 19, together-shots drive (two failures while check:tandem and the monkey
   had the machine, none on its own), check:tandem as it should be, ride-monkey Hoshizaka seeds 61 and 62, lint:preload.
   verify not run.
+
+## 2026-12-25: GT, the seventh list
+
+Mat, 01:09Z: "use this time to polish and keep generating improvement lists and doing them". Branch
+`claude/project-thread-e02isz`, on 6dc8799b of the release branch.
+
+- `src/game/gt/hands.js`: `padFeel(m, brake, throttle)` says what a pad does, and `rumble` takes the two triggers where a
+  browser has `trigger-rumble`. It buzzed in 82 to 92 frames of a hundred of a clean lap, and does in 1 to 12: a tyre near
+  its limit, a wheel that locks or spins, a kerb. `gt-check` has a part for it, `pad`.
+- `src/car/body.js`: `buildWheel(W, true)` is the wheel as an eye has it at speed, rings with a streak in each and no
+  spokes, and `drawncar.js` puts it on over 17 m/s and takes it off under 15, for a car whose wheel has `blur: true`, which
+  is the five race cars. Drift's have none and are as they were, but there are two more flats (`spun`, `spin`) for them.
+- `src/game/gt/trophy.js`, `cover.js`: a cup that ends in the first three. The trophies are kept in
+  `webfpv.gt.trophies.v1`. `openPage` (drift's `runpage.js`) takes a `draw` and a number of `panels` for it.
+- The arrow for a car alongside is for one 3.7 m back and more, not 3: at 3 it is half in the picture.
+
+Latency: no change while driving. A wheel at speed is the same draw with another shape of 670 triangles for 690, the same
+three attributes and no new program; each of the five is 20 KB sent once. The trophy and the cover are made on the
+results, with nobody driving. Proxies only: there is no graphics card here.
+
+What went wrong: the first fast wheel was three fat blocks of two colours that read as a hazard sign, and was drawn again
+as rings. The check on it asked the car's seat in the list for its shape, which only the drawn car has. Joining drift's
+newer `runpage.js`, which draws the poster only when it is saved, had both of us in the same ten lines: the poster goes
+through `draw` too.
+
+Run on the joined tree: minigames gt, gtfilm, gtcup, gtshots, gttouch, gtload, gtwheel, gtcrash, controls, fit, drift,
+driftbots, drive; together-shots gt; `gt-check --only=pad,film` on gtring and gtnuit; check:rig; lint:preload; ride-monkey
+seeds 61 and 62 on gtring, and 40 to 57 two to a track on the tree before the wheels. A seeded race is the same to the
+last bit as before the list, so the rest of gt-check was not run again. `npm run verify` was not: nothing in the plant, the
+module or the build moved.
+

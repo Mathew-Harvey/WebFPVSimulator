@@ -2478,6 +2478,8 @@ export default {
 "8ht25c": "O carro freia, você vira.",
 "inxzhg": "Rivais mais rápidos",
 "ci0qrk": "Rivais mais lentos",
+"1as8djr": "Ainda conta.",
+"1nwecmi": "De novo. Mais rápido.",
 "6r77sg": "Marcha a ré",
 "177vyfg": "Volta de bronze",
 "18zwqf1": "Volta de prata",
@@ -2485,6 +2487,9 @@ export default {
 "1hoydon": "Tamanho padrão: a imagem é desenhada com cerca de 2 milhões de pixels, qualquer que seja o tamanho da tela, e depois esticada para caber. O menor atraso, e suave em uma tela 4K. Mais nítida e Tamanho total desenham mais, o que custa tempo de quadro e, portanto, atraso. O texto e os menus ficam nítidos de qualquer forma.",
 "j4dpzi": "acima da água",
 "15petx9": "Precisava de {0} e foi com tudo",
+"jds4qw": "Você viu essa?",
+"1a2w6oh": "Foi a onda que começou",
+"31k1eh": "Mais uma onda. Só uma",
 "sb6g57": "Mais uma!",
 "a3x4v9": "CONSEGUIU",
 "92k1do": "Deixou passar {0} ondas para esperar esta",
@@ -7454,5 +7459,8 @@ export default {
 "16jw3sz": "Volte com os pneus quentes",
 "16ufhjm": "Pé na tábua",
 "1g7pxdb": "{0} está levando a sala para lá. Se ficar, você continua aqui com quem mais ficar.",
-"z6hgfd": "Você continua aqui com quem ficar."
+"z6hgfd": "Você continua aqui com quem ficar.",
+"3x6lyt": "De um lado pro outro!",
+"mtyv0b": "Uma reta longa!",
+"3z1qrx": "Freio de mão, depois esquerda, direita, esquerda"
 };

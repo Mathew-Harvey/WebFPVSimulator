@@ -2478,6 +2478,8 @@ export default {
 "8ht25c": "Elle freine, tu tournes.",
 "inxzhg": "Rivaux plus rapides",
 "ci0qrk": "Rivaux plus lents",
+"1as8djr": "Ça compte quand même.",
+"1nwecmi": "Encore. Plus vite.",
 "6r77sg": "Marche arrière",
 "177vyfg": "Tour de bronze",
 "18zwqf1": "Tour d'argent",
@@ -2485,6 +2487,9 @@ export default {
 "1hoydon": "Taille standard : l'image est dessinée avec environ 2 millions de pixels, quelle que soit la taille de l'écran, puis étirée pour s'ajuster. Le plus faible retard, et un peu floue sur un écran 4K. Plus nette et Pleine taille dessinent davantage, ce qui coûte du temps d'image et donc du retard. Le texte et les menus restent nets dans les deux cas.",
 "j4dpzi": "au-dessus de l’eau",
 "15petx9": "Il fallait {0}, alors à fond",
+"jds4qw": "Tu as vu celle-là ?",
+"1a2w6oh": "C'est la vague qui a commencé",
+"31k1eh": "Encore une vague. Une seule",
 "sb6g57": "Encore un !",
 "a3x4v9": "RÉUSSI",
 "92k1do": "{0} vagues laissées passer pour attendre celle-ci",
@@ -7454,5 +7459,8 @@ export default {
 "16jw3sz": "Reviens avec des pneus chauds",
 "16ufhjm": "À fond",
 "1g7pxdb": "{0} emmène le salon là-bas. Reste et tu continues ici avec ceux qui restent aussi.",
-"z6hgfd": "Tu continues ici avec ceux qui restent."
+"z6hgfd": "Tu continues ici avec ceux qui restent.",
+"3x6lyt": "D'un côté à l'autre !",
+"mtyv0b": "Une longue ligne droite !",
+"3z1qrx": "Frein à main, puis gauche, droite, gauche"
 };

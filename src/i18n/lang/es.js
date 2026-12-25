@@ -2478,6 +2478,8 @@ export default {
 "8ht25c": "El coche frena, tú giras.",
 "inxzhg": "Rivales más rápidos",
 "ci0qrk": "Rivales más lentos",
+"1as8djr": "Cuenta igual.",
+"1nwecmi": "Otra vez. Más rápido.",
 "6r77sg": "Marcha atrás",
 "177vyfg": "Vuelta de bronce",
 "18zwqf1": "Vuelta de plata",
@@ -2485,6 +2487,9 @@ export default {
 "1hoydon": "Tamaño estándar: la imagen se dibuja con unos 2 millones de píxeles, sea cual sea el tamaño de la pantalla, y luego se estira para encajar. El menor retardo, y algo suave en una pantalla 4K. Más nítida y Tamaño completo dibujan más, lo que cuesta tiempo de fotograma y por tanto retardo. El texto y los menús se ven nítidos en ambos casos.",
 "j4dpzi": "sobre el agua",
 "15petx9": "Necesitaba {0} y fue a por todas",
+"jds4qw": "¿Viste esa?",
+"1a2w6oh": "Empezó la ola",
+"31k1eh": "Una ola más. Solo una",
 "sb6g57": "¡Una más!",
 "a3x4v9": "¡LO LOGRASTE!",
 "92k1do": "Dejó pasar {0} olas para esperar esta",
@@ -7454,5 +7459,8 @@ export default {
 "16jw3sz": "Vuelve con las gomas calientes",
 "16ufhjm": "A fondo",
 "1g7pxdb": "{0} se lleva la sala allí. Si te quedas, sigues aquí con quien más se quede.",
-"z6hgfd": "Sigues aquí con quien se quede."
+"z6hgfd": "Sigues aquí con quien se quede.",
+"3x6lyt": "¡De lado a lado!",
+"mtyv0b": "¡Una recta larga!",
+"3z1qrx": "Freno de mano: izquierda, derecha, izquierda"
 };

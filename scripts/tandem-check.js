@@ -293,7 +293,8 @@ function half(C, W, {
         M.pairs.push([-sa, -sb]);
       }
     }
-    for (const [k, e] of [[0, a], [1, b]]) {
+    /* (not what they do down a straight for the fun of it) */
+    for (const [k, e] of them.hands.wits && them.hands.wits.swing ? [] : [[0, a], [1, b]]) {
       const s = e.car.slip;
       const q = s > 0.2 ? 1 : (s < -0.2 ? -1 : 0);
       if (q && q !== side[k]) {
@@ -416,7 +417,7 @@ async function road(id) {
             kind, skill, seed, leads, manner,
           });
           out.push({
-            road: id, kind, skill, seed, manner, leads, t: R.t, slides: R.slides, gap: R.gap, door: R.door, near: R.near, pairs: R.pairs, swaps: R.swaps, taps: R.taps, bangs: R.bangs, dips: R.dips, lead: R.lead.total, chase: R.chase.total, close: R.chase.close, copy: R.chase.copy, lost: R.lost, youLost: R.youLost, spins: R.spins, gaps: R.gaps, hung: R.hung, kicks: R.kicks, saws: R.saws, off: R.off, flicks: R.wits ? R.wits.flicks || 0 : 0, passed: R.passed, cpu: R.cpu, steps: R.steps, slips: R.wits ? R.wits.slips : 0, caught: R.wits ? R.wits.caught : 0,
+            road: id, kind, skill, seed, manner, leads, t: R.t, slides: R.slides, gap: R.gap, door: R.door, near: R.near, pairs: R.pairs, swaps: R.swaps, taps: R.taps, bangs: R.bangs, dips: R.dips, lead: R.lead.total, chase: R.chase.total, close: R.chase.close, copy: R.chase.copy, lost: R.lost, youLost: R.youLost, spins: R.spins, gaps: R.gaps, hung: R.hung, kicks: R.kicks, saws: R.saws, off: R.off, flicks: R.wits ? R.wits.flicks || 0 : 0, sways: R.wits ? R.wits.sways || 0 : 0, passed: R.passed, cpu: R.cpu, steps: R.steps, slips: R.wits ? R.wits.slips : 0, caught: R.wits ? R.wits.caught : 0,
           });
         }
       }
@@ -476,7 +477,7 @@ function ahead(l) {
   const min = total(l, 't') / 60;
   return {
     mark: total(l, 'lead') / l.length, dips: total(l, 'dips') / min, taps: total(l, 'taps') / min, bangs: total(l, 'bangs') / min, lost: total(l, 'lost') / min, spins: total(l, 'spins') / min, gap: total(l, 'gap') / total(l, 'slides'), door: (100 * total(l, 'door')) / total(l, 'slides'), slips: total(l, 'slips') / min, caught: (100 * total(l, 'caught')) / Math.max(1, total(l, 'slips')),
-    near: part(l.flatMap((q) => q.gaps), 0.1), far: part(l.flatMap((q) => q.gaps), 0.9), moves: total(l.map((q) => ({ m: part(q.gaps, 0.9) - part(q.gaps, 0.1) })), 'm') / l.length, hung: deg(part(l.flatMap((q) => q.hung), 0.5)), most: deg(part(l.flatMap((q) => q.hung), 0.9)), saws: total(l, 'saws') / total(l, 'slides'), off: total(l, 'off') / min, flicks: total(l, 'flicks') / min, kick: deg(part(l.flatMap((q) => q.kicks), 0.5)),
+    near: part(l.flatMap((q) => q.gaps), 0.1), far: part(l.flatMap((q) => q.gaps), 0.9), moves: total(l.map((q) => ({ m: part(q.gaps, 0.9) - part(q.gaps, 0.1) })), 'm') / l.length, hung: deg(part(l.flatMap((q) => q.hung), 0.5)), most: deg(part(l.flatMap((q) => q.hung), 0.9)), saws: total(l, 'saws') / total(l, 'slides'), off: total(l, 'off') / min, flicks: total(l, 'flicks') / min, sways: total(l, 'sways') / min, kick: deg(part(l.flatMap((q) => q.kicks), 0.5)),
   };
 }
 const row = (name, o) => console.log(`${name.padEnd(24)}${Object.values(o).map((v) => f(v, 2)).join(' ')}`);

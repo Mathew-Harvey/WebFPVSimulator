@@ -2065,6 +2065,12 @@ export class Surf {
     }
   }
 
+  /* Whether the set up page is what is up: the pause over it has no run to
+   * start again and no set up to go to. */
+  onSetUp() {
+    return Boolean(this.setup);
+  }
+
   restart() {
     this.hands.still();
     if (this.screen) {

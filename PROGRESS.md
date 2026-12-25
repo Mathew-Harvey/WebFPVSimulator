@@ -86470,3 +86470,9 @@ Checked: minigames-check menu, fit and tracks all passed; lint:i18n; lint:preloa
 - Beat your time, leave, and the card stamps it down as you watch. Only one that changed; nothing on the first look; off for reduced motion.
 
 Checked: walked with a stored best changed between visits (only that card is marked fresh); minigames-check menu all passed. Latency: none (a menu page's style).
+
+## 2026-12-25: no dead rows on the pause over a set up page
+
+- Paused on a set up page, "Start again" and "Set up" led back to the page already up, and on the surf "Start again" towed off a heat. Both rows are left out there; they are on the pause of a go as before.
+
+Checked: pressed from all four set up pages before (nothing, or a wave) and after (rows gone); minigames-check gt, drive, ride, surf, menu, tracks, pausetrack, overpause, gtcup, afterpause all passed. Latency: none (menu rows).

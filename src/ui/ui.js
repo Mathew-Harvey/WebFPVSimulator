@@ -5416,7 +5416,7 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
     ...[...(room ? [] : G.solo || []), ...G.more].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
     ...(G.laps && now && now['ride-laps'] ? [row('Best laps', 'ride-laps', G.laps)] : []),
-  ].filter((r) => r && ((r.action !== 'ride-garage' && r.action !== 'ride-track') || !now || now[r.action] !== false));
+  ].filter((r) => r && (!['ride-restart', 'ride-garage', 'ride-track'].includes(r.action) || !now || now[r.action] !== false));
 }
 
 /*

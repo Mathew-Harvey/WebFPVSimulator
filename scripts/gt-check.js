@@ -2442,6 +2442,18 @@ async function counts() {
     const quick = race.flagFor(c);
     at('x', c.s - 30, c.speed + 4, race.L - 30);
     const blue = race.flagFor(c);
+    /* everybody else is home, and rolls round and round behind somebody slow:
+     * they were all waved by, and sixteen laps up in a race of three */
+    race.lapOf(c, 0);
+    Object.assign(o, { done: true, finLap: 3, time: 100, lap: 4 });
+    const home = race.flagFor(c);
+    const was = race.gapOf(c, o);
+    o.dist += race.L * 13;
+    race.lapOf(o, 0);
+    const laps = Math.trunc((race.went(o) - race.went(c)) / race.L);
+    const later = race.gapOf(c, o);
+    Object.assign(o, { done: false, finLap: 0, time: 0 });
+    check('nobody who is home is waved by, nor gets any further ahead by rolling round', home === '' && laps === 2 && Math.abs(later - was) < 1e-6, [home || '-', laps, was.toFixed(1), later.toFixed(1)].join(' '));
     o.dist = c.dist - 30;
     const same = race.flagFor(c);
     check('nor for one that is slow for a moment, as every car is in a hairpin full of them', slow === '', slow || '-');

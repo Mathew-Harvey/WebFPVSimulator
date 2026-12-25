@@ -4229,7 +4229,7 @@ export class Surf {
     this.edit = {
       t: 0, end: 0, i: 0, rate: 1, view: 0, set: -1, by: new Set(), q: {},
     };
-    this.edit.end = planEdit(keep, this.edit.by, (q) => this.fromLand(q));
+    this.edit.end = planEdit(keep, this.edit.by, (q) => this.fromLand(q), (q) => this.seenAhead(q));
     this.held = true;
     this.off = null;
   }
@@ -4359,6 +4359,13 @@ export class Surf {
       }
     }
     return true;
+  }
+
+  /* And whether they are from out in front of the wave, with none of it between. */
+  seenAhead(q) {
+    const B = this.at.brk;
+    const x = q.x + B.crestX(q.k, q.t);
+    return ![2, 4, 7, 11].some((d) => B.depth(x + d, q.y + 1, q.z, q.t).wet);
   }
 
   /* One of the bot quad's: hung off the middle of the surfer's line, `mx`

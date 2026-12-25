@@ -1604,6 +1604,16 @@ console.log('the film');
   const empty = away.filter((q) => !q.out && !q.again && q.w === 0 && q.state === 4 && q.u > 73).length / 30;
   check('and whoever goes out over the back is not waited for', empty > 0 && empty < 0.6, `${empty.toFixed(2)} s of the wave they left`);
 
+  /* Whoever won it goes off the back with both arms up, and for a second and a
+   * half of that the film was the wall they had gone behind (2026-12-25). */
+  const won = over.filter((q) => q.w === 0).map((q) => ({ ...q }));
+  const top = won[won.length - 1];
+  won.push(...Array.from({ length: 78 }, (_, i) => ({ ...top, state: 4, claim: true, hid: i >= 36, t: top.t + (i + 1) / 30, at: top.at + (i + 1) / 30 })));
+  planEdit(won, new Set(), () => false, (q) => !q.hid);
+  const arms = won.filter((q) => !q.again && q.claim && !q.hid).length / 30;
+  const wall = won.filter((q) => !q.again && q.claim && q.hid).length / 30;
+  check('whoever won it is seen with both arms up, and not the wave they went behind', arms > 1 && wall < 0.1, `${arms.toFixed(2)} s of them, ${wall.toFixed(2)} s of the wave`);
+
   /* A wave cut short, by the set up page in a room or a setting changed on the
    * pause, is a film all the same: one with a single moment in it stopped the
    * results from coming up. */

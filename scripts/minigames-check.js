@@ -4319,6 +4319,27 @@ async function sceneDriveTouch() {
           return all.length + ' buttons ' + out.join(', ');`);
         check('beside a notch no button is in it or on another', bad === '6 buttons ', bad);
         await page.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} }, page.sessionId);
+        /* At the lights of a battle a phone has to hold what to do, what the
+         * rival says and the count, in the longest of the languages. The first
+         * lay on the other two, which made the rival's words half a line and
+         * the count nothing at all. */
+        await ev(`${R} r.begin('battle'); return 1;`);
+        await until(`${R} if (r.meet && r.meet.on) r.touch.gas = true; return !(r.meet && r.meet.on);`, 20000);
+        await ev(`${R} r.touch.gas = false; r.count = 2500; r.__hold = r.frame; r.frame = () => {}; const H = r.hud;
+          H.tip.textContent = '\u0422\u044b \u0432\u043f\u0435\u0440\u0435\u0434\u0438. \u0417\u0430\u0439\u043c\u0438 \u0442\u0440\u0430\u0435\u043a\u0442\u043e\u0440\u0438\u044e \u0438 \u0440\u0430\u043d\u043e \u0432\u0441\u0442\u0430\u043d\u044c \u0431\u043e\u043a\u043e\u043c.\\nDieser Rivale lauert hinten und schl\u00e4gt dann zu.'; H.tip.hidden = false; H.says('So you are the new one here.'); H.flash('2', '', '', 9000); return 1;`);
+        for (const [pw, ph] of [[844, 390], [667, 375], [390, 844]]) {
+          await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: pw, height: ph, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+          await until(`return innerWidth === ${pw};`, 5000);
+          await sleep(350);
+          const on = await ev(`const words = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+            const see = (c) => [...document.querySelectorAll(c)].filter((e) => e.offsetParent && e.textContent.trim());
+            const tip = document.querySelector('.dr-tip').getBoundingClientRect(); const out = [];
+            for (const e of [...see('.dr-quip, .dr-flash.is-on, .dr-touch button, .touch-pause'), document.querySelector('.dr-vs')]) { const q = e.className === 'dr-vs' ? e.getBoundingClientRect() : words(e); if (q.width && tip.left < q.right - 1 && q.left + 1 < tip.right && tip.top < q.bottom - 1 && q.top + 1 < tip.bottom) out.push(e.className + ' ' + e.textContent); }
+            if (tip.left < 0 || tip.right > innerWidth || !tip.width) out.push('off the page'); return out.join(', ');`);
+          check(`at the lights of a battle nothing lies on anything at ${pw} by ${ph}`, on === '', on);
+        }
+        await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+        await ev(`${R} r.frame = r.__hold; r.toGarage && r.toGarage(); return 1;`);
       }
       /* come to by a link to the map, never by the Mini games page */
       await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('title'); return 1;");

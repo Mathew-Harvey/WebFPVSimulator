@@ -170,7 +170,7 @@ const CSS = `${MIRROR_CSS}${MEET_CSS}
 }
 /* (what the slide is worth goes on the left of it here: on the right it stood
    under Restart) */
-@media (max-height: 480px) and (pointer: coarse) { .dr-tip { left: calc(50% - 37px); max-width: calc(100vw - 340px); box-sizing: border-box; } .dr-x { left: 0; margin-left: 24px; } .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { left: max(31%, 230px); transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } /* (between the thumb and the car: in the middle it stood on the car's own boot) */ /* (over the score, where nothing is touched: under the assists it had the handbrake on it) */
+@media (max-height: 480px) and (pointer: coarse) { .dr-tip { left: calc(max(24px, env(safe-area-inset-left)) + 171px); right: calc(env(safe-area-inset-right) + 312px); top: 6px; width: auto; max-width: none; transform: none; box-sizing: border-box; padding: 5px 9px 6px; border-width: 3px; box-shadow: 4px 4px 0 var(--i); font-size: 13px; line-height: 1.35; } /* (in the one free place: lower down it lay on what the rival says and on the count) */ .dr-x { left: 0; margin-left: 24px; } .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { left: max(31%, 230px); transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } /* (between the thumb and the car: in the middle it stood on the car's own boot) */ /* (over the score, where nothing is touched: under the assists it had the handbrake on it) */
   .dr-vs, .dr.is-room .dr-vs { top: 5px; right: auto; left: max(24px, env(safe-area-inset-left)); padding: 1px 9px 3px; line-height: 1.25; box-shadow: 4px 4px 0 var(--i); transform: none; } .dr-vs b { font-size: 14px; } .dr-gap { height: 9px; margin-top: 2px; border-width: 2px; } .dr-score { top: 58px; } .dr-map { top: 122px; } .dr.is-led .dr-score { top: 86px; } .dr.is-led .dr-map { top: 150px; } .dr-flash { top: 37%; }
   /* (and clear of the notch at either end: Pause steps in from it, on to Camera) */
   .dr-touch { left: env(safe-area-inset-left); right: env(safe-area-inset-right); } .dr-score { left: max(24px, env(safe-area-inset-left)); } .dr-map { left: max(22px, env(safe-area-inset-left)); } }
@@ -179,12 +179,19 @@ const CSS = `${MIRROR_CSS}${MEET_CSS}
  * under what is read all the time */
 @media (pointer: coarse) and (orientation: portrait) and (max-width: 560px) {
   .dr-dial { left: auto; right: 14px; bottom: auto; top: 64px; margin-left: 0; transform: scale(.52); transform-origin: 100% 0; }
-  .dr-tip { top: 268px; max-width: calc(100vw - 44px); box-sizing: border-box; }
+  /* (over the score and the map, which have nothing to say before the start: further down it lay on the rival's words) */
+  .dr-tip { left: 20px; right: 150px; top: 60px; width: auto; max-width: none; transform: none; min-height: 112px; box-sizing: border-box; display: grid; place-items: center; padding: 6px 10px 7px; border-width: 3px; box-shadow: 4px 4px 0 var(--i); font-size: 13px; line-height: 1.35; }
+  .dr-tip[hidden] { display: none; }
   .dr-vs, .dr.is-room .dr-vs { top: 180px; right: 14px; } .dr-quip { left: auto; right: -4px; } .dr-quip::before { left: auto; right: 34px; }
   .dr-map { transform: scale(.68); transform-origin: 0 0; } .dr-score { min-width: 96px; }
   .dr-slide { width: 100%; margin-left: 0; left: 0; top: 30%; transform: scale(.8); } .dr.is-led .dr-slide { top: 36%; } .dr-x { left: 50%; margin-left: 74px; }
   .dr-flash { top: 44%; }
 }
+/* a small phone on its side has no free place that wide: under Restart, and the
+ * rival's words wait */
+@media (max-height: 480px) and (pointer: coarse) and (max-width: 779px) { .dr-tip { top: 64px; right: calc(env(safe-area-inset-right) + 190px); padding-block: 3px 4px; font-size: 12px; line-height: 1.25; } .dr:has(> .dr-tip:not([hidden])) .dr-flash { top: 41%; } .dr:has(> .dr-tip:not([hidden])) .dr-quip { display: none; } }
+/* and "Best slide" has no corner of its own beside the results of a phone */
+@media (pointer: coarse) and (max-height: 480px), (pointer: coarse) and (max-width: 560px) { .dr:has(> .dr-panel:not([hidden])) .dr-credit { display: none; } }
 /* taller than 1080 it grows with the window (src/ui/uiscale.js); the sheets
  * grow by their own --z (src/ui/gamesheet.js) */
 .dr > :not(.gs, .is-rehearsal), .dr > .is-rehearsal > * { zoom: var(--ui-k, 1); }

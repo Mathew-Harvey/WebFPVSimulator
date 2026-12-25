@@ -688,6 +688,7 @@
     'src/maps/gtring/outfit.js',
     'src/maps/gtring/paint.js',
     'src/maps/gtring/pairs.js',
+    'src/maps/gtring/panels.js',
     'src/maps/gtring/parco.js',
     'src/maps/gtring/places.js',
     'src/maps/gtring/plant.js',

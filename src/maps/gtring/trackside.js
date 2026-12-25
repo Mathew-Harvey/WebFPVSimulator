@@ -123,7 +123,7 @@ function bridge(B, C, gaps, take, o) {
 const NEAR = {
   s: 0, d: 0, i: 0, j: 0, t: 0, at: -1,
 };
-function offRoad(C, x, z, r) {
+export function offRoad(C, x, z, r) {
   if (!nearest(x, z, -1, NEAR)) {
     return true;
   }

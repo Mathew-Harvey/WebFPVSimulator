@@ -87274,6 +87274,21 @@ together-shots gt (its first run beside three others ran out of time waiting for
 
 Latency: nothing in the input path and nothing drawn. A sort of twelve numbers when a car passes a mark every kilometre and a half.
 
+## 2026-12-25, friends' rooms in nine languages, and on a phone held sideways
+
+About 40 lines of the room pages and banners stayed English with another language picked (the host heading, "(optional)",
+welcome, room code, join, move and swap, ready counts, "Home in"). Added, with patterns where a name goes in. "Go to
+{0}" goes through trf, because "Go to" has no three letter run for a pattern to hold on to.
+
+Pilot counts were wrong rather than English: "{0} of {1}" is the trick film's rotation key, so "1 of 16" read "1 16" in
+German and "1 (16)" in Russian. The rooms now write 1/16 where the label beside it says what is counted, and "1 of 16
+pilots" where it does not. A full room with no name no longer says "Room That room".
+
+On a phone held sideways (max-height 520) the room's form pages left the fields about 100 px to scroll in, now about 220:
+smaller title, tighter rule, the note beside its button. The "In a room" card's Got it button fits without a scroll.
+
+Also four new drift rival lines, for the drift thread's balloons.
+
 
 
 ## 2026-12-25, the burst stickers and the empty Rooms shelf
@@ -87472,6 +87487,37 @@ the fix taken out, naming the pieces it saw, and passes with it.
 Checks: minigames-check --only=tracks and menu,overpause all passed; check:rooms 238 passed, 0 failed. Latency: none,
 a class on the root element while a menu is up.
 
+## 2026-12-25, GT: Christmas Day, the seventeenth list
+
+- **A rolling start** (Start in the garage: Standing or Rolling, Standing unless picked). Two rows at 83 km/h, the car drives itself
+  in its place in them till GO, and has its own gears back then. Not in practice, a room, or on a player's own track. The
+  row is `inRow()` in src/game/gt/race.js. On all nine tracks: nobody more than 0.1 m out of line, the first of them 9 to 11 m
+  from the line at GO, and no more hard knocks in the first forty seconds than from the lights.
+- **Light panels before the bends** (src/maps/gtring/panels.js): yellow, on and off, on those in the 330 m before a car that has stopped or is
+  the wrong way round; blue on the ones ahead of a driver who has to let somebody by; green at the off and when a yellow is over.
+  They are on the end of the flags' own mesh, which is the draw call it was: four more triangles each, 8 to 65 of them. A colour is sent when one changes.
+- **A rival looks in its mirror on the brakes** (`near` in src/game/gt/driver.js). Somebody who is not going to stop in time is let have a
+  little of the room there is, never past what the bend holds. A new driver on four keys with Steering help who brakes for what they see, hard
+  hits in the back of somebody in three laps, before and after: 15.2 and 10.5, 11.3 and 6.5, 8.5 and 4.2, 9.5 and 4.3, 15.3 and 6.2 on
+  five tracks. One who does not look at all: a fifth fewer. Tried and left out: braking earlier and softer with somebody behind (no
+  better), and moving aside as well (hit as often).
+- **The race waits when the pad or the wheel is pulled out**, and says who drives when it goes on. It fell back to the keys in silence and the
+  car rolled on. `gone()` in src/input/rig.js, for whichever game asks; half a second, so a browser that leaves a pad out for a frame is nothing.
+- **The garage at 1280x720** had its last row cut in half: eight rows down stand a little closer there (src/ui/gamesheet.js).
+- **What is told on the grid is under the lights and not behind them.**
+- **Spray off a damp road** was round balls in two rows, one a tyre. It is wide and low now and comes off all of the back of the car.
+- Measured and left: changing the car, its paint or the light in the garage links nothing again, and a race after it links nothing.
+
+What went wrong. The note over a word on a phone (list sixteen's check) was measured by the word's box, which leans across the whole window, and
+came out 12 pixels under when the letters were 4 clear: it measures the letters' foot now, and no number it is held to changed.
+The mirror's first version did nothing on four tracks, because a rival off its line has a second limit for the bend it has left itself.
+
+Checked: gt-check on all nine tracks at the rivals' last change (338 to 369 passed each, 0 failed), then its parts lit, counts, rolls, place, cars and road
+on all nine again after the panels (92 each, 0 failed); minigames-check gt, gtshots, gtcup, gtquali, gttouch, gtload, gtwheel; together-shots gt; ride-monkey seeds 75 and 76;
+the nine films run again and the same; lint:i18n, lint:preload. `npm run verify` not run: no change to the plant, the ABI or the build. Not driven.
+
+Latency: nothing in the input path but one comparison a frame for whether the pad is there. No draw call more on any preset. Ten times a second
+the panels are asked what they show; the spray has at most the 420 puffs it had, on Medium and High only.
 ## 2026-12-25, words for the drift rivals' lines and GT's pulled controller
 
 The four lines a drift rival says on the results page and GT's "Controller unplugged. The keys drive now" are in the

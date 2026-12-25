@@ -38,7 +38,8 @@ import {
 import { circuitGround, quayZ, SEA } from './ground.js';
 import { plant } from './plant.js';
 import { quay } from './quay.js';
-import { dressReal } from './trackside.js';
+import { lightPanels } from './panels.js';
+import { dressReal, offRoad } from './trackside.js';
 import { furnish, Yard } from './places.js';
 import { sightsOf } from './sights.js';
 import { venueLayout } from './venuelayout.js';
@@ -163,6 +164,10 @@ export const buildLayout = perRing((C) => {
     quay(B, C, set, G, { person, take, free });
     banks(B, C, R, G, person, take, free);
     forest(B, C, R, G, free);
+  }
+
+  if (!set.venue) {
+    lightPanels(B, C, free, offRoad);
   }
 
   if (known) {

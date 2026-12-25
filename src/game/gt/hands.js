@@ -90,6 +90,8 @@ export class Hands {
     this.rig = rig;
     this.who = 'keys';
     this.first = true;
+    /* true for the one read that finds the pad or the wheel pulled out */
+    this.gone = false;
     /* the steering wheel on the desk (src/input/wheel.js), if there is one,
      * and the car it is turning */
     this.device = null;
@@ -141,6 +143,7 @@ export class Hands {
       who = 'radio';
     }
     this.who = who;
+    this.gone = rig.gone(who, W, dt);
     if (W && who !== 'wheel') {
       this.rimAt = W.angle;
     }

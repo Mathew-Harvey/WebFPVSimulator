@@ -4657,15 +4657,15 @@ async function sceneGt() {
     check('traction control and brake balance are set from the wheel, on the car itself', set[0][0] === 0 && set[0][1] === 55 && set[1][0] === -2 && /^Brake balance: \d\d% front$/.test(set[1][2]) && set[2][1] === 66 && set[3][1] === 0 && /Off$/.test(set[3][2]), JSON.stringify(set));
     check('and with help on the car is its own again, and says why', set[4][0] === 0 && set[4][1] === 100 && set[5][0] === 0 && /Race car only/.test(set[5][2]), JSON.stringify(set.slice(4)));
     /* what was turned is on the dash as well, and a gap that is closing is told of */
-    const told = await ev(`${GR} const was = r.prefs.help; const cam = r.prefs.cam; r.prefs.help = 3; r.prefs.cam = 'cockpit'; r.start(false); const out = []; const D = {};
+    const dashed = await ev(`${GR} const was = r.prefs.help; const cam = r.prefs.cam; r.prefs.help = 3; r.prefs.cam = 'cockpit'; r.start(false); const out = [];
       for (let i = 0; i < 30; i += 1) r.frame(1000 / 60, null, false);
       out.push(r.dashSet); r.does('Digit2'); out.push(r.dashSet); r.cockpit.drawn = 0; r.frame(1000 / 60, null, false); out.push(r.cockpit.says); r.does('Digit4'); out.push(r.dashSet); r.setTill = 0; out.push(r.dashSet);
       const R = r.race; const gaps = R.gapOf; const c = r.player; const [a, b] = R.cars.filter((q) => q !== c); const g = new Map([[a, -4], [b, 3]]); R.gapOf = (x, y) => g.get(y);
       const line = (n, ga, gb) => { c.sector = n; g.set(a, ga); g.set(b, gb); r.trends(c, a, b, 0); return r.news; };
       const sector = c.sector; const news = [line(0, -4, 3), line(1, -3.9, 2.9), line(2, -3.1, 2.9), line(0, -3.1, 1.6), line(1, -3.4, 1.9), line(1, -1, 0.9)];
       delete R.gapOf; c.sector = sector; r.prefs.help = was; r.prefs.cam = cam; r.prefs.sets = {}; r.save(); r.garage(); return { out, news, names: [a.name, b.name], same: R.gapOf === gaps };`);
-    check('what is turned comes up on the dash, and goes again', told.out[0] === null && told.out[1][0] === 'TC' && /TC,\d/.test(told.out[2]) && told.out[3][0] === 'BB' && /^\d\d$/.test(told.out[3][1]) && told.out[4] === null, JSON.stringify(told.out));
-    check('a gap that is closing is told of, and one that is not is let be', told.news.join('|') === ['', '', `Catching ${told.names[0]}: 3.1 s to go`, `${told.names[1]} is catching you: 1.6 s behind`, '', ''].join('|'), JSON.stringify(told.news));
+    check('what is turned comes up on the dash, and goes again', dashed.out[0] === null && dashed.out[1][0] === 'TC' && /TC,\d/.test(dashed.out[2]) && dashed.out[3][0] === 'BB' && /^\d\d$/.test(dashed.out[3][1]) && dashed.out[4] === null, JSON.stringify(dashed.out));
+    check('a gap that is closing is told of, and one that is not is let be', dashed.news.join('|') === ['', '', `Catching ${dashed.names[0]}: 3.1 s to go`, `${dashed.names[1]} is catching you: 1.6 s behind`, '', ''].join('|'), JSON.stringify(dashed.news));
     /* A race called before it was over, as a room's is when everybody else is
      * home: with the car stood still, which once stopped the game on every
      * frame of the film, and with next to nothing driven. The film goes, the

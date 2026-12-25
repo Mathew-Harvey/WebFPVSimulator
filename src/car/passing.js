@@ -1,8 +1,10 @@
 /*
- * A CAR GOING BY: the nearest one to the lens, in its own engine's voice and
- * with its own tyres howling, louder and to the side it is on, its note up as
- * it comes and down as it goes. For the film a pilot made of them
- * (../game/reel.js), and for the pilot while they make it (Flypast).
+ * A CAR GOING BY, in its own engine's voice and with its own tyres howling,
+ * louder and to the side it is on, its note up as it comes and down as it
+ * goes. For the film a pilot made of them (../game/reel.js), where it is the
+ * nearest one, and for the pilot while they make it (Flypast), where it is the
+ * nearest two.
+ *
  * This file is part of WebFPVSimulator.
  *
  * WebFPVSimulator is free software: you can redistribute it and/or modify
@@ -31,14 +33,11 @@ export class PassingCar {
     this.level = level;
     this.audio = audio;
     this.who = who;
-    /* one for each engine there is, made once: the pair that goes by is two
-     * of them, and the nearer changes from bend to bend */
+    /* one for each engine there is, made once, and what it was last told of
+     * whoever has it: the pair that goes by is two of them, and the nearer
+     * changes from bend to bend */
     this.sounds = new Map();
     this.sound = null;
-    this.d = 0;
-    this.h = {
-      rpm: 900, load: 0, v: 0, howl: 0, cut: 0, near: 0, side: 0, closing: 0, d: 0,
-    };
   }
 
   /* The engine of the kth car. */
@@ -49,40 +48,51 @@ export class PassingCar {
       s = new CarSound(this.audio, {
         voice, redline, lite: true, level: this.level,
       });
+      s.of = {
+        k: -1, d: 0, rpm: 900, load: 0, v: 0, howl: 0, cut: 0, near: 0, side: 0, closing: 0,
+      };
       this.sounds.set(voice, s);
     }
     return s;
   }
 
-  /* `near`: { k, d metres, v m/s, revs 0 to 1, throttle 0 to 1, side, and
-   * slide 0 to 1 for one that drifts }. */
-  frame(dtMs, near, quiet) {
-    if (near.k < 0) {
-      if (this.sound) {
-        this.sound.frame(dtMs, this.h, true);
-      }
-      return;
+  /* One of them told where its car is, and the others let be. `near`: { k,
+   * d metres, v m/s, revs 0 to 1, throttle 0 to 1, side, and slide 0 to 1 for
+   * one that drifts }, and `much` how much of it is let through. */
+  tell(sound, dtMs, near, quiet, much = 1) {
+    const H = sound.of;
+    if (H.k !== near.k) {
+      /* another car: how fast it comes is asked of it from here on */
+      H.k = near.k;
+      H.d = near.d;
     }
-    const sound = this.of(near.k);
-    if (sound !== this.sound) {
-      if (this.sound) {
-        this.sound.frame(dtMs, this.h, true);
-      }
-      this.sound = sound;
-      this.d = near.d;
-    }
-    const H = this.h;
-    const to = dtMs > 0 ? ((this.d - near.d) * 1000) / dtMs : 0;
-    this.d = near.d;
+    const to = dtMs > 0 ? ((H.d - near.d) * 1000) / dtMs : 0;
     H.closing += (Math.max(-60, Math.min(60, to)) - H.closing) * (dtMs / (dtMs + 90));
     H.rpm = near.revs * sound.redline;
     H.load = near.throttle;
     H.v = near.v;
     H.howl = near.slide > 0 ? 2 + 8 * near.slide : 0;
     H.d = near.d;
-    H.near = 1 / (1 + (near.d / HALF) ** 1.2);
+    H.near = much / (1 + (near.d / HALF) ** 1.2);
     H.side = near.side || 0;
-    this.sound.frame(dtMs, H, quiet || near.d > 220);
+    sound.frame(dtMs, H, quiet || near.d > 220);
+  }
+
+  hush(sound, dtMs) {
+    sound.of.k = -1;
+    sound.frame(dtMs, sound.of, true);
+  }
+
+  /* The one car there is to hear. */
+  frame(dtMs, near, quiet) {
+    const sound = near.k < 0 ? null : this.of(near.k);
+    if (this.sound && sound !== this.sound) {
+      this.hush(this.sound, dtMs);
+    }
+    this.sound = sound;
+    if (sound) {
+      this.tell(sound, dtMs, near, quiet);
+    }
   }
 
   dispose() {
@@ -95,11 +105,20 @@ export class PassingCar {
 }
 
 /* As far as one is heard over the quad's own motors, and how often it is asked
- * where it is: ten times a second, and every sound glides from one to the
+ * where it is: eight or nine times a second, and every sound glides from one to the
  * next (./carsound.js). It is the asking that costs, on a machine that
  * is drawing: a function run so seldom is a slow one each time. */
 const HEARD = 140;
-const EVERY = 95;
+const EVERY = 117;
+/* The further of the two that are heard is asked every third time, in the
+ * nearer one's place, and every fifth while that one is right here and is all
+ * there is to hear: it moves the less, and two cost what one did. One car
+ * at a time was a hole in the sound of a pack whenever the nearest changed,
+ * with ten of them on the road and nothing heard of nine. */
+const SECOND = 3;
+const HERE = 25;
+/* And it is under the nearer one, or two side by side are over full scale. */
+const UNDER = 0.65;
 
 /*
  * The cars a map drives round, heard from the quad that films them. `dh` is the
@@ -119,9 +138,14 @@ export class Flypast {
     this.near = {
       k: -1, d: 0, v: 0, revs: 0, throttle: 0, side: 0, slide: 0,
     };
-    /* which way it pointed when it was last asked */
-    this.hx = 1;
-    this.hz = 0;
+    /* the two that are heard, as { sound, i the car, wait ms since
+     * it was asked, hx and hz the way it pointed then } */
+    this.ears = [0, 1].map(() => ({
+      sound: null, i: -1, wait: 0, hx: 1, hz: 0,
+    }));
+    this.turn = 0;
+    this.voices = [];
+    this.fresh = 0;
   }
 
   /* Everything on the road, as { on, pose }: friends' cars too, and there are
@@ -130,6 +154,7 @@ export class Flypast {
     const { set, guests, bikes } = this.dh.bikes;
     const n = set ? set.drawn.length + guests.list.length : bikes.length;
     if (n !== this.cars.length) {
+      this.voices.length = 0;
       this.cars = set ? [...set.drawn.map((c) => ({ is: c, pose: c.drawn.pose })), ...guests.list.map((g) => ({ is: g, pose: g.car.pose }))]
         : bikes.map((b) => ({ is: b, pose: b.pose }));
     }
@@ -160,66 +185,121 @@ export class Flypast {
     if (audio.ctx.state !== 'running') {
       return;
     }
-    const N = this.near;
+    const [A, B] = this.ears;
     if (quiet) {
-      if (N.k >= 0) {
-        this.car.frame(dt, N, true);
-        N.k = -1;
-      }
+      this.drop(A, dt);
+      this.drop(B, dt);
       return;
     }
+    A.wait += dt;
+    B.wait += dt;
     const e = camera.matrixWorld.elements;
+    /* the nearest, and every third time the nearest of those with another
+     * engine than that one has, in its place */
+    const first = this.pick(cars, e, null, A);
+    if (first < 0) {
+      this.drop(A, dt);
+      this.drop(B, dt);
+      return;
+    }
+    const a = this.voice(first);
+    if (B.sound === a) {
+      /* they have changed places, and neither is heard to */
+      this.ears.reverse();
+    }
+    const [N, F] = this.ears;
+    if (N.sound !== a) {
+      this.drop(N, dt);
+      N.sound = a;
+    }
+    this.turn += 1;
+    if (this.turn >= (this.near.d < HERE ? SECOND + 2 : SECOND)) {
+      this.turn = 0;
+      /* (a friend may have got into another car) */
+      this.voices[this.fresh] = null;
+      this.fresh = (this.fresh + 1) % cars.length;
+      const second = this.pick(cars, e, a, F);
+      const b = second < 0 ? null : this.voice(second);
+      if (F.sound !== b) {
+        this.drop(F, dt);
+        F.sound = b;
+      }
+      if (b) {
+        this.ask(F, second, cars[second], e, UNDER);
+        return;
+      }
+    }
+    this.ask(N, first, cars[first], e);
+  }
+
+  voice(i) {
+    let s = this.voices[i];
+    if (!s) {
+      s = this.car.of(i);
+      this.voices[i] = s;
+    }
+    return s;
+  }
+
+  /* The nearest car, of those with another engine than `not`. The one that is
+   * heard stays it till another is well nearer: a pair side by side is not
+   * two engines taking turns. */
+  pick(cars, e, not, ear) {
     let best = HEARD * HEARD;
     let k = -1;
     for (let i = 0; i < cars.length; i += 1) {
-      if (cars[i].is.on) {
+      if (cars[i].is.on && !(not && this.voice(i) === not)) {
         const { pose } = cars[i];
         const x = pose[P.x] - e[12];
         const y = pose[P.y] - e[13];
         const z = pose[P.z] - e[14];
-        /* the one that is heard stays it till another is well nearer: a pair
-         * side by side is not two engines taking turns */
-        const d = (x * x + y * y + z * z) * (i === N.k ? 0.6 : 1);
+        const d = (x * x + y * y + z * z) * (i === ear.i ? 0.6 : 1);
         if (d < best) {
           best = d;
           k = i;
         }
       }
     }
-    if (k < 0) {
-      if (N.k >= 0) {
-        this.car.frame(dt, N, true);
-        N.k = -1;
-      }
-      return;
+    return k;
+  }
+
+  drop(ear, dt) {
+    if (ear.sound) {
+      this.car.hush(ear.sound, dt);
+      ear.sound = null;
     }
-    const { pose } = cars[k];
+    ear.i = -1;
+    ear.wait = 0;
+  }
+
+  ask(ear, i, car, e, much = 1) {
+    const { pose } = car;
+    const N = this.near;
     const x = pose[P.x] - e[12];
     const y = pose[P.y] - e[13];
     const z = pose[P.z] - e[14];
-    const was = N.k;
-    if (k !== N.k) {
-      /* another car: how fast it comes is asked of it from here on */
-      this.car.d = Math.sqrt(x * x + y * y + z * z);
-    }
-    N.k = k;
+    const fresh = ear.i !== i;
+    const dt = Math.min(400, ear.wait);
+    ear.i = i;
+    ear.wait = 0;
+    N.k = i;
     N.d = Math.sqrt(x * x + y * y + z * z);
     N.v = pose[P.speed];
     N.revs = pose[P.revs];
     N.throttle = pose[P.throttle];
-    N.slide = this.dh.kind === 'drift' ? Math.max(pose[P.smokeL], pose[P.smokeR]) : this.lean(pose, k !== was, dt);
+    N.slide = this.dh.kind === 'drift' ? Math.max(pose[P.smokeL], pose[P.smokeR]) : this.lean(ear, pose, fresh, dt);
     N.side = (x * e[0] + y * e[1] + z * e[2]) / (N.d || 1);
-    this.car.frame(dt, N, false);
+    this.car.tell(ear.sound, dt, N, false, much);
   }
 
   /* What the tyres of a race car say in a bend, 0 to 1. A film has no tyres,
    * only where the car was: how fast it comes round at the speed it does is
    * how hard it leans on them, and past a little more than its own weight
    * they are heard. */
-  lean(pose, fresh, dtMs) {
-    const turn = Math.abs(pose[P.hx] * this.hz - pose[P.hz] * this.hx);
-    this.hx = pose[P.hx];
-    this.hz = pose[P.hz];
+  lean(ear, pose, fresh, dtMs) {
+    const turn = Math.abs(pose[P.hx] * ear.hz - pose[P.hz] * ear.hx);
+    ear.hx = pose[P.hx];
+    ear.hz = pose[P.hz];
     if (fresh || !(dtMs > 0)) {
       return 0;
     }
@@ -232,6 +312,10 @@ export class Flypast {
       this.car.dispose();
       this.car = null;
     }
-    this.near.k = -1;
+    this.voices.length = 0;
+    for (const ear of this.ears) {
+      ear.sound = null;
+      ear.i = -1;
+    }
   }
 }

@@ -1891,7 +1891,7 @@ export class Ride {
     this.gain = `+${many(pts)}${flow > 1 ? `, ${trf('flow x{0}', flow)}` : ''}`;
     /* a corner is called small: there are seven of them, and the next one is
      * where the eyes are */
-    this.small = top.name === 'Tight line' || top.name === 'Air';
+    this.small = top.name === 'Tight line' || top.name === 'Air' || top.name === 'Flat out';
     if (this.sound) {
       if (pts / flow > 300) {
         this.sound.cheer(pts / flow > 480);
@@ -1919,7 +1919,7 @@ export class Ride {
     H.v = replay ? this.editV || 0 : m.v;
     H.air = replay ? this.editAir : m.air;
     H.surface = S.kind;
-    H.braking = replay ? 0 : m.braking;
+    H.braking = replay ? this.pose.brake || 0 : m.braking;
     /* the cranks and the springs as they are drawn, in a film of it too */
     const P = this.bikes.springsOf(this.k);
     const [f, b] = [P.fork, P.shock];
@@ -1930,7 +1930,7 @@ export class Ride {
     H.lean = Math.min(1, Math.abs(this.pose.roll || 0));
     H.scrape = replay ? 0 : m.scrape;
     H.slip = replay ? 0 : m.slip;
-    H.down = !replay && m.down > 0;
+    H.down = replay ? this.pose.down > 0 : m.down > 0;
     H.crowd = this.crowdAt(this.pose.x, this.pose.z);
     earOf(H.ear, this.cam, this.useQuat ? this.quat : null);
     H.walls = leg.hall ? 1 : (leg.arcade ? 0.85 : (leg.alley ? 0.5 : 0));
@@ -2262,7 +2262,7 @@ export class Ride {
     this.bikes.inside(false);
     const v = this.edit ? this.editV || 0 : this.model.v;
     const fast = Math.max(0, Math.min(1, (v - 5) / 11));
-    this.fov = FOV_CHASE + 9 * fast;
+    this.fov = FOV_CHASE + 14 * fast;
     /* near enough to see the bike work, and level with the hill and not with
      * the sky, so the trail past the rider is not the crown of their helmet */
     const dt = paused ? 0 : dtMs / 1000;
@@ -2281,11 +2281,14 @@ export class Ride {
     const sn = Math.sin(L.swing);
     const bx = p.hx * cs - p.hz * sn;
     const bz = p.hz * cs + p.hx * sn;
-    const back = 2.5 + 0.85 * L.far + 0.9 * tight;
+    /* FAST IS WIDE AND NEAR AND LOW. The lens opens as the bike runs and comes
+     * in by as much, so the rider is as big as they were and what stands beside
+     * the trail goes by a good deal quicker. */
+    const back = 2.5 + 0.85 * L.far + 0.9 * tight - 0.55 * fast * (1 - L.far) * (1 - tight);
     const fall = v > 2 && !p.air ? Math.max(-0.7, Math.min(0.45, Math.tan(p.pitch))) : (L.fall || 0);
     L.fall = (L.fall || 0) + (fall - (L.fall || 0)) * (1 - Math.exp(-dt * 3.2));
     const wx = p.x - bx * back;
-    const wy = p.y + 1.72 + 1.5 * tight - L.fall * back * 0.75;
+    const wy = p.y + 1.72 - 0.16 * fast * (1 - tight) + 1.5 * tight - L.fall * back * 0.75;
     const wz = p.z - bz * back;
     const fresh = !this.camPos;
     if (fresh) {

@@ -215,21 +215,36 @@ export async function picked(id, say = () => {}) {
   });
   const fell = [];
   const falls = async (runs) => {
-    const once = runs.filter((r) => r.falls.length === 1 && r.trouble.length < 3 && !fell.some((f) => f.who === r.who));
+    const once = runs.filter((r) => r.falls.length === 1 && r.trouble.length < 3);
     fell.push(...(await lain(id, once)).map(({ r, lies }) => recorded(course, r.who, r.seed, lies))
-      .filter((r) => r.falls.length === 1 && r.trouble.length < 3 && r.ms < mid * 1.1).sort((a, b) => a.ms - b.ms));
+      .filter((r) => r.falls.length === 1 && r.trouble.length < 3 && r.ms < mid * 1.1));
+  };
+  const how = (r) => r.fell[0].replace(/^\d+ /, '');
+  const where = (r) => parseInt(r.fell[0], 10);
+  /* two of them who are not the same rider, and best not the same fall nor in
+   * the same place: a pilot who films all ten sees both */
+  const pair = () => {
+    let best = null;
+    for (const a of fell) {
+      for (const b of fell) {
+        if (a.who < b.who) {
+          const worth = (how(a) !== how(b) ? 4 : 0) + (Math.abs(where(a) - where(b)) > 200 ? 2 : 0) - (a.ms + b.ms) / mid;
+          if (!best || worth > best.worth) {
+            best = { worth, two: [a, b], unlike: how(a) !== how(b) && Math.abs(where(a) - where(b)) > 200 };
+          }
+        }
+      }
+    }
+    return best;
   };
   await falls(all.flat());
-  for (let more = SEEDS + 1; more < SEEDS * 4 && new Set(fell.map((r) => r.who)).size < FALLS; more += SEEDS) {
-    /* a track where most of them ended down the bank: the ones who fall go again */
+  for (let more = SEEDS + 1; more < SEEDS * 5 && !(pair() || {}).unlike; more += SEEDS) {
+    /* a track where most of them ended down the bank, or all the same way: the
+     * ones who fall go again */
     await falls([0, 2, 3, 4].flatMap((w) => Array.from({ length: SEEDS }, (_, i) => recorded(course, w, more + i))));
   }
-  const who = new Set();
-  for (const r of fell) {
-    if (who.size < FALLS && !who.has(r.who)) {
-      who.add(r.who);
-      kept[r.who][1] = r;
-    }
+  for (const r of (pair() || { two: fell.slice(0, FALLS) }).two) {
+    kept[r.who][1] = r;
   }
   /* round and round, and the second time in another order: nobody follows
    * themselves, and the first a pilot sees is a clean one */

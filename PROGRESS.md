@@ -87269,3 +87269,8 @@ which failed on the old code (cursor on GT) and passes now.
 
 Checks: minigames-check --only=menu all passed; check:rooms 238 passed, 0 failed after the Rooms shelf change. Latency:
 none, one localStorage read on turning to the page.
+
+## 2026-12-25, the note under a word on a low window
+
+`gtquali` failed on the joined tree by 12 px: on a phone on its side the note started at 150 where the word above it, which
+leans, ends at 162. It starts at 164. Seen in a picture before and after. Latency: none.

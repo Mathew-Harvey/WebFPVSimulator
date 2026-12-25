@@ -85010,3 +85010,22 @@ an unknown name and had left out TS2663, "did you mean the instance member", whi
 the release's list for every join that touches drift now.
 
 Latency: none. The line reads a field, in a room only.
+
+## 2026-12-25 05:30Z: GT's six driver tips and drift's Manga page button in nine languages (menus)
+
+GT's habitOf lines (handed to the release thread from claude/project-thread-
+e02isz) and drift's Manga page button (rkda2f 3b5376ff) added to source.json
+and all nine catalogues; drift's other words on the page were already there.
+The release branch merged in first. lint:i18n ok, 7413 strings. Not looked at
+on screen. Latency: none.
+
+## 2026-12-25 03:15Z: menu list two, first three (menus)
+
+Walked the four games with a game pad. Fixed: the lit button's ring on set up,
+results and the pause's Resume is the Controls page's darker pink with a 2px gap
+(the pale pink was a hairline on yellow); surf's Track row turns only through
+spots this copy may surf, like the other three games; GT's "back on the track"
+prompt names the device the lesson names (drift already did), so an unmoved pad
+is not told R. Looked at: surf set up and pause by a pad headless, ring and row
+as described; the GT prompt was not seen on screen. Latency: none (CSS, one menu
+row, one prompt's wording).

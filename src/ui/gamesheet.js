@@ -186,7 +186,7 @@ const CSS = `
   .gs-line { margin: 0 0 4px; font-size: 13px; }
   .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
   .gs-row { grid-template-columns: 68px 40px minmax(0, 1fr) 40px; gap: 5px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
-  .gs-row > span { font-size: 12.5px; } .gs-row > b { font-size: clamp(12.5px, 1.95vw, 15px); } .gs .gs-row button.gs-open { height: auto; min-height: 34px; font-size: clamp(11.5px, 1.75vw, 14px); padding: 2px 3px; } .gs-row small { display: none; }
+  .gs-row > span { font-size: 12.5px; } .gs-row > b { font-size: clamp(12.5px, 1.95vw, 15px); } .gs .gs-row button.gs-open, .gs.is-tight .gs-row button.gs-open { height: auto; min-height: 34px; font-size: clamp(11.5px, 1.75vw, 14px); padding: 2px 3px; } .gs-row small { display: none; }
   .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
   .gs-acts { margin-top: 8px; } .gs-row button, .gs.is-tight .gs-row button { height: 44px; }
   .gs .gs-row.is-more.is-more button { min-height: 44px; padding: 2px 6px; font-size: 12px; } .gs.is-short .gs-row > span { font-size: 12px; }

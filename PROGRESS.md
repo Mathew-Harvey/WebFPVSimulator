@@ -85965,3 +85965,25 @@ The picture on the page is the same: looked at beside the old one.
 
 What went wrong: I measured script for an hour with other checks running, and
 the readings were noise twice as large as what I was looking for.
+
+## 2026-12-25 08:46Z, drift, Christmas round 15: the light, and a real wheel on Halfway
+
+- THE LIGHT. The set up page has the row the race cars have: midday, overcast, dusk or night on all eight drift tracks and
+  on every circuit the drift cars are let on to, the place's own first. All of it is `src/maps/gtring/hours.js`, which was
+  there: a drift place never asked for it, and the drift cars on a circuit were put back into its own light. Night is the
+  full moon of Yamagiri Pass. What was missing was everything lit by itself: `DrawnCar.lit`, `CarFx.hour`, the guests, the
+  mirror's picture of the rival, the road in the seat's glass, a painted mountain, and the headlights of friends. The two
+  places that are always dark have a day now, with their street lamps and stars put out in it.
+- A REAL WHEEL ON HALFWAY had its pedals helped and nothing else: a learner made 20 of what a pad made 30 to 51, and
+  somebody new nothing at all. `Help.catches`: in a slide the front wheels go half the way from the hands to where the car
+  is going, and going off the road they are turned back. Seven tracks, new, learner, good: 0, 20, 27 before; 15, 38, 41 now.
+  Assisted and Manual on a wheel are as they were. car-check has it on every stretch, r32, e82 and v8.
+- The track's name was cut off in its button on a phone on its side: the size for a small page lost to the one for a tight one.
+- THE BATTLE'S TENTH OF A MILLISECOND is not found. The sheet kept off the card did not mend it (the release thread's card:
+  0.504 before, 0.506 after, 0.403 with no mirror made). It shows with the picture rate let loose and not at a screen's pace.
+  The mend stays, for it costs nothing and is one large canvas less.
+- Went wrong: the first check of the wheel's help was asked of whole laps too, and a learner meets a wall in two minutes of
+  one, where before it was a wall and a spin; it is asked of the stretches. The check of the light was first put on Drift
+  Matsuri, which is not a circuit and has no hours.
+- LATENCY: nothing in a picture by day, or for anybody who leaves the light alone: the lamps' lines are put into the pen's
+  pass when the dark is picked and taken out again. Dusk and Night cost what they cost the race cars, by choice.

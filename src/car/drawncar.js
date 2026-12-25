@@ -382,6 +382,15 @@ export class DrawnCar {
     this.put(this.pose);
   }
 
+  /* The same car at another hour of the day: `light` is carMaterial's. */
+  lit(light) {
+    const u = this.material.userData.car;
+    u.uNight.value = light.night || 0;
+    u.uCarSky.value.set(light.sky);
+    u.uCarLow.value.set(light.low);
+    u.uCarSun.value.set(light.sun);
+  }
+
   /* `lean` is how much more the body is shown to move than it does: at
    * eighty metres a car's true lean is not seen, and it is half the show. */
   put(p, more = 1.3) {

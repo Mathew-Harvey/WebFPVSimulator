@@ -264,6 +264,18 @@ class Guests {
     return true;
   }
 
+  /* Another hour of the day: `light` is the paint's and `smoke` the smoke's. */
+  lit(light, smoke) {
+    this.light = { ...light };
+    this.smoke = smoke;
+    for (const g of this.list) {
+      g.car.lit(light);
+    }
+    if (this.fx) {
+      this.fx.hour(smoke);
+    }
+  }
+
   build(kit) {
     const car = new DrawnCar(...kitCar(kit), { light: this.light });
     /* ready to be dented now, while it is being made anyway */
@@ -507,7 +519,7 @@ export function driftersOf(dh, map) {
     const fxOf = () => {
       if (!fx) {
         fx = new CarFx({
-          ...smokeIn(map.light && map.light.night), most: dh.quality === 'low' ? 130 : 240, skids: false,
+          ...(guests.smoke || smokeIn(map.light && map.light.night)), most: dh.quality === 'low' ? 130 : 240, skids: false,
         });
         if (dh.veil) {
           dh.veil(fx);

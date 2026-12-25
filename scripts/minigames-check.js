@@ -1199,6 +1199,8 @@ async function sceneRide() {
       type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,
     }, page.sessionId);
     check('W rolls it over the start', await until(`${R} return r.state === 'run' && r.model.v > 1;`, 30000));
+    const words = await ev(RIDE_WORDS);
+    check('what is called on the way down is clear of the clock, the lesson and the middle', words === '', words);
     /* W is the pedal here and the throttle on the quad left at the top,
      * which took off on it, sound and count and all, without moving */
     const quadAt = () => ev('return JSON.stringify(window.__ground());');
@@ -2060,6 +2062,22 @@ async function scenePauseTrack() {
   }
 }
 
+/* What is called while the bike is ridden stands clear of the clock, the lesson,
+ * the pads and the middle of the picture, taught or not: "Sent it!" lay over the
+ * next bend, and then, moved, over the clock of everybody still being taught. A
+ * word leans two degrees, so its box is as high as its far end is: 0.035. */
+const RIDE_WORDS = `const r = window.__ride(); const H = r.hud; const was = [H.box.classList.contains('is-taught'), H.split.textContent, H.split.className, r.state, r.held, r.flashMs]; const bad = [];
+  r.state = 'run'; H.split.className = 'ride-split is-up'; H.split.textContent = 'Slide scar +12.18'; const L = (b) => [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)];
+  for (const taught of [true, false]) { H.box.classList.toggle('is-taught', taught);
+    for (const say of [() => r.scored([{ name: 'Sent it', pts: 1420, flow: 3 }]), () => r.scored([{ name: 'Air', pts: 120, flow: 2 }]), () => r.say('Rolling again, from just above', 2000)]) {
+      say(); r.flashMs = 5000; await new Promise((q) => setTimeout(q, 260)); const w = innerWidth; const h = innerHeight;
+      const t = document.createTreeWalker(H.flash, NodeFilter.SHOW_TEXT); while (t.nextNode()) { const g = document.createRange(); g.selectNodeContents(t.currentNode); const b = g.getBoundingClientRect();
+      const on = [...document.querySelectorAll('.ride-top, .surf-learn, .ride-touch button, .ride-gauge')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => [e.className, e.getBoundingClientRect()]);
+      if (w > h) on.push(['the middle', { left: w * 0.42, right: w * 0.58, top: h * 0.2, bottom: h * 0.8 }]);
+      if (!b.width || b.left < 0 || b.bottom > h) bad.push('not on the screen ' + L(b));
+      for (const [n, o] of on) if (o.width !== 0 && b.left < o.right && b.right > o.left && b.top + Math.max(0, b.right - o.right) * 0.035 < o.bottom - 3 && b.bottom > o.top + 3) bad.push((taught ? 'taught ' : '') + H.flash.textContent + ' ' + L(b) + ' on ' + n + ' ' + L(o)); } } }
+  H.box.classList.toggle('is-taught', was[0]); H.split.textContent = was[1]; H.split.className = was[2]; r.state = was[3]; r.flashMs = 0; return bad.slice(0, 4).join(' | ');`;
+
 /* The ride on the glass: the drag that steers and the two pads. */
 async function sceneRideTouch() {
   for (const [w, h] of [[844, 390], [1024, 768], [390, 844], [740, 360], [360, 640]]) {
@@ -2111,6 +2129,8 @@ async function sceneRideTouch() {
       await ev("document.querySelector('.ride-t-pedal').dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 5 })); return 1;");
       check('and a thumb taken away lets the pedal go', await ev(`${R} return !r.touch.pedal;`));
       await touch('touchEnd', []);
+      const words = await ev(RIDE_WORDS);
+      check('what is called on the way down is clear of the clock, the pads and the middle', words === '', words);
       /* the way off the bike: a tap on Pause, then one on Resume, which the
        * pads lay over once */
       const tap = async (sel) => {
@@ -4676,6 +4696,16 @@ async function sceneGt() {
       && grids[2][0] < grids[3][0] && grids[3][0] < grids[4][0] && /You start \d/.test(grids[3][1]) && grids[5][0] === 11 && /At the back/.test(grids[5][1]), JSON.stringify(grids.map((g) => [g[0], (/(No lap yet|You start).{0,16}/.exec(g[1]) || [''])[0]])));
     await ev(`${GR} document.querySelector('.gs.is-setup .is-more button').click(); r.page(); return 1;`);
     check('and Less puts them away again', await ev(labels) === short);
+    /* a phone on its side, in the longest words any language has for these:
+     * Leave was off the edge of the sheet and Assists half under its button */
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(350);
+    /* the Steam edition has no Leaderboard here, so five beside Race: taken
+     * off for the measuring, with Russian words, and put back */
+    const long = await ev("const s = document.querySelector('.gs.is-setup'); const lb = [...s.querySelectorAll('.gs-foot button')].find((b) => b.textContent === 'Leaderboard'); const after = lb && lb.nextSibling; const home = lb && lb.parentNode; if (lb) lb.remove(); const spans = [...s.querySelectorAll('.gs-row > span')]; const bs = [...s.querySelectorAll('.gs-foot button')]; const was = [...spans, ...bs].map((e) => e.textContent); ['Помощники', 'Окраска', 'Помощники'].forEach((t, i) => { if (spans[i]) spans[i].textContent = t; }); ['Гонка', 'Тренировка', 'Кубок', 'Дрифт-машины', 'Снимать', 'Выйти'].forEach((t, i) => { if (bs[i]) bs[i].textContent = t; }); const edge = s.getBoundingClientRect().right; const off = bs.filter((b) => b.getBoundingClientRect().right > edge + 1).map((b) => b.textContent); const tight = spans.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent); [...spans, ...bs].forEach((e, i) => { e.textContent = was[i]; }); if (lb) home.insertBefore(lb, after); return [off.join(), tight.join(), bs.length];");
+    check('on a phone on its side in Russian, no button is off the sheet and no label is clipped', !long[0] && !long[1], JSON.stringify(long));
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(350);
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
     /* the keys */
     const car = await ev(`${GR} return r.prefs.car;`);
@@ -4753,6 +4783,8 @@ async function sceneGt() {
     check('and the word of it ends before a card at the right begins', /Post it/.test(lapSaid.text) && lapSaid.right < lapSaid.of * 0.675, JSON.stringify(lapSaid));
     /* seen through, and one car: cut full of holes, it was a black net under
      * the pen */
+    /* (it fades in, by the page's clock) */
+    await until(`${GHOST} return Boolean(g && g.material.opacity > 0.2);`, 4000);
     const seen = await ev(`${GHOST} const f = g && g.children[0]; return g && { through: g.material.transparent && g.material.opacity, cut: /discard/.test(g.material.onBeforeCompile), first: Boolean(f && f.renderOrder < g.renderOrder && f.material.depthWrite && !f.material.colorWrite && f.geometry === g.geometry) };`);
     check('a car seen through, with nothing cut out of it and its near side put down first', Boolean(seen && seen.through > 0.2 && seen.through < 0.8 && !seen.cut && seen.first), JSON.stringify(seen));
     /* the best goes by beside this lap from its first hundred metres, not

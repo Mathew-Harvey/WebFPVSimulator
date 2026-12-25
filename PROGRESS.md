@@ -87038,3 +87038,21 @@ Five buttons in two rows (the menus' change of today, which made them readable) 
 glass at 844 x 390, 740 x 360, 390 x 844 and 360 x 640: `ridetouch` said so. On a phone on its side the splits are two
 columns, so all six show where the last was cut. Held up, the time and its badge share a line, and on the shortest
 phones the track's name goes, which is on the gate behind it. Latency: none, the results' styles only.
+
+## 2026-12-25, the set up pages on a phone held sideways, in long words
+
+GT's set up there had "Leave" off the edge of the sheet in Russian (five buttons beside "Race", each as wide as its word),
+and every game's "Assists" label was half under its minus button. Race now gives the five the room it can, they are
+smaller, and the label column is wider with a face that also holds in French, Russian and Portuguese, which had their own
+larger size. Held by a check in the gt scene with Russian words, which failed on the old style (Leave off, labels
+clipped) and passes now.
+
+Checks: minigames-check --only=gt all passed; the other three set up pages measured at 844x390 in Russian. Latency: none.
+
+## 2026-12-25, GT's qualifying and rival words in nine languages
+
+Ahead of the GT thread's merge: the lap to qualify (set up, on the road, pole, the start position with its time) and the
+two lines about a rival you have driven into. "On pole" added for the ghost's name, because "Pole" already means a gate
+pole in the catalogue (German "Stange"); the GT thread was asked to use it.
+
+Checks: lint:i18n ok (7668 strings), the lines translated in German and Japanese by the game's translator. Latency: none.

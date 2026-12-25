@@ -13310,9 +13310,14 @@ export async function boot({ loading, bootStart, mapId }) {
       });
     } else if (rideGame && what === 'laps' && rideGame.bestLaps) {
       ui.overPage = true;
-      rideGame.bestLaps(() => {
+      rideGame.bestLaps((go) => {
         ui.overPage = false;
-        ui.renderMenu();
+        if (go) {
+          /* a bend was picked there to practise, and the car is before it */
+          ui.act('resume');
+        } else {
+          ui.renderMenu();
+        }
       });
     } else if (rideGame && what === 'mode') {
       rideGame.toggleMode();

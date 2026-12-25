@@ -430,7 +430,7 @@ export class Race {
        * is slow and made anew) */
       id: '', name: '', spec: null, slot: 0, bot: null, player: false, guest: false, livery: 0, k: undefined, late: false,
       tyres: null, wear: null, ground: null, stand: null, heatT: 0, still: 0, start: 0, finLap: 0, revs: 0, knockT: -9, inTow: false, isOff: false,
-      offPlace: 0, offSpeed: 0, moved: false, seenBack: undefined, est: false, easy: false, stirred: 0,
+      offPlace: 0, offSpeed: 0, moved: false, seenBack: undefined, est: false, easy: false, stirred: -99,
       /* where it is on the lap, for everybody's eyes */
       s: 0, d: 0, speed: 0, on: true, lap: 0, dist: 0, place: 0, pace: c.bot ? c.bot.pace : 1,
       lapStart: 0, sector: 0, splits: [0, 0, 0], best: Infinity, last: 0, lapOk: true, warns: 0, penalty: 0, done: false, time: 0,
@@ -897,14 +897,16 @@ export class Race {
   }
 
   /* Practice, from the run up to the line again: an out lap, so nothing of
-   * the lap that was left counts, and the clock starts at the line. */
-  outLap(c) {
-    this.placeCar(c, this.R.startS - 160, 0, 38);
+   * the lap that was left counts, and the clock starts at the line. Or from
+   * wherever `s` says, `v` fast. */
+  outLap(c, s = this.R.startS - 160, d = 0, v = 38) {
+    this.placeCar(c, s, d, v);
     if (c.wear) {
       c.wear.reset();
     }
     c.lap = 0;
-    c.dist = -160;
+    c.dist = wrap(((s % this.L) + this.L) % this.L - this.R.startS, this.L);
+    c.dist -= c.dist > 0 ? this.L : 0;
     c.mark = Math.floor(c.dist / MARK);
     c.sector = 0;
     c.lapOk = false;

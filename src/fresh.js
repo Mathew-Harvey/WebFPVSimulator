@@ -226,6 +226,7 @@
     'src/game/gt/cockart.js',
     'src/game/gt/cockpit.js',
     'src/game/gt/cover.js',
+    'src/game/gt/drill.js',
     'src/game/gt/driveline.js',
     'src/game/gt/driver.js',
     'src/game/gt/gt.js',

@@ -1051,6 +1051,16 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(walk > trail * 1.2 && walk > drive * 0.7, 'houses on a walking street have shops and doors on it, as on a road, and not on a trail', [walk, drive, trail].map(Math.round).join());
 }
 
+/* walls are the colour the place is known for, out of its own hills */
+{
+  const walls = (lat, lon, b = {}) => Array.from({ length: 60 }, (_, k) => bookFor({ at: [lat, lon] })({ p: [[0, 0], [9, 0], [9, 8], [0, 8]], h: 7, id: `${k * 7919}`, home: true, ...b }, 72));
+  const share = (list, of) => list.filter((q) => of.includes(q.wall)).length / list.length;
+  say(share(walls(26.296, 73.02), ['ewSky', 'ewWhite', 'ewBlue']) > 0.9 && share(walls(26.33, 73.05), ['ewSky']) === 0, 'Jodhpur is blue inside its old walls and not past them');
+  say(share(walls(51.759, -1.833), ['ewBuff', 'ewStone', 'ewSandWall']) === 1 && share(walls(53.48, -2.24), ['ewRed', 'ewBrown', 'ewClay', 'ewPlum', 'ewOrange']) > 0.4, 'the Cotswolds are honey stone, and Manchester is brick');
+  say(share(walls(46.624, 8.04), ['ewTimber', 'ewBrown']) > 0.35 && share(walls(47.376, 8.54), ['ewTimber']) === 0, 'houses in the high Alps are timber, and in Zurich they are not');
+  say(walls(35.687, -105.94).filter((q) => q.roof === 'flat').length > 40, 'Santa Fe has flat roofs');
+}
+
 /* the mountains of fire, and what a machine takes for a roof on one */
 {
   const at = (lat, lon, tall, seen) => {

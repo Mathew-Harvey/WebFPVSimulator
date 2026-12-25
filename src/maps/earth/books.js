@@ -203,6 +203,16 @@ const BOOKS = {
   },
   /* Render and stone in tight blocks, shutters, steep roofs. */
   europe(b, area, r, at) {
+    if (alpine(at) && area < 420 && b.h < 15) {
+      const k = storeys(b, 2.9, 2 + Math.round(r(1)));
+      const over = pick(['ewTimber', 'ewBrown', 'ewTimber', 'ewIvory', 'ewWhite'], r(2));
+      const pane = sash(1.1, 1.4, 0.7, { bay: 2.7, tw: 0.13, shut: r(4) < 0.6 ? pick(['ewGreen', 'ewTimber', 'ewSignRed'], r(3)) : null });
+      return {
+        wall: over, trim: 'ewIvory', frame: 'ewWhite', roof: 'hip', pitch: 0.5, eaves: 1, cover: pick(['ewBrown', 'ewSlate', 'ewDark', 'ewTile'], r(7)),
+        floors: stack(k, { h: 3, wall: pick(['ewWhite', 'ewIvory', 'ewStone'], r(6)), rep: [door(1.2, 2.3, { bay: 2.4, door: 'ewTimber' }), pane], course: 0.16 }, (i) => ({ h: 2.8, rep: [pane], course: 0, balcony: i === 1 && r(8) < 0.7 ? { d: 0.9, m: 'ewTimber', thin: true } : null })),
+        cornice: false, parapet: null,
+      };
+    }
     const south = at[0] < 45.5;
     const north = at[0] > 52.8 || at[1] > 14;
     const n = storeys(b, 3.3, area < 120 ? 2 : 3 + Math.floor(r(1) * 2.4));
@@ -216,9 +226,9 @@ const BOOKS = {
     };
   },
   /* Brick terraces and chimneys' country. */
-  britain(b, area, r) {
+  britain(b, area, r, at) {
     const n = storeys(b, 3.1, area < 160 ? 2 : 2 + Math.floor(r(1) * 2.2));
-    const wall = pick(['ewRed', 'ewBrown', 'ewClay', 'ewPlum', 'ewStone', 'ewIvory', 'ewOrange', 'ewWhite'], r(2));
+    const wall = pick(quarried(at) ?? ['ewRed', 'ewBrown', 'ewClay', 'ewPlum', 'ewStone', 'ewIvory', 'ewOrange', 'ewWhite'], r(2));
     const win = sash(1.05, 1.75, 0.7, { bay: 2.7, tw: 0.13 });
     return {
       wall, trim: pick(['ewIvory', 'ewWhite', 'ewStone'], r(3)), frame: 'ewWhite', roof: 'hip', pitch: 0.85, eaves: 0.3, cover: pick(['ewSlate', 'ewSlate', 'ewTile', 'ewBrown'], r(4)),
@@ -395,6 +405,62 @@ const WALLS = {
   tropic: Object.assign(['ewWhite', 'ewCream', 'ewIvory', 'ewGrey', 'ewBlush', 'ewMint'], { glass: 0.22 }),
 };
 
+/* What Britain and Ireland dig out of their own hills, before the brick: a
+ * box of latitude and longitude to a wall, the first that fits. */
+const QUARRIES = [
+  /* honey stone, from Dorset by Bath and the Cotswolds to Rutland */
+  [51.55, 52.1, -2.25, -1.45, ['ewBuff', 'ewStone', 'ewSandWall', 'ewBuff']],
+  [51.33, 51.43, -2.42, -2.28, ['ewBuff', 'ewStone', 'ewBuff']],
+  /* white harbours and grey granite */
+  [49.8, 50.75, -6.5, -4.3, ['ewWhite', 'ewGrey', 'ewIvory', 'ewWhite', 'ewStone']],
+  /* Edinburgh, Glasgow, Aberdeen and the glens */
+  [55.2, 61, -8, -1.7, ['ewStone', 'ewGrey', 'ewBuff', 'ewStone', 'ewGrey', 'ewWhite', 'ewClay']],
+  /* the Lakes and the Dales */
+  [53.95, 54.8, -3.6, -1.75, ['ewGrey', 'ewStone', 'ewGrey', 'ewWhite']],
+  /* slate towns of Wales, and the west of Ireland */
+  [51.6, 53.5, -5.4, -3.2, ['ewGrey', 'ewWhite', 'ewStone', 'ewGrey', 'ewIvory']],
+  [51.3, 55.4, -11, -7.2, ['ewWhite', 'ewIvory', 'ewYellow', 'ewBlue', 'ewWhite', 'ewGrey', 'ewBlush']],
+];
+function quarried([lat, lon]) {
+  return QUARRIES.find(([a, b, c, d]) => lat >= a && lat <= b && lon >= c && lon <= d)?.[4];
+}
+
+/* Towns the world knows by the colour of their walls: a latitude, a longitude,
+ * how far it goes in degrees each way, and the walls. `flat` where nothing is
+ * under tiles, `lid` for what is on top. The first that fits. */
+const BRIGHTS = ['ewSky', 'ewPink', 'ewYellow', 'ewMint', 'ewOrange', 'ewSignRed', 'ewWhite'];
+const WARMS = ['ewOrange', 'ewPink', 'ewYellow', 'ewClay', 'ewBlush'];
+const PLANKS = ['ewSignRed', 'ewSky', 'ewYellow', 'ewMint', 'ewOrange', 'ewWhite'];
+const FAMED = [
+  /* Jaipur, Jodhpur, Jaisalmer */
+  [26.924, 75.825, 0.016, 0.022, ['ewPink', 'ewClay', 'ewPink', 'ewPink']], [26.296, 73.02, 0.014, 0.016, ['ewSky', 'ewSky', 'ewSky', 'ewWhite', 'ewBlue']], [26.914, 70.913, 0.02, 0.02, ['ewSandWall', 'ewBuff']],
+  /* Chefchaouen, Marrakech, Juzcar */
+  [35.169, -5.264, 0.01, 0.01, ['ewSky', 'ewSky', 'ewWhite', 'ewBlue']], [31.63, -7.995, 0.07, 0.08, ['ewPink', 'ewClay', 'ewPink', 'ewBlush']], [36.625, -5.17, 0.006, 0.006, ['ewSky']],
+  /* Jerusalem, Malta, Sanaa, Lamu and Zanzibar */
+  [31.78, 35.215, 0.08, 0.08, ['ewStone', 'ewBuff', 'ewStone', 'ewIvory']], [35.93, 14.4, 0.17, 0.25, ['ewBuff', 'ewSandWall', 'ewStone']], [15.355, 44.21, 0.02, 0.02, ['ewBrown', 'ewClay']], [-2.27, 40.9, 0.01, 0.01, ['ewWhite', 'ewIvory']], [-6.163, 39.19, 0.006, 0.006, ['ewWhite', 'ewIvory', 'ewCream', 'ewYellow']],
+  /* Burano, the Cinque Terre and Portofino, Bologna, Siena, Toulouse, Ostuni */
+  [45.4853, 12.4168, 0.004, 0.006, BRIGHTS], [44.125, 9.69, 0.045, 0.08, WARMS], [44.303, 9.21, 0.01, 0.01, WARMS], [44.494, 11.343, 0.016, 0.022, ['ewOrange', 'ewClay', 'ewYellow', 'ewRed']], [43.318, 11.331, 0.01, 0.01, ['ewClay', 'ewRed', 'ewBuff']], [43.604, 1.443, 0.02, 0.025, ['ewClay', 'ewRed', 'ewPink']], [40.75, 17.45, 0.15, 0.35, ['ewWhite', 'ewWhite', 'ewIvory']],
+  /* the white towns of Andalusia and the south of Portugal */
+  [36.55, -4.4, 0.45, 1.9, ['ewWhite', 'ewWhite', 'ewWhite', 'ewIvory']], [37.95, -8, 0.95, 0.95, ['ewWhite', 'ewWhite', 'ewWhite', 'ewYellow']],
+  /* Nyhavn, and the painted boards of the far north */
+  [55.68, 12.591, 0.0012, 0.003, ['ewYellow', 'ewOrange', 'ewSky', 'ewRed', 'ewWhite']], [78.22, 15.64, 0.03, 0.12, PLANKS], [64.18, -51.72, 0.04, 0.06, PLANKS], [47.565, -52.71, 0.012, 0.015, PLANKS], [44.377, -64.31, 0.008, 0.01, PLANKS],
+  /* the Bo Kaap, and the old towns of the Caribbean */
+  [-33.9205, 18.4145, 0.0025, 0.003, BRIGHTS], [12.105, -68.935, 0.008, 0.012, BRIGHTS], [18.466, -66.115, 0.005, 0.01, BRIGHTS], [10.425, -75.549, 0.007, 0.007, WARMS], [32.3, -64.78, 0.12, 0.15, ['ewPink', 'ewYellow', 'ewWhite', 'ewMint', 'ewBlush'], { lid: 'ewWhite' }],
+  /* Izamal, Guanajuato, Salvador, Valparaiso, La Boca */
+  [20.932, -89.018, 0.012, 0.012, ['ewYellow']], [21.017, -101.255, 0.014, 0.018, BRIGHTS], [-12.972, -38.509, 0.005, 0.005, BRIGHTS], [-33.045, -71.625, 0.014, 0.022, BRIGHTS], [-34.6385, -58.3625, 0.003, 0.003, BRIGHTS],
+  /* Miami Beach; Santa Fe and Taos in mud brick */
+  [25.782, -80.132, 0.014, 0.006, ['ewWhite', 'ewMint', 'ewPink', 'ewYellow', 'ewBlush', 'ewWhite']], [35.68, -105.95, 0.06, 0.08, ['ewSandWall', 'ewMud', 'ewMud', 'ewBuff'], { flat: true }], [36.407, -105.573, 0.03, 0.03, ['ewSandWall', 'ewMud'], { flat: true }],
+];
+function famed([lat, lon]) {
+  return FAMED.find(([a, b, up, side]) => Math.abs(lat - a) < up && Math.abs(lon - b) < side);
+}
+
+/* The high valleys of the Alps, between the plains on either side: a house
+ * there is timber over a white ground floor, under a wide low roof. */
+function alpine([lat, lon]) {
+  return (lat > 45.7 && lat < 47.75 && lon > 6.4 && lon < 14.2) && !(lat > 47.15 && lon < 8.7) && !(lat < 46 && lon > 8.2);
+}
+
 /* Whose way of building, from a latitude and longitude: a country or a run
  * of them to a box, the first that fits. */
 const WAYS = [
@@ -537,6 +603,7 @@ export function bookFor(place) {
   const isle = isles(place.at);
   const dead = ruined(place.at);
   const blue = tiled(place.at);
+  const fame = famed(place.at);
   /* flat roofs and small windows, as over the water */
   const region = isle ? 'desert' : regionOf(place.at);
   const book = (full, area) => {
@@ -552,7 +619,7 @@ export function bookFor(place) {
     const tall = b.h > (region === 'japan' || region === 'china' ? 34 : 26);
     let R = full.work ? works(b, area, r) : tall ? (!['japan', 'china', 'america', 'south'].includes(region) && slim(b, area, WALLS[region]?.old) ? belfry(b, r, WALLS[region] || DIM, area) : tower(b, r, WALLS[region] || DIM)) : BOOKS[region](b, full.home ? Math.min(area, SMALL[region] ?? 215) : area, r, place.at);
     if (full.use && !full.work && (!tall || !['shop', 'food'].includes(full.use))) {
-      R = dress(R, b, area, region);
+      R = dress(R, b, area, region, region === 'britain' ? quarried(place.at) : null);
     } else if (full.home && !tall && !full.work) {
       Object.assign(R, { sign: null, boards: null }, region === 'europe' ? { awning: null } : null);
       if (region === 'america' && climateOf(place.at) === 'desert') {
@@ -566,6 +633,11 @@ export function bookFor(place) {
       if (full.use === 'church') {
         Object.assign(R, { wall: 'ewWhite', roof: 'flat', faith: { h: R.faith.h, dome: pick(['ewSignBlue', 'ewSignBlue', 'ewBlue', 'ewWhite'], r(8)), alone: true } });
       }
+    }
+    if (fame && !tall && !full.work && !isle && !['church', 'mosque', 'temple', 'mandir', 'store'].includes(full.use) && r(45) < 0.97) {
+      const [, , , , walls, more = {}] = fame;
+      /* over a stone ground floor too, where a book gives one */
+      Object.assign(R, { wall: pick(walls, r(46)), floors: R.floors.map((f) => ({ ...f, wall: null })) }, more.lid ? { cover: more.lid } : null, more.flat ? { roof: 'flat', eaves: 0, parapet: { h: 0.7 } } : null);
     }
     if (b.low) {
       R.floors = R.floors.map(() => R.floors[Math.min(1, R.floors.length - 1)]).map((f) => ({ ...f, wall: null, rep: f.rep.filter((x) => !(x.holes ?? [])[0]?.door) }));

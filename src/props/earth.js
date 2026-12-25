@@ -61,6 +61,7 @@ export const MATERIALS = {
   ewTurquoise: { c: 0x3aa0a8, tint: 0x24507a },
   /* signs, and the walls of dry places */
   ewSignRed: { c: 0xdc3f3a, tint: 0x6a2440 },
+  ewSky: { c: 0x74a9dd, tint: 0x3d5590 },
   ewSignBlue: { c: 0x2f74c4, tint: 0x20406e },
   ewSignGreen: { c: 0x37a06a, tint: 0x20564e },
   ewMud: { c: 0xc99a6a, tint: 0x6a4a5a },

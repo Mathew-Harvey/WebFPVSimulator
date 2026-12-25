@@ -80525,3 +80525,16 @@ rainforest, the primids the red sea , hawaii".
   graphics on Low 3.3 to 3.9 ms and on High 20 to 26 ms in cities, which is not smooth. One frame of 771 ms on the AMD in 2,900; in
   seven more runs it did not come back, and its cause is not known. About 75 ms of script just after Fly, once, each run.
 - check:live (one new line), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 7:56 AM (Perth): a place's own walls
+
+- The Cotswolds came out in red brick and Hallstatt in grey render. Britain and Ireland now wear their own stone in seven
+  districts (`QUARRIES`, books.js), schools and churches there too, and the high Alps have timber houses with wide eaves and a
+  balcony over a white ground floor.
+- About forty towns that are known by one colour have it (`FAMED`): Jaipur, Jodhpur, Chefchaouen, Marrakech, Burano, the Bo Kaap,
+  Santa Fe in flat roofed mud brick, the white towns of Andalusia. They are boxes by hand from general knowledge, not from a data set, and
+  a colour the map itself gives a house still wins. One new colour, `ewSky`. Seen: Jaipur, Jodhpur, Chefchaouen, Burano,
+  Marrakech, Santa Fe, Hallstatt, Grindelwald, the Cotswolds, Edinburgh, Saint Ives, Galway. The rest are not looked at.
+- Went wrong: `??` and `||` in one expression is a syntax error, and the first pictures were black for it.
+- Latency: a lookup in the worker once a square; the same shapes, so no change to a frame is expected and none was measured.
+- check:live (four new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

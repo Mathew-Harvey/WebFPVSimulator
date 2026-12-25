@@ -61,7 +61,7 @@ const BRIGHT = ['ewSignRed', 'ewSignBlue', 'ewSignGreen', 'ewOrange', 'ewYellow'
 
 /* A region's recipe R, for a building with a use. `round` is
  * what its other walls wear: a hall is itself all the way round, where a house keeps its good face for the street. */
-export function dress(R, b, area, region) {
+export function dress(R, b, area, region, stone = null) {
   const r = (k) => seeded(b.id, k + 300);
   const paint = pick(BRIGHT, r(1));
   /* a supermarket in an old high street is a shop like its neighbours */
@@ -93,7 +93,7 @@ export function dress(R, b, area, region) {
     const n = b.h ? Math.max(1, Math.min(6, Math.round(b.h / 3.6))) : area > 1400 ? 2 : 1;
     const win = sash(2.5, 1.7, 0.95, { bay: 3.5, panes: 4, dress: false });
     return Object.assign(R, {
-      wall: region === 'desert' ? 'ewSandWall' : pick(['ewRed', 'ewBuff', 'ewCream', 'ewBrown', 'ewIvory', 'ewClay'], r(6)), trim: 'ewIvory', frame: 'ewWhite',
+      wall: region === 'desert' ? 'ewSandWall' : pick(stone ?? ['ewRed', 'ewBuff', 'ewCream', 'ewBrown', 'ewIvory', 'ewClay'], r(6)), trim: 'ewIvory', frame: 'ewWhite',
       floors: Array.from({ length: n }, (_, i) => ({ h: 3.6, rep: i ? [win] : [win, win, door(1.9, 2.5, { bay: 3, door: paint })], course: 0.22 })),
       porch: null, awning: null, sign: null, boards: null, cornice: { h: 0.3, out: 0.3, dentils: false }, round: {},
     });
@@ -103,7 +103,7 @@ export function dress(R, b, area, region) {
   if (b.use === 'church') {
     const wood = area < 260 && ['america', 'nordic', 'south'].includes(region);
     return {
-      asis: true, wall: wood ? pick(['ewWhite', 'ewWhite', 'ewIvory'], r(7)) : pick({ south: ['ewStone', 'ewRed', 'ewBuff'], latin: ['ewWhite', 'ewCream', 'ewYellow'], europe: ['ewStone', 'ewIvory', 'ewBuff'], africa: ['ewWhite', 'ewCream', 'ewStone'] }[region] || ['ewStone', 'ewGrey', 'ewRed', 'ewIvory'], r(7)),
+      asis: true, wall: wood ? pick(['ewWhite', 'ewWhite', 'ewIvory'], r(7)) : pick(stone || { south: ['ewStone', 'ewRed', 'ewBuff'], latin: ['ewWhite', 'ewCream', 'ewYellow'], europe: ['ewStone', 'ewIvory', 'ewBuff'], africa: ['ewWhite', 'ewCream', 'ewStone'] }[region] || ['ewStone', 'ewGrey', 'ewRed', 'ewIvory'], r(7)),
       trim: wood ? 'ewWhite' : 'ewIvory', frame: 'ewWhite', roof: 'hip', gabled: true, pitch: ['latin', 'africa', 'south'].includes(region) ? 0.85 : 1.15, eaves: 0.3,
       cover: pick(['latin', 'europe'].includes(region) ? ['ewTile', 'ewRedRoof', 'ewSlate'] : ['ewSlate', 'ewSlate', 'ewDark', 'ewGreenRoof'], r(8)),
       floors: [{ h, rep: [arch(1.3, tall, 1.3, { bay: 3.4, tw: 0.16 })], course: 0.3 }], cornice: false, parapet: null, round: {},

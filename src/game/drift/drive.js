@@ -95,6 +95,17 @@ const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const PREFS = 'webfpv.drive.prefs.v1';
 const BEST = 'webfpv.drive.best.v1.';
 const GHOST = 'webfpv.drive.ghost.v1.';
+/* The light it is driven in (./circuit.js, hoursFor), and what a track's own
+ * is called: the words are the race's (src/game/gt/gt.js). */
+const HOUR_NAMES = {
+  midday: 'Midday', overcast: 'Overcast', dusk: 'Dusk', moonlit: 'Night',
+};
+const OWN_HOUR = {
+  drhoshi: 'Golden hour', drkiri: 'After the rain', drfuta: 'Morning', drmomi: 'Late afternoon', drharbor: 'Morning', drclay: 'Late afternoon',
+  drtoge: 'Night', drbowl: 'Dusk',
+  gtring: 'Golden hour', gtparco: 'Golden hour', gteifel: 'Morning', gteifelgp: 'Morning', gtardennes: 'After the rain',
+  gtreiho: 'Winter morning', gtmount: 'Midday', gtridge: 'Late afternoon', gtnuit: 'Sundown',
+};
 /* A run asked for on a circuit that was not up yet: kept here while its map
  * is built (toTrack in src/main.js). */
 let then = false;
@@ -294,6 +305,7 @@ function prefs() {
     help: p.help === 'half' ? 'half' : p.help !== false,
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
     ghost: p.ghost !== false,
+    hour: typeof p.hour === 'string' ? p.hour : 'own',
     part: p.part && typeof p.part === 'object' ? p.part : {},
     ring: typeof p.ring === 'string' ? p.ring : '',
     /* how much the driver's head turns into a slide. The rest of the seat is
@@ -497,6 +509,7 @@ export class Drive {
     this.sound2 = null;
     this.wheel = null;
     this.jolt = 0;
+    this.setLight();
     this.lay();
     /* a wheel set up on this machine before is woken; without one, nothing
      * of it is fetched */
@@ -817,11 +830,49 @@ export class Drive {
     this[slot] = new CarSound(audio, { voice, redline, ...(slot === 'sound' ? { level: LOUD } : { lite: true, level: LOUD * 0.85 }) });
   }
 
+  /* The light that was picked, or the place's own where there is no such one. */
+  hour() {
+    const { hours } = this.dh;
+    return hours && hours.list.includes(this.prefs.hour) ? this.prefs.hour : 'own';
+  }
+
+  /* The hour picked (./circuit.js, HOURS): only this page's, so in a room
+   * everybody has their own. The place turns to it, and with it whatever was
+   * made in the light before: the cars, the smoke, and the mirrors. */
+  setLight() {
+    const { hours, light, guests } = this.dh;
+    const hour = this.hour();
+    if (!hours || hours.now === hour) {
+      return;
+    }
+    const to = hours.set(hour);
+    Object.assign(light, { night: 0, lamps: false }, to.light);
+    this.fx.hour(to.smoke);
+    guests.lit(light, to.smoke);
+    for (const k of ['me', 'them', 'ghost']) {
+      if (this.drawn[k]) {
+        this.drawn[k].lit(light);
+      }
+    }
+    if (this.mirror) {
+      this.glass();
+    }
+    this.unseat();
+  }
+
   dress(car) {
     this.group.add(car.root);
     if (this.env.wear) {
       this.env.wear(car.root, 0.25, 0);
     }
+  }
+
+  /* The rival in the mirrors, drawn from their car in the light there is. */
+  glass() {
+    if (this.mirror) {
+      this.mirror.dispose();
+    }
+    this.mirror = this.hud ? new Mirror(this.hud.mir, this.drawn.them, this.dh.land, this.theirs) : null;
   }
 
   rival() {
@@ -840,10 +891,7 @@ export class Drive {
       this.bot = null;
       this.lead = {};
       this.voice('sound2', id);
-      if (this.mirror) {
-        this.mirror.dispose();
-      }
-      this.mirror = this.hud ? new Mirror(this.hud.mir, this.drawn.them, this.dh.land, this.theirs) : null;
+      this.glass();
     }
     if (!this.bot || this.bot.manner !== (this.manner ?? 0)) {
       const { C, manner = 0 } = this;
@@ -1272,6 +1320,20 @@ export class Drive {
         this.me.car.auto = f.auto;
       },
     });
+    if (this.dh.hours && !away) {
+      const { list } = this.dh.hours;
+      const hour = this.hour();
+      const said = HOUR_NAMES[hour] || OWN_HOUR[this.dh.id] || 'Midday';
+      rows.push({
+        name: 'Light',
+        value: said,
+        small: said === 'Night' || said === 'Dusk' ? 'Headlights on' : '',
+        turn: (d) => {
+          f.hour = list[(list.indexOf(hour) + d + list.length) % list.length];
+          this.setLight();
+        },
+      });
+    }
     const w = this.wheel;
     if (!this.hasTouch || (w && w.ready) || this.pad()) {
       rows.push(controlsRow(this.rig, w, () => this.controls()));
@@ -3043,6 +3105,7 @@ export class Drive {
     const p = this.me.draw(0);
     p[P.steer] = 0.42;
     this.drawn.me.put(p);
+    this.neon();
     const C = this.cam;
     const a = this.spin;
     /* IT STANDS IN WHAT THE PAGE LEAVES FREE, and as far off as it takes to be
@@ -3170,6 +3233,7 @@ export class Drive {
     A.brake = I.brake;
     A.steer = rim ? rimAsks(I.rim) : I.steer;
     A.hand = I.hand;
+    A.rim = rim ? I.rim : null;
     while (this.acc >= CAR_STEP) {
       this.acc -= CAR_STEP;
       this.n += 1;
@@ -3186,6 +3250,9 @@ export class Drive {
           I.brake = o.brake;
           I.steer = o.steer;
           I.hand = o.hand;
+          if (rim && help !== true) {
+            I.rim = o.rim;
+          }
         }
       }
       me.car.step(CAR_STEP, I);
@@ -3224,6 +3291,8 @@ export class Drive {
         this.look(CAR_STEP * JUDGE_EVERY, duel);
       }
     }
+    /* the wheel in the cabin is turned as far as the one in the hands */
+    I.rim = A.rim;
     if (this.state === 'run' && this.mode !== 'free') {
       const left = this.limitMs - this.runMs;
       if (left < LEFT * 1000 && !this.toldLate && me.went < C.runLength) {
@@ -3666,6 +3735,7 @@ export class Drive {
       this.rivalPose = them.draw(ahead);
       this.drawn.them.put(this.rivalPose, this.sway);
     }
+    this.neon();
     if (!paused) {
       this.trail(0, me, this.drawn.me.body, dt);
       if (duel) {
@@ -3683,6 +3753,16 @@ export class Drive {
     this.noise(lens * 1000, paused);
     if (this.hud && !paused) {
       this.paint(lens * 1000);
+    }
+  }
+
+  /* After dark there is a light under both cars, in the colour of their smoke,
+   * or of their second paint where that is white. */
+  neon() {
+    const { light } = this.dh;
+    this.drawn.me.neon(light, this.dye);
+    if (this.drawn.them) {
+      this.drawn.them.neon(light, this.theirs);
     }
   }
 
@@ -3795,7 +3875,7 @@ export class Drive {
     if (this.sat > PAINT_MS && this.hud) {
       this.hud.rehearse();
     }
-    const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.smoke} ${f.skill} ${f.ghost} ${this.C.id} ${f.help}`;
+    const now = this.state === 'done' ? `${this.mode} ` : `${f.mode} ${f.car} ${f.livery} ${f.smoke} ${f.skill} ${f.ghost} ${this.C.id} ${f.help} ${f.hour}`;
     if (now !== this.asked) {
       this.asked = now;
       /* (under the results it waits till they are open and being read) */
@@ -3825,7 +3905,7 @@ export class Drive {
   }
 
   warm(mode = this.mode, ghost = this.ghostRun) {
-    const key = `${this.me.id} ${this.prefs.livery} ${mode === 'battle' ? this.prefs.skill : ''} ${ghost ? this.ghostOf(ghost) : ''}`;
+    const key = `${this.me.id} ${this.prefs.livery} ${this.prefs.hour} ${mode === 'battle' ? this.prefs.skill : ''} ${ghost ? this.ghostOf(ghost) : ''}`;
     if (this.warmed === key || !this.env.warm) {
       return;
     }
@@ -4134,6 +4214,10 @@ export class Drive {
   dispose() {
     this.over = true;
     this.shadows();
+    if (this.dh.hours) {
+      /* whoever flies here next has the place as it is */
+      this.dh.hours.set('own');
+    }
     this.dh.guests.eye = null;
     this.dh.guests.busy = false;
     again = this.state === 'garage' || this.state === 'film' ? null : {
@@ -4165,6 +4249,7 @@ export class Drive {
     for (const k of ['me', 'them', 'ghost']) {
       if (this.drawn[k]) {
         this.drawn[k].dispose();
+        this.drawn[k] = null;
       }
     }
     this.fx.dispose();

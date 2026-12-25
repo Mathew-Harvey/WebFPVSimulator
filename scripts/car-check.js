@@ -764,6 +764,14 @@ function novices(C, W, off) {
       const [q] = T.list;
       check(`helped, ${who === 'new' ? 'somebody new' : 'who asks for every bend'} in ${id} on ${kind === 'keys' ? kind : `a ${kind}`} meets no wall`, q.went >= C.runLength && q.judge.spins === 0 && q.hard === 0 && q.lost === 0, say(T));
     }
+    /* On Halfway a real wheel was all the hands', and spun at bend after bend.
+     * On a stretch: two minutes of a whole lap have a wall in them for a
+     * learner still, once in a minute or so, where it was a spin as well. */
+    if (C.runLength < 1200) {
+      const H = drive(C, W, off, [{ id, skill: 0, person: { who: 'improver', kind: 'wheel', help: 'half', seed: 2 } }], C.runLength / 9 + 15);
+      const [h] = H.list;
+      check(`helped halfway, a learner in ${id} on a wheel holds the slides`, h.went >= C.runLength && h.judge.spins === 0 && h.hard === 0 && h.v.total >= 20, say(H));
+    }
   }
 }
 

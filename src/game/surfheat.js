@@ -49,6 +49,46 @@ export function skillFor(mark) {
   return a[1] + (b[1] - a[1]) * clamp((mark - a[0]) / (b[0] - a[0]), 0, 1);
 }
 
+/*
+ * AND AS GOOD AT THIS SPOT AS THAT IS ANYWHERE. The same hands are worth twice
+ * as much at one spot as at the next: at Cannon Reef all but the best of them
+ * came in with a two, whoever they were up against, and somebody who had a four
+ * of their own won there every time. So each spot says what a wave by hands
+ * this good comes to there (AT, sixty waves of each, Heavy), and whoever is to
+ * be as good as all that is found by it: the hands that are worth there what
+ * those would be on the nine of them together.
+ */
+const AT = [-0.7, -0.4, -0.2, 0, 0.2, 0.4, 0.7, 1];
+const COMES_TO = {
+  surf: [1.9, 2.6, 2.9, 4.2, 6, 7.5, 8.6, 8.7],
+  surfmotu: [1.5, 1.8, 2.1, 2.5, 3.5, 5.1, 6.9, 7.7],
+  surfforte: [3.8, 4.1, 4.2, 4.2, 4.8, 5.3, 5.6, 6.3],
+  surfniho: [2.2, 2.4, 3.1, 4.2, 5.8, 7.4, 8.4, 8.4],
+  surffog: [2.4, 2.7, 4.7, 6.3, 7.4, 8.2, 8.3, 8.3],
+  surfstair: [1.8, 2.2, 3.2, 4.1, 5.1, 6.6, 7.8, 8.4],
+  surfbank: [3.3, 4, 4.5, 5.6, 6.1, 7.2, 7.5, 8.1],
+  surfcannon: [1.7, 1.8, 1.9, 2.1, 3.4, 6.2, 8.1, 8.1],
+  surfbanshee: [1.5, 1.8, 2.3, 3.5, 5.3, 6.9, 7.9, 7.9],
+};
+const ALL = AT.map((_, i) => Object.values(COMES_TO).reduce((n, l) => n + l[i], 0) / Object.keys(COMES_TO).length);
+/* `v` of the rising list `from`, in `to`. */
+const across = (v, from, to) => {
+  let i = 0;
+  while (i < from.length - 2 && from[i + 1] < v) {
+    i += 1;
+  }
+  return to[i] + (to[i + 1] - to[i]) * clamp((v - from[i]) / Math.max(1e-6, from[i + 1] - from[i]), 0, 1);
+};
+export function skillAt(id, mark) {
+  const skill = skillFor(mark);
+  const here = COMES_TO[id];
+  return here ? across(across(skill, AT, ALL), here, AT) : skill;
+}
+
+/* One rival who is good for a little under what the player is, one about there,
+ * and one to chase. */
+export const RIVALS = [0.79, 0.96, 1.12];
+
 /* What a wave has to come to for that, how many more goes there are at it, and
  * how often it stands all the same: a fall is part of it. */
 const WORTH = 1.5;
@@ -68,7 +108,7 @@ export class Field {
     this.all = who.map((w, i) => ({
       who: w,
       aim: each * gaps[i],
-      skill: skillFor(each * gaps[i]),
+      skill: skillAt(brk.spot && brk.spot.id, each * gaps[i]),
       /* the wave of the set they looked at last, and how many of those that
        * came in since the one before they did not want */
       at: -1,

@@ -302,26 +302,7 @@ function bus(B, K, x, z, way) {
 /* A DEER at the edge of the wood, nose the way `way` points: one with its head
  * down, one that has heard something. */
 function deer(B, K, x, z, way, up) {
-  const y = K.ground.land(x, z);
-  const P = (u, v, h) => {
-    const [a, b] = spot(x, z, way, u, v);
-    return [a, y + h, b];
-  };
-  B.cap('dhCedar', P(-0.42, 0, 0.98), P(0.4, 0, 1.0), 0.23, { name: 'deer', seg: 9 });
-  const poll = up ? P(0.78, 0, 1.62) : P(0.98, 0, 0.62);
-  const nose = up ? P(1.02, 0, 1.54) : P(1.14, 0, 0.36);
-  B.cap('dhCedar', P(0.45, 0, 1.1), poll, 0.11, { name: 'deer', seg: 7 });
-  B.cap('dhCedar', poll, nose, 0.085, { name: 'deer', seg: 7 });
-  B.dress(() => {
-    for (const [u, v] of [[0.36, 0.12], [0.36, -0.12], [-0.42, 0.12], [-0.42, -0.12]]) {
-      const g = P(u, v, 0);
-      B.cyl('dhCedarDark', [g[0], K.ground.land(g[0], g[2]) - 0.03, g[2]], P(u, v, 0.9), 0.04, 5);
-    }
-    B.cyl('dhWhite', P(-0.62, 0, 1.1), P(-0.7, 0, up ? 1.42 : 0.86), 0.07, 5);
-    for (const v of [1, -1]) {
-      B.cyl('dhCedar', [poll[0], poll[1] + 0.05, poll[2]], [poll[0] + way[1] * v * 0.2, poll[1] + 0.2, poll[2] - way[0] * v * 0.2], 0.045, 4);
-    }
-  });
+  B.beast('deer', x, K.ground.land(x, z), z, way, up, 'deer');
 }
 
 /* A SNOW GUN put away till winter: a fan in a drum on a post. */
@@ -734,6 +715,9 @@ export const SPEC = {
     for (const [s, side, out] of [[60, 1, 2.6], [182, 1, 2.8], [500, -1, 2.4], [622, 1, 2.4], [812, 1, 2.6], [1602, 1, 2.6], [1756, -1, 2.4]]) {
       F.board(B, K, s, side, out, 'word', 4);
     }
+    /* a stag, that goes over the whole track now and then */
+    B.stag();
+
     F.fence(B, K, 936, 972, -1, 0.75, { rails: 3, h: 1.2 });
   },
 };

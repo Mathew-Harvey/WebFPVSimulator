@@ -87827,6 +87827,42 @@ rides sees none of it. It is drawn with the flares, in the same draw: up to eigh
 where they are sent each frame at dusk and at night. By day nothing. Two tries went wrong first: behind the number
 plate, and then half a metre ahead of the bike, a spot in the air from the side. It is brought towards the lens instead.
 
+## 2026-12-25 15:18Z, drift, round 41: nine other languages, and a phone at the lights
+
+The Steam game is in ten languages and the drift screens had been looked at in one. Set up, a track's card, a rival's card,
+a battle and the results in German, French, Russian, Japanese and Hindi, on a desk and on phones both ways up:
+
+* At a battle's lights on a phone the advice lay on what the rival says and on the 3, 2, 1. In English too. It has a
+  place of its own now: beside the rival's card on a phone on its side, over the score and the map on one held upright.
+  On the smallest, which has no free place, the rival's words wait.
+* Restart is a longer word nearly everywhere and the first lesson's card lay on it, most of all in French.
+* On a phone 375 high five buttons of the results had 46 px each and cut their words in four languages. Two rows there
+  when the language is not English (`src/ui/gamesheet.js`, shared). Russian on a desk lost the end of one word.
+* "Best slide" stuck out from behind the results on a phone. Gone there.
+
+Checked: drivetouch measures the lights at three sizes (fails on the old styles at all three), and the hands scene
+measures the results' buttons of all four games in nine languages at four sizes (drift failed at one, passes now; bikes
+and surf pass; GT fails two of its own, told). Not looked at: whether the translations read well.
+
+Latency: styles only.
+
+## 2026-12-25 15:22Z, drift, round 42: three buttons and one thumb
+
+A drift is the hand brake pulled with the gas on, and on a phone both belong to the right thumb. It had to leave Gas,
+find Hand, press it and come back, and a thumb that slid across was still on Gas because the button held on to it. Now a
+thumb rolls: from Gas on to Hand with the gas still down and back, or on to Brake with the gas let go. What is pressed
+turns mint, which nothing showed before, and the stick comes to the thumb wherever on that side it lands instead of
+standing still somewhere else. A phone that can (Android; an iPhone has no such thing for a page) knocks once as the tail
+lets go, once as it comes back, and for a wall or a clip.
+
+Where the buttons are is asked as a thumb comes down and never as it moves, so a move costs three distances.
+
+Checked: drivetouch, with real touches, for the rolling, the stick and the knocks. Went wrong: the first of those passed
+once and failed once, because a move is handed to the page with the next frame and the check asked before it. It waits two
+frames now. Not tried: a real phone.
+
+Latency: none added. A press is the same one line it was, and there is nothing in a frame but one comparison.
+
 Later in the same round:
 
 - YOUR OWN BEST WAVE. The Set up page has always had somebody surfing behind it in the player's colours. Once there is
@@ -87871,3 +87907,61 @@ though the group they are in was hidden by day: on a slow machine the ride's own
 asks whether the group is shown as well. Nothing drawn is different. Checks: minigames-check ride passed alone. Latency:
 none.
 
+
+## 2026-12-25, a whole run of each game with nothing to stop it, looked for on keys and on a pad
+
+For a quarter of an hour `test` held a surf heat whose second and third waves paused themselves half a second in, and none
+of the page's checks saw it: they surf the first wave, or start and stop. The `hands` scenes already run a whole run of each
+of the four by the game's own bot, once on the keyboard and once on a pad, and now count every pause the game asks for from
+the start to the end. Tried on the version with the fault (surf on the keyboard: paused once, on the rope) and on this one:
+none in any of the four, on keys or on a pad. Latency: none, a check.
+
+**The animals beside the tracks were statues.** Cows on two hills, sheep on one, deer on one: capsules that never
+moved. `src/maps/downhill/herd.js` draws them again as one mesh a hill, a body, a neck, a head, four legs and a tail
+turned about their joints in the vertex shader, and they notice who rides by: a cow takes her head out of the grass
+and watches, sheep get out of the way, deer bound off through the trees with their tails up. And in three woods (Timber
+Hollow, Mont Boreal, Steinbock) a stag stands beside a straight and goes over the whole track in one leap, tape and
+all, in front of the rider: always in a first run, about one time in two after it, and in the film of a run where it
+was in the run. Where it can is found from the ground, the solids, the people and the other parts of the track
+(`crossingsOf`), three places a hill. `rideherd` in minigames-check rides at all of them quick, flat out and slow:
+nearest 7.6 m. With a quad up nothing moves but a tail, because the solids do not, and there is no stag.
+Went wrong first: every triangle was wound inside out, and looked nearly right, which was the lit side being dark; the
+stag was too small and too far to be a surprise from the saddle (it is half as big again now and lands when the rider
+is eight metres off at the least); and a run was counted each time the page before the ride was left, so the first real
+one had no stag. Latency: script 0.005 to 0.012 ms a frame with an animal at hand and nothing worth reading without;
+one draw while one of them is within 150 m and ahead, for triangles that were in the hill's own mesh before. That draw
+is a rise on four hills and is written down for the owner's word; the shadow of them is drawn on Medium and High as the
+old ones' was. Counted on a machine without a graphics card.
+
+## 2026-12-25, the menus answer a mouse
+
+The title page's cards lift under a mouse and the set up sheet's buttons turn pink, and the track page and the picker's
+buttons did nothing at all. A track's card lifts with a pink edge, the page's and the picker's buttons lift a step, and
+the achievements tabs turn pink. Behind `(hover: hover)`, so a finger leaves nothing stuck lit.
+Checks: minigames-check tracks and achievements-car all passed; a mouse was switched on in headless Chrome to see the
+two on the track page move. Latency: none, CSS on menus.
+
+## 2026-12-25, Mini games' last card on an upright phone
+
+Eleven cards two across left the eleventh alone beside a hole. It takes the whole row, as Multiplayer's odd one does.
+Checks: minigames-check fit all passed; seen at 390x844 and 360x640. Latency: none, CSS on a menu.
+
+## 2026-12-25, the music over Controls on a phone on its side
+
+At 667x375 the music dock, wide with a long track's name, lay over the title page's Settings and Controls buttons. On a
+short landscape window it sits in the corner above that row. Checks: minigames-check fit, with a new line that fails on the
+old page; seen at 667x375 to 932x430. Latency: none, CSS on the title.
+
+## 2026-12-25, Fly solo on a phone held sideways
+
+Nine or ten cards in one row were slivers with half a name each ("Five inch racing" in letters nobody could read). Two rows
+of five, the career twice as wide where the week's card is not up, and only the career keeps its tag.
+Checks: lint:shell 7 problems with and without it (not this change's), seen at 667x375, 844x390, 932x430 with no card over
+another. Latency: none, CSS on the title.
+
+## 2026-12-25, Space and a pad's A pass the rival card too
+
+A finger's natural way past a card is Space or A, and both are the drift car's hand brake, which did nothing to the card.
+The hand brake ends it now, on its own edge: the car is held on the line with the hand brake on while the card is up, and
+a shared edge would have stopped the gas from ending it. Checks: minigames-check drivecircuit all passed, with a line for
+it; Space pressed on the real card. Latency: none, before the start.

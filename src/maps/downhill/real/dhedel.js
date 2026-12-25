@@ -296,21 +296,7 @@ export const SPEC = {
 
     /* THE COWS of the alp, on the grass over the first bends */
     const cow = (x, z, way, m) => {
-      const y = K.ground.land(x, z);
-      const at = (u, v, h) => [x + way[0] * u + way[1] * v, y + h, z + way[1] * u - way[0] * v];
-      B.cap(m, at(-0.6, 0, 1.02), at(0.55, 0, 1.06), 0.38, { name: 'cow', seg: 9 });
-      for (const [u, v] of [[-0.62, 0.2], [-0.62, -0.2], [0.56, 0.2], [0.56, -0.2]]) {
-        const p = at(u, v, 0);
-        B.post(m, p[0], p[2], y - 0.25, y + 0.9, 0.09, { name: 'cow' });
-      }
-      B.cap(m, at(0.72, 0, 1.2), at(1.2, 0, 1.28), 0.2, { name: 'cow', seg: 8 });
-      B.dress(() => {
-        B.cyl('dhPlasterPink', at(1.24, 0, 1.25), at(1.42, 0, 1.2), 0.15, 8);
-        B.cyl('dhWhite', at(0.98, 0.16, 1.42), at(1.0, 0.36, 1.62), 0.035, 5);
-        B.cyl('dhWhite', at(0.98, -0.16, 1.42), at(1.0, -0.36, 1.62), 0.035, 5);
-        B.cyl('dhYellow', at(0.8, 0, 0.86), at(0.8, 0, 0.7), 0.11, 7);
-        B.cyl('dhIron', at(-0.98, 0.02, 1.15), at(-1.08, 0.02, 0.45), 0.03, 4);
-      });
+      B.beast('cow', x, K.ground.land(x, z), z, way, m !== 'dhCedarDark', m);
       B.clearing(x, z, 1.5);
     };
     for (const [s, d, u, v, m] of [[172, -17, 0.8, 0.6, 'dhCedar'], [184, -20, -0.6, 0.8, 'dhPlaster'], [196, -15, 0.28, -0.96, 'dhCedarDark'], [214, -19, -0.96, -0.28, 'dhCedar'], [236, -16, 0.6, -0.8, 'dhCedar'], [66, -16, 0.96, 0.28, 'dhCedarDark'], [54, -21, -0.8, 0.6, 'dhCedar']]) {

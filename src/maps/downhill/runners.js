@@ -61,7 +61,7 @@ const RISE = 0.42;
 const SPREAD = 60;
 
 /* Whether somebody at x, y, z stands in a solid. */
-function inside(p, x, y, z) {
+export function inside(p, x, y, z) {
   for (const up of [0.45, 1, 1.6]) {
     if (p.t === 'box') {
       if (x > p.lo[0] - ROOM && x < p.hi[0] + ROOM && z > p.lo[2] - ROOM && z < p.hi[2] + ROOM && y + up > p.lo[1] - 0.1 && y + up < p.hi[1] + 0.1) {

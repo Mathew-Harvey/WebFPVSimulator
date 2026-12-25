@@ -5048,6 +5048,35 @@ async function garaged({ unlock = false, ...opts }) {
   return { page, ev, until };
 }
 
+/* A browser told to keep nothing (cookies off for the site) throws at the very
+ * name of its storage. One read of it outside a `try` in what boot runs, and
+ * the whole site did not open there (2026-12-25): so it is opened with none,
+ * and each of the four games is set up and gone out in. */
+async function sceneNoStore() {
+  const NONE = "for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('kept from here', 'SecurityError'); } });";
+  for (const [map, out] of [['gtring', 'race'], ['drhoshi', 'wait'], ['dhsteps', 'wait'], ['surf', 'tow']]) {
+    const page = await openPage({ root: ROOT, width: 960, height: 540, url: `/index.html?map=${map}&fly=1&unlock=1`, seed: [NONE] });
+    const { ev, until } = asks(page);
+    try {
+      const open = await until(`const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === '${map}');`, 90000);
+      check(`with nothing kept, the site opens on ${map}`, open, page.errors.slice(0, 2).join(' | ').slice(0, 200));
+      if (!open) {
+        continue;
+      }
+      await answerQuadPicker(page, 60000).catch(() => {});
+      await until("return window.__ui.screen === 'flight'", 20000);
+      await ev("window.__ui.onRide('start'); return 1;");
+      check('and its game does', await until("const r = window.__ride(); return Boolean(r && document.querySelector('.gs.is-setup .gs-go'));", 60000));
+      await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+      check('and goes', await until(`const r = window.__ride(); return r.state === '${out}' || (r.state !== 'garage' && r.state !== 'page' && !document.querySelector('.gs.is-setup'));`, 30000), await ev('return window.__ride().state;'));
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 /* Alone on a quad, B gets in: the pause's own row and the line under the
  * takeoff said so in all four games and it worked only in a room. */
 async function sceneGetIn(map) {
@@ -5538,7 +5567,7 @@ async function sceneGtShots() {
      * the way through its sway */
     const clear = [];
     let hidden = 0;
-    for (const [w, h] of [[1280, 720], [1720, 720], [2580, 1080], [1900, 900]]) {
+    for (const [w, h] of [[1280, 720], [1366, 768], [1280, 800], [1720, 720], [2580, 1080], [1900, 900]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
       await sleep(400);
       const q = await ev(`${GR} const b = document.querySelector('.gt-plan').getBoundingClientRect(); const p = r.cars.bikes[r.me].pose; for (let i = 0; i < 90; i += 1) r.frame(1000 / 30, null, false); const was = r.spinAt; let worst = 1e9;
@@ -8060,6 +8089,7 @@ try {
   for (const g of ['car', 'drift', 'bike', 'surf']) {
     if (wanted(`achievements-${g}`) || prizes) await sceneAchievements([g]);
   }
+  if (wanted('nostore')) await sceneNoStore();
   if (wanted('gt')) await sceneGt();
   if (wanted('gtsound')) await sceneGtSound();
   if (wanted('away')) await sceneAway();

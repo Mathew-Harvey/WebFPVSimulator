@@ -596,6 +596,37 @@ export function legAt(course, s) {
   return L[L.length - 1];
 }
 
+/*
+ * The course's ground as a wheel meets it: the surface, with every flight
+ * of stairs smoothed into a ramp over the nosings, as a bike rolls them, and
+ * eased off the last one onto the flat. The foot of a flight was a step down
+ * of a hand once, taken in no time at all, and the bike dipped and the
+ * rider's eyes jumped a metre with it.
+ */
+const NOSE = 0.08;
+export function wheelGround(course) {
+  const stairs = course.legs.filter((l) => l.f && l.f.kind === 'stairs').map((l) => {
+    const top = course.surf(l.s0);
+    const foot = course.surf(l.s1 - 1e-6);
+    const over = foot + NOSE - course.surf(l.s1 + 1e-6);
+    const fall = (top - foot) / (l.s1 - l.s0);
+    return { s0: l.s0, s1: l.s1, top, fall, over, run: (2 * over) / fall };
+  });
+  return (s) => {
+    for (const f of stairs) {
+      if (s > f.s0 && s < f.s1) {
+        const u = s - f.s0;
+        return f.top - f.fall * u + NOSE * (u < 1 ? u * u * (3 - 2 * u) : 1);
+      }
+      if (s >= f.s1 && s < f.s1 + f.run) {
+        const u = 1 - (s - f.s1) / f.run;
+        return course.surf(s) + f.over * u * u;
+      }
+    }
+    return course.surf(s);
+  };
+}
+
 /* Where the line is timber: the stretches [from, to] of its kickers and its
  * landings. */
 export function rampsOf(course) {

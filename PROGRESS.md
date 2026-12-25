@@ -85814,6 +85814,38 @@ A barrel that has shut keeps the view it had, for from in front it was as white.
 
 **Checks.** check:surf 152 of 152, with a new one: for 86% of 48 s of falls they are in the picture with no water between, and on the tree before it was 63%, which fails. minigames-check surf and surffilm, ride-monkey surf, lints. Pictures at all nine spots, and two clips. Not flown.
 
+## 2026-12-25 07:15Z, drift, Christmas round 10: the first ten seconds
+
+GT's thread found its first race three times dearer than its second. Drift's first battle was the same, in two parts.
+
+- One late picture on the word GO itself. The dial's numbers were `toLocaleString`, and the first of those on a page wakes
+  all the browser knows of every language's numbers: 14 ms here, at the one moment nobody forgives. The commas are put in
+  by hand (`hud.js`, `big`).
+- `src/game/drift/tryout.js`: once the set up page has everything made, two cars of nobody's drive twenty five seconds of
+  the road about to be driven, 3 ms of it with each picture of the page. Bots, help, judge, walls and tyres are all quick
+  by the time Drive is pressed. Once for as long as the page is open.
+- Measured in one page with nothing drawn, no graphics card here, so ratios: a frame's work in the first battle, worst
+  picture 37 ms before both, 11 to 15 with the first, 7 to 11 with both at Hoshizaka; the first ten seconds' mean a fifth
+  less, and the pictures over 4 ms after the start gone. At Kirigaoka the worst one is no better (12 to 19 either way):
+  it is the word GO, the lens and the sound each made for the first time, and was left.
+- LATENCY: lower, as above. The set up page gives 3 ms a picture for about a second or two.
+
+## 2026-12-25 07:20Z, drift, Christmas round 11: paper, and out of the ditch
+
+- `src/game/drift/paper.js`: beat your best or win a battle and two tubes of coloured paper go off at the sides of the
+  road as you cross the line, at their own pace while the time slows, and it comes down round the car. The winner's donuts
+  have it raining on them. 340 pieces in one mesh, in the paint of the marker posts, and an instanced mesh of one as the
+  posts are, so there is no program for a card to build. It is not drawn until it goes off, never while a run is timed.
+- Down the bank at Yamagiri with the back wheels spinning a car stayed there, 14 s and counting with the gas held. Two
+  metres past the edge for five seconds and no further along the road, it is put back on it, at the price of any other
+  put back, and told so ("Back on the track", GT's own words).
+- Went wrong: the first paper flew 11 m up and past the car, and nobody would have seen it from behind; and a piece right
+  before the lens was a yellow wall, so near ones are smaller. Half the colours went to the side behind the lens.
+- LATENCY: no change in a run: nothing of it is drawn or stepped before the line. After it, one draw of 1,360 corners
+  moved by hand: 0.1 to 0.2 ms of script a picture here (0.3 before the ground was only asked after near the ground).
+- Checked: check:swing 16; minigames-check drive 81, drivetouch 19, anywhere 38; together-shots drive; ride-monkey Hoshizaka
+  seed 51; lint:preload; all passed (the last cut to paper.js came after them, and was looked at). verify not run.
+
 ## 2026-12-25: drift's donut lines, and the light after a film, tried and left
 
 - The five donut lines in nine languages.

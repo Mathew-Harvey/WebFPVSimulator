@@ -174,7 +174,10 @@ export const el = (tag, cls, text) => {
   }
   return e;
 };
-export const big = (n) => Math.round(n).toLocaleString('en-US');
+/* 14720 is 14,720. By hand: the first time a page asks the browser for it, the
+ * browser wakes all it knows of every language's numbers, and that was a late
+ * picture of 14 ms on the word GO. */
+export const big = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',');
 
 /* Rewritten where it stands. Another text node in the place of the first has
  * the browser work the whole page's style out again, for the page has rules

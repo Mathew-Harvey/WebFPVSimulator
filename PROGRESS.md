@@ -87108,3 +87108,80 @@ The check of company on a free drive failed one run in six: its pretend follower
 in a bend, which is allowed. It asks that they follow for most of the time now, and are never lost while they do.
 
 Latency: none in a run. No draw, no program, no upload while somebody drives.
+
+## 2026-12-25, bikes: Christmas Day round 18, ridden as somebody new
+
+**The words under the clock lay on it for everybody still being taught.** While the lesson is up its own style moved them
+down a little from the top, which was right when they were in the middle. They stand clear of the clock, of a split under
+it, of the lesson and of the thumbs at five screen sizes, a long one goes to two lines before the middle, and
+`minigames-check` (ride, ridetouch) measures it (`RIDE_WORDS`).
+**A tarred road is a road**: pale where wheels go, mended in darker patches with a line of tar round them, cracked, its
+edge broken off under the grit (`rlHill` in `real/paint.js`). It was a slab of one colour across the way at Kaiserhang.
+Out of the two reads there were, so it costs sums and only where there is a road.
+Ridden and looked at with everything on the screen: Edelweiss Park, Plan du Loup, Mont Boreal, Kaiserhang, Raijin Ridge
+and Timber Hollow. Script a frame at Kaiserhang on Medium, four turns about with last night's version on this machine:
+0.107 and 0.128 ms against 0.154 and 0.139. No dearer.
+
+What went wrong: round 17's pictures of the words were taken with the lesson put away, and that is not how a new player
+sees them. The new check first measured the box round a line that leans, and called its high far end an overlap.
+
+Latency: none. A word stands in another place, and the road's sums are the hill's own shader, proxy only.
+
+## 2026-12-25 Surf, round ten: in the barrel with them
+
+A heat at Devil's Stair and one on a phone at Foghorn Ledge, looked at a picture at a time.
+
+- **The best wave of a heat could not be seen.** Between two of the player's waves a rival's best is shown, from outside
+  and ahead of them. In the deepest barrels that is the wrong side of the curtain: a 6.1 at Foghorn Ledge was two seconds
+  of white water. While there is water in the way the lens goes in under the lip in front of them, to whichever of
+  twenty six places has room and nothing between (`within` in src/game/surf.js), and comes out with them.
+- **In there they were stood through the roof.** A wall that goes on round over somebody has their head in it if they
+  stand upright on the side of it: 281 pictures of 303 in the two deepest rides. Where their head was drawn is asked for,
+  and while that is water they lie out from the wall, where the hole is, and get up as there is room (`room` in
+  src/maps/surf/surfers.js and moves.js). 123 of 303, and those are the wave shutting on them.
+- **Foghorn Ledge let a surfer sit under its lip.** Its barrel is the one whose wall leans out, and a board stayed high on
+  that for up to 2.2 s. It comes down the wall, the harder the more it leans (`sheds` in src/maps/surf/spots.js), at that
+  spot alone and not on its small waves.
+- **The board's track up a steep face was a ruled white beam.** Its water is going up past it, so it is ragged there,
+  thinner, and comes apart sooner (src/maps/surf/spray.js).
+
+What went wrong: the first `sheds` was for every spot, and it made the big waves easier than the small ones on keys in
+Manual (7.1 ridden of 10 against 6.8). The check was right and the sum was at fault: only one spot has such a wall. The
+first check of a rival's barrel passed with the fault still in, since none of its rides went deep; it has two that do now
+(298 pictures of 308 behind water without the mend, 97 with it). And the ragged track was a herringbone at first: metres
+from the rope times how steep it is there, so a hair's more steepness moved the pattern by its whole length. It is one
+scale or the other now. Only a heat at two spots, looked at up close, showed it.
+
+Checked: check:surf 171 passed (four new), minigames surf, ride-monkey surffog, the four lints. Not flown.
+
+Latency: nothing in the input path. A surfer in a barrel asks for one or two heights of the sea a picture, about two
+thousandths of a millisecond in node, and only in there. The lens in a barrel costs fourteen thousandths of a millisecond a
+picture, only while a rival's wave is played back, when nobody is riding. A few sums more to a dot of a board's track. No
+draw added. Not timed on a GPU.
+
+## 2026-12-25, a quad flown to one of the games: who there is to chase
+
+Flown from a link or the list of maps, a GT circuit, a drift track and a hill promised "No clock and no gates", as an empty
+field does; only the surf said there was somebody to film and how to get in yourself. All four say it now, in the words the
+pause has (no new strings). A first flight there is told how to move on the games' own card where it was amber letters a
+third of the picture wide, over the rider (seen by the bikes' thread), and "Fly where you like" is not said while a take
+waits for its rider. The check on the see through car puts it at full strength before it asks how strong it is: where the
+last frame left it was by chance. Latency: none in the air; a lookup by name a frame while parked on one of these maps.
+
+## 2026-12-25, bikes: Christmas Day round 19, shadows of trees and Steinbock's finish
+
+**A tree's shadow has boughs.** What casts it was drawn as fans from one corner, which filled the notches between its
+points in, and a sunlit trail was crossed by blocks with straight sides and square corners. The low boughs, which are the
+ones that reach a trail, have twelve points each now, no two as long, and the big holes the sun comes through have a
+ragged edge (`rag`, `shadeShape` in `foliage.js`, `flecksOf` in `light.js`). The points are paid for by fewer boughs high
+up and fewer of the smallest holes.
+**Steinbock's line is ten metres sooner.** The track stopped three metres past it, so the run was cut off on the line:
+no rolling out, no arm in the air, and a film with no last shot, where the other nine tracks have twelve metres or more.
+Its medals are 0.8 s sooner each, which is what those ten metres took every rider in `check:ride` (157.025 to 156.233,
+154.887 to 154.217, 153.692 to 152.887). Nobody outside the test version has a time there.
+
+What went wrong: three things were redrawn before the right one was, because a shadow under a cloud looks like paint. The
+first version of the new shapes cost up to 3.2 thousand triangles a frame more on Medium, and that is not allowed.
+
+Latency: none, by proxy. On Medium, frames that draw a shadow, before and now: Steinbock 449.7 to 447.5, 363.2 to 361.5,
+410.9 to 409.6 thousand triangles, Timber Hollow 495.6 to 492.6, 439.2 to 434.7, 482.8 to 479.0. Low has no such map.

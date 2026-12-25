@@ -208,6 +208,7 @@
     'src/game/drift/hud.js',
     'src/game/drift/judge.js',
     'src/game/drift/levels.js',
+    'src/game/drift/meet.js',
     'src/game/drift/mirror.js',
     'src/game/drift/paper.js',
     'src/game/drift/posts.js',

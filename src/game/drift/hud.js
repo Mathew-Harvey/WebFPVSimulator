@@ -28,9 +28,10 @@
 import { tr } from '../../i18n/i18n.js';
 import { rehearse } from '../../ui/rehearse.js';
 import { uiScale } from '../../ui/uiscale.js';
+import { MEET_CSS } from './meet.js';
 import { MIRROR_CSS } from './mirror.js';
 
-const CSS = `${MIRROR_CSS}
+const CSS = `${MIRROR_CSS}${MEET_CSS}
 .dr { --i: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); color: var(--i); z-index: 6; overflow: hidden; }
 .dr [hidden], .dr.is-paused > *, .dr.is-film > * { display: none !important; }
 .dr b, .dr i { font-style: normal; }
@@ -370,6 +371,15 @@ export class DriveHud {
     this.mapBare.getContext('2d').drawImage(c, 0, 0);
     this.mapMarks = C.marks;
     this.lit = 0;
+  }
+
+  /* The same on its own, to be put somewhere else (./meet.js). */
+  picture() {
+    const c = document.createElement('canvas');
+    c.width = this.mapBare.width;
+    c.height = this.mapBare.height;
+    c.getContext('2d').drawImage(this.mapBare, 0, 0);
+    return c;
   }
 
   /* A post or a painted zone went by: on the map it is lit if it was met, and

@@ -959,6 +959,11 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = [])
     await ev('window.__stick(0, 0, 0, 0.62); return 1;');
     check('taking off starts the round', await until(`${G} return g.startedMs >= 0;`, 20000));
     check('the viewfinder stays up under the round\'s HUD', await until("return !document.querySelector('.df-hud').classList.contains('is-off') && !document.querySelector('.film-hud').classList.contains('is-off')", 5000));
+    /* the slate is a card clear of the song's name, with every tag on it to
+     * be read: ink on ink and under the song, both were once */
+    const slate = await ev(`const q = (e) => document.querySelector(e); const r = q('.film-slate').getBoundingClientRect(); const d = q('.music-dock').getBoundingClientRect(); const chips = [...document.querySelectorAll('.film-chip')].map((c) => getComputedStyle(c));
+      return { clear: d.width === 0 || r.top >= d.bottom - 1 || r.left >= d.right, on: r.width > 100 && q('.film-slate').contains(q('.film-tc')), plain: chips.every((c) => c.textShadow === 'none' && c.color !== c.backgroundColor), place: q('.df-me-panel').offsetWidth > 0 };`);
+    check('its slate is clear of the song, its tags are plain, and with bots there is a place to have', slate.clear && slate.on && slate.plain && slate.place, JSON.stringify(slate));
     /* Twenty seconds of the round's own clock: the bots on their cars. */
     await until(`${G} return g.clockMs - g.startedMs > 20000;`, 400000);
     const nearest = () => ev(`${G} const P = g.pen.poses(); const out = []; for (let i = 1; i <= 3; i += 1) { const c = g.dCar[i]; if (c < 0) { out.push(-1); continue; } const p = P[g.film.cars[c].slot]; out.push(Math.hypot(p.x - g.x[i], p.z - g.z[i])); } return out;`);
@@ -1361,8 +1366,8 @@ async function sceneRideFall() {
       /* A FILM'S OWN SHOT GOES BLIND while they are down, which leaves the lens
        * nowhere: it starts again from where it would like to be. It stopped the
        * game (the monkey's find) */
-      const cut = await ev(`const r = window.__ride(); const m = r.model; let far = 0; for (const s of [60, 200, 340]) { m.reset(s); m.v = 9; r.state = 'run'; for (let k = 0; k < 30; k += 1) window.__step(); if (!(m.down > 0)) m.crash('Washed out'); window.__step();
-          for (let k = 0; k < 60 && r.bikes.fallen(r.k); k += 1) { if (k % 7 === 3) r.camPos = null; window.__step(); const T = r.bikes.fallen(r.k); if (T && k > 3) { const [x, y, z] = T.middle(); far = Math.max(far, Math.hypot(r.cam[0] - x, r.cam[1] - y, r.cam[2] - z)); } } } return far;`).catch((e) => String(e).slice(0, 200));
+      const cut = await ev(`const r = window.__ride(); const m = r.model; let far = 0; for (let s = 60; s < r.course.finishS - 40; s += (r.course.finishS - 100) / 12) { m.reset(s); m.v = 9; r.state = 'run'; for (let k = 0; k < 30; k += 1) window.__step(); if (!(m.down > 0)) m.crash('Washed out'); window.__step();
+          for (let k = 0; k < 60 && r.bikes.fallen(r.k); k += 1) { if (k % 7 === 3) { r.camPos = null; r.fallFrom = null; r.look.fallAsk = 0; } window.__step(); const T = r.bikes.fallen(r.k); if (T && k > 3) { const [x, y, z] = T.middle(); far = Math.max(far, Math.hypot(r.cam[0] - x, r.cam[1] - y, r.cam[2] - z)); } } } return far;`).catch((e) => String(e).slice(0, 200));
       check('and a cut to them while they are down finds them', cut > 1 && cut < 9, String(cut));
     } finally {
       await page.close();
@@ -4631,11 +4636,18 @@ async function sceneGt() {
     /* the arrow for a car alongside: for one that is not in the picture, on the
      * side it is on, and not over one that is */
     const arrows = JSON.parse(await ev(`${GR} r.start(false); r.lesson = null; const f = r.frame; r.frame = () => {}; const c = r.player; const q = r.race.cars.find((e) => e !== c); const cam = r.prefs.cam; const out = [];
-      for (const [view, ahead] of [['cockpit', 4], ['cockpit', 0], ['cockpit', -4], ['chase', 1], ['chase', -4]]) for (const side of [2.6, -2.6]) {
+      for (const [view, ahead] of [['cockpit', 4], ['cockpit', 1.6], ['cockpit', 0], ['cockpit', -4], ['chase', 1], ['chase', -4]]) for (const side of [2.6, -2.6]) {
         r.prefs.cam = view; for (const e of r.race.cars) if (e !== c && e !== q) r.race.placeCar(e, c.s + 200 + e.slot * 12, 0, 0);
         r.race.placeCar(c, 400, 0, 30); r.race.placeCar(q, 400 + ahead, side, 30); r.slowAt = 0; r.paint(16, performance.now(), false); out.push([view, ahead, side, r.hud.sideL.classList.contains('on'), r.hud.sideR.classList.contains('on')]);
       } r.prefs.cam = cam; r.frame = f; return JSON.stringify(out);`));
     check('an arrow for a car alongside, unless it is there to be seen', arrows.every(([view, ahead, side, l, rr]) => (view === 'cockpit' ? ahead < 1 : ahead < -3) ? (side < 0 ? l && !rr : rr && !l) : !l && !rr), JSON.stringify(arrows));
+    /* what a race car's driver sets with the car moving, and only of a race car */
+    const set = await ev(`${GR} const was = [r.prefs.help, JSON.stringify(r.prefs.sets)]; r.start(false); r.lesson = null; const m = r.player.model; const own = m.spec.bias; const out = [];
+      const look = () => { r.helpWith(m); out.push([Math.round((m.bias - own) * 100), Math.round(m.aids.tc * 100), document.querySelector('.gt-note').textContent]); };
+      r.prefs.sets = {}; r.prefs.help = 3; look(); r.does('Digit3'); r.does('Digit3'); look(); r.does('Digit2'); look(); for (let i = 0; i < 12; i += 1) r.does('Digit1'); look();
+      r.prefs.help = 1; look(); r.does('Digit4'); look(); r.prefs.help = was[0]; r.prefs.sets = JSON.parse(was[1]); r.save(); r.garage(); return out;`);
+    check('traction control and brake balance are set from the wheel, on the car itself', set[0][0] === 0 && set[0][1] === 55 && set[1][0] === -2 && /^Brake balance: \d\d% front$/.test(set[1][2]) && set[2][1] === 66 && set[3][1] === 0 && /Off$/.test(set[3][2]), JSON.stringify(set));
+    check('and with help on the car is its own again, and says why', set[4][0] === 0 && set[4][1] === 100 && set[5][0] === 0 && /Race car only/.test(set[5][2]), JSON.stringify(set.slice(4)));
     /* A race called before it was over, as a room's is when everybody else is
      * home: with the car stood still, which once stopped the game on every
      * frame of the film, and with next to nothing driven. The film goes, the

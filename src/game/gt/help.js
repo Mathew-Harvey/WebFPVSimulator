@@ -40,6 +40,32 @@ export const AIDS = [
 export const MANUAL = 3;
 export const HELP_WERE = [0, 2, 3];
 
+/*
+ * WHAT THE DRIVER OF A RACE CAR SETS FOR THEMSELVES, on Race car only: how much
+ * of the wheels' spin is caught, whether the pedal is let lock one, and which
+ * pair does more of the stopping. As it comes is AIDS' last above, to the
+ * digit, so a car nobody has touched is the car it was. On two of them, from
+ * 200 km/h: with the pedal stamped on ABS is 16 m of the 88; a point of the
+ * balance further back is half a degree more turned in a second and a half on
+ * the brakes in a bend; and six further forward are three metres longer.
+ */
+export const SET = Object.freeze({ tc: 5, abs: true, bias: 0 });
+export const TC_MOST = 9;
+export const BIAS_MOST = 6;
+export function setOf(q) {
+  const whole = (v, a, b, or) => (Number.isInteger(v) && v >= a && v <= b ? v : or);
+  return q && typeof q === 'object' ? { tc: whole(q.tc, 0, TC_MOST, SET.tc), abs: q.abs !== false, bias: whole(q.bias, -BIAS_MOST, BIAS_MOST, SET.bias) } : SET;
+}
+/* Onto the car: `q` one of these, or null for the car's own balance and the
+ * aids it has been given. */
+export function setCar(m, q) {
+  m.bias = m.spec.bias + (q ? q.bias / 100 : 0);
+  if (q) {
+    m.aids.tc = q.tc * 0.11;
+    m.aids.abs = q.abs ? AIDS[MANUAL].abs : 0;
+  }
+}
+
 /* How much slower all the help goes through a bend for a driver who has
  * their hands in their lap. Without it the go key held down and nothing else
  * won a first race on the long circuits, since the help is never late on the

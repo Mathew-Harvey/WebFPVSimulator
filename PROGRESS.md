@@ -85381,6 +85381,19 @@ leaving it: "How was Ryusei Ring?" opened 0.7 s later over whatever had loaded, 
 next grid. Found by the GT thread. Not asked on the way to another track now, and asked when they do leave.
 `check:rateask` has a line for it, which fails on the code before. Latency: none.
 
+## 2026-12-25 05:42Z, drift, Christmas round 7: the big tracks have something to drift on
+
+- Measured first: pretend beginners on Assisted were sideways 5 s in 100 at Copper Hollow, 11 at Port Calista and 16 at Futamine, against 34 at Hoshizaka. The long fast bends of Copper Hollow (four, the last bend of the lap among them) and Yamagiri Pass (four) were not bends at all to course.js: the survey wavers by the metre and `FAST` looked for a radius over 4 m. It looks over 18 m each way now, and on an open road too (the test for a near neighbour wrapped round and threw all of them out). `SWEEPS.drclay` had asked for this since 2026-12-24 and found one.
+- bot.js: a fast bend is come to at the speed that goes with it (`quicker`, up to 9 m/s over the usual) and slid no further round than `widest`. LEVELS found again for the laps of drclay, drfuta and drtoge and for the pieces with such a bend in them. A piece of a lap that ends in the middle of one leaves it out: a beginner on a wheel met the wall there.
+- drive.js `sweeps`: the bend is called ahead twice, and its speed said on the way out, or beside the points if they are banked at that moment.
+- `C.sways`: amber boxes down a straight of 300 m or more, a side at a time, painted in the same mesh as the zones (no draw call more). Steered over, 50 points; swung through, 100, 200, 300 and on while none is missed. Points only, no part of the hundred.
+- help.js: with no bend near and road to spare, more of the wheel is the driver's on Assisted. Held for a second it moved the car half a metre.
+- runpage.js (shared): panels as they are taken, Save grey until done, a balloon's tail capped. The release thread's asks.
+- Films: drclay and drfuta driven again. drtoge's new one was 311 s with cars 1.8 m in one another, so it keeps the old.
+- Went wrong: the boxes were first at the road's edge and 52 m apart, where a beginner got over half of them. Nearer the middle and 62 m apart it is 77 in 100.
+- Checked: check:drive 2730, check:swing 9 (five of them new), check:filmed 62, minigames-check drive and drivecircuit, together-shots --only=drive. Not run: verify (no quad physics touched).
+- Latency: per frame, a walk of the bends every 60 ms and of at most a few dozen boxes at the judge's rate, in the drift game only. No draw call, no texture but one 128 dots taller.
+
 
 
 ## 2026-12-25: filming menus on a phone (list four), and more words
@@ -85504,6 +85517,63 @@ Checked: drift's Film it walked (set up, Roll, quad, Back, set up with 5 bots ke
 - Left: in Russian on a 360 by 640 phone the four rows of buttons still squeeze the facts. Languages are the Steam edition's, which is not flown on a phone.
 
 Checked: surf's pages walked on 390x844 and 844x390 in German, the track page on 360x640 in German, Russian and English. Latency: none (words and CSS).
+
+### 2026-12-25 05:55Z, release: the filming display in the games' own paper
+
+A walk round all four games as the quad found the one display that had been left behind. The two tags for what a shot is
+worth more for (Tandem, and the place's) were ink letters inside an ink outline and could not be read at all; the song's
+name lay over REC for the first seconds; and on a 4K window everything a pilot reads while filming was a stamp in the
+corners.
+
+- `src/ui/filmhud.js` and the `.film-` rules in `index.html`: the slate is a paper card as the games' own are, REC and the
+  clock the strip along its head, below the song's name, the tags stuck on over its foot so it never changes height.
+- Over 1080 high the slate, the round's clock, the callouts, the volts, the height, the sticks and the tips grow with the
+  window while a map is being filmed (`--ui-k`). At 1080 and under nothing moves, and flying anywhere else is as it was.
+- Alone, there is nobody to be ahead of: BEST REEL, TOP YOU and YOUR PLACE are not up, nor "1 of 1" in the note and on the
+  table. With bots or friends they are.
+- On a phone on its side the round's clock is up beside the volts, out of the picture.
+
+`minigames-check`'s rounds with bots hold the slate clear of the song and its tags plain. Looked at: GT, drift, the bikes
+and the surf at 1280x720 before, drift at 1600x900 and on a phone's glass, GT at 3840x2160 after. Latency: the outlines
+round every letter, painted again thirty times a second with the clock, are gone, and one count of who is in the round is
+new; no draw of the world's is touched. By reading, not timed.
+
+## 2026-12-25, the bikes, round 5 of Christmas Day: unlike jumps, the stretch to find, and lenses clear of banners
+
+Mat: "use this time to polish and keep generating improvement lists and doing
+them". From another ride through with a critical eye:
+
+- **No jump is dead straight, and no two are alike.** In the air the rider
+  stays loose: a little of the bike's roll and turn, a different way for each
+  place on the hill, eased in after the lip and out before the ground. Drawn
+  only: the model, the medals and the filmed riders are what they were.
+- **The results mark the stretch with the most to find.** Against the ghost,
+  the split that lost the most stands out in the list with how much, and the
+  coach's line is about it when there were no falls. Under 0.3 s it says
+  nothing.
+- **A film's fixed lens is no longer set just over a banner**, which put the
+  grey back of the sheet across half of the picture. Four of the 21 at
+  Sakamichi were so, and none is now.
+- **The manga page ends on the rider.** Its last panel was taken from high
+  behind, with them tiny in it, and its balloon had a tail the height of the
+  picture that pointed at nobody (the release thread's find): the bikes put
+  their mark where the page no longer looked. The panel is near now and from
+  in front, the tail goes to their head and is 120 at the longest, and with
+  nobody in the picture there is none, in every game that has a page.
+- **Rolling on out of the finish By hand stopped the game** (the monkey's
+  find, dhstein seed 21): the look ahead for the next corner read past the end
+  of the hill. It is let have the last of it. In a run it reads what it did.
+
+What went wrong: ridefall was run once in round 4 and passed with a cut to a
+fall by luck, because it cut in three places where nothing was in the way. It
+cuts in thirteen now, each time with the search made to ask, and the old code
+fails it. The first try at the lenses kept them a stride and a half from every
+banner, which only moved the grey to the bottom of the picture and tipped the
+shot down at the ground: the question was what is between, not how near.
+
+Latency: none. Nothing between a hand and the picture is touched, no draw is
+added, and the search for a lens is made as the film is cut. By reading, not
+timed.
 
 ## 2026-12-25: list nine, the filming table on a game pad
 

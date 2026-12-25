@@ -1303,6 +1303,14 @@
          And filming is not a run, so RUN FREE goes too (osdFilm). */
       .osd.is-tag .osd-clock, .osd.is-filming .osd-clock { visibility: hidden; }
       .film-hud.is-off, .film-focus.is-off { display: none; }
+      /* On a window taller than 1080 what the pilot reads while filming grows
+         with it, as every page and display of the games does: the slate was
+         a stamp in the corner of a 4K screen, and the volts, the height and
+         the tips with it. At 1080 and under nothing moves. */
+      @media (min-height: 1081px) {
+        .is-camera { --banner-size: calc(30px * var(--ui-k, 1)); }
+        .is-camera :is(.osd, .music-dock, .bug-chip, .film-corner) { zoom: var(--ui-k, 1); }
+      }
       /* outside the instruments: it stood across the volts and the height */
       .film-finder { position: absolute; inset: clamp(6px, .8vw, 10px); }
       .film-corner { position: absolute; width: clamp(22px, 3vw, 40px); height: clamp(22px, 3vw, 40px); border: 0 solid rgba(243, 234, 212, 0.85); filter: drop-shadow(0 0 1px rgba(8, 12, 9, 0.9)); }
@@ -1311,45 +1319,61 @@
       .film-corner.is-bl { left: 0; bottom: 0; border-left-width: 3px; border-bottom-width: 3px; }
       .film-corner.is-br { right: 0; bottom: 0; border-right-width: 3px; border-bottom-width: 3px; }
       .film-focus {
-        position: fixed; left: 50%; top: 50%; width: clamp(54px, 7vw, 96px); height: clamp(40px, 5vw, 68px);
-        margin: calc(clamp(40px, 5vw, 68px) / -2) 0 0 calc(clamp(54px, 7vw, 96px) / -2);
-        border: 2px solid rgba(243, 234, 212, 0.7); border-radius: 3px;
+        --fw: calc(clamp(54px, 7vw, 96px) * var(--ui-k, 1)); --fh: calc(clamp(40px, 5vw, 68px) * var(--ui-k, 1));
+        position: fixed; left: 50%; top: 50%; width: var(--fw); height: var(--fh);
+        margin: calc(var(--fh) / -2) 0 0 calc(var(--fw) / -2);
+        border: calc(2px * var(--ui-k, 1)) solid rgba(243, 234, 212, 0.7); border-radius: 3px;
         box-shadow: 0 0 0 1px rgba(8, 12, 9, 0.6);
       }
       .film-focus.is-good { border-color: var(--mint); }
-      .film-rec {
-        position: absolute; left: clamp(26px, 4vw, 54px); top: clamp(22px, 3.4vw, 44px);
-        display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: 0.12em; color: var(--cream);
-        font-size: clamp(13px, 1.5vw, 17px);
+      /* THE SLATE is a paper card like the games' own (.ride-top), and REC is
+         the strip along its head. It was outlined type straight on the sky,
+         which left the two tags ink on ink, and stood under the song's name.
+         It starts below that, and grows with a tall window
+         (src/ui/uiscale.js), as those cards do. */
+      .film-slate {
+        --ri: #1d1a2b; position: absolute; left: 24px; top: 58px; zoom: var(--ui-k, 1);
+        min-width: 196px; max-width: 300px; box-sizing: border-box; padding: 0 12px 7px;
+        display: flex; flex-direction: column; align-items: stretch; line-height: 1.05;
+        color: var(--ri); background: var(--cream); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri);
+        transform: rotate(-1.5deg);
       }
-      .film-rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--slate); box-shadow: 0 0 0 2px rgba(8, 12, 9, 0.8); }
+      .film-rec {
+        display: flex; align-items: center; gap: 7px; margin: 0 -12px 7px; padding: 3px 10px 6px;
+        font-size: 15px; font-weight: 900; letter-spacing: 0.08em; color: var(--cream); background: var(--ri);
+      }
+      .film-rec-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--slate); }
       .film-rec.is-rec .film-rec-dot { background: #ff4a5c; animation: film-blink 1s steps(2, jump-none) infinite; }
-      .film-tc { font-variant-numeric: tabular-nums; color: var(--amber); margin-left: 4px; }
+      .film-tc { font-variant-numeric: tabular-nums; color: var(--amber); margin-left: auto; padding-left: 12px; }
       .film-tc.is-late { color: #ff7d96; }
       @keyframes film-blink { from { opacity: 1; } to { opacity: 0.25; } }
-      .film-slate {
-        position: absolute; left: clamp(26px, 4vw, 54px); top: calc(clamp(22px, 3.4vw, 44px) + 34px);
-        display: flex; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.05;
-        max-width: 30vw;
-      }
-      .film-take { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--sakura); font-weight: 800; }
-      .film-subject { font-size: clamp(15px, 1.7vw, 20px); font-weight: 800; font-style: italic; color: var(--cream); margin-bottom: 3px; }
-      .film-subject.is-none { color: var(--slate); }
-      .film-bars { display: flex; flex-direction: column; gap: 3px; }
+      .film-take { font-size: 12px; letter-spacing: 0.06em; font-weight: 800; color: #6a5f77; }
+      .film-subject { font-size: 18px; font-weight: 900; font-style: italic; margin: 1px 0 6px; }
+      .film-subject.is-none { color: #6a5f77; }
+      .film-bars { display: flex; flex-direction: column; gap: 4px; }
       .film-bar { display: flex; align-items: center; gap: 8px; }
-      .film-bar-label { width: 48px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream); font-weight: 700; }
-      .film-bar-track { position: relative; width: clamp(80px, 9vw, 120px); height: 7px; background: rgba(8, 12, 9, 0.55); border: 1px solid rgba(243, 234, 212, 0.55); border-radius: 2px; overflow: hidden; }
-      .film-bar-fill { position: absolute; inset: 0; background: var(--mint); transform-origin: left center; transform: scaleX(0); }
-      .film-bar-fill.is-low { background: var(--amber); }
-      .film-chips { display: flex; gap: 6px; margin-top: 4px; min-height: 18px; }
-      .film-chip { font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; color: #0b1116; }
+      .film-bar-label { flex: 1 1 auto; font-size: 12px; font-weight: 800; }
+      .film-bar-track { position: relative; flex: 0 0 108px; box-sizing: border-box; height: 11px; background: #d9cfb6; border: 2px solid var(--ri); overflow: hidden; }
+      .film-bar-fill { position: absolute; inset: 0; background: #2fbf86; transform-origin: left center; transform: scaleX(0); }
+      .film-bar-fill.is-low { background: #ff9f3d; }
+      /* over, it is the mark and no more: the pilot flies on beside it */
+      .film-slate.is-cut :is(.film-bars, .film-chips) { display: none; }
+      .film-points { font-size: 40px; font-weight: 900; font-style: italic; line-height: 1; margin-top: 7px; font-variant-numeric: tabular-nums; }
+      .film-best { font-size: 12px; font-weight: 700; }
+      .film-best:not(:empty) { margin-top: 2px; }
+      /* what the shot is worth more for, stuck on over the card's foot: it
+         comes and goes, and the card does not change its height for it */
+      .film-chips { position: absolute; left: 8px; top: calc(100% - 2px); display: flex; gap: 6px; }
+      .film-chip { font-size: 13px; font-weight: 900; font-style: italic; white-space: nowrap; padding: 3px 8px 4px; color: var(--ri); border: 3px solid var(--ri); }
       .film-chip.is-tandem { background: var(--amber); }
       .film-chip.is-zone { background: var(--sakura); }
-      .film-points { font-size: clamp(30px, 3.6vw, 44px); font-weight: 800; font-style: italic; color: var(--mint); margin-top: 2px; font-variant-numeric: tabular-nums; }
-      .film-best { font-size: 12px; letter-spacing: 0.08em; color: var(--cream); }
       @media (max-height: 560px) {
-        .film-slate { top: calc(clamp(22px, 3.4vw, 44px) + 26px); }
-        .film-bars { display: none; }
+        .film-slate { left: max(14px, env(safe-area-inset-left)); top: 38px; min-width: 150px; max-width: 200px; padding: 0 9px 4px; border-width: 3px; box-shadow: 4px 4px 0 var(--ri); }
+        .film-rec { margin: 0 -9px 5px; padding: 1px 8px 4px; font-size: 12px; }
+        .film-subject { font-size: 14px; margin-bottom: 0; }
+        .film-points { font-size: 26px; margin-top: 3px; }
+        .film-take, .film-bars { display: none; }
+        .film-chip { font-size: 11px; padding: 2px 6px 3px; border-width: 2px; }
       }
       @media (prefers-reduced-motion: reduce) { .film-rec.is-rec .film-rec-dot { animation: none; } }
       /* THE YARD TRACK (src/ui/yardhud.js): near a house map's track, its
@@ -3153,6 +3177,7 @@
       .ride-b-tabs button { padding: 6px 12px; font: 900 13px/1 var(--ui-font); color: var(--ri); background: transparent; border: 3px solid transparent; border-bottom: 0; cursor: pointer; }
       .ride-b-tabs button.is-on { background: var(--ri); color: var(--cream); }
       @media (pointer: coarse), (max-width: 480px), (max-height: 480px) { .ride-b-tabs button { min-height: 44px; } }
+      .ride-p-splits .is-find { background: #ffd34f; box-shadow: 0 0 0 2px #ffd34f; } .ride-p-splits .is-find i { margin-left: auto; font-style: normal; color: #b3301c; }
       .ride-b-tabs + .ride-p-splits { border-top: 0; }
       .ride-b-rows { padding-top: 8px; font: 800 14px/1.7 var(--ui-font); }
       .ride-b-rows i { font-style: normal; min-width: 26px; } .ride-b-rows span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ride-b-rows em { font-style: normal; font-size: 11px; opacity: .75; }

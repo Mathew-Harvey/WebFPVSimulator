@@ -208,6 +208,7 @@ body.is-gt .df-hud { display: none !important; }
    There is width to spare, so the tag, the title with its badge and the four
    numbers are a line each. */
 @media (min-width: 1000px) and (max-height: 680px) { .gs.gt-res:not(.gt-laps) { width: 790px; grid-template-columns: 1.3fr 1fr; } }
+@media (max-height: 380px) { .gs.gt-res:lang(ja) .gs-foot.is-results.is-results .gs-more.gs-more > button:nth-child(n) { font-size: 11px; letter-spacing: -.04em; padding-inline: 0; } }
 /* and a phone held upright: three buttons in a row, in languages with long words */
 @media (max-width: 520px) { .gs.gt-res .gs-foot.is-results .gs-first:has(.gs-next):has(> button:nth-child(3)) { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(max-content, .8fr); } .gs.gt-res .gs-first:has(.gs-next) button:not(.gs-go) { font-size: 12.5px; padding-inline: 3px; letter-spacing: -.02em; } }
 @media (max-width: 400px) { .gs.gt-res .gs-foot.is-results .gs-first:has(.gs-next):has(> button:nth-child(3)) { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } .gs.gt-res .gs-foot.is-results .gs-first:has(.gs-next) .gs-go { grid-column: 1 / -1; } }

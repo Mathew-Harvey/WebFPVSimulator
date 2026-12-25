@@ -80023,3 +80023,5 @@ rainforest, the primids the red sea , hawaii".
 - The pen drew the facets of every lump of leaves close up, like wire. A lump now signs its pixels with a number, as the
   town's canopies do, and the pen leaves a line alone when both its sides are the same lump. One read on a pixel that
   lies on a line, which it did before only on small creases, and four more on a signed one.
+- Eight more towns out of a hat, from the game's own start, with the trees and the shops in (Felino, Pozuelo de Alarcon,
+  Virgil, Babayurt, Karangduren Dua, Uetze, Paco Roman, Abbesbuttel): every one a street that looks like somewhere.

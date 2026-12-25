@@ -235,6 +235,10 @@ export function habitOf(who, ahead) {
   return who.nerve >= 0.75 ? `${n} is bold: leave them room beside you` : '';
 }
 
+/* How quickly a rival comes round to being quicker or slower, in pace a second:
+ * race.js, settle. */
+const SETTLES = 0.004;
+
 /* And of one the player has driven into. */
 export const soreOf = (q) => (q.bot.bold ? `${q.name} has not forgotten that: no door will be open` : `${q.name} wants none of that: go by on the inside`);
 
@@ -386,6 +390,8 @@ export class Driver {
     this.formT = 12 + this.rand() * 24;
     this.swing = 0.01;
     this.keep = 0;
+    /* and what it is coming round to be worth, or nothing: race.js, settle */
+    this.paceTo = 0;
     this.turn = -1;
     this.dived = -1;
     /* what is known of the player on this road, which the race has for all of
@@ -837,6 +843,9 @@ export class Driver {
     }
     /* (and whose minutes those are: ./race.js, company) */
     const { keep } = this;
+    if (this.paceTo && this.pace !== this.paceTo) {
+      this.pace += clamp(this.paceTo - this.pace, -SETTLES * dt, SETTLES * dt);
+    }
     this.form += (this.formTo * (1 - Math.abs(keep)) + keep - this.form) * dt * 0.25;
     if (this.lost > 0) {
       this.lost -= dt;

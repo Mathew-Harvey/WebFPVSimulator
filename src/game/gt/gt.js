@@ -53,7 +53,7 @@ import { GT_RINGS, mapById } from '../../maps/registry.js';
 import { FREE } from '../../maps/tracks.js';
 import { locked, offer, slip } from '../../share/steamlock.js';
 import {
-  Race, LEVELS, LEVELS_WERE, gridOf, inOrder, slotIn, stepFor, wallsOf,
+  Race, LEVELS, LEVELS_WERE, gridOf, inOrder, slotIn, stepAt, stepFor, wallsOf,
 } from './race.js';
 import {
   CUP_RACES, FLOOR, Night, TARGETS, cupFoe, cupNeeds, cupNow, cupRun, cupTable, cupWon, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor, trophies,
@@ -1405,6 +1405,7 @@ export class GtGame {
       level: this.level,
       practice,
       wear: p.help === MANUAL,
+      match: p.match && !room && !cup,
       known: room || practice ? null : this.known.by,
       seed: cup ? seed + (cup.at + 1) * 1009 : seed,
       bots: field.length,
@@ -2352,7 +2353,7 @@ export class GtGame {
     const who = Q.rivals[Math.min(at, Q.rivals.length - 1)];
     const tint = this.colour(who);
     Q.goal = {
-      ...pacer(spec, who.t / Q.ideal, 0, this.R.length, who.t, this.ghostMs, MARK), who: who.name, name: at ? who.name : 'Pole', t: who.t, tint, colour: colourOf(tint),
+      ...pacer(spec, who.t / Q.ideal, 0, this.R.length, who.t, this.ghostMs, MARK), who: who.name, name: at ? who.name : 'On pole', t: who.t, tint, colour: colourOf(tint),
     };
   }
 
@@ -2743,9 +2744,12 @@ export class GtGame {
     const w = this.result.list.find((q) => q !== c);
     const was = LEVELS.indexOf(race.level);
     if (!this.inRoom && w && c.done && race.cars.length > 3 && was >= 0) {
-      this.prefs.next = stepFor(was, (c.time + c.penalty) / c.finLap, (w.time + w.penalty) / w.finLap);
+      /* (rivals who came round to this driver on the way are another step's by
+       * the end, and it is that one the race was against) */
+      const now = stepAt(was, race.settled);
+      this.prefs.next = stepFor(now, (c.time + c.penalty) / c.finLap, (w.time + w.penalty) / w.finLap);
       if (this.prefs.match && !this.cup) {
-        this.prefs.level = this.fits() ? this.prefs.next : this.level;
+        this.prefs.level = this.fits() ? this.prefs.next : now;
       }
       this.save();
     }

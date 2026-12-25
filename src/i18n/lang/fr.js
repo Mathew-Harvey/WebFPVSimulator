@@ -2478,6 +2478,8 @@ export default {
 "8ht25c": "Elle freine, tu tournes.",
 "inxzhg": "Rivaux plus rapides",
 "ci0qrk": "Rivaux plus lents",
+"1as8djr": "Ça compte quand même.",
+"1nwecmi": "Encore. Plus vite.",
 "6r77sg": "Marche arrière",
 "177vyfg": "Tour de bronze",
 "18zwqf1": "Tour d'argent",

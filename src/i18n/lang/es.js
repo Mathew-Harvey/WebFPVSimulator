@@ -2478,6 +2478,8 @@ export default {
 "8ht25c": "El coche frena, tú giras.",
 "inxzhg": "Rivales más rápidos",
 "ci0qrk": "Rivales más lentos",
+"1as8djr": "Cuenta igual.",
+"1nwecmi": "Otra vez. Más rápido.",
 "6r77sg": "Marcha atrás",
 "177vyfg": "Vuelta de bronce",
 "18zwqf1": "Vuelta de plata",

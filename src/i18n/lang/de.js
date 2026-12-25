@@ -2478,6 +2478,8 @@ export default {
 "8ht25c": "Das Auto bremst, du lenkst.",
 "inxzhg": "Schnellere Gegner",
 "ci0qrk": "Langsamere Gegner",
+"1as8djr": "Zählt trotzdem.",
+"1nwecmi": "Noch mal. Schneller.",
 "6r77sg": "Rückwärtsgang",
 "177vyfg": "Bronze-Runde",
 "18zwqf1": "Silber-Runde",

@@ -182,7 +182,7 @@ export class Take {
       const s = Math.min(0.05, (this.t[i + 1] - this.t[i]) / 1000);
       D.fx.from(0, this.me[i], D.drawn.me.body, s, D.dye);
       if (this.them.length) {
-        D.fx.from(1, this.them[i], D.drawn.them.body, s);
+        D.fx.from(1, this.them[i], D.drawn.them.body, s, D.theirs);
       }
       D.clock += s * 1000;
       D.fx.frame(D.clock);
@@ -326,7 +326,7 @@ export class Take {
       const s = Math.min(0.05, (this.t[q + 1] - this.t[q]) / 1000);
       D.fx.from(0, this.me[q], D.drawn.me.body, s, D.dye);
       if (this.them.length) {
-        D.fx.from(1, this.them[q], D.drawn.them.body, s);
+        D.fx.from(1, this.them[q], D.drawn.them.body, s, D.theirs);
       }
       D.clock += s * 1000;
       D.fx.frame(D.clock);
@@ -615,7 +615,7 @@ export class Take {
       const q = lerpPose(a, b, far ? 0 : u, this.b);
       car.put(q, 1);
       if (s > 0) {
-        D.fx.from(20 + n, q, car.body, s);
+        D.fx.from(20 + n, q, car.body, s, list[n].dye);
       }
     }
   }
@@ -786,7 +786,7 @@ export class Take {
       const q = lerpPose(a, b, far ? 0 : u, this.b);
       D.drawn.them.put(q, D.sway);
       if (s > 0) {
-        D.fx.from(1, q, D.drawn.them.body, s);
+        D.fx.from(1, q, D.drawn.them.body, s, D.theirs);
       }
     }
     this.friends(i, k, u, s);

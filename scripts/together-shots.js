@@ -5420,8 +5420,10 @@ async function sceneDrive() {
     /* their own car in their own paint: the third one, the second paint */
     const [theirs, ...wanted] = JSON.parse(await page.evaluate("import('/src/car/cars-drift.js').then((m) => JSON.stringify([m.kitOf('v8', 1), m.DRIFT_BODIES.v8.id, m.DRIFT_BODIES.v8.liveries[1].name]))"));
     const wants = JSON.stringify(wanted);
-    kite.s.link.raceSend({ t: 'drMark', marks: [71, 64, 0], kit: theirs });
+    /* (and in the third number's hundreds, violet smoke) */
+    kite.s.link.raceSend({ t: 'drMark', marks: [71, 64, 400], kit: theirs });
     check('and in the car and the paint they are in', await page.until(`JSON.stringify([${G}[0].car.body.id, ${G}[0].car.livery.name]) === ${JSON.stringify(wants)} && ${G}[0].body === ${G}[0].car.body && Boolean(${G}[0].car.root.parent)`, 15000).then(() => true, () => false), wants);
+    check('with their smoke the colour they chose', await page.until(`Boolean(${G}[0].dye) && ${G}[0].dye.b > ${G}[0].dye.g`, 15000).then(() => true, () => false));
     await wait(1500);
     const seen = JSON.parse(await page.evaluate(`JSON.stringify((() => { const g = ${G}[0]; const q = g.car.pose; return { y: g.y, v: q[21], slip: q[20], smoke: q[22], dist: g.dist }; })())`));
     check('sliding, smoking and with its wheels turning', Math.abs(seen.slip) > 0.3 && seen.smoke > 0.2 && seen.dist > 2 && seen.v > 5, JSON.stringify(seen));

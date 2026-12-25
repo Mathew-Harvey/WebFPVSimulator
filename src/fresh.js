@@ -197,6 +197,7 @@
     'src/game/drift/crashes.js',
     'src/game/drift/donut.js',
     'src/game/drift/drive.js',
+    'src/game/drift/felt.js',
     'src/game/drift/help.js',
     'src/game/drift/hold.js',
     'src/game/drift/hud.js',

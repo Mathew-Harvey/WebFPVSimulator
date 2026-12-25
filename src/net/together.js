@@ -81,6 +81,7 @@ import { quadMark } from '../ui/gatepages.js';
 import { nameRules, normaliseName, readPilotName, writePilotName } from '../share/pilot.js';
 import { boardOrigin, fetchMapList, fetchTrackList } from '../share/board.js';
 import { raterKey } from '../share/rating.js';
+import { trf } from '../i18n/i18n.js';
 import {
   PICK_A, PICK_B, cleanPick, hashPick, pickWords,
 } from './picks.js';
@@ -4306,7 +4307,7 @@ export function createTogether(shell) {
           h('div.stack', null,
             h('div.mapcard', null, h('div.pic', { style: { backgroundImage: pic ? `url("${pic}")` : '' } }),
               h('div', { style: { flex: '1', minWidth: '0' } }, h('small', { text: isHost() ? 'You are hosting' : 'You are in' }), h('b', { text: r.mapName }),
-                h('small', { text: `${r.streamer ? 'Streamer room' : r.listed ? 'Listed' : 'Link only'} · ${pilots.length} of ${r.max}${r.typedChat ? ' · typed chat on' : ''}${r.schoolSafe ? ' · school safe' : ''}` }))),
+                h('small', { text: `${r.streamer ? 'Streamer room' : r.listed ? 'Listed' : 'Link only'} · ${pilots.length} of ${r.max} pilots${r.typedChat ? ' · typed chat on' : ''}${r.schoolSafe ? ' · school safe' : ''}` }))),
             h('div.field', null, h('span.lab', { text: 'In the room' }),
               h('div.pane', { style: { border: '3px solid var(--ink)', background: 'var(--white)', padding: '4px 10px', maxHeight: '220px', overflow: 'auto' } },
                 pilots.map((p) => pilotRow(p, { actions: false })),
@@ -4535,7 +4536,7 @@ export function createTogether(shell) {
   }
 
   const CANT = {
-    full: ['ROOM FULL', 'wow', (c) => `${c.room ? c.room.name : 'That room'} is full${c.room ? `: ${c.room.n} of ${c.room.max}` : ''}. Try again in a moment, when somebody leaves.`, 'retry'],
+    full: ['ROOM FULL', 'wow', (c) => (c.room ? `${c.room.name} is full: ${c.room.n}/${c.room.max}. Try again in a moment, when somebody leaves.` : 'That room is full. Try again in a moment, when somebody leaves.'), 'retry'],
     notFound: ['NO SUCH ROOM', 'oops', (c) => `No room has the code ${c.code || 'you typed'}. Codes are six letters and numbers, never O, 0, I or 1. Rooms close when the last pilot leaves.`, 'lobby'],
     expired: ['NO SUCH ROOM', 'oops', () => 'That room has closed. Rooms close when the last pilot leaves.', 'lobby'],
     gone: ['NO SUCH ROOM', 'oops', () => 'That room has closed.', 'lobby'],
@@ -5301,7 +5302,7 @@ export function createTogether(shell) {
     }
     const mine = myAnswer(v);
     return [
-      hasWorldNow(v) || lockedMap(v.map) ? btn(lockedMap(v.map) ? `${v.mapName} is on Steam` : mine === true ? `Going to ${v.mapName}` : `Go to ${v.mapName}`, mine === true ? 'mint' : 'ghost', () => answerVote(true), { 'data-k': 'vote-go' }) : null,
+      hasWorldNow(v) || lockedMap(v.map) ? btn(lockedMap(v.map) ? `${v.mapName} is on Steam` : mine === true ? trf('Going to {0}', v.mapName) : trf('Go to {0}', v.mapName), mine === true ? 'mint' : 'ghost', () => answerVote(true), { 'data-k': 'vote-go' }) : null,
       btn(mine === false ? 'Staying here' : 'Stay here', mine === false ? 'sakura' : 'ghost', () => answerVote(false), { 'data-k': 'vote-stay' }),
     ];
   }
@@ -5798,7 +5799,7 @@ export function createTogether(shell) {
       return;
     }
     const pilots = pilotsList().sort((a, b) => a.id - b.id);
-    fill(roster, h('h5', null, lettered('PILOTS', [INKS.cream, INKS.sakura], 26, 200, 'tg-title', 1), tag(`${pilots.length} of ${r.max}`, 'ink')),
+    fill(roster, h('h5', null, lettered('PILOTS', [INKS.cream, INKS.sakura], 26, 200, 'tg-title', 1), tag(`${pilots.length}/${r.max}`, 'ink')),
       pilots.map((p) => pilotRow(p, { actions: false })));
     roster.hidden = false;
   }
@@ -6109,7 +6110,7 @@ export function createTogether(shell) {
     let status = 'Flying';
     if (watching === -1 || !session || !session.inRoom) status = 'Getting back in. One moment.';
     else if (p.away) status = 'In the menus. Their quad waits where they left it.';
-    else if (list.length > 1 && at >= 0) status = `Flying · ${at + 1} of ${list.length}`;
+    else if (list.length > 1 && at >= 0) status = `Flying · ${at + 1}/${list.length}`;
     const hint = watchHint();
     const key = `${id}|${p.handle}|${status}|${hint}|${list.length}`;
     if (key === watchPainted) {

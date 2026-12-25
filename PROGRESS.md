@@ -87533,3 +87533,31 @@ What went wrong: the steps' own flag in bikes.js had the name of a function ther
 Latency: none in a run and none on the input path. On the results page, for fifteen seconds after a race day ended in the
 first three: two more bikes and the steps, and a picture of half the usual size for each number, made then. One number of
 the rig more to blend a rider by, nought in a run. Three lines more in `minigames-check --only=rideday`.
+
+## 2026-12-25, bikes: Christmas Day round 24, the light
+
+**Every track had one hour of the day.** The set up page has a row for it now, as the circuits' has: midday, overcast,
+dusk and night, and the hour the track was made in, which is what is picked unless somebody turns it. After sunset every
+rider has a lamp on the bars and the windows of Sakamichi are lit. Filming a rider from here keeps the light that was
+picked, a race day and a film of your run are in it too, and leaving puts the track's own back.
+
+It is the circuits' own code (`src/maps/gtring/hours.js`): the sun is moved, the numbers the shaders have already are
+turned, and what stands still is drawn into the far shadow map again, 2 to 5 ms of script when the row is turned.
+`src/maps/downhill/hours.js` is what a hill has besides: trees, whose light is summed at their corners and was read once
+(`relight` in `foliage.js`), the painted range, the puddles and the dust. A hill is red earth and leaves already, so its
+dusk is paler than a circuit's, and its night is the drift road's full moon, so the wood stands up out of the dark.
+`hoursOf` takes two things more, `made` and `inside`; a circuit gives neither and is as it was.
+
+Not every hour on every track: one whose own is midday has no other midday, and Plan du Loup, where it rains, is never in
+the sun.
+
+What went wrong: at first the trees were lit as at noon in the middle of the night. The lamp was turned with the bike, so
+laid over in a bend it lit the bank and left the trail dark: it is level now and looks a little round the bend, as a
+rider does. And in the helmet the ground nearer than two metres was cut out of the beam along a straight line, which in a
+car is the dashboard.
+
+Latency: none unless it is picked, and nothing by day whichever is: the same draws, the same shaders, 0.05 thousandths of
+a millisecond a frame to see that there is no lamp. Dusk and night add the circuits' beam to one pass a pixel, three lamps
+on Medium and two on Low, and half a thousandth of a millisecond of script. That is a rise for whoever picks them, the
+same the circuits have; it is off until then. Counted and timed here, never on a card. Three new checks in
+`minigames-check --only=ride`.

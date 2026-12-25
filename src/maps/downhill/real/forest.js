@@ -409,6 +409,7 @@ export function forestMeshes(list, { low, tier, leaves, near: part = 1 }) {
       sunAt.value = light.uniforms.uDhSun.value;
       paint.wear(light, scene);
     },
+    relight: paint.relight,
     frame(at, now = 0) {
       paint.time.value = (now / 1000) % 3600;
       if ((at.x - lx) * (at.x - lx) + (at.z - lz) * (at.z - lz) < STEP * STEP) {

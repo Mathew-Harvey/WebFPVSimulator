@@ -1225,6 +1225,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     },
     gapAt,
     lit: (u) => dust.lit(u),
+    dust: dust.material,
     stats() {
       return { riders: bikes.length, meshes: bikes.length + 1, triangles: kit.triangles * bikes.length };
     },

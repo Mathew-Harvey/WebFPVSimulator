@@ -516,6 +516,7 @@
     'src/maps/downhill/foliage.js',
     'src/maps/downhill/ground.js',
     'src/maps/downhill/growth.js',
+    'src/maps/downhill/hours.js',
     'src/maps/downhill/index.js',
     'src/maps/downhill/kitart.js',
     'src/maps/downhill/land.js',

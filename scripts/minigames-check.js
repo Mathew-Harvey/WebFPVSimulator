@@ -1173,9 +1173,9 @@ async function sceneRide() {
       return 1;`);
     check('no question about a quad on the way', await ev("return !document.querySelector('.name-dialog-box') && !window.__ui.settings.realPhysicsTold && !window.__ui.settings.mode3dSure;"));
     /* THE SET UP PAGE, before the first ride and by the keys alone. */
-    check('the set up page is up first', await ev(`${R} return Boolean(r.sheet) && r.bikes.bikes[r.k].mesh.visible && document.querySelectorAll('.ride-hud .gs-row').length === 7;`));
+    check('the set up page is up first', await ev(`${R} return Boolean(r.sheet) && r.bikes.bikes[r.k].mesh.visible && document.querySelectorAll('.ride-hud .gs-row').length === 8;`));
     const sheet = await ev("const e = window.__ride().sheet.el; return e ? e.textContent : '';");
-    check('with the track, the kit, the help, the camera, the ghost, which starts off, what it is ridden with and every button, then Ride and the quad', /Track.*Kit.*Assists.*Camera.*Beside you.*Nobody.*Controls.*How to play.*Ride.*Film it/s.test(sheet), sheet);
+    check('with the track, the kit, the help, the camera, the light, the ghost, which starts off, what it is ridden with and every button, then Ride and the quad', /Track.*Kit.*Assists.*Camera.*Light.*Beside you.*Nobody.*Controls.*How to play.*Ride.*Film it/s.test(sheet), sheet);
     /* Escape on a set up page lights Leave and only a second press goes: a
      * set up asked for in the middle of a go was one press from out */
     await page.tap('Escape');
@@ -1193,6 +1193,24 @@ async function sceneRide() {
     const w1 = await wore();
     check('the arrows change the kit, on the rider and on your own sleeves', w1[0] !== w0[0] && w1.slice(1).some((v, i) => v !== w0[i + 1]), `${w0} then ${w1}`);
     check('and it is kept for next time', await ev(`${R} return r.prefs.kit === (${k0} + 1) % r.bikes.kits.length && JSON.parse(localStorage.getItem('webfpv.downhill.ride')).kit === r.prefs.kit;`), await ev("return localStorage.getItem('webfpv.downhill.ride');"));
+    /* THE LIGHT: the row's own four, the lamps with the last two, and round
+     * again to the light it was made in, as it was. */
+    const lit = () => ev(`${R} const H = r.dh.hours; const g = H.map.post.grade.mat; let sun = null; H.map.scene.traverse((o) => { if (o.isDirectionalLight && (!sun || o.castShadow)) sun = o; }); return [H.hour, sun.color.getHexString() + ' ' + sun.intensity.toFixed(2), g.fragmentShader.includes('gtLit'), document.querySelectorAll('.ride-hud .gs-row')[4].textContent];`);
+    await page.tap('ArrowDown');
+    await page.tap('ArrowDown');
+    await page.tap('ArrowDown');
+    const light0 = await lit();
+    const turned = [];
+    for (let i = 0; i < 5; i += 1) {
+      await page.tap('ArrowRight');
+      turned.push(await lit());
+    }
+    check('the light is turned by the arrows: midday, overcast, dusk, night and its own again', turned.map((q) => q[0]).join(' ') === 'midday overcast dusk night own', turned.map((q) => q.join(' ')).join(', '));
+    check('with a lamp on the bars for the last two and not a word of one by day', light0[2] === false && turned.map((q) => (q[2] ? 1 : 0)).join('') === '00110', turned.map((q) => q[2]).join(' '));
+    check('and its own is what it was', turned[4][1] === light0[1] && new Set(turned.map((q) => q[1])).size === 5, `${light0[1]}: ${turned.map((q) => q[1]).join(', ')}`);
+    for (let i = 0; i < 3; i += 1) {
+      await page.tap('ArrowUp');
+    }
     const spill = await ev("const s = window.__ride().sheet.el; const p = s.getBoundingClientRect(); return [...s.querySelectorAll('button, .gs-paints i')].filter((e) => { const b = e.getBoundingClientRect(); return b.left < p.left || b.right > p.right; }).length;");
     check('every arrow and every paint is inside the page', spill === 0, String(spill));
     await page.cdp.send('Input.dispatchKeyEvent', {

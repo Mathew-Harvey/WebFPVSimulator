@@ -47,7 +47,7 @@ const SEEN = 170;
  * `beam` how bright that is, as the sky's light is.
  */
 export const HOURS = ['own', 'midday', 'overcast', 'dusk', 'night'];
-const MADE = {
+export const MADE = {
   midday: {
     rise: 58,
     sun: { color: 0xfff6e4, intensity: 3.5 },
@@ -159,8 +159,8 @@ const MADE = {
 
 /* The circuit's own sky, at `hour`. One whose own is late says `night` and
  * `beam` itself, and in `day` what the others are to have instead of its. */
-export function hourOf(base, hour) {
-  const w = MADE[hour];
+export function hourOf(base, hour, made = MADE) {
+  const w = made[hour];
   if (!w) {
     return { ...base, night: base.night || 0, beam: base.beam || 0 };
   }
@@ -230,14 +230,16 @@ const lines = (n) => `
 /*
  * { map, light: ../downhill/light.js's, cars: ./cars.js's, tier, base: the
  * circuit's own sky, roots: what stands still and casts, windows:
- * the mesh ../downhill/windows.js made }. Returns
+ * the mesh ../downhill/windows.js made, made: other hours than MADE, where the
+ * place has its own (../downhill/hours.js), inside: how near the lens is
+ * the inside of what one drives, m }. Returns
  *   set(hour)       one of HOURS, or a place's own, now; whether it was another
  *   hour, sky       which it is, and what that is
  *   stand(...)      a lamp on the car in the garage
  *   frame(camera)   where the lamps are this frame
  */
 export function hoursOf({
-  map, light, cars, tier, base, roots, windows,
+  map, light, cars, tier, base, roots, windows, made = MADE, inside = 1.9,
 }) {
   const n = LAMPS[tier];
   /* Laid on before the pen, so a line stays a line. Low has no pen, and one
@@ -337,12 +339,12 @@ export function hoursOf({
       return T;
     },
     set(hour) {
-      const to = MADE[hour] ? hour : 'own';
+      const to = made[hour] ? hour : 'own';
       if (to === now) {
         return false;
       }
       now = to;
-      T = hourOf(base, now);
+      T = hourOf(base, now, made);
       map.relight(now === 'own' ? null : T);
       light.turn(T, roots);
       shine();
@@ -385,7 +387,7 @@ export function hoursOf({
       /* only from inside a car is what is near the lens the car: for a lens low
        * over the road it is road, and unlit it was a straight dark band across
        * the foot of the picture */
-      u.uGtNear.value = near.length && near[0].far2 < 2.9 ? 1.9 : 0;
+      u.uGtNear.value = near.length && near[0].far2 < 2.9 ? inside : 0;
       const view = camera.matrixWorldInverse;
       for (let i = 0; i < n; i += 1) {
         const b = near[i];

@@ -365,10 +365,104 @@ export function lieOf(p, area) {
 }
 
 /*
- * A roof for a footprint that lies any way it likes: hipped or gabled over
- * one that is near enough a rectangle, and for the rest a slope in from
- * every wall to a flat top. A flat one is a deck to land on.
+ * A house as the wings it is built of, the largest first, each a box as
+ * lieOf has it and with a roof of its own: one for a plain house, two for an
+ * L. A wing runs away from the one it joins, and its far end (`joined`, the
+ * end that u points to) is let in under that one's slope. Null for what has
+ * no square corners.
  */
+export function wings(b, gabled) {
+  const L = lieOf(b.p, b.area);
+  if (!L || L.fill > 0.86) {
+    return L && [L];
+  }
+  if (b.p.length > 20 || b.area > 1600) {
+    return null;
+  }
+  const q = b.p.map(([x, y]) => [(x - L.c[0]) * L.u[0] + (y - L.c[1]) * L.u[1], (y - L.c[1]) * L.u[0] - (x - L.c[0]) * L.u[1]]);
+  /* where its walls stand, each way, and those that nearly line up as one */
+  const [xs, ys] = [0, 1].map((k) => {
+    const out = [];
+    for (const v of q.map((r) => r[k]).sort((m, n) => m - n)) {
+      const last = out[out.length - 1];
+      if (last && v - last[0] < 0.8) {
+        last.push(v);
+      } else {
+        out.push([v]);
+      }
+    }
+    return out.map((l) => (l[0] + l[l.length - 1]) / 2);
+  });
+  const [n, m] = [xs.length - 1, ys.length - 1];
+  if (n > 8 || m > 8) {
+    return null;
+  }
+  const cells = xs.slice(1).map((x, i) => ys.slice(1).map((y, j) => ({ on: within(q, (x + xs[i]) / 2, (y + ys[j]) / 2), of: -1, size: (x - xs[i]) * (y - ys[j]) })));
+  const out = [];
+  let had = 0;
+  while (out.length < 4) {
+    let best = null;
+    for (let i = 0; i < n; i += 1) {
+      for (let j = 0; j < m; j += 1) {
+        /* a box from here that has house in all of it and none taken */
+        for (let e = m, i1 = i; i1 < n && e > j; i1 += 1) {
+          let j1 = j;
+          while (j1 < e && cells[i1][j1].on && cells[i1][j1].of < 0) {
+            j1 += 1;
+          }
+          e = j1;
+          const [w, d] = [xs[i1 + 1] - xs[i], e > j ? ys[e] - ys[j] : 0];
+          if (Math.min(w, d) > 1.6 && (!best || w * d > best.size)) {
+            best = { i, j, i1: i1 + 1, j1: e, size: w * d };
+          }
+        }
+      }
+    }
+    if (!best || best.size < b.area * 0.06) {
+      break;
+    }
+    const { i, j, i1, j1 } = best;
+    const box = [xs[i], ys[j], xs[i1], ys[j1]];
+    let way = box[2] - box[0] >= box[3] - box[1] ? 0 : 1;
+    let sign = 1;
+    let joined = false;
+    /* the side it has most in common with one that is there already */
+    let most = 1;
+    for (let s = 0; s < 4; s += 1) {
+      const [k, up] = [s >> 1, s & 1];
+      const at = [up ? i1 : i - 1, up ? j1 : j - 1][k];
+      const share = new Map();
+      for (let t = k ? i : j; at >= 0 && at < (k ? m : n) && t < (k ? i1 : j1); t += 1) {
+        const { of } = k ? cells[t][at] : cells[at][t];
+        share.set(of, (share.get(of) || 0) + (k ? xs[t + 1] - xs[t] : ys[t + 1] - ys[t]));
+      }
+      for (const [of, long] of share) {
+        if (of >= 0 && long > most) {
+          [most, way, sign, joined] = [long, k, up ? 1 : -1, true];
+          const o = out[of];
+          const half = (box[(1 - k) + 2] - box[1 - k]) / 2;
+          const into = o.way === k ? (gabled ? 0.1 : Math.min(half, o.half)) : Math.min(half, o.half) + 0.1;
+          best.into = into;
+        }
+      }
+    }
+    if (joined) {
+      box[sign > 0 ? way + 2 : way] += sign * best.into;
+    }
+    for (let x = i; x < i1; x += 1) {
+      for (let y = j; y < j1; y += 1) {
+        cells[x][y].of = out.length;
+      }
+    }
+    had += best.size;
+    const [x, y] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+    const u = way ? [-L.u[1] * sign, L.u[0] * sign] : [L.u[0] * sign, L.u[1] * sign];
+    const half = (box[(1 - way) + 2] - box[1 - way]) / 2;
+    out.push({ c: [L.c[0] + x * L.u[0] - y * L.u[1], L.c[1] + x * L.u[1] + y * L.u[0]], u, a: (box[way + 2] - box[way]) / 2, b: half, way, half, joined });
+  }
+  return had > b.area * 0.9 && had < b.area * 1.08 ? out : null;
+}
+
 /* The middle and the reach of an outline that is a circle, or no reach. The
  * middle of its box, because a map puts more corners on one side of it. */
 export function roundOf(b) {
@@ -378,6 +472,11 @@ export function roundOf(b) {
   return { c, rad: b.p.length > 7 && Math.max(...rs) < rad * 1.2 ? rad : 0 };
 }
 
+/*
+ * A roof for a footprint that lies any way it likes: hipped or gabled over
+ * one built of boxes, a ridge to each wing, and for the rest a slope in from
+ * every wall to a flat top. A flat one is a deck to land on.
+ */
 function anyRoof(S, I, b, R, H, step) {
   const lid = H - 0.3;
   const { holes = [] } = b;
@@ -457,40 +556,48 @@ function anyRoof(S, I, b, R, H, step) {
   const slope = R.pitch ?? 0.5;
   const e = R.eaves ?? 0.4;
   const V = (o, x, y, z) => [o.c[0] + o.u[0] * x - o.u[1] * z, y, -(o.c[1] + o.u[1] * x + o.u[0] * z)];
-  if (L && L.fill > 0.86) {
-    const [A, B] = [L.a + e, L.b + e];
+  const gabled = R.gabled ?? seeded(b.id, 43) < 0.45;
+  const all = wings(b, gabled);
+  for (const W of all || []) {
+    const [A, B] = [W.a + e, W.b + e];
+    /* a wing let in under another's slope has no eaves at that end */
+    const A1 = W.joined ? W.a : A;
     const h = Math.min(6.5, B * slope);
     const top = lid + h;
-    const gabled = R.gabled ?? seeded(b.id, 43) < 0.45;
-    const r = gabled ? A : Math.max(0, A - B);
+    const inset = gabled ? 0 : Math.min(B, W.joined ? 2 * W.a : A);
     const y = lid - e * slope;
-    const q = [V(L, -A, y, -B), V(L, A, y, -B), V(L, A, y, B), V(L, -A, y, B)];
-    const [r0, r1] = [V(L, -r, top, 0), V(L, r, top, 0)];
+    const q = [V(W, -A, y, -B), V(W, A1, y, -B), V(W, A1, y, B), V(W, -A, y, B)];
+    const [r0, r1] = [V(W, inset - A, top, 0), V(W, W.joined ? A1 : A - inset, top, 0)];
     S.quad(cover, q[0], q[1], r1, r0);
     S.quad(cover, q[2], q[3], r0, r1);
+    const t = lid + W.b * (h / B);
     if (gabled) {
-      const w = [V(L, -L.a, lid, -L.b), V(L, L.a, lid, -L.b), V(L, L.a, lid, L.b), V(L, -L.a, lid, L.b)];
-      const t = lid + L.b * (h / B);
-      S.tri(R.wall, w[1], w[2], V(L, L.a, t, 0));
-      S.tri(R.wall, w[3], w[0], V(L, -L.a, t, 0));
+      S.tri(R.wall, V(W, -W.a, lid, W.b), V(W, -W.a, lid, -W.b), V(W, -W.a, t, 0));
     } else {
-      S.tri(cover, q[1], q[2], r1);
       S.tri(cover, q[3], q[0], r0);
+    }
+    if (W.joined || !gabled) {
+      S.tri(cover, q[1], q[2], r1);
+    } else {
+      S.tri(R.wall, V(W, W.a, lid, -W.b), V(W, W.a, lid, W.b), V(W, W.a, t, 0));
     }
     /* its underside, which a quad under the eaves sees */
     S.quad('ewShade', q[3], q[2], q[1], q[0]);
     const n = Math.max(1, Math.round(h / 0.8));
     for (let i = 0; i < n; i += 1) {
       const k = 1 - (i + 0.5) / n;
-      const w = gabled ? L.a : Math.min(L.a, r + (A - r) * k);
-      const p = [[-w, -L.b * k], [w, -L.b * k], [w, L.b * k], [-w, L.b * k]].map(([x, z]) => {
-        const v = V(L, x, 0, z);
+      const x = gabled ? W.a : Math.min(W.a, A - inset * (1 - k));
+      const x1 = W.joined ? W.a : x;
+      const p = [[-x, -W.b * k], [x1, -W.b * k], [x1, W.b * k], [-x, W.b * k]].map(([s, z]) => {
+        const v = V(W, s, 0, z);
         return [v[0], -v[2]];
       });
-      for (const [x0, y0, x1, y1] of boxesOf(p, [], Math.max(step, 0.9))) {
-        I.hidden(x0, lid + (h * i) / n, -y1, x1, lid + (h * (i + 1)) / n, -y0, 'wall', 'roof');
+      for (const [x0, y0, x2, y1] of boxesOf(p, [], Math.max(step, 0.9))) {
+        I.hidden(x0, lid + (h * i) / n, -y1, x2, lid + (h * (i + 1)) / n, -y0, 'wall', 'roof');
       }
     }
+  }
+  if (all) {
     return;
   }
   /* in from every wall, along the middle of each corner */

@@ -80289,3 +80289,23 @@ rainforest, the primids the red sea , hawaii".
   2 to 4 s (Cologne, with this change and without). Seen from 60 m up in the first second it is a line of green at the
   horizon that is not there yet. A pilot starts on the ground.
 - check:live (two new lines), check:earth and lint:boot pass. Not run: verify.
+
+### 26 December, 3 AM (Perth): the right roof on the right house
+
+- Measured first. The map notes the shape of a few roofs in a hundred, thousands in some cities, so what we draw was held
+  against 11,000 of them in 29 cities with the picture from above for each. In Europe one flat roof in ten was drawn flat,
+  and of the sloped ones that ended in a gable, fewer than one in five did here.
+- `steep` (above.js): flat or sloped by a roof's colour and size, fitted on Europe with each city tried on the others.
+  Red says most. Light and shade between the two slopes, which was the first idea, says next to nothing at a dot and a
+  half of a metre, and in America no colour does, so neither is used there.
+- `alike` (world.js): a noted roof speaks for those within 60 m, anywhere on Earth. It says more than the picture.
+- Four in five sloped roofs end in a gable in Europe, America and Japan. Elsewhere it is as it was.
+- `wings` (plan.js): an L, a T or a stepped house has a ridge to each wing. It had one shallow slope round a flat top.
+- `lofty` (books.js): a house nine metres high in America or Japan is two floors and a loft, not three with a shop.
+- Flat or sloped right: 72 in a hundred before, 78 now, 82 where a neighbour is noted (half the notes hidden, the other
+  half asked). Gables 70, from under 20. Portland 50 to 79. Philadelphia's rows are still a coin toss, and in Kyoto and Osaka
+  the neighbours made it a little worse (small numbers).
+- Cost: Graz, Nuremberg and Portland draw the same triangles to within 4 in a hundred on Low close up, and less in two of
+  three views. There are up to 30 in a hundred more solids in Graz, where a sloped wing was one slab. A flight over
+  Nuremberg on Low: 99th tick 1.2 ms against 1.1 to 1.3 before, no holes in either.
+- check:live (nine new lines), check:earth, lint:boot and lint:preload pass. Not run: verify.

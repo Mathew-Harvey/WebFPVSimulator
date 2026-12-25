@@ -37,11 +37,11 @@ import { seatDocument } from '../src/maps/built/place.js';
 import { normalize } from '../src/trackbuilder/model.js';
 import { World, LEAF } from '../src/maps/earth/world.js';
 import { make } from '../src/maps/earth/make.js';
-import { earsOf, lieOf, roundOf, topside, within } from '../src/maps/earth/plan.js';
+import { earsOf, lieOf, roundOf, topside, within, wings } from '../src/maps/earth/plan.js';
 import { plain } from '../src/maps/earth/styles.js';
 import { Mason } from '../src/maps/earth/landmarks.js';
 import { crown, forecourt } from '../src/maps/earth/uses.js';
-import { LUSH, greens, leaves, light, likely, roofOf } from '../src/maps/earth/above.js';
+import { LUSH, greens, leaves, light, likely, roofOf, steep } from '../src/maps/earth/above.js';
 import { pitches } from '../src/maps/earth/beach.js';
 import { bands, parasols } from '../src/maps/earth/terrace.js';
 import { moored } from '../src/maps/earth/boats.js';
@@ -275,7 +275,7 @@ const w = town([40.6, 14.5]);
 {
   const at = [40.6, 14.5];
   const crowns = Float32Array.from({ length: 1200 }, (_, k) => (k % 3 === 2 ? 5 + (k % 11) : ((k * 7919) % 4096) / 4096));
-  const above = { by: 'a check', roof: (ring, id) => (String(id).length % 2 ? 'ewTile' : 'ewSlate'), green: new Float32Array(LUSH * LUSH).fill(1), leaves: null };
+  const above = { by: 'a check', roof: (ring, id) => ({ top: String(id).length % 2 ? 'ewTile' : 'ewSlate' }), green: new Float32Array(LUSH * LUSH).fill(1), leaves: null };
   const whole = { ...layers, crowns, above };
   const [there, came] = [town(at), town(at)];
   const [i, j] = came.tileAt(0, 0);
@@ -694,7 +694,7 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   const pic = { rgb, side };
   const lit = light(pic);
   const ring = ([u, v]) => [[u, v], [u + 20, v], [u + 20, v + 12], [u, v + 12]].map((p) => p.map((q) => q / side));
-  const got = boxes.map((b) => roofOf(pic, lit, ring(b)));
+  const got = boxes.map((b) => roofOf(pic, lit, ring(b)).top);
   say(['ewTile', 'ewRedRoof'].includes(got[0]) && ['ewSlate', 'ewIronRoof'].includes(got[1]) && got[2] === 'ewWhite' && got[3] === '', 'a roof is the colour it is in the picture, through the haze, and nobody knows one under a tree', got.join());
   const g = greens(pic, lit);
   say(g[10 * LUSH + 5] > 0.6 && g[10 * LUSH + LUSH - 2] < 0.05, 'a lawn is green ground and a car park is not');
@@ -705,6 +705,54 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(mix([50, 9, 20]) > mix([50, -4, 8]) + 60 && likely([50, 9, 20], 'q') === likely([50, 9, 20], 'q'), 'from space a red district has more red roofs, the same ones every time');
   const dressed = (b) => bookFor({ at: [-31.95, 115.86] })({ id: 'h1', h: 0, home: true, tint: '', p: ring(boxes[0]), ...b }, 160);
   say(dressed({ top: 'ewTile' }).cover === 'ewTile' && dressed({ shape: 'flat' }).roof === 'flat' && dressed({ shape: 'gabled', top: 'ewSlate' }).gabled === true, 'a house wears the roof it is said to have');
+}
+
+/* ROOFS: flat or on a slope by their colour and their neighbours, and a ridge
+ * to every wing of a house that is no plain box. */
+{
+  const turned = (p, deg) => {
+    const [c, t] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+    return p.map(([x, y]) => [x * c - y * t, x * t + y * c]);
+  };
+  const house = (p) => {
+    const box = [0, 1].map((k) => Math.min(...p.map((q) => q[k]))).concat([0, 1].map((k) => Math.max(...p.map((q) => q[k]))));
+    const area = Math.abs(p.reduce((t, q, i) => t + q[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * q[1], 0)) / 2;
+    return { id: 'w1', p, area, box, holes: [], h: 6, low: 0, tint: '', top: '' };
+  };
+  const [plain, ell, tee, disc] = [
+    [[0, 0], [14, 0], [14, 9], [0, 9]],
+    [[0, 0], [16, 0], [16, 8], [7, 8], [7, 17], [0, 17]],
+    [[0, 0], [20, 0], [20, 8], [13, 8], [13, 15], [7, 15], [7, 8], [0, 8]],
+    Array.from({ length: 24 }, (_, k) => [Math.cos(k / 3.82) * 9, Math.sin(k / 3.82) * 9]),
+  ].map((p) => house(turned(p, 27)));
+  const under = (b, W) => {
+    let [all, dry] = [0, 0];
+    for (let x = b.box[0]; x < b.box[2]; x += 0.5) {
+      for (let y = b.box[1]; y < b.box[3]; y += 0.5) {
+        if (inRing(b.p, x, y)) {
+          all += 1;
+          dry += W.some((w) => Math.abs((x - w.c[0]) * w.u[0] + (y - w.c[1]) * w.u[1]) < w.a + 0.1 && Math.abs((y - w.c[1]) * w.u[0] - (x - w.c[0]) * w.u[1]) < w.b + 0.1) ? 1 : 0;
+        }
+      }
+    }
+    return dry / all;
+  };
+  for (const gabled of [true, false]) {
+    const got = [plain, ell, tee].map((b) => wings(b, gabled));
+    say(got.map((W) => W?.length).join() === '1,2,2' && [plain, ell, tee].every((b, k) => under(b, got[k]) > 0.995) && got[1][1].joined && !got[1][0].joined, `an L and a T have two ridges and a box has one, with no corner left in the rain, ${gabled ? 'gabled' : 'hipped'}`, got.map((W) => W?.length).join());
+  }
+  say(wings(disc, true) === null, 'and a round house has none');
+  const at = (lat, lon) => bookFor({ at: [lat, lon] });
+  const [graz, portland, perth] = [at(47.07, 15.44), at(45.52, -122.65), at(-31.95, 115.86)];
+  const [red, pale] = [[45, 22, 20], [62, -1, 3]];
+  say(steep(red, 180) > 1 && steep(pale, 900) < 0, 'a red roof is on a slope and a wide pale one is flat');
+  const row = (book, o) => Array.from({ length: 60 }, (_, k) => book({ ...plain, id: `r${k}`, ...o }, o.area ?? plain.area)).filter((R) => R.roof === 'flat').length;
+  say(row(graz, { seen: red }) === 0 && row(graz, { seen: pale, area: 900 }) === 60 && row(graz, {}) === 0, 'in Europe a roof goes by its colour from above, and is sloped where nobody can see');
+  say(row(graz, { seen: [50, 5, 8], area: 160 }) === 0 && row(graz, { seen: [50, 5, 8], area: 160, near: -1 }) === 60 && row(perth, { near: -1 }) === 60 && row(graz, { seen: pale, near: 1 }) === 0, 'and by what is noted of its neighbours');
+  say(row(portland, { h: 9 }) === 0, 'a house nine metres high in America has a loft and no shop');
+  const T = { buildings: [0, 1, 2, 3].map((k) => ({ ...house(plain.p.map(([x, y]) => [x + k * (k === 3 ? 200 : 16), y])), id: `n${k}`, ...(k === 1 ? { shape: 'gabled' } : {}) })) };
+  World.prototype.alike(T);
+  say(T.buildings[0].near > 0.4 && T.buildings[2].gables > 0.3 && T.buildings[3].near === undefined && T.buildings[1].near === undefined, 'a roof speaks for the next two and not for the next street');
 }
 
 /* AN OLD TOWN: its square, its bell tower part by part, and the palace that

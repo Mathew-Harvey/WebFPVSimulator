@@ -28,6 +28,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { steep } from './above.js';
 import { sash, arch, shop, door, blank } from './facade.js';
 import { seeded, westEnd } from './styles.js';
 import { climateOf, isles } from './climate.js';
@@ -171,10 +172,15 @@ function minster(b, area, r, walls) {
   };
 }
 
+/* A house nine metres high is two floors and a loft, and not three with a
+ * shop below: nine in ten that size in Portland and Kyoto have a ridge. The
+ * three floors with a flat top are the old cities' of the American east. */
+const lofty = (b, area, n, most = 9.5) => (area < 260 && b.h > 0 && b.h < most ? Math.min(2, n) : n);
+
 const BOOKS = {
   /* Tiled houses and pencil thin blocks, signs up the corner. */
   japan(b, area, r) {
-    const n = storeys(b, 3.2, area < 130 ? 2 : 2 + Math.floor(r(1) * 3));
+    const n = lofty(b, area, storeys(b, 3.2, area < 130 ? 2 : 2 + Math.floor(r(1) * 3)));
     if (n <= 2 && area < 260) {
       const wall = pick(['ewIvory', 'ewWhite', 'ewStone', 'ewGrey', 'ewBuff', 'ewBrown', 'ewOlive', 'ewTimber'], r(2));
       return {
@@ -223,7 +229,7 @@ const BOOKS = {
   america(b, area, r, at) {
     /* the south west builds low and wide */
     const low = b.home && at[0] < 37.5 && at[1] < -100;
-    const n = storeys(b, 3.4, low ? 1 + Math.round(r(1) * 0.7) : area < 220 ? 1 + Math.round(r(1)) : area > 1200 ? 1 : 2);
+    const n = lofty(b, area, storeys(b, 3.4, low ? 1 + Math.round(r(1) * 0.7) : area < 220 ? 1 + Math.round(r(1)) : area > 1200 ? 1 : 2), b.home && at[1] < -90 ? 11.5 : 9.5);
     if (n <= 2 && area < 260) {
       const wall = pick(['ewWhite', 'ewBlue', 'ewIvory', 'ewGrey', 'ewMint', 'ewCream', 'ewRed', 'ewOlive', 'ewBuff'], r(2));
       return {
@@ -408,12 +414,16 @@ export function regionOf([lat, lon]) {
  * a big one is a big house and not a row of shops. */
 const SMALL = { europe: 115, britain: 150, nordic: 165, china: 170, latin: 200 };
 
-/* The roof that is really there, as far as anybody can say (./above.js, or a
- * note on the map). Tiles are on a slope, whatever the country, and a big
- * white roof is a flat one. */
-function roofed(R, b, area, tall) {
+/* The roof that is really there, as far as anybody can say: a note on the map,
+ * or its colour from above (./above.js) and what is noted of its neighbours
+ * (`near`, ./world.js), against what is usual in the country. Tiles are on a
+ * slope wherever they are, and a big white roof is a flat one. */
+function roofed(R, b, area, tall, region) {
   const tiled = ['ewTile', 'ewRedRoof'].includes(b.top);
-  const flat = b.shape ? b.shape === 'flat' : R.roof === 'flat' ? !(tiled && area < 420) : b.top === 'ewWhite' && area > 500 && !R.work;
+  const read = b.seen && !R.work && b.use !== 'church' && ['europe', 'nordic', 'britain'].includes(region);
+  const usual = R.roof === 'flat' ? (tiled && area < 420 ? 1.5 : -1) : b.top === 'ewWhite' && area > 500 && !R.work ? -1 : 1;
+  const near = R.work || b.use === 'church' ? 0 : b.near || 0;
+  const flat = b.shape ? b.shape === 'flat' : (read ? steep(b.seen, area) : usual) + 3 * near < 0;
   if (b.top) {
     R.cover = b.top;
     R.deck = { ewTile: 'ewClay', ewRedRoof: 'ewClay', ewIronRoof: 'ewGrey' }[b.top] ?? b.top;
@@ -422,11 +432,12 @@ function roofed(R, b, area, tall) {
     return;
   }
   if (flat !== (R.roof === 'flat')) {
-    Object.assign(R, flat ? { roof: 'flat' } : { roof: 'hip', pitch: 0.5, eaves: 0.5, parapet: null });
+    Object.assign(R, flat ? { roof: 'flat', parapet: R.parapet || { h: 0.4 } } : { roof: 'hip', pitch: 0.5, eaves: 0.5, parapet: null });
   }
-  if (b.shape && !flat) {
-    R.gabled = b.shape === 'gabled';
-  }
+  /* four in five end in a gable, over the roofs noted in thirty cities of
+   * Europe, America and Japan. Elsewhere nobody has written them down. */
+  const often = ['europe', 'nordic', 'britain', 'america', 'japan'].includes(region) ? 0.78 : 0.45;
+  R.gabled = b.shape && !flat ? b.shape === 'gabled' : Math.abs(b.gables || 0) > 0.3 ? b.gables > 0 : R.gabled ?? seeded(b.id, 43) < often;
 }
 
 /* The recipe for one building of a live place. */
@@ -484,7 +495,7 @@ export function bookFor(place) {
     if (great) {
       return R;
     }
-    roofed(R, b, area, tall);
+    roofed(R, b, area, tall, region);
     /* as tall as it is said to be */
     const sum = R.floors.reduce((t, f) => t + f.h, 0);
     if ((b.h > 2 || b.low) && !tall && !R.work && !R.asis) {

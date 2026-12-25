@@ -27,7 +27,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { layout, earsOf, lieOf, deckOf, roundOf, topside, SOLID_KINDS } from './plan.js';
+import { layout, earsOf, lieOf, deckOf, roundOf, topside, wings, SOLID_KINDS } from './plan.js';
 import { Sheet, Wall } from './facade.js';
 import { bookFor, regionOf } from './books.js';
 import { climateOf, landOf } from './climate.js';
@@ -625,6 +625,24 @@ function blocks(world, S, box, level, gfx) {
         }
       }
     }
+    const each = R.roof !== 'flat' && !R.belfry && level === 1 && !holes.length ? wings(b, R.gabled) : null;
+    if (each) {
+      /* as it is close up, with no eaves */
+      for (const W of each) {
+        const Q = (x, h, y) => [W.c[0] + W.u[0] * x - W.u[1] * y, h, -(W.c[1] + W.u[1] * x + W.u[0] * y)];
+        const top = lid + Math.min(6.5, W.b * (R.pitch ?? 0.5));
+        const e = R.gabled ? 0 : Math.min(W.b, W.a * (W.joined ? 2 : 1));
+        const cover = R.cover ?? 'ewIronRoof';
+        const [r0, r1] = [Q(e - W.a, top, 0), Q(W.joined ? W.a : W.a - e, top, 0)];
+        S.quad(cover, Q(-W.a, lid, -W.b), Q(W.a, lid, -W.b), r1, r0);
+        S.quad(cover, Q(W.a, lid, W.b), Q(-W.a, lid, W.b), r0, r1);
+        S.tri(R.gabled ? R.wall : cover, Q(-W.a, lid, W.b), Q(-W.a, lid, -W.b), r0);
+        if (!W.joined) {
+          S.tri(R.gabled ? R.wall : cover, Q(W.a, lid, -W.b), Q(W.a, lid, W.b), r1);
+        }
+      }
+      continue;
+    }
     if (R.roof !== 'flat' && b.area < 700 && !holes.length) {
       /* a ridge along the longer way of its longest wall */
       let u = [1, 0];
@@ -642,12 +660,13 @@ function blocks(world, S, box, level, gfx) {
       const Q = (a, c, h) => [a * u[0] - c * u[1], h, -(a * u[1] + c * u[0])];
       const m = (t0 + t1) / 2;
       const top = lid + Math.min(R.belfry ? 60 : 5, ((t1 - t0) / 2) * (R.pitch ?? 0.5));
-      const e = Math.min((s1 - s0) * 0.35, (t1 - t0) / 2);
+      const e = R.gabled ? 0 : Math.min((s1 - s0) * 0.35, (t1 - t0) / 2);
+      const end = R.gabled ? R.wall : R.cover ?? 'ewIronRoof';
       const cover = R.cover ?? 'ewIronRoof';
       S.quad(cover, Q(s0, t0, lid), Q(s1, t0, lid), Q(s1 - e, m, top), Q(s0 + e, m, top));
       S.quad(cover, Q(s1, t1, lid), Q(s0, t1, lid), Q(s0 + e, m, top), Q(s1 - e, m, top));
-      S.tri(cover, Q(s1, t0, lid), Q(s1, t1, lid), Q(s1 - e, m, top));
-      S.tri(cover, Q(s0, t1, lid), Q(s0, t0, lid), Q(s0 + e, m, top));
+      S.tri(end, Q(s1, t0, lid), Q(s1, t1, lid), Q(s1 - e, m, top));
+      S.tri(end, Q(s0, t1, lid), Q(s0, t0, lid), Q(s0 + e, m, top));
       continue;
     }
     if (R.roof === 'flat' && level === 1) {

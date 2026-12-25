@@ -237,7 +237,8 @@ export function paintFor([l, a, b]) {
   return b > 11 ? 'ewStone' : 'ewWhite';
 }
 
-/* One roof off a sharp picture, or '' where a tree or a shadow lies on it. */
+/* One roof off a sharp picture: { top, a paint, and seen, its middling colour
+ * as l, a, b }. No paint where a tree or a shadow lies on it. */
 const SOME = new Float32Array(MOST);
 const middle = (list, n, keep) => {
   let m = 0;
@@ -252,11 +253,22 @@ const middle = (list, n, keep) => {
 export function roofOf(photo, lit, ring) {
   const [all, n] = dots(photo, lit, ring);
   if (n < Math.max(3, all * 0.35)) {
-    return '';
+    return { top: '' };
   }
+  const seen = DOTS.map((list) => middle(list, n, -Infinity));
   /* the side the sun is on */
-  const m = middle(DOTS[0], n, -Infinity);
-  return paintFor(DOTS.map((list) => middle(list, n, m)));
+  return { top: paintFor(DOTS.map((list) => middle(list, n, seen[0]))), seen };
+}
+
+/*
+ * How likely a roof of this colour and size is to be on a slope and not flat,
+ * over nought for likely. Fitted to 9,800 roofs in twenty cities of Europe
+ * whose shape somebody has written down, and tried on each city with that one
+ * left out: right for four in five. In America the colour says nothing.
+ */
+export function steep([l, a, b], area) {
+  const [A, B] = [Math.max(-10, Math.min(30, a)), Math.max(-20, Math.min(40, b))];
+  return 1.78 - 0.387 * Math.log(area) + 0.177 * A + 0.074 * Math.max(0, a - 8) - 0.016 * B + 0.0296 * l - 0.00045 * l * l;
 }
 
 /* How much of the ground is green, by squares, LUSH to a side: a street with
@@ -342,7 +354,7 @@ function spot({ rgb, side }, x, y) {
 }
 
 /* The colours of a tile of the map: { by, roof, green, leaves }, a reader of roofs,
- * (ring, id) to a paint or '', with the ring in parts of the tile, and where
+ * (ring, id) to { top, seen } (roofOf), with the ring in parts of the tile, and where
  * the picture is sharp how green the ground is. Null where nothing was to be
  * had, and it never throws. */
 export async function above(i, j) {
@@ -372,7 +384,7 @@ export async function above(i, j) {
       const c = [0, 1].map((k) => (Math.min(...ring.map((q) => q[k])) + Math.max(...ring.map((q) => q[k]))) / 2);
       const seen = spot(p, ...c);
       /* cloud, or a hole in the picture */
-      return seen[0] > 96 || seen[0] < 3 ? '' : likely(seen, id);
+      return { top: seen[0] > 96 || seen[0] < 3 ? '' : likely(seen, id) };
     };
     return { by: SPACE.by, roof };
   } catch {

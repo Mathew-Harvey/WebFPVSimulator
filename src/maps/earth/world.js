@@ -107,6 +107,8 @@ const GREEN = { wood: 'wood', grass: 'grass', farmland: 'farm', sand: 'sand', we
 /* A parking bay: how far from the middle of its lane it begins and ends,
  * and how wide it is. */
 export const BAY = [2.9, 7.8, 2.6];
+/* How far a roof speaks for the next, in metres. */
+const ALIKE = 60;
 const STREAM = { river: 16, canal: 9, stream: 3 };
 
 /* What somebody has written down of how a house looks: its roof's shape and
@@ -311,9 +313,47 @@ export class World {
         continue;
       }
       drawn.add(p);
-      T.buildings.push({ id: `t${f.tags.id}`, p, holes: [], h: top, low: 0, tint: '', area, box, own: false, top: roofs?.(l, `t${f.tags.id}`) || '', ...said });
+      T.buildings.push({ id: `t${f.tags.id}`, p, holes: [], h: top, low: 0, tint: '', area, box, own: false, ...(roofs?.(l, `t${f.tags.id}`) || { top: '' }), ...said });
     }
     T.traced = true;
+  }
+
+  /*
+   * Houses of a street were built together: what is written of one roof says
+   * most of what there is to know of the next. `near` is how far the roofs
+   * told of close by are on a slope, 1 for all and -1 for none, and `gables`
+   * whether those slopes end in gables.
+   */
+  alike(T) {
+    const told = new Map();
+    const middle = ({ box }) => [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+    const at = (x, y) => `${Math.floor(x / ALIKE)},${Math.floor(y / ALIKE)}`;
+    for (const b of T.buildings) {
+      if (b.shape && !b.low) {
+        const [x, y] = middle(b);
+        const key = at(x, y);
+        told.has(key) || told.set(key, []);
+        told.get(key).push([x, y, b.shape]);
+      }
+    }
+    for (const b of told.size ? T.buildings : []) {
+      if (b.shape || b.low) {
+        continue;
+      }
+      const [x, y] = middle(b);
+      let [all, up, gables] = [0, 0, 0];
+      for (let k = 0; k < 9; k += 1) {
+        for (const [u, v, shape] of told.get(at(x + ((k % 3) - 1) * ALIKE, y + (Math.floor(k / 3) - 1) * ALIKE)) || []) {
+          const w = Math.exp(-((u - x) ** 2 + (v - y) ** 2) / 900);
+          all += w;
+          up += shape === 'flat' ? -w : w;
+          gables += shape === 'gabled' ? w : shape === 'hipped' ? -w : 0;
+        }
+      }
+      if (all > 0.05) {
+        Object.assign(b, { near: up / (all + 0.5), gables });
+      }
+    }
   }
 
   /* What the map says the buildings are for (./uses.js). A point belongs to
@@ -421,7 +461,7 @@ export class World {
           /* five metres to the digit is the tile's way of saying nobody
            * knows */
           into = { id: `o${f.id || `${i}.${j}.${k}`}.${o}`, p: ring, holes: [], h: top === 5 && low <= 1.5 ? 0 : top, low: low > 1.5 ? low : 0, tint: f.tags.colour || '', area: -a / 2, box: boxOf(ring), own: !f.id };
-          into.top = layers.above?.roof(l, into.id) || '';
+          Object.assign(into, layers.above?.roof(l, into.id) || { top: '' });
           T.buildings.push(into);
         }
       });
@@ -463,6 +503,7 @@ export class World {
     this.joined(T);
     if (layers.traced) {
       this.trace(T, layers.traced, marks, layers.above?.roof);
+      this.alike(T);
     }
     /* the trees that are there, by squares: a tile has thousands */
     T.crowns = layers.crowns ? new Map() : null;

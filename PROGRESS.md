@@ -88248,6 +88248,17 @@ play later, as it should (`BodyHands.pulled`, with its own check), and on a slow
 stepped run, so the pause lay over the results. The check puts the pad down first now, and waits as briefly as before.
 Three at once beside the rest: all passed. No game code. Latency: none.
 
+## 2026-12-25, words that ran out of their buttons on the smallest phones
+
+Looked at with a phone in mind, 640x360, 667x375, 390x664 and 360x640: Leaderboard ran out of its button on drift's set up page
+on its side and on GT's with six buttons, a paint's and a track's name was cut between its arrows (src/ui/gamesheet.js, GT's
+own in hud.js), and the Controls page's five tiles were a fifth of an upright phone each, so the Russian for Keyboard ran
+over the next one (src/ui/controlspage.js): each is as wide as its longest word now. Styles only. minigames-check `words` has
+five new lines at those four sizes, in English and Russian; all five fail on the sheets as they were and pass now.
+drivetouch and gttouch pass on it. Latency: none.
+
+Known, on main as well, and not touched: a page framed on another site without leave to use a gamepad does not start,
+because `navigator.getGamepads` throws there (listGamepads in src/input/input.js).
 ## 2026-12-25, surf round seventeen: a long sitting, full rooms and long words
 
 Faults only. Found and mended:

@@ -233,6 +233,11 @@ const CSS = `
   .gs.is-setup:is(.is-wide, .is-two) .gs-foot:has(.gs-more > :nth-child(5)) { grid-template-columns: minmax(max-content, .5fr) minmax(0, 2.5fr); gap: 7px; }
   .gs.is-setup:is(.is-wide, .is-two) .gs-foot:has(.gs-more > :nth-child(5)) .gs-more { gap: 5px; }
   .gs.is-setup:is(.is-wide, .is-two) .gs-foot:has(.gs-more > :nth-child(5)) .gs-more button { font-size: 11.5px; padding-inline: 1px; }
+  /* four the same, as drift's has on the web; and six in two lines of three,
+     where four and two left Leaderboard no room */
+  .gs.is-setup .gs-more.gs-more:has(> button:nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(max-content, 1fr)); gap: 6px; }
+  .gs.is-setup .gs-more.gs-more:has(> button:nth-child(4):last-child) button { font-size: 11.5px; padding-inline: 2px; }
+  .gs.is-setup .gs-more.gs-more:has(> button:nth-child(6)), .gs.is-setup:not(.is-wide, .is-two) .gs-more.gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* and on the results Film it keeps its word on one line: five buttons beside
      it (drift's manga page is the fifth) left it Film over it */
   .gs .gs-foot.is-results .gs-first:not(:has(.gs-next)) { grid-template-columns: minmax(0, 2fr) minmax(max-content, 1fr); }
@@ -247,6 +252,11 @@ const CSS = `
   .gs.is-two { width: min(600px, calc(var(--vw) - 130px)); padding-top: 7px; } .gs.is-two .gs-row { min-height: 44px; } .gs.is-two .gs-line { display: none; }
   .gs.is-low .gs-title { display: inline-flex; margin: 0 0 0 12px; font-size: 21px; vertical-align: middle; } .gs.is-low .gs-row { min-height: 44px; }
 }
+/* the smallest there is: the name of a paint or a track between its arrows
+   has fifty pixels, and was cut at both ends */
+@media (max-height: 480px) and (max-width: 660px) { .gs.is-setup .gs-row > b > button.gs-open.gs-open { padding-inline: 0; font-size: 10.5px; letter-spacing: -.03em; } .gs.is-setup .gs-row { grid-template-columns: 65px 40px minmax(0, 1fr) 40px; } }
+@media (min-height: 481px) and (max-width: 380px) { .gs.is-setup .gs-row > b > button.gs-open.gs-open { padding-inline: 2px; font-size: 15px; letter-spacing: -.02em; } }
+@media (max-height: 480px) and (min-width: 661px) and (max-width: 700px) { .gs.is-setup.is-two .gs-row > b > button.gs-open.gs-open { padding-inline: 0; font-size: 11.5px; letter-spacing: -.02em; } }
 /* A phone of the usual size on its side has the height for another go and
    Film it over the rest, the same in all four games (GT and the bikes had it,
    drift and the surf had seven buttons in one line) */

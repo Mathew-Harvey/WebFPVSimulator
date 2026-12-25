@@ -6911,7 +6911,7 @@ const LESSONS = {
     order: ['go', 'slide', 'hold', 'hand', 'view'],
     pad: ['Right trigger', 'gas'],
     remap: true,
-    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Clutch', 'Camera', 'Start again', 'More assists', 'Fewer assists', 'Automatic gears', 'Ghost', 'Pause'],
+    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Clutch', 'Camera', 'Horn', 'Start again', 'More assists', 'Fewer assists', 'Automatic gears', 'Ghost', 'Pause'],
     glass: ['Steering', 'Gas', 'Brake', 'Hand brake', 'Camera', 'Start again', 'Pause'],
     hud: ['.dr-score', '.dr-slide', '.dr-dial', '.dr-map', '.dr-t-gas', '.dr-t-brake', '.dr-t-hand', '.dr-t-cam', '.dr-t-again', '.touch-pause'],
   },

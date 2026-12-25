@@ -53,6 +53,7 @@ import { Meet, helmet } from './meet.js';
 import { Rivalry } from './rivalry.js';
 import { MANNERS, Wits, mannered } from './wits.js';
 import { Banter } from './banter.js';
+import { Horn } from './horn.js';
 import { Donut } from './donut.js';
 import { Felt } from './felt.js';
 import {
@@ -231,6 +232,8 @@ const SAID = {
 /* How wide a road has to be, from its middle, for a donut to be offered on, m:
  * on a pass it is a nose in the rail. */
 const DONUT_ROOM = 4.4;
+/* what a horn says in a manga, which nobody translates */
+const HONK = '\u30d7\u30c3\u30d7\u30fc!';
 /* What of a judge's a rival has something to say about (./banter.js). */
 const YOURS = ['spin', 'off', 'hit', 'bang'];
 
@@ -529,6 +532,8 @@ export class Drive {
       this.mountTouch();
     }
     this.sound = null;
+    this.horn = new Horn();
+    this.answered = false;
     /* who is beside the road, heard */
     this.stands = new Stands(env.audio, dh.crowds);
     this.sound2 = null;
@@ -1864,6 +1869,7 @@ export class Drive {
       this.passed = false;
       this.leading = !this.leading;
       bot.plan = this.leading ? bot.behind : bot.ahead;
+      this.horn.ask(this.sound);
       this.aid.chase(this.leading ? null : bot.plan);
       const H = this.hud;
       if (H) {
@@ -1897,7 +1903,7 @@ export class Drive {
     if (who === 'touch') {
       return `${how}\n${tr('Hand is the hand brake. Camera and Restart are at the top.')}`;
     }
-    return this.holding() === 'radio' ? `${how}\n${tr('Stick forward')}: ${tr('Hand brake')}, ${this.rig.hints('keys', 'view', 'restart')}` : `${how}\n${this.rig.hints(kind, 'hand', 'view', 'restart')}`;
+    return this.holding() === 'radio' ? `${how}\n${tr('Stick forward')}: ${tr('Hand brake')}, ${this.rig.hints('keys', 'view', 'restart')}` : `${how}\n${this.rig.hints(kind, 'hand', 'view', 'horn', 'restart')}`;
   }
 
   /* What is in the driver's hands, as the page's words have it. */
@@ -2876,6 +2882,9 @@ export class Drive {
         return true;
       case 'KeyN':
         this.assist(-1);
+        return true;
+      case 'KeyH':
+        this.toot();
         return true;
       case 'KeyL':
         this.toggleSteady();
@@ -4241,6 +4250,16 @@ export class Drive {
     return H;
   }
 
+  /* The horn. Whoever is near answers with theirs, and a few of the people
+   * have their cameras out. */
+  toot() {
+    if ((this.state !== 'wait' && this.state !== 'run') || !this.horn.toot(this.sound)) {
+      return;
+    }
+    this.bulbs.pop(3);
+    this.stands.roar(false);
+  }
+
   /* The people beside the road let go: those who saw it, and at the end of a
    * run, `least`, somebody always did. */
   cheer(big, least = 0) {
@@ -4251,6 +4270,9 @@ export class Drive {
   }
 
   noise(ms, quiet) {
+    if (!quiet) {
+      this.answered = this.horn.frame(ms, this.pair ? this.apart || 0 : Infinity, this.pair ? MANNERS[this.manner].id : '');
+    }
     if (this.sound) {
       const H = this.heard(this.me);
       const { car } = this.me;
@@ -4313,6 +4335,9 @@ export class Drive {
         H.says(this.banter.frame(ms, this.leading, near, this.passed ? 0 : this.apart || 0, this.bot.wits.slips));
       } else if (this.round === 0) {
         H.says(this.count > 900 ? this.greeting : '');
+      }
+      if (this.answered) {
+        H.says(HONK);
       }
     } else if (this.mate && this.state === 'run') {
       const near = clamp(1 - (this.lead.gap - 0.9) / 8, 0, 1);

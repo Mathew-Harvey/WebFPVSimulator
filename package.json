@@ -31,6 +31,7 @@
     "gen:preload": "node scripts/gen-preload.js",
     "check:drift": "node scripts/drift-check.js",
     "check:drive": "node scripts/car-check.js",
+    "check:tandem": "node scripts/tandem-check.js",
     "check:filmed": "node scripts/filmed-check.js",
     "check:carcrash": "node scripts/car-crash.js",
     "check:venues": "node scripts/venue-check.js",

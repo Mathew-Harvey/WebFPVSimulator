@@ -46,8 +46,9 @@ import {
 import { bodied, carToCar, newHit } from './contact.js';
 import { Crashes } from './crashes.js';
 import {
-  DriftBot, LEVELS, SKILLS, chaseOf, levelKey, planOf,
+  DriftBot, LEVELS, SKILLS, levelKey, levelOf, planOf,
 } from './bot.js';
+import { MANNERS, Wits, mannered } from './wits.js';
 import {
   CABINET, Help, cabinetPull, eased, rimAsks, stopAt,
 } from './help.js';
@@ -751,11 +752,19 @@ export class Drive {
       this.them = new Entry(id, this);
       this.them.skill = this.prefs.skill;
       this.them.mine = this.prefs.car;
-      this.bot = new DriftBot(this.C, planOf(this.C, this.prefs.skill), 3 + this.prefs.skill);
-      this.bot.ahead = this.bot.plan;
-      this.bot.behind = chaseOf(this.C, this.prefs.skill);
+      this.bot = null;
       this.lead = {};
       this.voice('sound2', id);
+    }
+    if (!this.bot || this.bot.manner !== (this.manner ?? 0)) {
+      const { C, manner = 0 } = this;
+      const { skill } = this.prefs;
+      const ahead = planOf(C, mannered(levelOf(C, skill), manner));
+      this.bot = new DriftBot(C, ahead, 3 + skill);
+      this.bot.manner = manner;
+      this.bot.ahead = ahead;
+      this.bot.behind = planOf(C, mannered(SKILLS[skill], manner));
+      this.bot.wits = new Wits(C, skill, manner, 1 + Math.floor(Math.random() * 1e6));
     }
     return this.them;
   }
@@ -1234,6 +1243,8 @@ export class Drive {
     this.mode = mode;
     this.round = 0;
     this.score = [null, null];
+    /* another battle, another driver: never the one before */
+    this.manner = ((this.manner ?? Math.floor(Math.random() * MANNERS.length)) + 1 + Math.floor(Math.random() * (MANNERS.length - 1))) % MANNERS.length;
     this.grid(together);
   }
 
@@ -1431,7 +1442,7 @@ export class Drive {
       H.gapBar.hidden = false;
     }
     H.tip.textContent = duel
-      ? tr(this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')
+      ? `${tr(this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')}\n${tr(MANNERS[this.manner].says)}`
       : this.tip();
     H.tip.hidden = this.school();
   }
@@ -2914,21 +2925,19 @@ export class Drive {
   /* The bot's hands, and it put back on the road when it has lost it. */
   drive(dt) {
     const { me, them, bot } = this;
-    let lead = null;
-    if (this.leading) {
-      const L = this.lead;
-      L.x = me.car.x;
-      L.z = me.car.z;
-      L.vx = me.car.vx;
-      L.vz = me.car.vz;
-      L.s = me.on.s;
-      L.d = me.on.d;
-      L.slip = me.car.slip;
-      lead = L;
-    } else if (this.state === 'run') {
+    /* the player, as the rival is told of them, in front or behind */
+    const L = this.lead;
+    L.x = me.car.x;
+    L.z = me.car.z;
+    L.vx = me.car.vx;
+    L.vz = me.car.vz;
+    L.s = me.on.s;
+    L.d = me.on.d;
+    L.slip = me.car.slip;
+    if (!this.leading && this.state === 'run') {
       bot.waitFor(this.passed ? 0 : this.apart || 0, this.prefs.skill);
     }
-    const q = bot.drive(dt, them.car, lead);
+    const q = bot.drive(dt, them.car, this.leading ? L : null, this.leading ? null : L);
     const I = them.input;
     I.throttle = q.throttle;
     I.brake = q.brake;

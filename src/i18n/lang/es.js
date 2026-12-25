@@ -2560,6 +2560,7 @@ export default {
 "lplsem": "Quedando {0}º o mejor ganas la copa",
 "jzupr6": "Quedando {0}º o mejor ganas la copa",
 "bf5qhb": "R reiniciar, V cámara, M y N ayudas, L marchas, G fantasma.",
+"b54uw0": "Claxon",
 "du2ecx": "V cámara, C mirar atrás, R volver a la pista, M y N ayudas, G fantasma.",
 "13zhesg": "{0}, menos",
 "crjad4": "{0}, más",

@@ -1453,6 +1453,26 @@ async function rules() {
     }
     check('off with all four is seen, and that lap does not count', offs === 3 && seen.bad === 1 && from === 2, `${offs} off, lap ${from}`);
     check('three warnings are five seconds', seen.warn === 3 && seen.penalty === 1 && race.cars[0].penalty === 5, `${seen.warn} warnings, ${race.cars[0].penalty} s`);
+    {
+      /* put there by somebody else, and by nobody */
+      const told = [true, false].map((shoved) => {
+        const { race: r, move: go, at: where } = carried({ laps: 5 }, 2);
+        while (r.phase === 'grid') {
+          go([0, 0]);
+        }
+        let warned = 0;
+        for (let t = 0; t < 14; t += 1 / 30) {
+          const into = (where[0] - R.startS) % r.L;
+          const out = into > 300 && into < 350;
+          if (shoved && into > 270 && into < 300) {
+            r.knock(r.cars[1], r.cars[0], 3);
+          }
+          warned += go([50, 46], 1 / 30, [out ? halfAt(where[0]) + 4.2 : 0, 0]).filter((e) => e.kind === 'warn' && e.car.id === 'g0').length;
+        }
+        return warned;
+      });
+      check('and nobody is warned for where they were pushed', told.join() === '0,1', told.join());
+    }
     check('a lap that did not count is nobody\'s best', race.cars[0].best >= race.L / 50 - 0.05 && seen.good === 4);
   }
   {

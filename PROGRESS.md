@@ -88559,3 +88559,16 @@ right, which is the menus' page and not this one's.
 What went wrong: the check for the loading page passed on the old tree at first, because it put the class on and not the
 page's own styles, which come and go with it. It asks `dressLoading` for the page now.
 Latency: style sheet only, nothing in a frame.
+
+### The random tester has thumbs (2026-12-25, 19:20Z)
+
+`ride-monkey` knew keys and a pad. With `--touch=1` it is a phone: one or two fingers down and drawn along, taps anywhere
+but on what leaves, and the phone turned now and then. Seeds 90 to 93 with `--end=1`, on seven tracks of the four games
+(gtring, gtnuit, gtridge, drhoshi, drkiri, dhsteps, surf): nothing broke. By hand as well: wheel and Go held while the
+phone is turned, and Go held while the pause comes up; both are let go of when the finger is.
+
+Looked at, nothing found: the graphics card taken away in a race and given back (the race goes on, list 25 is what was
+found there), and keys held when the window loses the focus (let go of). Left as it is, in all four games and on a quad:
+a page left for another tab in the middle of a run goes on where it was when one is back, and does not pause.
+
+Latency: no change, a check only.

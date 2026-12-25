@@ -7454,5 +7454,8 @@ export default {
 "16jw3sz": "Vuelve con las gomas calientes",
 "16ufhjm": "A fondo",
 "1g7pxdb": "{0} se lleva la sala allí. Si te quedas, sigues aquí con quien más se quede.",
-"z6hgfd": "Sigues aquí con quien se quede."
+"z6hgfd": "Sigues aquí con quien se quede.",
+"3x6lyt": "¡De lado a lado!",
+"mtyv0b": "¡Una recta larga!",
+"3z1qrx": "Freno de mano: izquierda, derecha, izquierda"
 };

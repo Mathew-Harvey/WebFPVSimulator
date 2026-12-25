@@ -85203,3 +85203,7 @@ Checked: GT's page after a driven race against three, in German (the tail goes t
 - A new best (or first go) badge on the results is stamped on a beat after the page, in the shared sheet, so all four games get it. Transform and opacity only, on a page and never in flight; off under reduced motion.
 
 Checked: the phone walk again after the fix; the badge's animation read on a bike's results; minigames-check fit, menu, overpause passed; lint:shell shows the same 7 problems as before. Not flown. Latency: none.
+
+## 2026-12-25: three of drift's new lines in the nine languages
+
+Drift's long straight adds "Side to side!", "A long straight!" and "Hand brake, then steer left, right, left". The words are in ahead of the code (claude/project-thread-rkda2f, 1eb8a293). lint:i18n passed. Latency: none.

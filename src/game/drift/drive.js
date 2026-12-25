@@ -3007,8 +3007,25 @@ export class Drive {
     if (this.busy() || this.paging) {
       return true;
     }
+    const on = document.activeElement;
+    const lit = on && on.tagName === 'BUTTON' ? on : null;
+    if (this.state === 'garage' && lit && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter')) {
+      /* a button that Tab has lit is what these press, and not the page's own
+       * choice as well: one press, one thing */
+      if (!this.sheet || !this.sheet.el || !this.sheet.el.contains(lit)) {
+        return true;
+      }
+      lit.blur();
+    }
     if (this.state === 'garage' || this.state === 'done') {
       return this.menuKey(code);
+    }
+    /* Tab is next to where a driver's left hand lies, and it puts the page's
+     * light on a button: the hand brake then pressed it, and in the middle of a
+     * slide the form for a bug came up. A button is let go of as any key of the
+     * car's goes down, before it comes up, which is when Space would count. */
+    if (lit) {
+      lit.blur();
     }
     return this.does(this.rig.canon(code));
   }

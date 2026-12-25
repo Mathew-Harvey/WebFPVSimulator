@@ -4171,7 +4171,18 @@ async function sceneDriveCircuit() {
     check('pulled out, the run waits', await until("return window.__ui.screen === 'paused';", 15000));
     await ev("window.__ui.act('resume'); return 1;");
     check('and says who drives when it goes on', await until(`${R} return /unplugged/i.test(r.hud.flashBox.textContent) && r.hud.flashBox.classList.contains('is-on') && window.__ui.screen === 'flight';`, 15000), await ev(`${R} return [r.hands.src, r.state, r.hud.flashBox.textContent, window.__ui.screen].join();`));
-    await ev(`${R} navigator.getGamepads = window.__pads; r.toGarage(); return 1;`);
+    await ev(`${R} navigator.getGamepads = window.__pads; return 1;`);
+    /* Tab, by a slip of the left hand, and then the hand brake: it presses no
+     * button of the page (the form for a bug came up in the middle of a slide) */
+    const slip = [];
+    for (const word of ['Report', 'Pause']) {
+      slip.push(await ev(`${R} r.begin('run'); r.held = false; r.state = 'run'; const b = [...document.querySelectorAll('button')].find((x) => x.textContent.startsWith('${word}') && x.getBoundingClientRect().width > 8); b.focus(); return document.activeElement === b;`));
+      await page.tap('Space');
+      await sleep(400);
+      slip.push(await ev("return window.__ui.screen === 'flight' && document.activeElement === document.body && [...document.querySelectorAll('.name-dialog')].every((d) => d.hidden);"));
+    }
+    check('the hand brake presses no button that Tab has lit', slip.every(Boolean), slip.join());
+    await ev(`${R} r.toGarage(); return 1;`);
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
     /* laid on the plane of the car, one in six was under a road with crests in it */

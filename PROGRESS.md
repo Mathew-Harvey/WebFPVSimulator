@@ -87642,3 +87642,17 @@ charm and stickers (1), and the lens (2).
 Latency: script is up by about a hundredth of a millisecond a frame on this machine since this morning. The draws a
 frame are down by 0.3 to 4.9 on Low (round 36), and each costs the processor something of the same order, so the two are
 taken to about cancel out. That is reasoned from counts and not measured as one number.
+
+## 2026-12-25 14:59Z, drift, round 40: a slip onto Tab
+
+The random hands came to a set up page that Escape would not leave. Tab lies beside a driver's left hand and lights a
+button of the page, and Space, the hand brake, then pressed it: the form for a bug came up, the next keys were typed
+into it, and Escape rightly does not throw away a form with words in it. On the road any key of the car's lets go of a
+lit button as it goes down now. First it was done where the hand brake is read, once a frame, and a tap shorter than a
+frame still got through: a check found that, so it is on the key. On the set up page a lit button outside it is what
+Space and Enter press, and not the page's own choice as well.
+
+Checked: a new check in drivecircuit with real keys, for the form's button and Pause, and the same random hands again.
+They discard a form they have opened themselves now (`scripts/ride-monkey.js`): Escape keeping it is meant.
+
+Latency: nothing a frame.

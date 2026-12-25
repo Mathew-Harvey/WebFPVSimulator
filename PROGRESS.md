@@ -85597,3 +85597,10 @@ Checked: lint:i18n (7508 strings); the lines looked up in German, Japanese, Russ
 - GT's "Grid" row read "Raster" in German (the builder's snapping grid): it is "Starting grid" now, with its own words.
 
 Checked: lint:i18n, minigames-check gt. Latency: none.
+
+## 2026-12-25: a film closed from a pad at its end stopped the game
+
+- Walking the results with a pad: B on the "Cut!" card of the bikes' or the surf's film, or of drift's, put up "The game stopped. Something in it broke". The press is heard inside the film screen's own frame, which takes the screen down, and the line after it asked that screen whether the film had run out. All three ask whether it is still there first. GT and the reel were never in it.
+- Escape, the mouse and touch were never affected: they are not heard inside that frame.
+
+Checked: minigames-check --only=film, with a new step that lets a ride's film run out and closes it from the pad; a throwaway that does the same in all four games. Latency: none.

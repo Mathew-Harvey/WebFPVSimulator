@@ -4279,6 +4279,16 @@ async function sceneFilm() {
       }
       await page.tap('Escape');
       check('Escape is back on the results, not the pause', await until(`${R} return !r.screen && !document.querySelector('.fs') && !r.hud.panel.hidden && window.__ui.screen === 'flight' && !document.body.classList.contains('is-film');`, 5000));
+      /* THE END CARD PUT AWAY FROM THE PAD: the press is heard inside the
+       * film's own frame, which then asked the screen it had just taken down
+       * whether the film had run out, and the game stopped */
+      await ev(press('Watch your film'));
+      await until("return Boolean(document.querySelector('.fs'))", 5000);
+      await ev(`${R} r.screen.seek(r.edit.end - 200); r.screen.setPlaying(true); return 1;`);
+      check('the film runs out again', await until("const e = document.querySelector('.fs-end'); return Boolean(e) && !e.hidden;", 20000));
+      await sleep(500);
+      await hit(1);
+      check('and B on its end card is the results, with the game still up', await until(`${R} return Boolean(r) && !r.screen && !r.hud.panel.hidden && !document.querySelector('.fs');`, 5000) && pageErrors(page).length === 0, pageErrors(page).slice(0, 2).join(' | '));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {

@@ -3539,7 +3539,8 @@ export class Surf {
     }
     if (this.screen) {
       this.screen.frame(e.t * 1000, credit || tr(head ? 'Board cam' : 'Filmed by the bot quad'));
-      if (e.t >= e.end && e.rate > 0) {
+      /* a pad's B or Close is heard inside frame, and takes the screen */
+      if (this.screen && e.t >= e.end && e.rate > 0) {
         this.screen.over();
       }
     } else if (e.t >= e.end + 1) {

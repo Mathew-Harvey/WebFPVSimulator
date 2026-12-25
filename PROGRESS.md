@@ -86332,6 +86332,12 @@ its corners: the same triangles, a quarter of the points or less.
 Latency: nothing in the flight loop or the input path; no draw, pass or texture more, and fewer points. Proxies, counted
 here, not timed on a graphics card.
 
+### 2026-12-25 09:27Z, release thread: a check that still looked for an old word
+
+minigames-check --only=gt failed one line, the order of the pause's rows, which still asked for "Your best" where the row
+is "Beside you" since ca15c27d. The words in the check are the row's now; nothing it asks for is looser. Run again: all
+passed. Latency: none, a check.
+
 ## 2026-12-25: the GT check follows the renamed pause row
 
 - GT's pause row "Your best" is "Beside you" since its medal cars; the gt scene still looked for the old words and failed on the joined tree. It accepts either, as the bikes' line does.
@@ -86343,6 +86349,33 @@ Checked: minigames-check gt all passed.
 - "New best lap" was the only one of the four without the amount. It reads "New best, -0.42" when there was a best before, as the bikes' does; the first ever stays "New best lap".
 
 Checked: minigames-check gt all passed (its film check failed once on the first run and passed on the next two, one of them without this change); lint:i18n. Latency: none.
+
+## 2026-12-25, GT: Christmas Day, the ninth list
+
+Mat, 2026-12-25 01:09Z: "use this time to polish and keep generating improvement lists and doing them".
+
+- **A see through car on the next medal's time.** Practice had nothing to chase until there was a best lap. The pause row
+  "Beside you" picks nobody, your best, the next medal, or the next on the list (`src/game/gt/pacer.js`). The gap says whose
+  it is under it. The car fades out by the lens and by yours.
+- **A paint shop.** A fourth livery is the player's own: two of 14 colours, one of seven patterns, a number to 99
+  (`src/car/paintshop.js`, `ownpaint.js`). It is on the car, the dash, the film, the manga page and in friends' rooms. It
+  travels in the three marks a seat already carried, so the board is unchanged by it.
+- **The lap of whoever is one above you on the track's list.** A race car's lap brings its run along when it is posted, as
+  a bike's does (`src/share/ridetape.js`, a second kind; 2 to 6 KB). From the pause or from Best laps. "You beat NAME!" and
+  the one above them is next. Needs board f073ec0, and says plainly when the list has none.
+
+Latency: the see through car is the one there already was, one at a time, so no draw more. Paint is about 45 ms and is
+done only in the garage, or for a friend on the grid before the lights. The list's lap is read once, when asked for, and
+the tape is written when the list opens, never in a lap. Proxies, not timed on a graphics card.
+
+Checked on the joined tree: check:gt rules, drill, pace, tape and shop on all nine (42 each); minigames-check gt, gtcup,
+gtfilm, gtload, gtshots, gttouch, controls, fit, ride; together-shots gt; check:rides; ride-monkey 65 and 66;
+lint:preload; a seeded race without a player is the same as before, so the nine films stand. check:lists has two fails
+("moves no button", 15 pixels), the same two on the release branch without any of this. `npm run verify` not run: no
+change to the plant, the ABI or the build.
+
+What went wrong: a ghost a length behind filled the bottom of the picture as a green sheet; the paint shop's first
+name for painting a car took the place of the films' tyre wear; "Silver lap!" hid "You beat NAME!".
 
 ## 2026-12-25: the locked track's Steam page clicks and pops in
 
@@ -86363,6 +86396,32 @@ Checked: minigames-check gt, fit and menu all passed; lint:i18n; lint:preload; w
 - "Next on the list" and the lines around racing a lap off the track's list, with a pilot's name kept as typed, are in all nine languages (three patterns added).
 
 Checked: lint:i18n; lint:preload; the lines run through tr() in German and Japanese. Latency: none.
+
+## 2026-12-25 Surf, round seven: a barrel spits, a whale, and a rival who goes past you
+
+Out of "use this time to polish and keep generating improvement lists and doing them". What a player sees:
+
+- **A barrel spits.** Somebody who comes out of one they were in for over 1.1 s has the air of it blow past them in long
+  white lines for half a second, and the view shakes. Round puffs were drawn first and looked like popcorn. The lines
+  are three a go on Low and fourteen elsewhere.
+- **"Deep barrel!" is left up.** "Shutting down!" went over it a picture later: what held it back read `gain`, which is
+  cleared as soon as it is written up. `given` is kept with the words.
+- **A whale**, fourteen metres of it, leaps over the shoulder of the last wave of every other heat while the player is on
+  the rope, and is heard going back in (src/maps/surf/whale.js). The first place it was given, out in front of the wave,
+  was off the side of the picture; it was moved on what a picture showed. A check holds it in the picture at all nine spots.
+- **A phone.** On its side the big words were under the steering circle, and held upright they were over the surfer and
+  the marks were over their head. The words moved, and the lens tilts to keep the head out from under the marks. Very
+  high and very close it can still be behind them for a moment, since the board is kept over the meter first.
+- **A rival who goes past you** is the wave that is shown next, and it says so ("{0} passes you"). It was the best wave of
+  anybody not seen yet, under a table that said somebody else had just gone by.
+
+What went wrong on the way: the first whale check failed at two spots because it asked the stub scene whether the whale
+was visible, and a stub answers yes to anything; it asks the whale now. `nextRival` took a rival with no `seen` on them
+as seen, which stopped check:surf; a number is what says seen now.
+
+Latency: nothing in the input path. The spit goes into the pool of drops that is already drawn. The whale is one draw for
+three and a half seconds on the rope, in the place of the surfers who would be sat out there. The lens on a phone is a few
+sums a picture. Not timed on a GPU.
 
 ## 2026-12-25: the four games read in Japanese for English left
 

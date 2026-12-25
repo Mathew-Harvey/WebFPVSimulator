@@ -890,6 +890,7 @@
     'src/maps/surf/surfers.js',
     'src/maps/surf/takes.js',
     'src/maps/surf/wave.js',
+    'src/maps/surf/whale.js',
     'src/maps/surf/who.js',
     'src/maps/surf/wire.js',
     'src/maps/surf/yard.js',

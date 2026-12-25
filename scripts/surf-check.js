@@ -2332,6 +2332,103 @@ console.log('how it is drawn');
   check('dolphins come once a heat at every spot, and are seen', pods.every((q) => Number(q.split(' ')[1]) > 60), pods.join(', '));
   check('never with anybody else out there, and never in the way', crowd === 0 && nearest > 3.5, `${crowd} pictures of both, ${nearest.toFixed(1)} m at the nearest`);
 
+  /*
+   * WHAT A BARREL WAS IS LEFT UP. The end of the line has a word of its own, and
+   * it went over "Deep barrel!" a moment after it was said, which is the one line
+   * of the wave a player would have liked to read.
+   */
+  {
+    const G = Object.assign(Object.create(Surf.prototype), {});
+    G.say('Deep barrel!', 1300, '3.1 s');
+    G.gain = '';
+    const kept = G.given;
+    G.say('One more!', 1300);
+    check('and words with a prize to them are known for it after the prize is written up', kept === true && G.given === false, `${kept}, ${G.given}`);
+  }
+
+  /*
+   * AND A RIVAL WHO GOES BY IS SHOWN DOING IT, on that wave and not on the best
+   * they had: the table said it, and what was played was somebody else's.
+   */
+  {
+    const with_ = (marks, all) => Object.assign(Object.create(Surf.prototype), {
+      marks, shared: false, rivals: all.map(([m, seen = false]) => ({ marks: m, seen, rides: m.map(() => ({ made: true })) })),
+    });
+    /* three waves in: the first of them had the best wave, the second passes */
+    const G = with_([5, 5, 1], [[[9, 0.2, 0.2]], [[4, 5, 7]], [[1, 1, 1]]]);
+    const a = G.nextRival();
+    G.rivals[1].seen = 2;
+    const b = G.nextRival();
+    const H = with_([5, 5, 6], [[[9, 0.2, 0.2]], [[4, 5, 5.5]], [[1, 1, 1]]]).nextRival();
+    /* and seen before, for another wave, is no reason not to be shown this one */
+    const S = with_([5, 5, 1], [[[9, 0.2, 0.2]], [[4, 5, 7], 0], [[1, 1, 1]]]).nextRival();
+    check('and a rival who goes past you is the one shown, on the wave that did it', a.who === G.rivals[1] && a.on === 2 && b.who === G.rivals[0] && b.on === 0 && H.on === 0 && S.on === 2, `wave ${a.on + 1}, then ${b.on + 1}, and ${H.on + 1} when nobody did`);
+  }
+
+  /*
+   * THE WHALE, on the rope for the last wave of every other heat: over the
+   * shoulder of the wave behind the ski, where the lens is, at every spot, for
+   * a good second and with nobody sat out there while it is up. And what a
+   * barrel blows out after whoever has been in one, round them and on ahead,
+   * and none of it between them and the lens. This is Low, three lines a go.
+   */
+  const whales = [];
+  let beside2 = 0;
+  let close = 99;
+  const spat = [];
+  let faced = 0;
+  for (const id of ['surf', ...Object.keys(SPOTS)]) {
+    const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+    const good = new SurfBot(0.95, 5, STYLES[1], 0.7);
+    let saw = 0;
+    let asked = false;
+    let blown = 0;
+    let late = 0;
+    let tube = 0;
+    let out = -9;
+    drawn(B, 1, (m, t) => good.think(m, SURF_STEP, t), (e, s, cam, m, t, G) => {
+      const P = G.people;
+      if (!asked) {
+        asked = true;
+        P.alone(false);
+        P.with([1, 2, 3], false, true);
+        G.at.spray = {
+          mark() {}, throws() {}, along() {},
+          put(at, x, y, z, vx, vy, vz, size, life, kind) {
+            if (kind !== 2) return;
+            blown += 1;
+            late += m.tube > 0 || (out > 0 && at - out > 0.7) ? 1 : 0;
+            /* how far off the line from the lens to them it is */
+            const S = P.self;
+            const to = [S.x - G.cam[0], S.y + 0.9 - G.cam[1], S.z - G.cam[2]];
+            const of = [x - G.cam[0], y - G.cam[1], z - G.cam[2]];
+            const l = Math.hypot(...to);
+            const on = to.reduce((q, v, j) => q + v * of[j], 0) / l;
+            faced += on > 0 && on < l && Math.hypot(...of.map((v, j) => v - (to[j] / l) * on)) < 0.45 ? 1 : 0;
+          },
+        };
+      }
+      if (tube > 1.1 && !m.tube && m.state === 'ride') out = t;
+      tube = m.tube;
+      if (P.whale.out) {
+        beside2 += [0, 1, 2].some((i) => P.mate(i).on) ? 1 : 0;
+        const c = P.whale.seen;
+        close = Math.min(close, Math.hypot(c[0] - P.self.x, c[2] - P.self.z));
+        const d = c.map((v, j) => v - cam[j]);
+        const f = [cam[3] - cam[0], cam[4] - cam[1], cam[5] - cam[2]];
+        const flat = Math.hypot(f[0], f[2]);
+        const on = (d[0] * f[0] + d[2] * f[2]) / flat;
+        const over = Math.abs(d[2] * f[0] - d[0] * f[2]) / flat / on / Math.tan((G.fov * Math.PI) / 360) / 1.78;
+        saw += on > 0 && over < 0.92 && c[1] > B.depth(c[0], 60, c[2], t).under ? 1 : 0;
+      }
+      return false;
+    }, 'chase', 0.2);
+    whales.push(`${id} ${saw}`);
+    if (out > 0) spat.push([id, blown, late]);
+  }
+  check('a whale is seen over the shoulder from the rope, at every spot', whales.every((q) => Number(q.split(' ')[1]) > 60) && !beside2 && close > 35, `${whales.join(', ')}, ${close.toFixed(0)} m at the nearest`);
+  check('and a barrel spits, once they are out of it, and never in the way of them', spat.length > 5 && spat.every(([, n, l]) => n >= 12 && !l) && faced < 0.06 * spat.reduce((q, [, n]) => q + n, 0), `${spat.map(([id, n, l]) => `${id} ${n}${l ? ` (${l} of them early or late)` : ''}`).join(', ')}, ${faced} in the way`);
+
   /* AND FROM ON THE BOARD, where the picture is a head and heads go round only
    * so fast: a board coming down tail first turned the lot about in one, and so
    * did a nose that went straight up a wall. */

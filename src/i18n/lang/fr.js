@@ -2489,6 +2489,7 @@ export default {
 "15petx9": "Il fallait {0}, alors à fond",
 "jds4qw": "Tu as vu celle-là ?",
 "dnczz8": "{0} vagues laissées passer pour attendre celle-ci",
+"1lwsf8t": "{0} vous dépasse",
 "1qp1fo": "Une vague laissée passer pour attendre celle-ci",
 "m12f26": "{0} est en tête. Il te faut {1}",
 "1ayjucs": "Décolle pour lancer ta prise.",

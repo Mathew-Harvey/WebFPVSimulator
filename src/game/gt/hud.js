@@ -130,6 +130,8 @@ body.is-gt .df-hud { display: none !important; }
 .gt-tower { position: absolute; left: 24px; top: 170px; width: 216px; background: var(--k); border: 3px solid var(--k); box-shadow: 4px 4px 0 #17131f66; }
 .gt-delta { position: absolute; left: 50%; top: 24px; transform: translateX(-50%) rotate(-2deg); padding: 7px 14px; font: 900 italic 24px/1 var(--ui-font); color: var(--k); background: var(--mint); border: 4px solid var(--k); font-variant-numeric: tabular-nums; }
 .gt-delta.is-slow { background: #ff8d78; }
+/* and against whom, in the colour of the car that is them */
+.gt-delta[data-who]:not([data-who=''])::after { content: attr(data-who); position: absolute; left: 50%; top: calc(100% + 1px); transform: translateX(-50%); padding: 4px 9px 5px; font: 800 13px/1 var(--ui-font); letter-spacing: .02em; white-space: nowrap; color: var(--who, var(--cream)); background: var(--k); }
 .gt-where { position: absolute; left: 26px; bottom: 184px; font: 900 italic 24px/1 var(--ui-font); -webkit-text-stroke: 7px var(--k); paint-order: stroke fill; opacity: 0; transition: opacity .3s; }
 .gt-where.on { opacity: 1; transition: none; }
 .gt-res .ride-medals { --ri: var(--k); }
@@ -637,8 +639,14 @@ export class Hud {
     this.under();
   }
 
-  gapTo(v, ms = 3000) {
+  /* `who` it is to, in words that are read already, and their colour */
+  gapTo(v, ms = 3000, who = '', tint = '') {
     write(this.delta, signed(v));
+    if (this.gapWho !== who) {
+      this.gapWho = who;
+      this.delta.dataset.who = who;
+      this.delta.style.setProperty('--who', tint);
+    }
     this.delta.classList.toggle('is-slow', v >= 0);
     this.delta.hidden = false;
     this.deltaMs = ms;

@@ -87727,3 +87727,11 @@ Moving along a game's tracks, the big picture and the track's name were simply t
 of the menus move. The picture now settles in as it loads and the name slides to its place (220 and 200 ms,
 transform and opacity only, none under reduced motion, none for the first, which comes with the page).
 Checks: minigames-check tracks all passed, with a line for it. Latency: none in flight, a menu only.
+
+## 2026-12-25, a way past the drift rival card on a phone
+
+The card that introduces a rival (and a track, the first time) ends on the gas or the brake, and while it is up the phone's
+pedals are not drawn, so a player on glass had no way past it that the screen showed. A press anywhere on the card ends it
+now, and it says Skip in its corner, as the surfing lesson does. Keys and pads are as before.
+Checks: minigames-check drivecircuit all passed, with a line for it; seen at 844x390. Latency: none, one listener on a
+card that is up before the start.

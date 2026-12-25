@@ -5151,6 +5151,13 @@ async function sceneGtLoad() {
       r.start(false); go(120); await new Promise((ok) => setTimeout(ok, 1500)); const b = window.__gpuMemory(); return { left, more, same: seat === r.cockpit, programs: [a.programs, b.programs], pictures: [a.textures, b.textures] };`);
     check('looked at for two seconds, a car is all made', made.left === 0 && !made.more, JSON.stringify(made));
     check('and Race then makes no program and no picture', made.same && made.programs[0] === made.programs[1] && made.pictures[0] === made.pictures[1]);
+    /* and then a race that nobody sees is run, so that the first one that is
+     * seen is not the browser's first: its worst frame was twelve times the
+     * second's */
+    const tried = await ev(`${GR} const { rehearse } = await import('/src/game/gt/gt.js'); r.garage(); for (let i = 0; i < 40; i += 1) r.frame(1000 / 60, null, false); const more = rehearse(0);
+      const was = [r.state, r.race && r.race.t, r.cars.bikes.length].join(); let n = 0; const t = performance.now(); while (performance.now() - t < 9000 && rehearse(0)) { r.frame(1000 / 60, null, false); n += 1; }
+      return { more, done: !rehearse(0), n, same: was === [r.state, r.race && r.race.t, r.cars.bikes.length].join() };`);
+    check('a race nobody sees is run in the garage and ends, and shows nowhere', tried.done && tried.same, JSON.stringify(tried));
     /* Race pressed before the card has made what draws the seat waits for it
      * in the garage, and never for long; and another car's seat is drawn by
      * the programs this one's was. */

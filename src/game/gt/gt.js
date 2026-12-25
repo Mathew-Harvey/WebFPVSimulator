@@ -267,6 +267,48 @@ const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 /* a car's middle, m over the road it stands on */
 const MIDDLE = 0.42;
 
+/*
+ * A RACE NOBODY SEES, run while its car is still being chosen.
+ *
+ * The browser makes a function quick by watching it run, and throws that away
+ * the first time it meets something new: a wheel that slides, a car alongside,
+ * a corner. All of that is new in the seconds after the lights go out, which
+ * is when a late frame is felt the most: the first race on a page took three
+ * times the time of the second for its first ten seconds, with one frame of
+ * eleven thousandths of a second in it. So the first race is this one. It is
+ * worked a few thousandths of a second at a time, it is nobody's, and what it
+ * does is seen by nothing: a race made after it runs as it would have.
+ *
+ * Says true while there is more of it to do.
+ */
+const TRIED = { race: null, n: 0 };
+const TRY_STEPS = 900;
+
+export function rehearse(ms) {
+  const T = TRIED;
+  if (T.n >= TRY_STEPS) {
+    return false;
+  }
+  if (!T.race) {
+    T.race = new Race({
+      laps: 3, bots: 11, level: 5, seed: 1, goIn: 0.3, wear: true, player: { slot: 11 },
+    });
+    T.hands = {
+      throttle: 0.2, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
+    };
+    return true;
+  }
+  const till = performance.now() + ms;
+  do {
+    T.race.step(1 / 60, T.hands);
+    T.n += 1;
+  } while (T.n < TRY_STEPS && performance.now() < till);
+  if (T.n >= TRY_STEPS) {
+    T.race = null;
+  }
+  return T.n < TRY_STEPS;
+}
+
 export class GtGame {
   constructor(dh, root, env = {}) {
     this.dh = dh;
@@ -2691,7 +2733,9 @@ export class GtGame {
       ];
     }
     /* (one that says true has more of it to do) */
-    if (this.toMake.length && !this.toMake[0]()) {
+    if (!this.toMake.length) {
+      rehearse(3);
+    } else if (!this.toMake[0]()) {
       this.toMake.shift();
     }
   }

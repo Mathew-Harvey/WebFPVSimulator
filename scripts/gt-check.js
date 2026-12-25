@@ -1336,6 +1336,24 @@ function steps() {
     check('a middling lap is the middle of the field it is middling in', [2, 4, 7].every((l) => Math.abs(gridOf(l, 11, LEVELS[l].mid * 1.013) - 5.5) <= 1), [2, 4, 7].map((l) => gridOf(l, 11, LEVELS[l].mid * 1.013)).join());
   }
   check('and being left behind is a step or two down, and never off the end', stepFor(5, 108, 100) === 3 && stepFor(0, 130, 100) === 0);
+  /* the garage runs a race that nobody sees, to have the code quick by the
+   * time the lights go out: no race may know of another */
+  const alone = (beside) => {
+    const r = new Race({ laps: 3, bots: 5, level: 5, seed: 4, goIn: 0.3 });
+    const o = beside ? new Race({ laps: 3, bots: 11, level: 7, seed: 1, goIn: 0.3 }) : null;
+    let h = 0;
+    for (let k = 0; k < 60 * 14; k += 1) {
+      r.step(1 / 60, null);
+      if (o) {
+        o.step(1 / 60, null);
+      }
+      for (const c of r.cars) {
+        h = (Math.imul(h, 31) + Math.round(c.s * 1e6) + Math.round(c.d * 1e6)) | 0;
+      }
+    }
+    return h;
+  };
+  check('a race with another beside it is the race it would have been', alone(false) === alone(true));
 }
 
 /* ------------------------------------------------------------------ */

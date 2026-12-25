@@ -1167,6 +1167,9 @@ export class GtGame {
     this.helpWith(m);
     this.speeds = speedsFor(m.spec, 0.94);
     this.passes = [];
+    /* and the hardest each of the others has been met, and the times off */
+    this.met = new Map();
+    this.offs = 0;
     this.coach = this.here ? null : new Coach(m.spec);
     this.toFind = 0;
     this.recall();
@@ -1732,7 +1735,7 @@ export class GtGame {
           break;
         case 'off':
           if (mine && H && !R.practice) {
-            this.offs = (this.offs || 0) + 1;
+            this.offs += 1;
           }
           if (mine && e.lost && H) {
             H.tell('All four wheels off: this lap will not count', 2000, true);
@@ -1756,6 +1759,10 @@ export class GtGame {
           this.fx.hit(e, this.cars.bikes[e.car.k]);
           this.knocks.hit(e, (R.clock + 2.5) * 1000);
           if (near) {
+            const who = mine ? e.other : e.car;
+            if (who) {
+              this.met.set(who, Math.max(e.hard, this.met.get(who) || 0));
+            }
             const h = clamp(e.hard / 9, 0, 1);
             if (S) {
               S.event(h > 0.12 ? 'hit' : 'post', h);

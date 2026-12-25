@@ -3921,6 +3921,9 @@ async function sceneSurf() {
     await ev("const p = window.__pad; p.buttons[7].value = 1; p.buttons[7].pressed = true; p.axes[0] = 0.9; p.timestamp += 1; return 1;");
     check('the right trigger lets go of the rope, and the left stick steers', await until(`${R} return r.model.state === 'ride' && r.sticks.steer > 0.6 && r.sticks.drive > 0.9 && !r.sticks.pop;`, 30000));
     check('and the card says it in the pad\'s words', await ev(`${R} return r.hand('go') === 'RT' && r.hand('crouch') === 'A';`));
+    /* a turn that was worth next to nothing says why, on the meter too */
+    const why = JSON.parse(await ev(`${R} r.whyAt = -99; r.scored([{ kind: 'turn', name: 'Carve', pts: 0.15, ph: -2, part: 0, at: r.model.ride, secs: 0 }]); const said = [r.flash, r.gain]; let lit = false; for (let i = 0; i < 12 && !lit; i += 1) { await new Promise((k) => requestAnimationFrame(k)); lit = Boolean(document.querySelector('.surf-meter.is-told')); } said.push(lit, r.state, r.model.state, r.flash, Math.round(r.flashMs)); return JSON.stringify(said);`));
+    check('a turn out on the shoulder says where it is worth more', why.slice(0, 3).join() === 'Carve!,Worth more in the pocket,true', why.join());
     await ev("const p = window.__pad; p.buttons[7].value = 0; p.buttons[7].pressed = false; p.axes[0] = 0; p.timestamp += 1; return 1;");
     const cam = await ev(`${R} return r.camMode;`);
     await hit(5);
@@ -5252,6 +5255,9 @@ async function sceneGtCup() {
     const table = await ev("return [...document.querySelectorAll('.gt-res .gt-table')].filter((t) => t.offsetParent).map((t) => [...t.children].map((d) => d.lastChild.textContent).join())");
     const kept = await cup();
     check('the cup is points for places', table.length === 1 && /^25,18,15/.test(table[0]) && kept.at === 1, `${table.join(' | ')}`);
+    const rounds = await ev("return [...document.querySelectorAll('.gt-res .gt-rounds > div')].filter((d) => d.offsetParent).map((d) => [d.className, d.textContent].join(':'))");
+    const inside = await ev("const a = document.querySelector('.gt-rounds').getBoundingClientRect(); const b = document.querySelector('.gt-res .gt-acts').getBoundingClientRect(); return a.bottom <= b.top + 1;");
+    check('with its five circuits: your place in the one that is run, and the next by name', rounds.length === 5 && /^is-run:P\d+$/.test(rounds[0]) && /^is-next:Golden Ridge$/.test(rounds[1]) && rounds[4] === ':5' && inside, `${rounds.join(' | ')} ${inside}`);
     await snap(page, 'gt-cup');
     await button('Set up');
     const garage = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((b) => b.textContent).join()");

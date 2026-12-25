@@ -64,7 +64,7 @@ import {
 } from './help.js';
 import { Hands } from './hands.js';
 import {
-  Hud, Plan, colourOf, el, fmt, lapLong, signed, says,
+  Hud, Plan, colourOf, el, fmt, lapLong, roundsOf, signed, says,
 } from './hud.js';
 import { Cockpit } from './cockpit.js';
 import {
@@ -1167,6 +1167,9 @@ export class GtGame {
     this.helpWith(m);
     this.speeds = speedsFor(m.spec, 0.94);
     this.passes = [];
+    /* and the hardest each of the others has been met, and the times off */
+    this.met = new Map();
+    this.offs = 0;
     this.coach = this.here ? null : new Coach(m.spec);
     this.toFind = 0;
     this.recall();
@@ -1189,7 +1192,7 @@ export class GtGame {
       this.chipped();
       this.fieldOf();
       H.lamp(practice ? -1 : 0);
-      H.named(this.opening ? this.R.name : '', this.opening ? this.raced() : []);
+      H.named(this.opening ? this.R.name : '', this.opening ? [this.cup ? `Cup, race ${this.cup.at + 1} of ${CUP_RACES}` : '', ...this.raced()].filter(Boolean) : []);
       /* a first drive has the lesson and not these */
       const told = this.lesson && !room;
       H.tip.hidden = Boolean(told);
@@ -1732,7 +1735,7 @@ export class GtGame {
           break;
         case 'off':
           if (mine && H && !R.practice) {
-            this.offs = (this.offs || 0) + 1;
+            this.offs += 1;
           }
           if (mine && e.lost && H) {
             H.tell('All four wheels off: this lap will not count', 2000, true);
@@ -1756,6 +1759,10 @@ export class GtGame {
           this.fx.hit(e, this.cars.bikes[e.car.k]);
           this.knocks.hit(e, (R.clock + 2.5) * 1000);
           if (near) {
+            const who = mine ? e.other : e.car;
+            if (who) {
+              this.met.set(who, Math.max(e.hard, this.met.get(who) || 0));
+            }
             const h = clamp(e.hard / 9, 0, 1);
             if (S) {
               S.event(h > 0.12 ? 'hit' : 'post', h);
@@ -1918,6 +1925,19 @@ export class GtGame {
     return this.coach.say(next ? next.t : ideal, this.prefs.help === 0, lap);
   }
 
+  /* A lap on one's own is for the next medal up: it, or nothing in a race and
+   * with all three. */
+  goal() {
+    const t = this.best ? this.best.t : 1e9;
+    if (this.goalFor !== t || this.goalIn !== this.race) {
+      this.goalFor = t;
+      this.goalIn = this.race;
+      const ideal = this.race.practice && !this.here ? idealOf(this.prefs.car) : 0;
+      this.goalIs = ideal ? targetsFor(ideal)[reached(t, ideal)] || null : null;
+    }
+    return this.goalIs;
+  }
+
   handOver(c) {
     const who = { ...DRIVERS[0], name: c.name };
     const D = new Driver(c.spec, who, 0.72, 5);
@@ -1954,6 +1974,7 @@ export class GtGame {
       this.keepResult();
     }
     if (this.cup) {
+      this.cup.races[this.cup.at].place = this.player.place;
       this.cupOver = cupRun(this.cup, list.map((c) => c.name));
       saveCup(this.cupOver ? null : this.cup);
     }
@@ -2297,7 +2318,7 @@ export class GtGame {
     };
     tabs.append(press('Race', () => show(0)), press('Cup', () => show(1)));
     right.prepend(tabs);
-    right.append(cup);
+    right.append(cup, roundsOf(this.cup));
     show(this.cupOver ? 1 : 0);
   }
 
@@ -3569,6 +3590,7 @@ export class GtGame {
     H.put('t', H.timeN, c.done ? fmt(c.time + c.penalty, 1) : fmt(t, 1));
     H.flag('void', H.time, 'is-void', !c.lapOk && !c.done && c.lap > 0 && R.practice);
     H.put('tb', H.timeB, this.best ? `Best ${fmt(this.best.t)}` : '');
+    H.goal(this.goal());
     H.hurry((m.speed - 52) / 26);
     if (now - (this.slowAt || 0) < 100) {
       return;
@@ -3598,7 +3620,7 @@ export class GtGame {
         let g = q.s - c.s;
         g -= Math.round(g / L) * L;
         const d = q.d - c.d;
-        if (g < seen && g > -5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 0.8 && c.speed > 4) {
+        if (g < seen && g > -5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 1.5 && c.speed > 4) {
           l = l || d < 0;
           r = r || d > 0;
         }

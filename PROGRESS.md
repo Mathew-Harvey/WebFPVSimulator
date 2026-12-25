@@ -88056,3 +88056,9 @@ and 360x640. Latency: none, menus only.
 The nine language read also found Spanish "Encendido" cut to "Encen..." in the pause on a phone held sideways, beside a
 long name. The answer now keeps its longest word whole and the name wraps (index.html, the game pause only). Check:
 minigames-check words, fails before, passes after. Latency: none.
+
+## 2026-12-25 16:26Z, the button presser drives the wharf and the station street
+
+`ride-monkey --end=1` runs each game to its results first, but Kamome Wharf and Ekimae were not in its list and were
+handed the surf game's driver, so it came to their results by luck or not at all (the same seed passed and then failed).
+They are drift's now. Checked: both, and Kirigaoka and Yamagiri, all passed. Latency: none, a tool.

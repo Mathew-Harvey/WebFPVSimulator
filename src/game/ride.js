@@ -1692,6 +1692,9 @@ export class Ride {
     this.callEnd();
     this.numbered();
     this.model.fresh();
+    if (this.dh.herd) {
+      this.dh.herd.run();
+    }
     if (this.lesson) {
       this.lesson.again();
     }

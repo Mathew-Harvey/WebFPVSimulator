@@ -1992,6 +1992,70 @@ async function sceneRideLoads() {
 }
 
 /*
+ * WHAT LIVES BESIDE A TRACK (src/maps/downhill/herd.js): nobody ever meets the
+ * stag that goes over it, it is there in a first run and again in the film of
+ * it, everything else takes notice, and with a quad up nothing moves, because
+ * its solid does not.
+ */
+async function sceneRideHerd() {
+  for (const [map, stag] of [['dhhollow', true], ['dhours', false], ['dhrenard', false]]) {
+    console.log(`rideherd: ${map}`);
+    const page = await openPage({
+      root: ROOT, width: 320, height: 180, url: `/index.html?map=${map}&fly=1&unlock=1`,
+      seed: [STEAM_SEED, "localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false }));"],
+    });
+    const { ev, until } = asks(page);
+    const R = 'const r = window.__ride(); const h = r.dh.herd;';
+    try {
+      await until(`const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === '${map}');`, 150000);
+      await answerQuadPicker(page, 60000).catch(() => {});
+      await until("return window.__ui.screen === 'flight' && getComputedStyle(document.getElementById('loading')).display === 'none'", 60000);
+      await ev("window.__ui.onRide('start'); return 1;");
+      await until('return Boolean(window.__ride())', 20000);
+      await sleep(1500);
+      const still = await ev(`${R} r.held = true; const a = h.mesh.instanceMatrix.array; const was = a.join(); const g = h.mesh.geometry.attributes; const eye = { x: a[12] + 9, y: a[13] + 3, z: a[14] }; const to = { x: -1, y: 0, z: 0 }; let same = true; let stag = 0;
+        for (let t = 0; t < 8000; t += 50) { h.frame(eye, to, null, t); same = same && a.join() === was && g.aGait.array.every((v, i) => (i % 4 === 1 ? true : Math.abs(v) < 1e-6)) && h.stats().all.every((q) => q.d === 0 && q.yaw === 0); }
+        const s = h.stats(); for (let i = 0; i < s.n; i += 1) stag += a[i * 16] === 0 && a[i * 16 + 2] === 0 ? 1 : 0; return { same, stag, s };`);
+      check('with a quad up they stand where their solids are, and there is no stag', still.same && still.stag === (stag ? 1 : 0), JSON.stringify([still.same, still.stag]));
+      check('and those that run have somewhere to', map === 'dhrenard' ? still.s.ways === 0 : still.s.ways >= still.s.n * 0.7, `${still.s.ways} of ${still.s.n}`);
+      /* down past them as a rider goes, and how near anybody comes to one */
+      const run = await ev(`${R} r.lesson = null; r.setDown(); r.restart(); r.held = false; r.frame = () => {}; const { riderSticks } = await import('/src/game/ridemodel.js'); const F = Object.getPrototypeOf(r).frame; r.read = () => { riderSticks(r.model, 0.95, r.sticks); if (r.__k === 0.3 && r.model.v > 5.5) Object.assign(r.sticks, { pedal: 0, brake: 0.7 }); if (r.__k === 1) Object.assign(r.sticks, { pedal: 1, brake: 0 }); return r.sticks; };
+        const out = []; const M = h.mesh.instanceMatrix.array; const G = h.mesh.geometry.attributes.aGait.array;
+        const tries = h.stats().wild ? h.stats().across.flatMap((s) => [[s, 0.95], [s, 1], [s, 0.3]]) : [[${map === 'dhours' ? 806 : 128}, 0.95]];
+        for (const [s, k] of tries) {
+          r.restart(); r.held = false; h.run(Math.max(0, h.stats().across.indexOf(s)));
+          r.__k = k; for (let i = 0; i < 20; i += 1) F.call(r, 16.67, null, false); r.model.reset(s - 85); r.runMs = 0;
+          let near = 99; let high = 0; let t = 900000 + out.length * 60000; let turned = 0; let up = 0; let bad = 0; const from = h.stats().ran;
+          for (let i = 0; i < 2400 && r.model.s < s + 45; i += 1) {
+            F.call(r, 16.67, null, false); t += 16.67; const p = r.pose; const b = r.bikes.bikes[r.k];
+            h.frame({ x: p.x, y: p.y, z: p.z }, { x: b.hx, y: 0, z: b.hz }, { on: true, x: p.x, z: p.z, v: r.model.v }, t); const q = h.stats();
+            for (let j = 0; j < q.n; j += 1) { const o = j * 16; bad += Number.isFinite(M[o + 12]) ? 0 : 1; if (M[o] || M[o + 2]) near = Math.min(near, Math.hypot(M[o + 12] - p.x, M[o + 14] - p.z)); high = Math.max(high, G[j * 4 + 3]); }
+            turned = Math.max(turned, ...q.all.map((w) => Math.abs(w.yaw))); up = Math.max(up, q.all.filter((w) => w.neck < 0.3).length);
+          }
+          out.push({ s, k, near: +near.toFixed(1), high: +high.toFixed(2), ran: h.stats().ran - from, turned: +turned.toFixed(2), up, bad, at: +r.model.s.toFixed(0) });
+        }
+        r.restart(); const t0 = performance.now(); const b = r.bikes.bikes[r.k]; for (let i = 0; i < 4000; i += 1) h.frame({ x: M[12] + 5, y: M[13], z: M[14] }, { x: -1, y: 0, z: 0 }, { on: true, x: M[12] + 12, z: M[14], v: 9 }, i * 16.67); r.__us = (performance.now() - t0) / 4;
+        return { us: +r.__us.toFixed(2), out, n: h.stats().n, wild: h.stats().wild };`);
+      const all = run.out;
+      console.log(`        ${run.us} thousandths of a millisecond a frame, with one at hand`);
+      check('a rider goes by all of them, and never within two metres of one', all.length === (stag ? all.length : 1) && all.every((q) => q.near > 2 && !q.bad && q.at > q.s + 40), JSON.stringify(all));
+      if (stag) {
+        check('the stag goes over the track before them, quick or slow', all.length === 9 && all.every((q) => q.ran > 0 && q.high > 1.6), JSON.stringify(all.map((q) => [q.s, q.k, q.near, q.high])));
+      } else if (map === 'dhours') {
+        check('the sheep get out of the way', all[0].ran >= 5, JSON.stringify(all));
+      } else {
+        check('the cows look up, and round', all[0].up >= 6 && all[0].turned > 1, JSON.stringify(all));
+      }
+      check('and they are back where they were for the next run', await ev(`${R} r.restart(); return h.stats().all.every((q) => q.d === 0 && q.v === 0);`));
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
+/*
  * WHEN A GAME BREAKS, or does not come. A fault in the middle of one was a
  * still picture with a row of words over it that nobody saw, a module that
  * never arrived was a quad on the deck with none at all, and the pedal still
@@ -7608,6 +7672,7 @@ try {
   if (wanted('rideday')) await sceneRideDay();
   if (wanted('rideedges')) await sceneRideEdges();
   if (wanted('ridefall')) await sceneRideFall();
+  if (wanted('rideherd')) await sceneRideHerd();
   if (wanted('rideloads')) await sceneRideLoads();
   if (wanted('ridebreaks')) await sceneRideBreaks();
   if (wanted('overpause') || ['gtring', 'drift'].map((id) => picked(`overpause-${id}`)).some(Boolean)) await sceneOverPause();

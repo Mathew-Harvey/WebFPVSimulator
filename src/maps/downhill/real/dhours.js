@@ -666,19 +666,7 @@ function naked(B, R, t) {
 
 /* A SHEEP, head down or up. */
 function sheep(B, K, x, z, way, graze) {
-  const y = K.ground.land(x, z);
-  const P = (u, v, h) => {
-    const [a, b] = spot(x, z, way, u, v);
-    return [a, y + h, b];
-  };
-  B.cap('dhPlaster', P(-0.3, 0, 0.66), P(0.3, 0, 0.68), 0.29, { name: 'sheep' });
-  B.cap('dhIron', P(0.52, 0, graze ? 0.5 : 0.86), P(0.78, 0, graze ? 0.16 : 0.8), 0.1, { name: 'sheep' });
-  B.dress(() => {
-    for (const [u, v] of [[0.3, 0.14], [0.3, -0.14], [-0.32, 0.14], [-0.32, -0.14]]) {
-      const g = K.ground.land(P(u, v, 0)[0], P(u, v, 0)[2]) - y;
-      B.cyl('dhIron', P(u, v, g - 0.05), P(u, v, 0.5), 0.045, 5);
-    }
-  });
+  B.beast('sheep', x, K.ground.land(x, z), z, way, !graze);
 }
 
 /* A SUNSHADE over a round table and what is on it. */

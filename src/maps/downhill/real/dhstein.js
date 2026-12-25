@@ -134,6 +134,9 @@ export const SPEC = {
     for (const [s, side, out] of [[118, 1, 2.4], [250, -1, 2.6], [664, -1, 2.2], [905, 1, 2.4], [1425, 1, 2.6], [1584, -1, 2.4]]) {
       F.board(B, K, s, side, out, 'word', 4);
     }
+    /* a stag, that goes over the whole track now and then */
+    B.stag();
+
     F.fence(B, K, 1344, 1384, -1, 0.7, { net: true, h: 1.3, rails: 1 });
     F.fence(B, K, 1470, 1486, 1, 0.8, { net: true, h: 1.3, rails: 1 });
   },

@@ -10,8 +10,10 @@
  * 2026-12-25 a rival's mark was the player's own average with a die thrown at
  * it, beside a ride that was somebody else's. What is still made to suit is who
  * turns up: the three are about as good as this player has been over their last
- * heats, one of them a little better. Once they are on the water nobody helps
- * them and nobody holds them back.
+ * heats, one of them a little better. And a wave of theirs that comes to nothing
+ * is mostly gone at again, unseen, before it is their mark: somebody that good
+ * would have ridden it, and three noughts on a board is nobody to race. One in
+ * six stands however it went, and what stands is a ride they had, never a number.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -37,7 +39,7 @@ const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 /* What the best two waves of somebody that good come to, a wave, on the ones they
  * pick: as it was measured, over nine spots at three sizes. Under nought is
  * somebody who has not surfed for long. */
-const GRADE = [[1.6, -0.6], [3.2, -0.2], [4.6, 0.06], [7, 0.38], [8.4, 0.7], [9.2, 0.98]];
+const GRADE = [[2.2, -0.7], [2.6, -0.5], [3.55, -0.2], [5, 0.06], [7.1, 0.38], [8.5, 0.7], [9.2, 0.98]];
 export function skillFor(mark) {
   let i = 0;
   while (i < GRADE.length - 2 && GRADE[i + 1][0] < mark) {
@@ -46,6 +48,12 @@ export function skillFor(mark) {
   const [a, b] = [GRADE[i], GRADE[i + 1]];
   return a[1] + (b[1] - a[1]) * clamp((mark - a[0]) / (b[0] - a[0]), 0, 1);
 }
+
+/* What a wave has to come to for that, how many more goes there are at it, and
+ * how often it stands all the same: a fall is part of it. */
+const WORTH = 1.5;
+const GOES = 5;
+const STANDS = 0.16;
 
 export class Field {
   /*
@@ -118,7 +126,15 @@ export class Field {
     for (let i = 0; i < this.all.length; i += 1) {
       const R = this.all[i];
       const k = this.picks(R, want[i]);
-      const ride = yield* rideSteps(this.brk, k, R.who, R.skill, 1 + Math.floor(this.rnd() * 1e6), want[i]);
+      let ride = yield* rideSteps(this.brk, k, R.who, R.skill, 1 + Math.floor(this.rnd() * 1e6), want[i]);
+      /* A HEAT IS THE WAVES THAT CAME TO SOMETHING. Anybody in one rides more
+       * than three, and the ones that were next to nothing are nobody's to
+       * watch: so they have another go, and now and then it is what it was */
+      const worth = this.rnd() < STANDS ? 0 : Math.max(WORTH, 0.55 * R.aim);
+      for (let go = 0; go < GOES && ride.mark < worth; go += 1) {
+        const next = yield* rideSteps(this.brk, k, R.who, R.skill, 1 + Math.floor(this.rnd() * 1e6), want[i]);
+        ride = next.mark > ride.mark ? next : ride;
+      }
       R.let.push(k - R.at - 1);
       R.push.push(want[i]);
       R.needs.push(R.need);

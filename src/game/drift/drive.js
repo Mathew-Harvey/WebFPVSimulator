@@ -690,7 +690,7 @@ export class Drive {
     this.paper = new Paper(this.posts.mat, this.floor);
     this.posts.group.add(this.paper.mesh);
     this.trophy = new Trophy(this.posts.mat);
-    this.wing = new Wingman(this.posts.mat, this.floor, (a, b) => this.dh.clear(a, b));
+    this.wing = new Wingman(this.posts.mat, this.floor, (a, b) => this.dh.clear(a, b), this.dh.id);
     this.posts.group.add(this.wing.mesh);
     this.group.add(this.posts.group);
     /* a road nobody can see the stones of is a road at no speed; a circuit's
@@ -1874,6 +1874,7 @@ export class Drive {
     this.count = battle ? COUNT_MS : 0;
     this.state = 'wait';
     this.wing.home();
+    this.wing.glow(this.dh.light.night);
     if (duel || this.friends()) {
       this.shadows(14, 9, 3);
     } else {
@@ -2654,6 +2655,11 @@ export class Drive {
       }
       id = e.pointerId;
       x0 = e.clientX;
+      /* the stick comes to the thumb, wherever on that side it lands */
+      const r = steer.getBoundingClientRect();
+      nub.style.left = `${((x0 - r.left) / r.width) * 100}%`;
+      nub.style.bottom = `${Math.max(8, ((r.bottom - e.clientY) / r.height) * steer.offsetHeight - 33)}px`;
+      steer.classList.add('is-down');
       steer.setPointerCapture(id);
       e.preventDefault();
     });
@@ -2668,23 +2674,64 @@ export class Drive {
         id = null;
         this.touch.steer = 0;
         nub.style.transform = '';
+        nub.style.left = '';
+        nub.style.bottom = '';
+        steer.classList.remove('is-down');
       }
     };
     steer.addEventListener('pointerup', up);
     steer.addEventListener('pointercancel', up);
     /* a sheet over it takes the thumb away and says only this */
     steer.addEventListener('lostpointercapture', up);
+    /* THREE BUTTONS AND ONE THUMB. The hand brake is wanted with the gas on, and
+     * the thumb that would press it is the one on the gas. So a thumb rolls from
+     * one to another without being lifted: on to the hand brake with the gas
+     * still down, on to the brake with it let go, and back. `on` is where each
+     * thumb is, by the button it came down on. */
+    const on = { gas: null, brake: null, hand: null };
+    const keys = Object.keys(on);
+    const face = {};
+    const round = {};
+    const press = () => {
+      for (const key of keys) {
+        const down = keys.some((k) => on[k] && (on[k].at === key || (key === 'gas' && on[k].gas && on[k].at === 'hand')));
+        if (down !== this.touch[key]) {
+          this.touch[key] = down;
+          face[key].classList.toggle('is-down', down);
+        }
+      }
+    };
     const hold = (cls, text, key) => {
       const b = el('button', cls, text);
       b.type = 'button';
+      face[key] = b;
       b.addEventListener('pointerdown', (e) => {
-        this.touch[key] = true;
+        /* where they are is asked as a thumb comes down, never as it moves */
+        for (const k of keys) {
+          const r = face[k].getBoundingClientRect();
+          round[k] = { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 };
+        }
+        on[key] = { id: e.pointerId, at: key, gas: key === 'gas' };
         this.touch.used = true;
+        press();
         b.setPointerCapture(e.pointerId);
         e.preventDefault();
       });
+      b.addEventListener('pointermove', (e) => {
+        const me = on[key];
+        if (!me || me.id !== e.pointerId) {
+          return;
+        }
+        const to = keys.find((k) => Math.hypot(e.clientX - round[k].x, e.clientY - round[k].y) < round[k].r);
+        if (to && to !== me.at) {
+          me.gas = to === 'gas' || (to === 'hand' && me.gas);
+          me.at = to;
+          press();
+        }
+      });
       const off = () => {
-        this.touch[key] = false;
+        on[key] = null;
+        press();
       };
       b.addEventListener('pointerup', off);
       b.addEventListener('pointercancel', off);
@@ -3006,8 +3053,25 @@ export class Drive {
     if (this.busy() || this.paging) {
       return true;
     }
+    const on = document.activeElement;
+    const lit = on && on.tagName === 'BUTTON' ? on : null;
+    if (this.state === 'garage' && lit && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter')) {
+      /* a button that Tab has lit is what these press, and not the page's own
+       * choice as well: one press, one thing */
+      if (!this.sheet || !this.sheet.el || !this.sheet.el.contains(lit)) {
+        return true;
+      }
+      lit.blur();
+    }
     if (this.state === 'garage' || this.state === 'done') {
       return this.menuKey(code);
+    }
+    /* Tab is next to where a driver's left hand lies, and it puts the page's
+     * light on a button: the hand brake then pressed it, and in the middle of a
+     * slide the form for a bug came up. A button is let go of as any key of the
+     * car's goes down, before it comes up, which is when Space would count. */
+    if (lit) {
+      lit.blur();
     }
     return this.does(this.rig.canon(code));
   }
@@ -3515,7 +3579,8 @@ export class Drive {
     if (this.meet && this.meet.on) {
       const I = this.me.input;
       const { who } = this.meet;
-      if (this.meet.frame(dt, Math.max(I.throttle, I.brake))) {
+      /* the hand brake too: Space and a pad's A, what a finger goes to to get past a card */
+      if (this.meet.frame(dt, Math.max(I.throttle, I.brake), I.hand)) {
         if (this.meet.who !== who) {
           /* and the stands are yours */
           this.cheer(true, 0.4);
@@ -4040,7 +4105,8 @@ export class Drive {
    * ground and a gear going in are in the hands instead, looked at twenty times
    * a second and said ten. */
   buzz(dt) {
-    if (this.hands.src !== 'pad') {
+    const glass = this.onGlass();
+    if (this.hands.src !== 'pad' && !glass) {
       return;
     }
     const { car } = this.me;
@@ -4056,6 +4122,10 @@ export class Drive {
     if (F.thump) {
       this.buzzMs = 90;
       this.rumble(F.strong, F.weak, 80);
+    } else if (glass) {
+      /* a phone in the hand has one motor and no strength to it: it knocks as
+       * the tail lets go and comes back, and says nothing else */
+      this.shifted = false;
     } else if (this.shifted && car.speed > 2) {
       this.buzzMs = 110;
       this.rumble(0.35, 0.2, 90);
@@ -4066,10 +4136,18 @@ export class Drive {
     this.shifted = false;
   }
 
+  /* Driven by thumbs, and by nothing with a motor of its own. */
+  onGlass() {
+    return Boolean(this.hasTouch && this.touch.used && this.hands.src !== 'pad' && this.hands.src !== 'wheel');
+  }
+
   /* A pad that can shake, does, and one that can shake its triggers too has
    * `left` and `right` in them. */
   rumble(strong, weak, ms, left = 0, right = 0) {
     if (this.hands.src !== 'pad') {
+      if (this.onGlass() && this.rig.cfg.pad.shake > 0 && navigator.vibrate) {
+        navigator.vibrate(Math.round(Math.min(160, 8 + ms * strong * 0.5)));
+      }
       return;
     }
     const g = this.pad();

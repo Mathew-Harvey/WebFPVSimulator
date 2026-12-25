@@ -5573,6 +5573,11 @@
         .chip-rows-2 .screen:not(.screen-title) { padding-top: calc(2vh + var(--bar-top) + 76px); }
         .music-dock.on-title { display: none; }
       }
+      /* A phone on its side: a long track's name lay the dock over the title
+         page's Controls button. Up into the corner, clear of that row. */
+      @media (max-height: 480px) and (orientation: landscape) {
+        .music-dock.on-title:not(.under-chip) { top: max(6px, env(safe-area-inset-top)); }
+      }
       /* A short window spends its height on the curve and the rows: the
          lede is the one thing here that repeats what the row notes say, and
          the curve gives up the pixels the list needs to show all seven rows
@@ -5949,6 +5954,8 @@
            take the two column grid like every other page, and the odd one
            out, Mini games, takes the whole last row. */
         .gate-page-mpway .gate-card:last-child { grid-column: 1 / -1; }
+        /* and Mini games' odd one out, the same */
+        .gate-page-games .gate-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
         .gate-card { grid-area: auto; box-shadow: 5px 5px 0 var(--gc-ink); }
         .gate-card-career { grid-column: 1 / -1; }
         .gate-card-chips { display: none; }
@@ -6081,7 +6088,22 @@
           gap: 7px 9px;
         }
         .gate-page-games .gate-card-kicker { display: none; }
+        /* eleven, four a row: the last takes the empty place beside it */
+        .gate-page-games .gate-card:last-child:nth-child(4n + 3) { grid-column: span 2; }
         .gate-card, .gate-card-career { grid-area: auto; grid-column: auto; }
+        /* Fly solo is nine or ten panels, and in one row they were slivers
+           with half a name: five a row too, the career twice as wide where
+           there is room for it, and only it keeps its tag. */
+        .gate-page-solo .gate-grid,
+        .gate-page-solo .gate-grid.has-week {
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          grid-template-rows: none;
+          grid-auto-rows: minmax(0, 1fr);
+          grid-auto-flow: row;
+          gap: 7px 9px;
+        }
+        .gate-page-solo .gate-grid:not(.has-week) .gate-card-career { grid-column: span 2; }
+        .gate-page-solo .gate-card:not(.gate-card-career) .gate-card-kicker { display: none; }
         .gate-head-title { font-size: 18px; }
         .gate-card-nm { left: calc(var(--gc-bleed) + 6px); right: calc(var(--gc-bleed) + 6px); bottom: 5px; }
         .gate-card-blurb, .gate-page-cover .gate-card-blurb { display: none; }
@@ -8135,6 +8157,8 @@
         box-shadow: 4px 4px 0 var(--ink-line);
       }
       .qp-btn:focus-visible { outline: 3px solid var(--sakura); outline-offset: 2px; }
+      /* a mouse is told it is a button, as the title page's cards tell it */
+      @media (hover: hover) { .qp-btn:hover { transform: translate(-1px, -1px); filter: brightness(1.06); } }
       .qp-btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink-line); }
       .qp-btn.qp-fly { padding: 13px 40px; font-size: 22px; background: var(--amber); }
       .qp-check { display: flex; align-items: center; gap: 8px; cursor: pointer; font: 700 13px/1.2 var(--ui-font); }

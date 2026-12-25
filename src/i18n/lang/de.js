@@ -4070,7 +4070,6 @@ export default {
 "qluamo": "Steig in ein Driftauto oder einen Rennwagen und fahr hier. B macht dasselbe.",
 "144qcq1": "Steig in ein Driftauto oder einen Rennwagen. Freunde fahren mit oder filmen dich. B macht dasselbe.",
 "1itkmt8": "Wähl ein Auto und fahr damit Rennen.",
-"1f6xe35": "Deine in jedem Auto, die Richtzeiten und die von allen. Trag hier eine Runde ein.",
 "1risgdu": "Beendet die Fahrt und verlässt auch den Raum.",
 "8x6gwa": "Beendet den Heat und verlässt auch den Raum.",
 "1odxb10": "Beendet die Fahrt und verlässt auch den Raum.",
@@ -7582,5 +7581,13 @@ export default {
 "17ssthc": "Selbst fahren",
 "pjt6q1": "Regenbogen",
 "81xcbj": "Regenbogenrauch ist deiner!",
-"tnxunp": "Schlag die Legende, und dein Rauch wird bunt."
+"tnxunp": "Schlag die Legende, und dein Rauch wird bunt.",
+"a63k42": "Zeit zu holen: wähl eine Kurve zum Üben",
+"uz8gf2": "Eine Kurve üben, immer wieder",
+"s77a9m": "Wieder ganze Runden",
+"10j6r1x": "Versuch {0}",
+"p223oq": "Noch einmal",
+"qxtsx5": "Von der Strecke: der zählt nicht",
+"nmgi1c": "Bronze!",
+"7e6sq2": "Deine in jedem Auto, die Richtzeiten und die von allen. Trag hier eine Runde ein oder üb eine Kurve."
 };

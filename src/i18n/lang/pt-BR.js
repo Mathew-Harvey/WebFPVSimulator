@@ -4070,7 +4070,6 @@ export default {
 "qluamo": "Entre num carro de drift ou de corrida e dirija aqui. B faz o mesmo.",
 "144qcq1": "Entre num carro de drift ou de corrida. Os amigos dirigem com você ou filmam você. B faz o mesmo.",
 "1itkmt8": "Escolha um carro e corra.",
-"1f6xe35": "As suas em cada carro, os tempos a bater e as de todos. Publique uma volta daqui.",
 "1risgdu": "Termina a descida e sai da sala também.",
 "8x6gwa": "Termina a bateria e sai da sala também.",
 "1odxb10": "Termina a direção e sai da sala também.",
@@ -7582,5 +7581,13 @@ export default {
 "17ssthc": "Dirija",
 "pjt6q1": "Arco-íris",
 "81xcbj": "Fumaça arco-íris é sua!",
-"tnxunp": "Vença a Lenda e sua fumaça vira arco-íris."
+"tnxunp": "Vença a Lenda e sua fumaça vira arco-íris.",
+"a63k42": "Tempo a ganhar: escolha uma curva para treinar",
+"uz8gf2": "Treine uma curva, várias vezes",
+"s77a9m": "Voltar às voltas inteiras",
+"10j6r1x": "Tentativa {0}",
+"p223oq": "De novo",
+"qxtsx5": "Fora da pista: essa não conta",
+"nmgi1c": "Bronze!",
+"7e6sq2": "As suas em cada carro, os tempos a bater e as de todos. Publique uma volta daqui ou treine uma curva."
 };

@@ -103,6 +103,9 @@ const CSS = `
 .gs-paints { display: flex; justify-content: center; gap: 7px; margin: 5px 5px 0; }
 .gs-paints i { flex: 0 1 34px; box-sizing: border-box; min-width: 0; height: 23px; border: 3px solid var(--i); transform: skewX(-14deg); }
 .gs-paints i.is-on { outline: 3px solid var(--sakura); outline-offset: 1px; }
+.gs-paints i.is-press { cursor: pointer; }
+/* a whole box of them, where the one in hand has to be found at a glance */
+.gs-paints.is-many { gap: 0; margin-top: 7px; } .gs-paints.is-many i { height: 20px; border-width: 2px; margin-left: -2px; transform: none; } .gs-paints.is-many i.is-on { outline: 2px solid var(--i); outline-offset: 0; transform: scale(1.3, 1.45); z-index: 1; position: relative; }
 .gs-acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 14px; }
 .gs-acts button { min-height: 44px; padding: 8px 6px; font: 900 15px/1.1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 4px 4px 0 var(--i); cursor: pointer; }
 .gs-acts button.gs-go { grid-column: 1 / -1; min-height: 56px; font: 900 italic 24px/1 var(--ui-font); background: var(--amber); border-width: 4px; }
@@ -208,6 +211,9 @@ const CSS = `
   .gs-foot:not(:has(.gs-more > :nth-child(3))) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
   .gs.is-wide .gs-foot.is-results:has(.gs-next) { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .gs .is-results:has(.gs-next) .gs-acts button.gs-go, .gs .is-results:has(.gs-next) .gs-first button:not(.gs-go) { font-size: 13.5px; } .gs .is-results:has(.gs-next) .gs-more button { font-size: 11px; } .gs-next small { margin-top: 1px; font-size: 10.5px; } .gs.is-wide .gs-foot.is-results .gs-first button:not(.gs-go) { font-size: 13.5px; }
   .gs-foot .gs-acts + .gs-acts { margin-top: 0; } .gs-foot .gs-acts button { min-height: 44px; padding: 3px 2px; font-size: 12.5px; } .gs-foot .gs-acts button.gs-go { font-size: 17px; }
+  /* a next step and five beside it (GT in the longer languages) is too many for
+   * one line: each was 48 wide and its word cut. Two lines, the words whole. */
+  .gs.is-wide .gs-foot.is-results:has(.gs-next):has(.gs-more > :nth-child(5)) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .gs-more:has(> button:nth-child(4)), .gs.is-wide .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   /* five of them in one line, as GT's set up has: each as wide as its word, or
      Leaderboard read Leaderboar */
@@ -358,6 +364,8 @@ let unfolded = false;
  *   best   the player's best here, in words, or nothing
  *   say    what has to be known before it starts, there on every window
  *   rows   [{ name, value, small, paints: [css], paint: index, turn(d), open }]
+ *          `pick` true lets a mouse press one of the paints, which is as many
+ *          turns of the row at once
  *          `open` is what pressing the value does, where there is a page of
  *          them to look at: the arrows still turn the row, and a row with
  *          `open` and no `turn` has none and is the button alone. A row with
@@ -588,10 +596,14 @@ export class SetupSheet {
         (page ? v.firstElementChild : v).append(make('small', '', r.small));
       }
       if (r.paints) {
-        const p = make('div', 'gs-paints');
+        const p = make('div', `gs-paints${r.paints.length > 8 ? ' is-many' : ''}`);
         r.paints.forEach((css, k) => {
           const c = make('i', k === r.paint ? 'is-on' : '');
           c.style.background = css;
+          if (r.pick) {
+            c.classList.add('is-press');
+            c.addEventListener('click', () => this.turn(i, k - r.paint));
+          }
           p.append(c);
         });
         v.append(p);
@@ -729,15 +741,22 @@ export class SetupSheet {
       this.draw();
       return;
     }
+    /* a click for a setting that changed: held right at the end of its run,
+     * a pad clicked six times a second at nothing */
+    const said = (r) => (r ? `${r.value}|${r.level ? r.level[0] : ''}|${r.paint ?? ''}` : '');
+    const name = this.s.rows[i].name;
+    const was = said(this.s.rows[i]);
     this.s.rows[i].turn(d);
     if (this.s.rows[i].rest) {
       return;
     }
-    pageShell.sound('adjust');
     if (this.turned) {
       this.turned();
     }
     this.draw();
+    if (!this.s || said(this.s.rows.find((r) => r.name === name)) !== was) {
+      pageShell.sound('adjust');
+    }
   }
 
   /* A key, or a pad's press by the key it stands for. True if it was one of
@@ -777,8 +796,11 @@ export class SetupSheet {
       if (this.at < g) {
         this.turn(this.at, right ? 1 : -1);
       } else {
+        const was = this.at;
         this.at = Math.max(g, Math.min(this.n - 1, this.at + (right ? 1 : -1)));
-        pageShell.sound('move');
+        if (this.at !== was) {
+          pageShell.sound('move');
+        }
         this.draw();
       }
     } else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') {

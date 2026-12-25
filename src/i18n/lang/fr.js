@@ -4070,7 +4070,6 @@ export default {
 "qluamo": "Prends une voiture de drift ou de course et roule ici. B fait pareil.",
 "144qcq1": "Prends une voiture de drift ou de course. Tes amis roulent avec toi ou te filment. B fait pareil.",
 "1itkmt8": "Choisis une voiture et fais la course.",
-"1f6xe35": "Les tiens dans chaque voiture, les temps à battre et ceux de tout le monde. Publie un tour d'ici.",
 "1risgdu": "Termine le run et quitte aussi le salon.",
 "8x6gwa": "Termine la série et quitte aussi le salon.",
 "1odxb10": "Termine la conduite et quitte aussi le salon.",
@@ -7582,5 +7581,13 @@ export default {
 "17ssthc": "Prends le volant",
 "pjt6q1": "Arc-en-ciel",
 "81xcbj": "La fumée arc-en-ciel est à toi !",
-"tnxunp": "Bats Légende et ta fumée devient arc-en-ciel."
+"tnxunp": "Bats Légende et ta fumée devient arc-en-ciel.",
+"a63k42": "Temps à gagner : choisis un virage à travailler",
+"uz8gf2": "Travaille un virage, encore et encore",
+"s77a9m": "Retour aux tours complets",
+"10j6r1x": "Essai {0}",
+"p223oq": "On recommence",
+"qxtsx5": "Hors piste : celui-là ne compte pas",
+"nmgi1c": "Bronze !",
+"7e6sq2": "Les tiens dans chaque voiture, les temps à battre et ceux de tout le monde. Publie un tour d'ici ou travaille un virage."
 };

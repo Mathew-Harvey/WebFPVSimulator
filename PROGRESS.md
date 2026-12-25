@@ -87897,3 +87897,10 @@ Nine or ten cards in one row were slivers with half a name each ("Five inch raci
 of five, the career twice as wide where the week's card is not up, and only the career keeps its tag.
 Checks: lint:shell 7 problems with and without it (not this change's), seen at 667x375, 844x390, 932x430 with no card over
 another. Latency: none, CSS on the title.
+
+## 2026-12-25, Space and a pad's A pass the rival card too
+
+A finger's natural way past a card is Space or A, and both are the drift car's hand brake, which did nothing to the card.
+The hand brake ends it now, on its own edge: the car is held on the line with the hand brake on while the card is up, and
+a shared edge would have stopped the gas from ending it. Checks: minigames-check drivecircuit all passed, with a line for
+it; Space pressed on the real card. Latency: none, before the start.

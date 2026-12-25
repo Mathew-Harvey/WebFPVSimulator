@@ -13,16 +13,16 @@
  * is a hundred kilometres round to build was the back of a car on a grey road.
  *
  * Only when somebody presses Drive for a rival or on a track they have not just
- * met, never between the two halves or on the way back to the line, and the gas
- * or the brake, or a press on the card, ends it at once: whoever wants to drive
- * is not made to watch.
+ * met, never between the two halves or on the way back to the line, and a pedal,
+ * the hand brake (Space, a pad's A) or a press on the card ends it at once:
+ * whoever wants to drive is not made to watch.
  *
  * Nothing is loaded and nothing more is drawn: the two cars stand there anyway.
  *
  *   M = new Meet(box, clear, floor)     the page's box, and what is in the way
  *   M.rival({ hat, name, says, tally }, { name, says })
  *   M.track({ eye, at }, map, { kicker, name, says, tally })
- *   M.frame(ms, gas)                    whether it is still on
+ *   M.frame(ms, gas, hand)              whether it is still on
  *   M.lens(cams, mine, theirs)          places the lens; `who` is whose shot it is
  *   M.stop()
  *
@@ -144,6 +144,7 @@ export class Meet {
     this.stop();
     this.shots = shots;
     this.was = true;
+    this.pulled = true;
     this.next();
   }
 
@@ -168,18 +169,22 @@ export class Meet {
     return this.ms >= 0;
   }
 
-  frame(ms, pedal) {
+  frame(ms, pedal, hand = 0) {
     if (!this.on) {
       return false;
     }
     this.ms += ms;
     this.heard += ms;
     const now = pedal > 0.3;
-    if (this.skipped || (now && !this.was && this.heard > DEAF)) {
+    /* each on its own edge: a car held on the hand brake at the line must
+     * still be let off by the gas */
+    const pull = hand > 0.3;
+    if (this.skipped || (this.heard > DEAF && ((now && !this.was) || (pull && !this.pulled)))) {
       this.stop();
       return false;
     }
     this.was = now;
+    this.pulled = pull;
     if (this.ms > this.shot[1]) {
       this.next();
     }

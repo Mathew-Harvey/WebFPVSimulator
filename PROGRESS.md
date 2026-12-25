@@ -85773,3 +85773,17 @@ sent of a bike is where it is and how it is turned.
 Latency: with no pad nothing. With a pad that shakes, one more ask of the
 browser about eight times a second, as the surf and the drift do, none of it
 between a hand and the picture. No draw is added. Timed as script only.
+
+## 2026-12-25: going over the falls, seen from the water in front
+
+Falls were watched at all nine spots. Going over with the lip, the lens hung behind the surfer had the lip between them: half a second of blue or of white with nobody in it, two seconds at the worst. So a fall the lens has lost for seven hundredths of a second is a cut to the water in front of the wave, down the line and low, looking back at all of it (`fromFront`, `FRONTS` in `src/game/surf.js`). A grid of 120 places was scored over 160 falls to find where that is. The sea runs at four tenths of its speed from just before they hit till they are in (`ease`), never in a room, where the clock is everybody's. The next cut is the one to their own eyes.
+
+They were not in the first pictures of it. The foam stands up to two metres out from where the sum has the water, and what puts a swimmer on top of it (`heaped` in `src/maps/surf/surfers.js`) only ever went up, which on a wall is nowhere. It goes straight off the water now (`proud` in `sea.js`), and while the lens is in front they come down the outside of the wave, however far in it the sum has them (`outside`): put there on the cut, so nobody sees it. It is only drawn: who is where is still the sum's, and marks, films and rooms read that.
+
+A barrel that has shut keeps the view it had, for from in front it was as white. And nobody going over the falls is told how to turn: the lesson's card is put away while they fall.
+
+**What went wrong.** The first measure said 77% and the pictures had nobody in them: it asked the sea and not the drawing. It asks where they are drawn now. Slow motion ran on for most of a second after they were in, at Foghorn Ledge, looking at the hole they had left; it stops as they hit. Two of the new names were already something else's in that class, and one of those broke the page panel in the check before anything was looked at.
+
+**Latency.** Nothing while riding: no draw, no program, no work. In a fall, nine to twenty looks at the wave a picture, on the script's side, while nobody has a hand on anything; the slow motion is only then too, so no stick is ever read later. By reading and counting, no GPU here.
+
+**Checks.** check:surf 152 of 152, with a new one: for 86% of 48 s of falls they are in the picture with no water between, and on the tree before it was 63%, which fails. minigames-check surf and surffilm, ride-monkey surf, lints. Pictures at all nine spots, and two clips. Not flown.

@@ -58,6 +58,24 @@ export function nextMedal(id, mode, ms) {
   return n < 3 && medalTimes(id, mode)[n] > 0 ? { name: MEDALS[n], ms: medalTimes(id, mode)[n] } : null;
 }
 
+const findLine = (q) => trf('Most to find: {0}, {1} s', tr(q.name), q.s.toFixed(1));
+
+/*
+ * WHERE THE TIME WENT: the stretch, from one mark to the next, that took the
+ * most longer than whoever the splits are against took over it. { i, name, s }
+ * or null while no stretch is three tenths behind.
+ */
+export function mostToFind(own, against, marks) {
+  let most = null;
+  for (let i = 0; against && i < own.length; i += 1) {
+    const s = (own[i] - against[i] - (i ? own[i - 1] - against[i - 1] : 0)) / 1000;
+    if (s >= 0.3 && (!most || s > most.s)) {
+      most = { i, name: marks[i].name, s };
+    }
+  }
+  return most;
+}
+
 /* What to try next, off `r` { ms, crashes, mode, tight, stunts, corners }. */
 export function coach(id, r) {
   const next = nextMedal(id, r.mode, r.ms);
@@ -76,7 +94,7 @@ export function coach(id, r) {
     tip = 'Link them: a corner, a jump, a corner, with nothing in between.';
   }
   if (!next) {
-    return 'Gold. Only your own time left to beat.';
+    return r.find ? `${tr('Gold. Only your own time left to beat.')} ${findLine(r.find)}` : 'Gold. Only your own time left to beat.';
   }
-  return `${trf('{0} to {1}.', `${((r.ms - next.ms) / 1000).toFixed(2)} s`, tr(next.name))} ${tr(tip)}`;
+  return `${trf('{0} to {1}.', `${((r.ms - next.ms) / 1000).toFixed(2)} s`, tr(next.name))} ${r.find && r.find.s >= 0.5 && !r.crashes ? findLine(r.find) : tr(tip)}`;
 }

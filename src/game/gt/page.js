@@ -27,6 +27,8 @@
 import { tr } from '../../i18n/i18n.js';
 import { SFX } from '../../ui/lettering.js';
 import { openPage } from '../../ui/runpage.js';
+import { circuit } from '../../maps/gtring/course.js';
+import { wallsOf } from './race.js';
 import { HEAD, duelAt } from './replay.js';
 
 /* What the rival in the last picture has to say of it, off what there was
@@ -131,8 +133,21 @@ export function moments(log, me, stride, pass) {
   return [got[0], got[2], got[1]];
 }
 
+/* Whether `e` is this side of the walls from the car at x, z, all the way to
+ * it. What the map knows to be in the way of a lens leaves out its barriers,
+ * which a film sees over: a picture a hand from a pit wall was all wall. */
+const AT = { d: 0 };
+function within(walls, e, x, z) {
+  for (let t = 0; t < 1; t += 0.2) {
+    if (walls(e[0] + (x - e[0]) * t, e[2] + (z - e[2]) * t, AT) && AT.d < (t ? 0.2 : 0.9)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /* The lens of panel `k`: [eye, at, fov], and nothing solid in the way. */
-function lensOf(G, k, p, q) {
+export function lensOf(G, k, p, q) {
   const [x, y, z, hx, hz] = p;
   const put = (u, o, h) => [x + hx * u - hz * o, y + h, z + hz * u + hx * o];
   let tries;
@@ -148,7 +163,7 @@ function lensOf(G, k, p, q) {
     const m = k === 0 ? 0.35 : 0.5;
     at = [x + (q[0] - x) * m, y + (q[1] - y) * m + 0.75, z + (q[2] - z) * m];
     if (k === 0) {
-      tries = [[u - 4, o * 1.3, 0.75], [u - 4, -o * 1.3, 0.75], [u - 2, 0, 1.6], [u, 0, 2.4]];
+      tries = [[u - 4, o * 1.3, 0.75], [u - 4, -o * 1.3, 0.75], [u - 3, o * 0.5, 0.75], [u - 2, 0, 1.6], [u, 0, 2.4]];
       fov = 31;
     } else {
       tries = [[u - 4, o * 2.4, 3], [u - 4, -o * 2.4, 3], [u - 1, o, h + 1.6], [-9, o, 3.2]];
@@ -166,9 +181,12 @@ function lensOf(G, k, p, q) {
   if (shape < wide) {
     fov = Math.min(112, (Math.atan(Math.tan((fov * Math.PI) / 360) * (wide / shape)) * 360) / Math.PI);
   }
-  const free = (e) => G.dh.clear(e, [x, y + 0.9, z]) && G.cars.gapAt(e[0], e[1], e[2], 0.7) >= 0.7 && e[1] > G.dh.ground.floor(e[0], e[2]) + 0.35;
-  const eyes = tries.map(([u, o, h]) => put(u, o, h));
-  return [eyes.find(free) || eyes[eyes.length - 1], at, fov];
+  const walls = circuit().touch ? null : wallsOf();
+  const free = (e) => (!walls || within(walls, e, x, z)) && G.dh.clear(e, [x, y + 0.9, z]) && G.cars.gapAt(e[0], e[1], e[2], 0.7) >= 0.7 && e[1] > G.dh.ground.floor(e[0], e[2]) + 0.35;
+  /* (round a tight bend what is far enough ahead of a car is off the road) */
+  const eyes = [1, 0.75, 0.55].flatMap((near) => tries.map(([u, o, h]) => put(u * near, o * near, h)));
+  const eye = eyes.find(free) || eyes.find((e) => !walls || within(walls, e, x, z)) || put(-5.5, 0, 2.2);
+  return [eye, at, fov];
 }
 
 /* Where `q` is in the picture, 0 to 1 across and down, or null. */

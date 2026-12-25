@@ -39,7 +39,7 @@ import { Turns } from '../src/game/rideturns.js';
 import { KEEPS, Shocks, beneath, primed } from '../src/maps/downhill/shocks.js';
 import { ANKLE, BONES, FORE, REST, SHIN, THIGH, UPPER, WRIST, jointNow, jointsNow, pose } from '../src/maps/downhill/rig.js';
 import { ANKR, BODY_N, ELBR, HANR, HIPR, KNER, SHOR, Tumble } from '../src/maps/downhill/tumble.js';
-import { coach, medalTimes, medalsOf, nextMedal } from '../src/game/ridegoals.js';
+import { coach, medalTimes, medalsOf, mostToFind, nextMedal } from '../src/game/ridegoals.js';
 import { ghostAt, ghostOn, tapeOfTake } from '../src/share/rideghosts.js';
 import { TAPE_CHARS, tapeWrong } from '../src/share/ridetape.js';
 
@@ -223,6 +223,9 @@ for (const id of HILLS_ASKED) {
       }
     }
   }
+  /* rolling on out of the finish, By hand looks further than there is hill */
+  const past = new RideModel(c, 'manual');
+  check('a look ahead past the end of the hill is let have', [c.finishS, c.length, c.length + 60, 1e5].every((q) => past.cornerSpeed(q || c.finishS, 32, 0.8, 5.5) > 0), String(past.cornerSpeed(1e5, 32, 0.8, 5.5)));
   check('the bike is drawn where it is between the steps', worst < 0.012, `${(worst * 1000).toFixed(1)} mm at worst`);
 
   /* THE RIDER'S EYES, a metre and a half up a bike that pitches and leans:
@@ -1206,6 +1209,12 @@ console.log('\nturns');
   check('a new run starts from none of it', m.style === 0 && m.flowTop === 1 && m.tight === 0 && m.stunts === 0);
   const r = (o) => coach('dhsteps', { ms: 117250, crashes: 0, mode: 'assist', tight: 0, stunts: 0, corners: 7, ...o });
   check('the tip after a run is about that run', /^0\.25 s to Silver\. Hold the inside/.test(r({})) && /Stay on the bike/.test(r({ crashes: 1 })) && /pick Assisted/.test(r({ crashes: 4, mode: 'manual' })) && /Hold Hop/.test(r({ tight: 5 })) && /Link them/.test(r({ tight: 5, stunts: 4 })) && /^Gold/.test(r({ ms: 111000 })), r({}));
+  /* against 10, 20 and 30 s: the second stretch took 1.4 s too long, and the
+   * third made some of it up */
+  const marks = [{ name: 'One' }, { name: 'Two' }, { name: 'Three' }];
+  const find = mostToFind([10400, 21800, 31500], [10000, 20000, 30000], marks);
+  check('the results know which stretch has the most to find, and say it', find.i === 1 && Math.abs(find.s - 1.4) < 1e-9 && /^0\.25 s to Silver\. Most to find: Two, 1\.4 s$/.test(r({ find })) && /Stay on the bike/.test(r({ find, crashes: 1 })), r({ find }));
+  check('and are quiet where there is nothing in it', mostToFind([10100, 20300, 30500], [10000, 20000, 30000], marks) === null && mostToFind([10400], null, marks) === null);
   check('no time yet is a rider with the first medal to win', nextMedal('dhridge', 'manual', 0).name === 'Bronze' && nextMedal('dhridge', 'manual', 30000) === null && medalsOf('nowhere', 'assist', 1000) === 0);
 }
 

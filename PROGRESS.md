@@ -85498,6 +85498,39 @@ CHECKS: the whole of check:gt on all nine tracks, on e270fc70 (after it: the che
 
 LATENCY: none to measure. Ten times a second, one subtraction and a clamp for each rival. No draw.
 
+## 2026-12-25 06:05Z: GT, the fifth list: somebody in the car, and what a driver sets
+
+Mat's word of 01:09Z today ("use this time to polish and keep generating improvement lists and doing them"). Toured the last four
+circuits on High and raced from the seat at 1920 by 1080, picture by picture.
+
+- Behind the glass of a rival was a smudge. `src/car/cars-gt3.js` paints a driver now: helmet in the brighter of the car's own
+  colours, visor, belts, hands on the rim, in the screen and in the side windows, with the reflections over them. It is paint in the
+  livery's own sheet: no draw, no triangle, no program. Drift's `helmet` and `pane` are as they were.
+- Car 12 read as 712: the door handle ended against the number's board. Shorter, and up under the glass.
+- From the seat a note lay on the mirror, "cover the inside" among them. It is on the dark above the screen, unless a flag is there.
+- The arrow for a car alongside lit while the car filled the side window. It waits until its nose is by the shoulder (0.2 m ahead on
+  the driver's side, 1 m on the other; it was 2.6 on both).
+- A row in the garage, Grid: in the pack (as it was), by your best lap, or at the back. `gridOf` in `race.js` counts the rivals of the
+  field who are quicker than the lap; a driver's own best is 1.009 to 1.023 of the one worked out for the car on four circuits, driven
+  alone at a pace of 1, so 1.013 of it is taken out. A cup and a room have the grids they had.
+- What a GT3 driver sets, on Race car only: traction control 0 to 9, ABS on or off, brake balance six points either way. In the garage,
+  and the first and the last while driving, on the keys 1 to 4 or on anything a wheel or a pad has (`src/input/rig.js`, group "Race
+  car only"). Kept for each car. `carmodel.js` reads the balance from `this.bias`, which `setSpec` puts at the spec's own. Measured
+  on the flat from 200 km/h with the pedal stamped on: 88 m with ABS and 104 without (Shiden); on the brakes in a bend 25.1 degrees
+  turned in a second and a half with the balance six back and 19.1 with it six forward. A car nobody has set is the car it was: a
+  seventy second race of twelve at one seed is the same to the micrometre on the commit before and after, so the nine films stand.
+- The first picture of a manga page was once nothing but the pit wall. What the map calls in the way of a lens leaves out barriers, on
+  purpose, for a film sees over them. The page's lens asks the walls the cars are stopped by as well, and round a tight bend comes
+  nearer. The new check (two cars abreast by the wall, all the way round) had 14 of 492 the wrong side with the first half of the mend
+  and none with both.
+
+Latency: no change on the road. Nothing is drawn, uploaded or asked for in a frame that was not; the brake balance is one field read
+for another; the player's aids are two numbers more written a frame. Checked by what is in the change and by the race that is the same
+race; no GPU here.
+Checks: `check:gt` whole on all nine circuits, 2,642 of 2,642 (at 8fecd27e; what came after is the page's lens and words),
+the random presses to the end of a race with two seeds, `check:rig`, `lint:i18n`, `lint:preload`, minigames-check gt, gtshots,
+controls, fit. `npm run verify` not run: no physics of the quad, ABI or build is touched.
+
 ### 2026-12-25 05:27Z, release: the same lens, one place earlier
 
 The bikes' new search for a place that sees a fallen rider asks how far the lens is from each, and on a cut to somebody
@@ -85536,3 +85569,133 @@ ALSO: a swing down a straight is said once and then counted by threes.
 CHECKS: check:drive whole, no failures. check:swing has four more, and the two about the help were run on the tree before this and fail there (25 degrees and 6 of 20 slides still there, against 32 and 21 of 21). minigames-check drive, drivetouch, together-shots --only=drive, ride-monkey --end=1 --map=drhoshi: see the hand over. verify was not run: no quad physics in this.
 
 LATENCY: none to measure. The help does a dozen more sums a step for the one car, the balloon is a line of text written when it changes. No draw, no download but one small file.
+
+### 2026-12-25 05:55Z, release: the filming display in the games' own paper
+
+A walk round all four games as the quad found the one display that had been left behind. The two tags for what a shot is
+worth more for (Tandem, and the place's) were ink letters inside an ink outline and could not be read at all; the song's
+name lay over REC for the first seconds; and on a 4K window everything a pilot reads while filming was a stamp in the
+corners.
+
+- `src/ui/filmhud.js` and the `.film-` rules in `index.html`: the slate is a paper card as the games' own are, REC and the
+  clock the strip along its head, below the song's name, the tags stuck on over its foot so it never changes height.
+- Over 1080 high the slate, the round's clock, the callouts, the volts, the height, the sticks and the tips grow with the
+  window while a map is being filmed (`--ui-k`). At 1080 and under nothing moves, and flying anywhere else is as it was.
+- Alone, there is nobody to be ahead of: BEST REEL, TOP YOU and YOUR PLACE are not up, nor "1 of 1" in the note and on the
+  table. With bots or friends they are.
+- On a phone on its side the round's clock is up beside the volts, out of the picture.
+
+`minigames-check`'s rounds with bots hold the slate clear of the song and its tags plain. Looked at: GT, drift, the bikes
+and the surf at 1280x720 before, drift at 1600x900 and on a phone's glass, GT at 3840x2160 after. Latency: the outlines
+round every letter, painted again thirty times a second with the clock, are gone, and one count of who is in the round is
+new; no draw of the world's is touched. By reading, not timed.
+
+## 2026-12-25, the bikes, round 5 of Christmas Day: unlike jumps, the stretch to find, and lenses clear of banners
+
+Mat: "use this time to polish and keep generating improvement lists and doing
+them". From another ride through with a critical eye:
+
+- **No jump is dead straight, and no two are alike.** In the air the rider
+  stays loose: a little of the bike's roll and turn, a different way for each
+  place on the hill, eased in after the lip and out before the ground. Drawn
+  only: the model, the medals and the filmed riders are what they were.
+- **The results mark the stretch with the most to find.** Against the ghost,
+  the split that lost the most stands out in the list with how much, and the
+  coach's line is about it when there were no falls. Under 0.3 s it says
+  nothing.
+- **A film's fixed lens is no longer set just over a banner**, which put the
+  grey back of the sheet across half of the picture. Four of the 21 at
+  Sakamichi were so, and none is now.
+- **The manga page ends on the rider.** Its last panel was taken from high
+  behind, with them tiny in it, and its balloon had a tail the height of the
+  picture that pointed at nobody (the release thread's find): the bikes put
+  their mark where the page no longer looked. The panel is near now and from
+  in front, the tail goes to their head and is 120 at the longest, and with
+  nobody in the picture there is none, in every game that has a page.
+- **Rolling on out of the finish By hand stopped the game** (the monkey's
+  find, dhstein seed 21): the look ahead for the next corner read past the end
+  of the hill. It is let have the last of it. In a run it reads what it did.
+
+What went wrong: ridefall was run once in round 4 and passed with a cut to a
+fall by luck, because it cut in three places where nothing was in the way. It
+cuts in thirteen now, each time with the search made to ask, and the old code
+fails it. The first try at the lenses kept them a stride and a half from every
+banner, which only moved the grey to the bottom of the picture and tipped the
+shot down at the ground: the question was what is between, not how near.
+
+Latency: none. Nothing between a hand and the picture is touched, no draw is
+added, and the search for a lens is made as the film is cut. By reading, not
+timed.
+
+## 2026-12-25: list nine, the filming table on a game pad
+
+- The table at the end of a filming round could not be worked from a pad: no button was lit and the D-pad did nothing. The D-pad walks it now, A presses and B puts it away. The sticks and the keys are left to the quad.
+- The "Round over" note said to press F with a pad in the hand. It shows the pad's menu button, and the pause that button opens lights Results.
+- Filming pages at 3840 by 2160: the pickers and the table grow with the window, nothing to mend.
+
+Checked: a filming round walked on a fake pad to the table and Film again; minigames-check driftbots with three new steps for the pad, menu and overpause. Latency: a D-pad read a frame while that table is up, after the round is over; nothing while flying a take.
+
+## 2026-12-25: GT's set up words and drift's four lines in nine languages
+
+- Added ahead of their code joining: GT's grid, traction control, ABS and brake balance lines and its four controls, and drift's fast bend calls.
+- GT's "4 of 9" would read "4 9" in German, as that pattern is a trick's: asked GT to write it as 4 / 9, which needs no words.
+
+Checked: lint:i18n (7508 strings); the lines looked up in German, Japanese, Russian and Chinese. Latency: none.
+
+
+## 2026-12-25: list ten, GT's new set up rows
+
+- Walked on 844x390, 390x844 and 1280x720, assists off and on: the new rows fit, and scroll under the buttons on a phone on its side as the others do.
+- GT's "Grid" row read "Raster" in German (the builder's snapping grid): it is "Starting grid" now, with its own words.
+
+Checked: lint:i18n, minigames-check gt. Latency: none.
+
+## 2026-12-25: a heat on a pad, and a first flight with the surfers
+
+A heat was played with a pad's sticks and triggers and nothing else, and a
+filming round flown by somebody who only pushes the throttle.
+
+- At the end of a barrel two tips took turns, three in a tenth of a second,
+  because the time to go was asked for at one number (0.3) in both
+  directions. Once it is time to go it is, till there is time to spare
+  (`ending`), and a tip that came up is up for nine tenths of a second.
+- "You need 0.3 to lead" stood under a table that had the player first: the
+  others go before them on each wave. It says who: "Noa leads. You need 0.3".
+- Filming alone, a sea and a hillside were told to film the battles in the
+  zones. They say their own words now (bikes too, by the same line).
+- First of one is no place: "Your place" is up only with somebody else there.
+- The arrow to a surfer out of the picture says how far, by fives.
+- A long name beside an arrow left its end behind on the glass (the patch that
+  was wiped was 88 wide whatever the words were).
+
+Latency: nothing in the flight loop. The arrow's words are put together when
+the number changes, and not each frame.
+Checked: minigames-check surffilm with three new checks in it.
+
+## 2026-12-25: under the water with your own two hands, a lens that keeps its head up, and rivals worth racing
+
+Three pieces of the surf games, from the fourth list of the day.
+
+**The moment a wipeout goes under.** The lens followed the surfer down and for a third of a second the lower half of the picture was the sea from below, which is nothing at all. It now rides on top of what they go through, heaps of white water included, until the cut. The first mend put it there at once and threw it 3.4 m between two pictures, which check:surf caught; it is eased at 20 m/s now and the worst is 1.4 m. The new check counts the pictures with the lens in or skimming the water: 303 of 2461 before, 130 now.
+
+**Held down.** It was bubbles and murk. Now it is bubbles, murk, your own two hands reaching, the leash, and your board at the other end of it, in the colours your surfer has on, drawn by `SELF` in `src/render/splash.js` inside the one full screen draw that was already there. The look goes from the tumble to the board, or to the light if the leash broke. Somebody who has asked for less movement keeps a still view. Backticks in a comment inside the GLSL ended the string and took the page down; there are none now.
+
+**The other three.** The release run watched a heat where the rivals' waves came to 0.2, 0.2, 0.3, 0.6 and 0.7. Over 126 heats at nine spots beside a player worth three a wave, 30% of rival waves on Heavy were under 1.5, 12% of them ridden to the end. A rival now goes again, unseen, at a wave that came to less than somebody that good would have made of it, up to five times, and one in six stands however it went. The marks are still the panel's for a ride that was ridden. Now it is 15%, and 8% ridden to the end; beside five and seven a wave it is 2% and none. `RIVALS` came down a little (0.77, 0.91, 1.04) because fewer noughts made them harder to beat.
+
+| Player, a wave | Player wins, before | now | The last wave changes who leads, before | now |
+|---|---|---|---|---|
+| 3, Heavy | 52% | 48% | 31% | 30% |
+| 5, Heavy | 61% | 68% | 40% | 40% |
+| 7, Heavy | 52% | 68% | 44% | 53% |
+| 5, Giant | 61% | 59% | 42% | 37% |
+| 7, Giant | 53% | 51% | 40% | 45% |
+
+126 heats each, 180 for Giant before, so a figure is good to about nine points. Rivals a twentieth better took 7 on Heavy from 68% to 48% and 7 on Giant from 51% to 38%, so they were left. Still weak: Cannon Reef and Motu Mana beside a player of three, where a wave ridden to the end is worth under 1.5 one time in three and one in seven.
+
+Also: the lens inside the barrel for the manga page is tighter, so the surfer is not a speck in the main picture.
+
+**What went wrong.** The new check that you look for your board failed on the good tree, 25 of 1397: the check's own rig runs with less movement asked for, in which nobody looks about. It lets them now while they are under, and it is 1335 of 1397. The three new checks fail on the tree before this (31%, 303, none).
+
+**Latency.** No draw, no pass and no shader compile added while riding. The under water program is longer on the surf maps and runs only while you are held under, a second a wipeout. The rivals' extra goes come out of the same slice of a frame the working out already had, so it takes more frames, not longer ones. Proxies, no GPU here.
+
+**Checks.** check:surf 151 of 151; minigames-check surf, surffilm and surftouch; ride-monkey on surf; lint:frame, preload, boot and i18n. Not run: `npm run verify`, nothing here touches the plant. Not flown.

@@ -872,7 +872,7 @@ export class DogfightHud {
   edgeLabel(ctx, at, label) {
     const lx = at.x - at.ux * 34;
     const ly = at.y - at.uy * 30;
-    this.mark(lx, ly, 44);
+    this.mark(lx, ly, Math.max(44, label.length * 5));
     ctx.font = '900 12px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 3;

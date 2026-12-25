@@ -3424,7 +3424,6 @@
 "j38fai": "Follow, or stay here.",
 "18stqj0": "The host is changing the map",
 "gj6ju7": "FOLLOW {0}?",
-"1u3t3bz": "{0} is taking the room there. Stay and you keep flying here with whoever else stays.",
 "5ebtoe": "Follow (Y)",
 "12h7nv4": "Follow",
 "18jczo1": "Stay (N)",
@@ -3910,7 +3909,6 @@
 "1bwehe": "{0} IS OFF",
 "1ym8o1a": "That one is in webFPV on Steam.",
 "xyq7kg": "Your copy does not have that one.",
-"14c88kp": "You keep flying here with whoever else stays.",
 "21pmuo": "{0} starts the next one.",
 "1u5zkcb": "{0} fastest laps",
 "1mxk1dw": "fastest lap",
@@ -7427,5 +7425,7 @@
 "1ahzsu5": "My mirrors were full of you",
 "tesy56": "You were quick. I was quicker",
 "16jw3sz": "Come back when your tyres are warm",
-"16ufhjm": "Flat out"
+"16ufhjm": "Flat out",
+"1g7pxdb": "{0} is taking the room there. Stay and you carry on here with whoever else stays.",
+"z6hgfd": "You carry on here with whoever else stays."
 }

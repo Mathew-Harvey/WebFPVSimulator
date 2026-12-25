@@ -3451,7 +3451,6 @@ export default {
 "j38fai": "Suis, ou reste ici.",
 "18stqj0": "L'hôte change de carte",
 "gj6ju7": "SUIVRE VERS {0} ?",
-"1u3t3bz": "{0} emmène le salon là-bas. Reste et tu continues de voler ici avec ceux qui restent aussi.",
 "5ebtoe": "Suivre (Y)",
 "12h7nv4": "Suivre",
 "18jczo1": "Rester (N)",
@@ -3923,7 +3922,6 @@ export default {
 "1bwehe": "{0} S'EN VA",
 "1ym8o1a": "C'est dans webFPV sur Steam.",
 "xyq7kg": "Ta copie ne l'a pas.",
-"14c88kp": "Tu continues à voler ici avec ceux qui restent.",
 "21pmuo": "{0} lance le prochain départ.",
 "1u5zkcb": "{0} tours les plus rapides",
 "1mxk1dw": "tour le plus rapide",
@@ -7454,5 +7452,7 @@ export default {
 "1ahzsu5": "Tu remplissais mes rétros",
 "tesy56": "Tu allais vite. Moi, encore plus",
 "16jw3sz": "Reviens avec des pneus chauds",
-"16ufhjm": "À fond"
+"16ufhjm": "À fond",
+"1g7pxdb": "{0} emmène le salon là-bas. Reste et tu continues ici avec ceux qui restent aussi.",
+"z6hgfd": "Tu continues ici avec ceux qui restent."
 };

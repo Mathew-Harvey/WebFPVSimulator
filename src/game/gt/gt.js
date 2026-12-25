@@ -1335,8 +1335,11 @@ export class GtGame {
         this.menu(ch);
       }
       if (this.reel) {
-        if (this.still) {
-          this.still.snapped();
+        /* a picture being taken for the manga page. Not `still`: that is how
+         * long the car has stood, and a race that ended with it stood still
+         * called a number on every frame and froze */
+        if (this.shooting) {
+          this.shooting.snapped();
         } else {
           this.playReel(paused ? 0 : dt);
         }

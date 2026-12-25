@@ -85161,3 +85161,29 @@ WHAT WENT WRONG. `tandem-check` drove a free lap and not the judged one, so LEVE
 CHECKS: check:tandem 14 of 14 on 960 halves (two new: a slow one is left, and thrown away from a bend first; both fail on 3b5376ff), check:drive 2730 passed, scenes `drive`, `drivering`, `gtfilm`, `drivetouch` all passed, together-shots `--only=drive` all passed with the release's board, lint:preload 2. Looked at: the flick at Futamine, Kirigaoka and Momijisawa, six pages. Not run: verify.
 
 LATENCY: none to the picture. The rival's driver is 1.3 us a step where it was 1.2, by the check's own clock, 240 steps a second. The page is made with nobody driving.
+
+## 2026-12-25 03:45Z: drift's manga page walked; "Film it" on a short results card (menus)
+
+Drift's page at 1280x800, 844x390 and 390x844, German (?edition=steam&lang=de)
+and English, by pad and keys: page, balloon, Save and Back right. Mended: on a
+phone on its side the fifth button beside them squeezed Film it onto two lines
+(German "Filmen" cut); it now keeps its word's width. Seen headless at 844x390
+in both. Latency: none (CSS).
+
+## 2026-12-25 04:00Z: GT's page walked; a freeze and cut buttons mended (menus)
+
+GT kept the manga page's still and the car's stood-still clock in one name,
+`still`. A results page reached with the clock set (a finish forced, or a room's
+table while your car stands) called a number as a function on every frame of the
+film and the game stopped. The page's one is `shooting` now. The forced finish
+in the probe threw before and ran after. Phone upright: GT's five result buttons
+three and two, as drift's (German was cut at both ends). Seen headless at
+390x844 in German and English. Latency: none.
+
+## 2026-12-25 04:20Z: the second person in a GT room; the move card's words (menus)
+
+Two headless pages and a local board: join mid drive, pause, leave, come back
+by code, the host changes track. All held. Mended: the card asking a guest to
+follow said "you keep flying here", in a car room; it says "you carry on here"
+now, in nine languages. Looked at and left: a car that left stays at the foot of
+GT's tower, as a car that stopped does. Latency: none (words).

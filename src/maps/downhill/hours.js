@@ -28,16 +28,18 @@ import { hoursOf, MADE } from '../gtring/hours.js';
 
 /* A hill is red earth and leaves already, where a circuit is grey: the same
  * low sun turned the whole of it one red, so here it is paler, with more of
- * the blue left in the shade. And nobody lights a hill, so its night is the
- * mountain road's, with a full moon over it, and the wood stands up out of the
- * dark. */
+ * the blue left in the shade. Nor is it as low: any lower, and a tree throws
+ * its shadow from further off than the near map reaches for one, which cut the
+ * light on the ground into squares. And nobody lights a hill, so its night is
+ * the mountain road's, with a full moon over it, and the wood stands up out of
+ * the dark. */
 export const HOURS = ['own', 'midday', 'overcast', 'dusk', 'night'];
 const HILL = {
   midday: MADE.midday,
   overcast: MADE.overcast,
   dusk: {
     ...MADE.dusk,
-    rise: 15,
+    rise: 24,
     sun: { color: 0xffb27a, intensity: 2.7 },
     fill: { color: 0x7488dc, intensity: 0.95 },
     hemi: { sky: 0x8a98d8, ground: 0x5c5478, intensity: 1.25 },
@@ -53,17 +55,19 @@ const THROUGH = {
 };
 /* Where the lamp is on a bike, and which way it looks, in the bike's own. */
 const LAMP = new THREE.Vector3(0.62, 1.02, 0);
+const GLASS = new THREE.Vector3(0.66, 1.13, 0);
 const AIM = new THREE.Vector3(1, -0.13, 0);
 
 /*
  * `map`, `light`, `tier`, `base` (the track's own sky), `roots` (what stands
  * still and casts), `glass` (./windows.js, or null) as ../gtring/hours.js has
  * them; `riders` is ./bikes.js's, `range` and `pools` meshes or null and
- * `trees` whatever has a relight() of its own. Returns
+ * `trees` whatever has a relight() of its own; `night(b)` is told whether the
+ * sun is down. Returns
  * what hoursOf does.
  */
 export function buildHours({
-  map, light, tier, base, roots, glass, riders, range, pools, trees,
+  map, light, tier, base, roots, glass, riders, range, pools, trees, night,
 }) {
   const c = new THREE.Color();
   const lamps = [];
@@ -75,6 +79,7 @@ export function buildHours({
   const cars = {
     relight(T) {
       const k = THROUGH[hours ? hours.hour : 'own'];
+      night(T.beam > 0);
       for (const t of trees) {
         t.relight(light, map.scene);
       }
@@ -98,7 +103,7 @@ export function buildHours({
       const all = riders.bikes;
       for (let i = lamps.length; i < all.length; i += 1) {
         lamps.push({
-          on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, far2: 0, pose: [0, 0, 0, 0, 0, 0], car: body,
+          on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, far2: 0, glass: new THREE.Vector3(), pose: [0, 0, 0, 0, 0, 0], car: body,
         });
       }
       for (let i = 0; i < lamps.length; i += 1) {
@@ -107,6 +112,8 @@ export function buildHours({
         L.on = Boolean(b && b.on && b.mesh.visible);
         if (L.on) {
           at.copy(LAMP).applyMatrix4(b.mesh.matrix);
+          /* the lamp itself, over the plate, as one sees it from in front */
+          L.glass.copy(GLASS).applyMatrix4(b.mesh.matrix);
           to.copy(AIM).transformDirection(b.mesh.matrix);
           if (!b.fell) {
             /* and a rider looks round the bend, level, however far over the
@@ -136,5 +143,7 @@ export function buildHours({
   hours = hoursOf({
     map, light, cars, tier, base, roots, made: HILL, inside: 1, windows: glass ? glass.mesh : { geometry: { attributes: { dhSz: { array: new Float32Array(0) } } } },
   });
+  /* and for whoever draws them as one sees them from in front (./night.js) */
+  hours.lamps = lamps;
   return hours;
 }

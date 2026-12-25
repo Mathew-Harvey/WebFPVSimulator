@@ -1195,7 +1195,7 @@ async function sceneRide() {
     check('and it is kept for next time', await ev(`${R} return r.prefs.kit === (${k0} + 1) % r.bikes.kits.length && JSON.parse(localStorage.getItem('webfpv.downhill.ride')).kit === r.prefs.kit;`), await ev("return localStorage.getItem('webfpv.downhill.ride');"));
     /* THE LIGHT: the row's own four, the lamps with the last two, and round
      * again to the light it was made in, as it was. */
-    const lit = () => ev(`${R} const H = r.dh.hours; const g = H.map.post.grade.mat; let sun = null; H.map.scene.traverse((o) => { if (o.isDirectionalLight && (!sun || o.castShadow)) sun = o; }); return [H.hour, sun.color.getHexString() + ' ' + sun.intensity.toFixed(2), g.fragmentShader.includes('gtLit'), document.querySelectorAll('.ride-hud .gs-row')[4].textContent];`);
+    const lit = () => ev(`${R} const H = r.dh.hours; const g = H.map.post.grade.mat; let sun = null; H.map.scene.traverse((o) => { if (o.isDirectionalLight && (!sun || o.castShadow)) sun = o; }); return [H.hour, sun.color.getHexString() + ' ' + sun.intensity.toFixed(2), g.fragmentShader.includes('gtLit'), document.querySelectorAll('.ride-hud .gs-row')[4].textContent, r.dh.night.stats()];`);
     await page.tap('ArrowDown');
     await page.tap('ArrowDown');
     await page.tap('ArrowDown');
@@ -1207,6 +1207,7 @@ async function sceneRide() {
     }
     check('the light is turned by the arrows: midday, overcast, dusk, night and its own again', turned.map((q) => q[0]).join(' ') === 'midday overcast dusk night own', turned.map((q) => q.join(' ')).join(', '));
     check('with a lamp on the bars for the last two and not a word of one by day', light0[2] === false && turned.map((q) => (q[2] ? 1 : 0)).join('') === '00110', turned.map((q) => q[2]).join(' '));
+    check('flares, and what flies and goes off over the finish, are there with the lamps and not by day', !light0[4].on && !light0[4].made && turned.map((q) => (q[4].on ? 1 : 0)).join('') === '00110' && turned[3][4].flares > 5 && await ev(`${R} const N = r.dh.night; const t = performance.now(); N.fire(t); const day = N.stats().firing; r.dh.hours.set('night'); for (let i = 0; i < 4; i += 1) { await new Promise((q) => requestAnimationFrame(q)); } const lamp = N.stats().lamps > 0; let bangs = 0; const was = N.bang; N.bang = () => { bangs += 1; }; N.frame(t); N.fire(t); N.frame(t + 100); const up = N.stats().firing; for (let q = 200; q < 9900; q += 100) { N.frame(t + q); } N.bang = was; const out = N.stats().firing; r.dh.hours.set('own'); return !day && up && !out && bangs === 9 && lamp;`), JSON.stringify(turned.map((q) => q[4])));
     check('and its own is what it was', turned[4][1] === light0[1] && new Set(turned.map((q) => q[1])).size === 5, `${light0[1]}: ${turned.map((q) => q[1]).join(', ')}`);
     for (let i = 0; i < 3; i += 1) {
       await page.tap('ArrowUp');
@@ -6908,7 +6909,11 @@ async function sceneTracks() {
       /* locked: looked at, offered, and let go of */
       await press(ev, 'mg-gtring');
       await up(at);
+      const moving = "[...document.querySelectorAll('.tp-pic img, .tp-pic h3')].map((e) => e.getAnimations().length).join()";
+      const came = await ev(`return ${moving};`);
       await page.tap('ArrowRight');
+      /* the next track settles in: its name at once, its picture as it loads */
+      check('the next track arrives, where the first came with the page', came === '0,0' && await until(`return ${moving} === '1,1';`, 2000) && await until(`return ${moving} === '0,0';`, 3000), came);
       const shut = JSON.parse(await ev(`return JSON.stringify({ name: document.querySelector('.tp-pic h3').textContent, go: document.querySelector('.tp-page .qp-fly').textContent, slip: !document.querySelector('.tp-pic .sl-slip').hidden, on: [...document.querySelectorAll('.tp-page .qp-caption > .qp-btn')].filter((b) => getComputedStyle(b).visibility !== 'hidden').map((b) => b.textContent).join() });`));
       check('a locked track says so and its button is the shop\'s', shut.slip && shut.go === 'Get it on Steam' && shut.on === 'Get it on Steam,Back', JSON.stringify(shut));
       const got = await ev(`const id = '${TRACKS.car.find((t) => t.name === shut.name).map}'; return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(id) && !n.includes('assets/thumbs/')).join(' ');`);

@@ -86609,3 +86609,30 @@ Checked: pressed from all four set up pages before (nothing, or a wave) and afte
 - "Match me", the rival buttons and "Points after {0} races" (one pattern added).
 
 Checked: lint:i18n; lint:preload; run through tr() in German. Latency: none.
+
+## 2026-12-25, GT: Christmas Day, the thirteenth list
+
+- **FAULT: after a close finish the lens went through the car beside you.** Once the flag is out it swings round the
+  player's car, by the side with the most road, and whoever finished alongside was on that side as often as not: in at the
+  door, out of the nose. It goes round by the side with nobody on it if there are eight metres to the wall there
+  (`clearSide()` in gt.js), and is lifted over whoever is in the way all the same (`inWay()`). The race's own lens and the
+  film's were measured for the same thing over three races and the films of them: never within a car.
+- **A cup is raced for.** The points were on the results page and nowhere in the car, so the last race of five was a race
+  like any other. The card on the grid says how it stands ("3 points behind Aoki"), and before the last one what it takes
+  ("3rd or better wins the cup", `cupNeeds` in keep.js, which promises nothing on level points). The place in the cup as it
+  stands is beside the lap (`cupNow`). The rival nearest on points starts right in front, and is red in the running order.
+- **A cup won is won at the line**: "You win the cup!" where it said "Finish!", if nobody still out there can take it
+  (`cupWon`), with drift's rockets (src/game/drift/fireworks.js as it is, its stars twice the size, since this car drives
+  away from them) for eight seconds before the results.
+
+Latency: in the drive, one walk of the running order four times a second, in a cup only. The lens and the rockets are after
+the flag, when nobody is driving, and the rockets are drawn with the smoke: no draw more.
+
+What went wrong: the first check of the lens put the other car three metres off and passed on the old code, for the lens
+goes round six metres out; the next let the road pick the side, and it was the empty one both times. As it is now it fails
+on the code before (nought metres from it) and passes on this. The sign of the empty side was the wrong way about as well,
+and only the picture of it said so.
+
+Checked: gt-check counts, whose new part plays all twenty four ends of four cups against the table; minigames-check gt,
+gtshots, gtcup, gttouch, gtload; lint:i18n; a seeded race is unchanged, so the filmed ones stand. `npm run verify` not
+run: no change to the plant, the ABI or the build.

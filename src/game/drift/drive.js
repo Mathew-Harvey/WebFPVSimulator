@@ -565,8 +565,17 @@ export class Drive {
   }
 
   /* From the pause the road is picked already (Ui.changeTrack), and the set up
-   * page comes with it chosen. From the results it is asked over it. */
+   * page comes with it chosen. From the results it is asked over them, so Back
+   * is the results, and only another road or stretch of it ends them. */
   changeTrack(picked = null) {
+    if (!picked && this.state === 'done') {
+      this.env.pickTrack('drift', { at: this.dh.id, sheet: {} }).then((to) => {
+        if (to && (to.map !== this.dh.id || to.restretched) && this.state === 'done') {
+          this.changeTrack(to);
+        }
+      });
+      return;
+    }
     this.toGarage();
     this.pickTrack(picked);
   }

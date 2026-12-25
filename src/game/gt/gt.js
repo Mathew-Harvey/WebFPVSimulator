@@ -122,6 +122,8 @@ const RIVALS = [3, 5, 7, 9, 11];
  * of the circuit would have put you, or last. */
 const GRIDS = ['In the pack', 'By your best lap', 'At the back', 'A lap to qualify'];
 const QUALIFY = 3;
+/* And how it gets away: from the lights, or already moving, two by two. */
+const STARTS = ['Standing', 'Rolling'];
 /* What is left of a rival's temper when it is spoken of: not over the knock. */
 const SORE_READ = 57;
 /* What sets the car while it is driven (src/input/rig.js has the buttons). */
@@ -215,6 +217,7 @@ function readPrefs(id) {
     level: step(p.level, LEVELS_WERE, LEVELS.length),
     help: step(p.help, HELP_WERE, HELP.length),
     grid: int(p.grid, GRIDS.length, 0),
+    rolls: int(p.rolls, STARTS.length, 0),
     next: old ? -1 : int(p.next, LEVELS.length, -1),
     /* the rivals go with the driver: whoever the last race says, unless one of
      * the nine is picked by hand */
@@ -661,6 +664,13 @@ export class GtGame {
         small: this.gridSaid(),
         turn: (d) => {
           p.grid = turn(GRIDS, p.grid, d);
+        },
+      }, {
+        name: 'Start',
+        value: STARTS[p.rolls],
+        small: p.rolls ? 'Two by two, already moving. The car is yours at GO!' : '',
+        turn: (d) => {
+          p.rolls = turn(STARTS, p.rolls, d);
         },
       });
     }
@@ -1420,6 +1430,7 @@ export class GtGame {
       practice,
       wear: p.help === MANUAL,
       match: p.match && !room && !cup,
+      rolling: p.rolls === 1 && !practice && !room && !this.here,
       known: room || practice ? null : this.known.by,
       seed: cup ? seed + (cup.at + 1) * 1009 : seed,
       bots: field.length,
@@ -1545,6 +1556,8 @@ export class GtGame {
       H.named(this.opening ? this.R.name : '', this.opening ? [this.cup ? `Cup, race ${this.cup.at + 1} of ${CUP_RACES}` : '', this.stakes, ...this.raced()].filter(Boolean) : []);
       if (this.stakes && !this.opening) {
         H.tell(this.stakes, 6000);
+      } else if (this.race.rolls) {
+        H.tell('The car is yours at GO!', 5000);
       }
       /* a first drive has the lesson and not these */
       const told = this.lesson && !room;
@@ -3296,7 +3309,7 @@ export class GtGame {
       b.pose[P.smokeL] = smoking(W[2]);
       b.pose[P.smokeR] = smoking(W[3]);
       b.pose[P.smokeF] = Math.max(smoking(W[0]), smoking(W[1]));
-      if (R.phase === 'grid') {
+      if (R.phase === 'grid' && !R.rolls) {
         b.pose[P.brake] = 1;
       }
       b.name = c.name;

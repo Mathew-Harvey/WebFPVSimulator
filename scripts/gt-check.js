@@ -51,7 +51,7 @@ import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../src/car/specs-gt3.js';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { VOICES } from '../src/car/carsound.js';
 import {
-  Race, LEVELS, LEVELS_WERE, inOrder, slotIn, wallsOf, paceFor, stepAt, stepFor, gridOf,
+  Race, LEVELS, LEVELS_WERE, inOrder, slotIn, wallsOf, paceFor, stepAt, stepFor, gridOf, ROLL, GRID_GAP,
 } from '../src/game/gt/race.js';
 import { CUP_RACES, FLOOR, POINTS, TARGETS, Night, cupFoe, cupNeeds, cupNow, cupRun, cupTable, cupWon, newCup, ordinal, reached, targetsFor } from '../src/game/gt/keep.js';
 import { EVERY_MS, Heard, Teller, pairsOf } from '../src/game/gt/tell.js';
@@ -1238,6 +1238,44 @@ async function parked() {
     check(`and nobody goes through it, ${name}`, through === 0, `${through} did`);
     check(`a car stopped ${name} is driven round`, hard < (at ? 18 : 8) && waiting === 0, `hardest touch ${hard.toFixed(1)} m/s, ${waiting} waiting behind it`);
   }
+}
+
+/* A rolling start: straight road for all of it, two rows that keep their
+ * places at one pace, nobody touched, and a first bend no worse than from the
+ * lights. */
+function rolls() {
+  const go = (rolling, seed) => {
+    const race = new Race({ laps: 3, level: 3, bots: 11, seed, rolling, player: { car: 'shiden', slot: 11 } });
+    let early = 0;
+    let hard = 0;
+    let apart = 0;
+    let at = null;
+    while (race.clock < 40) {
+      race.step(1 / 60, { throttle: 0.55, brake: 0, steer: 0, clutch: 0, hand: 0, shift: 0 });
+      const held = race.phase === 'grid';
+      if (held) {
+        apart = Math.max(apart, ...race.cars.map((c) => Math.abs(c.d - c.col)), ...race.cars.map((c) => (rolling ? Math.abs(c.speed - ROLL) / 4 : 0)));
+      } else if (!at) {
+        at = { v: Math.min(...race.cars.map((c) => c.speed)), first: Math.max(...race.cars.map((c) => c.dist)), gap: Math.max(...race.cars.map((c) => c.dist)) - Math.min(...race.cars.map((c) => c.dist)) };
+        race.cars.splice(race.cars.indexOf(race.player), 1);
+        race.order = null;
+        race.player = null;
+        race.rank();
+      }
+      for (const e of race.events) {
+        early += e.kind === 'hit' && held ? 1 : 0;
+        hard += e.kind === 'hit' && !held && e.hard > 4 ? 1 : 0;
+      }
+      race.events.length = 0;
+    }
+    return { early, hard, apart, at };
+  };
+  const all = [3, 4, 5, 6].map((seed) => go(true, seed));
+  const stood = [3, 4, 5, 6].map((seed) => go(false, seed));
+  const worst = Math.max(...all.map((q) => q.apart));
+  check('a rolling start keeps its two rows and its pace', worst < 0.3 && all.every((q) => !q.early && Math.abs(q.at.v - ROLL) < 1 && q.at.first < -4 && q.at.first > -25 && Math.abs(q.at.gap - 11 * GRID_GAP) < 2), `${worst.toFixed(2)} out at the most, the first ${(-all[0].at.first).toFixed(0)} m from the line at GO`);
+  const knocks = (list) => list.reduce((n, q) => n + q.hard, 0);
+  check('and the first bends after it are no worse than after the lights', knocks(all) <= knocks(stood) + 1, `${knocks(all)} hard knocks in four races, ${knocks(stood)} from the lights`);
 }
 
 /* Match me, while the race is on: a driver much too quick for the rivals picked,
@@ -3262,7 +3300,7 @@ async function wear() {
 }
 
 const PARTS = {
-  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, sore, settle, astray, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, sore, rolls, settle, astray, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

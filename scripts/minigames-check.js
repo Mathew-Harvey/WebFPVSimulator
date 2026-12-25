@@ -5881,10 +5881,12 @@ async function sceneGtQuali() {
     check('with somebody to beat, and nobody on the drawing who is not on the road', /: \d+:\d\d\.\d$/.test(said.goal) && said.dots === 1);
     await snap(page, 'gt-quali');
     /* and on a phone on its side: an empty line in the card had pushed the
-     * last of it under the running order, and a word lay on its note */
+     * last of it under the running order, and a word lay on its note. The word
+     * leans three degrees across the whole window, so its box is not where it
+     * is: what counts is its foot over the note */
     await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: false }, page.sessionId);
     await sleep(500);
-    const low = await ev(`${GR} const at = (e) => e.getBoundingClientRect(); const H = r.hud; const skip = [...document.querySelectorAll('.surf-learn button')].find((e) => e.textContent === 'Skip'); if (skip) { skip.click(); } H.say('Pole position!', 900, 'good'); H.tell('1:54.317. You start 1st', 900); await new Promise((k) => setTimeout(k, 200)); const call = document.querySelector('.gt-call'); const out = { under: Math.round(at(H.tower).top - at(H.timeC).bottom), note: Math.round(Math.max(at(H.note).top - at(call).bottom, at(call).top - at(H.note).bottom)), said: H.timeC.textContent, shown: !H.note.hidden }; return out;`);
+    const low = await ev(`${GR} const at = (e) => e.getBoundingClientRect(); const H = r.hud; const skip = [...document.querySelectorAll('.surf-learn button')].find((e) => e.textContent === 'Skip'); if (skip) { skip.click(); } H.say('Pole position!', 1500, 'good'); H.tell('1:54.317. You start 1st', 1500); await new Promise((k) => setTimeout(k, 500)); const call = document.querySelector('.gt-call'); const out = { under: Math.round(at(H.tower).top - at(H.timeC).bottom), note: Math.round(at(H.note).top - (at(call).top + at(call).bottom + call.offsetHeight + at(H.note).width * 0.052) / 2), said: H.timeC.textContent, shown: !H.note.hidden }; return out;`);
     await snap(page, 'gt-quali-low');
     check('on a phone on its side every line of the card is above the running order, and a word is clear of its note', low.said && low.shown && low.under >= 0 && low.note >= 0, JSON.stringify(low));
     await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
@@ -5921,6 +5923,16 @@ async function sceneGtQuali() {
     await ev(`${GR} r.restart(); return 1;`);
     const second = await ev(slots);
     check('from the place it won, and again from there', JSON.stringify(first) === JSON.stringify(board) && JSON.stringify(second) === JSON.stringify(board), JSON.stringify([board, first, second]));
+    /* already moving, two by two: nobody's hands do anything before GO, and
+     * the car is theirs from there, in their own gears */
+    await ev(`${GR} r.garage(); r.prefs.grid = 0; r.prefs.manual = true; r.sheet.draw(); return 1;`);
+    const start = await ev(`${GR} const i = r.rowsOf().findIndex((q) => q.name === 'Start'); r.sheet.turn(i, 1); return r.rowsOf()[i].value;`);
+    const roll = await ev(`${GR} const f = r.frame.bind(r); r.frame = () => {}; r.drive(false); r.lesson = null; const go = (n, I) => { for (let i = 0; i < n; i += 1) { r.race.step(1 / 60, I); } }; const I = { throttle: 0, brake: 1, steer: 1, hand: 1, clutch: 1, shift: 0 };
+      const from = r.player.speed; go(150, I); r.hud.lamp(3); r.hud.tell('The car is yours at GO!', 5000); await new Promise((k) => setTimeout(k, 200)); const at = (e) => e.getBoundingClientRect(); const clear = at(r.hud.note).top - at(document.querySelector('.gt-lights')).bottom; const mid = [r.player.speed, Math.abs(r.player.d - r.player.col)];
+      while (r.race.phase === 'grid') { go(1, I); } const gear = r.player.model.gear; const auto = r.player.model.auto; const v = r.player.speed; go(60, { ...I, steer: 0, hand: 0, clutch: 0 }); const out = { from, mid, clear, auto, gear, v, braked: r.player.speed }; delete r.frame; return out;`);
+    check('a rolling start is two rows at one pace, and the car is the driver\'s at GO', start === 'Rolling' && roll.from > 22 && Math.abs(roll.mid[0] - 23) < 1 && roll.mid[1] < 0.3 && Math.abs(roll.v - 23) < 1 && roll.braked < 16 && !roll.auto && roll.gear > 0, JSON.stringify(roll));
+    check('and what is said then is not behind the lights', roll.clear >= 0);
+    await ev(`${GR} r.garage(); r.prefs.manual = false; r.prefs.rolls = 0; return 1;`);
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {

@@ -108,6 +108,8 @@ body.is-gt .df-hud { display: none !important; }
    and what it says is often to look in it */
 .gt:not(.has-touch) .is-inside:not(:has(> .gt-flag:not([hidden]))) > .gt-note { top: 74px; }
 @media (min-width: 1101px) and (max-width: 1600px) { .gt-note.is-long:not(.is-bad) { font-size: 15px; } }
+/* and under the lights while they are up: it was behind them */
+.gt:has(> .gt-lights:not([hidden])) .gt-note { top: calc(15% + clamp(34px, 4.4vw, 60px) + 62px) !important; }
 .gt-side { position: absolute; top: calc(52% - 66px); height: 132px; width: 58px; background: var(--k); clip-path: polygon(0 0, 44% 0, 100% 50%, 44% 100%, 0 100%, 52% 50%); opacity: 0; }
 .gt-side::after { content: ''; position: absolute; inset: 7px 9px 7px 11px; background: var(--amber); clip-path: polygon(0 0, 36% 0, 100% 50%, 36% 100%, 0 100%, 62% 50%); }
 .gt-side.on { opacity: .95; } .gt-side.is-l { left: 256px; transform: scaleX(-1); } .gt-side.is-r { right: 40px; }

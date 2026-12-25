@@ -15792,7 +15792,9 @@ export class Ui {
     }
     if (to.how === 'join') {
       if (this.onJoinCode) {
-        this.onJoinCode(to.code);
+        /* Back from the room's own pages is this page again, on the card the
+         * code was typed under. */
+        this.onJoinCode(to.code, () => this.trackDoor(game, { at: to.track, card }));
       }
       return;
     }

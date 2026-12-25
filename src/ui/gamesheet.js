@@ -92,7 +92,9 @@ const CSS = `
 .gs-acts button { position: relative; } .gs-acts .sl-slip { position: absolute; right: -8px; top: -13px; padding: 3px 6px; border-width: 2px; font-size: 11px; transform: rotate(4deg); }
 .gs button:hover { background: var(--sakura); }
 .gs button:focus { outline: none; }
-.gs-acts button.is-on, .gs button:is(.is-pick, :focus-visible) { outline: 4px solid var(--sakura); outline-offset: 0; }
+/* the darker pink of the Controls page: the pale one was a hairline on the
+   yellow button, and a pad on a sofa could not see where it was */
+.gs-acts button.is-on, .gs button:is(.is-pick, :focus-visible) { outline: 4px solid #f0567f; outline-offset: 2px; }
 .gs-acts button:is(.is-on, .is-pick):not(.gs-go) { background: var(--sakura); }
 /* the buttons of a set up page and of the results: always in sight, at the
    foot of whatever scrolls. On the results each has the letter that presses it

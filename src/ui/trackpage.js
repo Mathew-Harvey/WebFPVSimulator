@@ -51,7 +51,9 @@ import {
 import {
   btn, el, page, sayHands, show,
 } from './dogfightpages.js';
-import { closePadRow, holdPadRow, openPadKeys } from './padkeys.js';
+import {
+  closePadRow, holdPadRow, openPadKeys, pageShell,
+} from './padkeys.js';
 import { TRACK_PLANS } from './trackplans.js';
 
 /* ------------------------------------------------- what each game knows */
@@ -697,6 +699,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         r.setAttribute('role', 'group');
         r.setAttribute('aria-label', `${tr(label)}: ${value}`);
         r.turn = (d) => {
+          pageShell.sound('adjust');
           turn(d);
           paint();
         };
@@ -891,9 +894,13 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
           return false;
         }
         move(dx, dy);
+        if (document.activeElement !== on) {
+          pageShell.sound('move');
+        }
         return true;
       }
       if (k === 'Escape') {
+        pageShell.sound('back');
         if (typing && code.value) {
           code.value = '';
           code.classList.remove('is-bad');
@@ -906,10 +913,12 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       if (k === 'Enter' || (k === ' ' && !typing)) {
         if (!e.repeat) {
           if (typing) {
+            pageShell.sound('select');
             joinIt();
           } else if (ways().includes(on)) {
             on.click();
           } else {
+            pageShell.sound('select');
             go('self');
           }
         }
@@ -927,6 +936,14 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       return trackOnly;
     }
     const close = show(ui, kit, p, body, key, resolve);
+    /* a click says what the title's menu says for one; a row's own arrows
+     * say it where the row turns */
+    p.box.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (b && !b.closest('.tp-row')) {
+        pageShell.sound(b === back ? 'back' : (b.classList.contains('tp-card') ? 'move' : 'select'));
+      }
+    }, true);
     if (riding) {
       const told = (k) => {
         sayHands(p.box, p.box.classList.contains('is-padded'));

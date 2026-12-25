@@ -86088,3 +86088,9 @@ Checked: minigames-check gtcup, together-shots drive and drivecircuit. Latency: 
 - Drift's three new rainbow smoke strings added in nine languages ahead of the join.
 
 Checked: minigames-check menu, fit, tracks, surf, gt, drive, ride all passed; lint:i18n 7556 strings; screenshots at 1280x720 and 1920x1080 with seeded times. Latency: none, menu pages only.
+
+## 2026-12-25: the four games' pages click like the title menu
+
+- The title menu clicks as the light moves, as a setting turns and on a choice. Pick your track, the set up page, the results, the film screen and the manga page were silent, by key, pad and mouse. They use the same click now (pageShell.sound, main.js), so the effects level in Sound turns them down with the rest.
+
+Checked: the calls counted on each page in the browser (tracks, set up, results); minigames-check film, menu, tracks, gttrack, gt, drive, ride, surf all passed. Not heard by a person. Latency: none in a run; it is a menu press.

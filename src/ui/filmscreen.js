@@ -42,7 +42,7 @@
 import { STEAM_EDITION, wishlistAllowed } from '../steam/edition.js';
 import { openWishlist, STEAM_LABEL } from '../share/patreon.js';
 import {
-  PadPresses, padFaces, pageLeft, walkRow, walkWay,
+  PadPresses, padFaces, pageLeft, pageShell, walkRow, walkWay,
 } from './padkeys.js';
 import { tr } from '../i18n/i18n.js';
 
@@ -234,6 +234,7 @@ export class FilmScreen {
     b.type = 'button';
     b.addEventListener('click', () => {
       b.blur();
+      pageShell.sound(b === this.x ? 'back' : 'select');
       fn();
     });
     return b;
@@ -287,7 +288,7 @@ export class FilmScreen {
     } else if (!this.end.hidden) {
       const way = ['left', 'right', 'up', 'down'].find((k) => p[k]);
       if (way) {
-        this.at = walkWay(this.end, this.at, way);
+        this.walk(way);
       } else if (p.a) {
         this.pressLit();
       } else if (p.b) {
@@ -354,7 +355,7 @@ export class FilmScreen {
       e.stopImmediatePropagation();
       e.preventDefault();
       if (END_KEYS[e.code]) {
-        this.at = walkWay(this.end, this.at, END_KEYS[e.code]);
+        this.walk(END_KEYS[e.code]);
       } else if (e.code === 'Tab') {
         const all = [...this.end.querySelectorAll('button')];
         this.at = walkRow(this.end, all[(all.indexOf(this.at) + (e.shiftKey ? -1 : 1) + all.length) % all.length], 0);
@@ -402,6 +403,15 @@ export class FilmScreen {
         this.nextView();
         break;
       default:
+    }
+  }
+
+  /* The light moved on the film's last page, with the click a move has. */
+  walk(way) {
+    const was = this.at;
+    this.at = walkWay(this.end, this.at, way);
+    if (this.at !== was) {
+      pageShell.sound('move');
     }
   }
 

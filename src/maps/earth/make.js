@@ -33,7 +33,7 @@ import { bookFor, regionOf } from './books.js';
 import { climateOf, landOf } from './climate.js';
 import { treesOf } from './trees.js';
 import { wilds } from './wilds.js';
-import { ribbon } from './live.js';
+import { inRing, ribbon } from './live.js';
 import { seeded } from './styles.js';
 import { CELL, Patch } from './land.js';
 import { BAY, LEAF, clipTo } from './world.js';
@@ -52,12 +52,13 @@ export const PARTS = 2;
  * one may be and still have windows cut into its walls and not laid on them
  * where a square is crowded (`flat`, past `crowd` triangles a part), how
  * many trees in a part make it a thick wood of plainer ones, and
- * the most triangles the buildings of a larger square may come to. `spare`
+ * the most triangles the buildings of a larger square may come to. `tree` is
+ * `wood` where it is known which trees are there (./canopy.js). `spare`
  * is how much of the small wild things there is. */
 const GFX = {
-  low: { spare: 0.5, wood: 15, small: 90, flat: 16, crowd: 4000, thick: 7, most: [0, 4000, 5000, 4000] },
-  medium: { spare: 0.8, wood: 12, small: 50, flat: 24, crowd: 11000, thick: 10, most: [0, 6500, 9000, 7000] },
-  high: { spare: 1, wood: 10, small: 30, flat: 30, crowd: 22000, thick: 14, most: [0, 10000, 14000, 11000] },
+  low: { spare: 0.5, wood: 15, tree: 11, small: 90, flat: 16, crowd: 4000, thick: 7, most: [0, 4000, 5000, 4000] },
+  medium: { spare: 0.8, wood: 12, tree: 9, small: 50, flat: 24, crowd: 11000, thick: 10, most: [0, 6500, 9000, 7000] },
+  high: { spare: 1, wood: 10, tree: 7.5, small: 30, flat: 30, crowd: 22000, thick: 14, most: [0, 10000, 14000, 11000] },
 };
 
 const bytes = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
@@ -607,13 +608,13 @@ function crowns(world, bins, box, level) {
     return;
   }
   const tall = Math.max(1, (TALL[climateOf(world.where(box[0], box[1]))] || 1.2) * 0.8);
-  for (const [x, y, k] of world.woods(box, step)) {
+  for (const [x, y, k, high] of world.woods(box, step)) {
     const kind = dealt(mix, k);
     const pointed = /fir|cypress/.test(kind);
     const tone = CROWN[kind];
     const b = bins.of(tone[Math.floor(k * 97) % tone.length]);
     const r = step * (0.62 + (k * 7 % 1) * 0.2) * (pointed ? 0.8 : 1);
-    const h = ((pointed ? 13 : 10) + (k * 13 % 1) * 5) * tall;
+    const h = high ? Math.max(6, high * 1.1) : ((pointed ? 13 : 10) + (k * 13 % 1) * 5) * tall;
     const g = world.ground(x, y) - 1.5;
     const P = (a, o, up) => [x + Math.cos(a) * r * o, g + h * up, -(y + Math.sin(a) * r * o)];
     const N = (a, up) => {
@@ -701,12 +702,16 @@ function part(world, box, gfx, flat = Infinity) {
   const blocksHere = world.blocksOf(box);
   const kerbs = world.kerbs(box);
   const clear = (l) => l.filter(([x, y]) => inside(x, y) && world.off(x, y));
-  const woods = world.woods(box, gfx.wood);
+  /* the trees that are there, or the ones a place like it would have */
+  const real = world.planted(box, gfx.tree);
+  const woods = real || world.woods(box, gfx.wood);
+  const cars = [...kerbs.cars, ...blocksHere.flatMap((b) => b.cars)];
+  const drives = real ? blocksHere.flatMap((b) => b.lots.drives) : [];
   const place = {
     live: true, at, thick: woods.length > gfx.thick, tall: woods.length > gfx.thick ? TALL[climateOf(at)] || 1.2 : 1, buildings: all.map((b) => ({ ...b, far: b.h > flat, wide: b.h > flat ? 1.8 : 0 })), spawn: world.spawn, sea: world.sea, snow: world.snow(...mid),
     land: { at: (x, y) => world.ground(x, y) },
     road: world.find('ways', wide).filter((w) => w.w >= 5).flatMap((w) => ribbon(w.line, w.w).map((q) => [q])),
-    trees: [...woods, ...clear(kerbs.trees), ...clear(blocksHere.flatMap((b) => b.trees))],
+    trees: real ? clear(real).filter(([x, y]) => !cars.some((c) => Math.hypot(c.x - x, c.y - y) < 2.6) && !drives.some((q) => inRing(q, x, y))) : [...woods, ...clear(kerbs.trees), ...clear(blocksHere.flatMap((b) => b.trees))],
     lamps: clear(kerbs.lamps),
     fences: blocksHere.flatMap((b) => b.fences.filter((f) => inside(...f.a))),
     sheds: blocksHere.flatMap((b) => b.sheds.filter((s) => inside(...s.p[0]))),
@@ -718,7 +723,7 @@ function part(world, box, gfx, flat = Infinity) {
   S.chunk = 'ew';
   S.lod = '';
   S.keep = false;
-  for (const c of [...kerbs.cars, ...blocksHere.flatMap((b) => b.cars)]) {
+  for (const c of cars) {
     if (inside(c.x, c.y) && world.off(c.x, c.y)) {
       car(S, I, c.x, c.y, c.deg, world.ground(c.x, c.y), seeded(`${Math.round(c.x)}.${Math.round(c.y)}`, 9));
     }

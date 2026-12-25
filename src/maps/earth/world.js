@@ -93,6 +93,12 @@ export function clipTo(ring, b) {
 const DEEP = [[36, 48.5, 46, 55], [29.5, 33.5, 35, 36], [35.5, 37, -117.5, -116], [32.5, 34, -116.6, -115], [42, 43.5, 88, 91], [11, 15, 39.8, 42.5], [28, 31, 25, 30], [-29.7, -27, 136, 138.5], [-50, -48.5, -69, -67.5]];
 export const isDeep = ([lat, lon]) => DEEP.some(([a, b, c, d]) => lat > a && lat < b && lon > c && lon < d);
 
+/* The trees of a tile are kept in squares of this many metres. */
+const CROWNS = 40;
+/* Where a tree may stand that the picture has on a road or a roof. */
+const NUDGE = [[0, 0], [2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4], [3.4, 3.4], [-3.4, 3.4], [3.4, -3.4], [-3.4, -3.4]];
+/* The squares two about a square. */
+const ROUND = Array.from({ length: 25 }, (_, k) => [(k % 5) - 2, Math.floor(k / 5) - 2]);
 const GREEN = { wood: 'wood', grass: 'grass', farmland: 'farm', sand: 'sand', wetland: 'grass', ice: 'ice', rock: 'rock' };
 /* A parking bay: how far from the middle of its lane it begins and ends,
  * and how wide it is. */
@@ -432,6 +438,16 @@ export class World {
     this.joined(T);
     if (layers.traced) {
       this.trace(T, layers.traced, marks);
+    }
+    /* the trees that are there, by squares: a tile has thousands */
+    T.crowns = layers.crowns ? new Map() : null;
+    for (let k = 0; layers.crowns && k < layers.crowns.length; k += 3) {
+      const [x, y] = this.site(...this.flat(i, j, [[layers.crowns[k], layers.crowns[k + 1]]])[0]);
+      const key = `${Math.floor(x / CROWNS)},${Math.floor(y / CROWNS)}`;
+      if (!T.crowns.has(key)) {
+        T.crowns.set(key, []);
+      }
+      T.crowns.get(key).push([x, y, layers.crowns[k + 2]]);
     }
     this.told(T, layers.poi || []);
     for (const f of layers.aeroway || []) {
@@ -915,6 +931,10 @@ export class World {
    * the climate grows.
    */
   woods(box, step, thin = 1) {
+    const real = this.planted(box, step, step > 20);
+    if (real) {
+      return real;
+    }
     const mid = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
     const wild = { rain: 0.8, boreal: 0.45, temperate: 0.05, dry: 0.05, savanna: 0.1, red: 0.03, steppe: 0.02 }[climateOf(this.where(...mid))] || 0;
     const { green, wet, taken, homes } = this.open(box, step);
@@ -943,6 +963,79 @@ export class World {
           continue;
         }
         out.push([x, y, seeded(name, 4)]);
+      }
+    }
+    return out;
+  }
+
+  /*
+   * THE TREES THAT ARE THERE (./canopy.js): the tallest in each step of the
+   * same grid, [x, y, a number of its own, its height], or null where nobody
+   * could say. A crown over a road is moved to the kerb, since the pictures
+   * and the map are a step or two out from one another. With `full`, only
+   * where there is a wood of them.
+   */
+  planted(box, step, full = false) {
+    const tiles = this.tilesOf(grown(box, 4)).map(([i, j]) => this.tiles.get(`${i},${j}`));
+    if (!tiles.length || tiles.some((T) => !T || !T.crowns)) {
+      return null;
+    }
+    const best = new Map();
+    for (const T of tiles) {
+      for (let a = Math.floor((box[0] - 4) / CROWNS); a * CROWNS < box[2] + 4; a += 1) {
+        for (let b = Math.floor((box[1] - 4) / CROWNS); b * CROWNS < box[3] + 4; b += 1) {
+          for (const c of T.crowns.get(`${a},${b}`) || []) {
+            if (holds(box, c[0], c[1])) {
+              const key = Math.floor(c[0] / step) * 65536 + Math.floor(c[1] / step);
+              const old = best.get(key);
+              if (!old) {
+                best.set(key, { c, n: 1 });
+              } else {
+                old.n += 1;
+                old.c = c[2] > old.c[2] || (c[2] === old.c[2] && c[0] < old.c[0]) ? c : old.c;
+              }
+            }
+          }
+        }
+      }
+    }
+    if (!best.size) {
+      return [];
+    }
+    const { wet } = this.open(box, step);
+    const lines = ['ways', 'paths', 'rails', 'strips'].flatMap((k) => this.find(k, grown(box, 8)));
+    const houses = this.buildings(box, 30);
+    const marks = marksOf(this).filter((m) => !m.span && holds(grown(box, m.reach), ...m.c));
+    const walled = (x, y) => houses.some((b) => holds(grown(b.box, 1), x, y) && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([p, q]) => inRing(b.p, x + p, y + q)));
+    const free = (x, y) => !walled(x, y) && !lines.some((w) => holds(w.box, x, y) && near(w, x, y, w.clear ?? 0.9)) && !marks.some((m) => Math.hypot(m.c[0] - x, m.c[1] - y) < m.reach);
+    const out = [];
+    for (const { c: [x, y, h], n } of best.values()) {
+      /* a tree of a wood has some hundred square metres to itself */
+      if (full && n * 110 < step * step * 0.3) {
+        continue;
+      }
+      const name = `c${Math.round(x)}.${Math.round(y)}`;
+      const spot = (full ? [[0, 0]] : NUDGE).map(([p, q]) => [x + p, y + q]).find((p) => holds(box, ...p) && free(...p) && !wet(...p));
+      if (spot) {
+        out.push([...spot, seeded(name, 4), h]);
+      }
+    }
+    if (!full && best.size * step * step > (box[2] - box[0]) * (box[3] - box[1]) * 0.24) {
+      /* A deep wood: only its tallest show from above, so between them stand
+       * the ones they hide. */
+      for (let i = Math.floor(box[0] / step); i * step < box[2]; i += 1) {
+        for (let j = Math.floor(box[1] / step); j * step < box[3]; j += 1) {
+          const name = `u${i}.${j}`;
+          const [x, y] = [(i + 0.1 + seeded(name, 1) * 0.8) * step, (j + 0.1 + seeded(name, 2) * 0.8) * step];
+          const key = (a, b) => (i + a) * 65536 + j + b;
+          if (best.has(key(0, 0)) || !holds(box, x, y)) {
+            continue;
+          }
+          const by = ROUND.map(([a, b]) => best.get(key(a, b))).filter(Boolean);
+          if (by.length > 3 && free(x, y) && !wet(x, y)) {
+            out.push([x, y, seeded(name, 4), Math.max(5, by[0].c[2] * (0.55 + seeded(name, 3) * 0.3))]);
+          }
+        }
       }
     }
     return out;

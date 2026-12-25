@@ -827,9 +827,9 @@ export function layout(place, looks, only = null) {
     S.chunk = chunkName(0, 0);
     S.lod = '';
   }
-  for (const [x, y] of place.trees) {
+  for (const [x, y, , high] of place.trees) {
     /* its size is drawn from the run of numbers either way */
-    const size = clear(x, y) ? (only && place.live ? (6.5 + 4 * seeded(`${Math.round(x * 9)}.${Math.round(y * 9)}`, 3)) * (place.tall ?? 1) : r.range(6.5, 10.5)) : 0;
+    const size = clear(x, y) ? (high ? Math.max(3.6, Math.min(34, high * 1.12)) : only && place.live ? (6.5 + 4 * seeded(`${Math.round(x * 9)}.${Math.round(y * 9)}`, 3)) * (place.tall ?? 1) : r.range(6.5, 10.5)) : 0;
     lifted(S, I, land ? land.at(x, y) : 0, () => {
       if (size && mix) {
         if (mix.length && (!only || only(x, -y))) {

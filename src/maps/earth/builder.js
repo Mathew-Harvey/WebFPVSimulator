@@ -32,6 +32,7 @@ import { CELL, Relief, fan, fetched } from './land.js';
 import { make } from './make.js';
 import { landOf } from './climate.js';
 import { opened, traced } from './traced.js';
+import { canopy } from './canopy.js';
 
 const SOURCE = 'https://tiles.openfreemap.org/planet';
 const LAYERS = ['building', 'transportation', 'water', 'waterway', 'landcover', 'landuse', 'park', 'aeroway', 'poi'];
@@ -48,11 +49,14 @@ let made = 0;
 
 const tile = async (i, j) => {
   const n = world.n;
+  /* the trees come with it, and never hold it up by failing */
+  const trees = canopy(i, j);
   const file = await fetched(shape.replace('{z}', 14).replace('{x}', ((i % n) + n) % n).replace('{y}', j));
   const layers = file ? readTile(new Uint8Array(file), LAYERS) : {};
   if (world.bare(i, j, layers)) {
     layers.traced = await traced(i, j);
   }
+  layers.crowns = await trees;
   return layers;
 };
 

@@ -351,7 +351,7 @@ keeps the message itself.
 
 ## Map data: fly anywhere on Earth
 
-    Files       none: fetched while flying, by src/maps/earth/ (live.js, land.js, traced.js)
+    Files       none: fetched while flying, by src/maps/earth/ (live.js, land.js, traced.js, canopy.js)
     Streets     OpenStreetMap contributors, Open Database Licence (ODbL) 1.0,
                 as vector tiles from OpenFreeMap in the OpenMapTiles schema (CC BY 4.0)
     Buildings   the same, and Overture Maps Foundation's buildings (ODbL 1.0,
@@ -362,7 +362,11 @@ keeps the message itself.
                 doi 10.5281/zenodo.8174931) and the City of Vancouver (Open
                 Government Licence, Vancouver)
     Heights     Mapterhorn, https://mapterhorn.com/attribution
-    Changed     yes: simplified, turned, given walls, roofs and gardens
+    Trees       High Resolution Canopy Height Maps v2, Meta and the World Resources
+                Institute (CC BY 4.0), from the copy Taylor Geospatial keeps at
+                https://source.coop/tge-labs/meta-chm-v2
+    Changed     yes: simplified, turned, given walls, roofs and gardens, and each
+                crown in the canopy drawn as a tree
 
 The credit is on screen whenever a place on Earth is flown (`CREDIT` in
 src/maps/earth/live.js).

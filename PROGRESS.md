@@ -79993,3 +79993,21 @@ rainforest, the primids the red sea , hawaii".
   `round` now, a check holds it, and a square that cannot be drawn no longer stops the others (builder.js).
 - Cost on Low, same views: York 263 to 273 and 291 to 304 thousand triangles, 40 to 42 calls; Istanbul 236 to 226 before
   the mend. Flying York at 25 m/s, ticks 0.9 ms at the 99th and nothing late. Proxies: this container has no card.
+
+### 25 December, night: the trees that are there
+
+- The street map hardly ever draws a tree, so they were dealt: a third of the kerb spots, a few to a park. Meta and the
+  World Resources Institute's canopy height map (version 2, CC BY 4.0) has the height of the canopy all over the Earth
+  about every metre, and Taylor Geospatial keeps a copy a page may read by the byte range. New `canopy.js` reads it at
+  half size under each tile and finds the crowns; `World.planted` stands a tree at each, as tall as it is, clear of
+  roofs, roads, drives and parked cars. Where there is no answer the trees are dealt as before.
+- Central Park was a lawn and is a park. Savannah has its oaks, a Perth suburb its gums.
+- Why that copy: Meta's own bucket does not let a page read it (no CORS header). The copy promises nothing about being
+  up, so it belongs with the map tiles and the houses in what we host ourselves before launch.
+- Cost: about 200 KB for each two kilometre tile and one 96 KB list for each forty kilometres, read off the main thread
+  and beside the map's own tile. On Low the worst of three views is 326 thousand triangles and 40 calls, inside the 380
+  thousand budget; Central Park is 272 against 204 before. On High 707 against 571. Flown at 25 m/s on Low the ticks are
+  0.4 ms at the 99th before and after, nothing late. A square of the park takes the worker 80 ms against 42.
+- What went wrong: the first reader took one file's layout for every file's and read rubbish over London. It reads each
+  file's own directory now. The rainforest came out thinner than the dealt one, since only the tallest crowns show from
+  above, so a deep wood has the trees between them put back.

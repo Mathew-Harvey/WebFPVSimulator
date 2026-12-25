@@ -43,7 +43,8 @@ import { Mason } from '../src/maps/earth/landmarks.js';
 import { crown, forecourt } from '../src/maps/earth/uses.js';
 import { bookFor, regionOf } from '../src/maps/earth/books.js';
 import { directory, entry, number, opened, traced } from '../src/maps/earth/traced.js';
-import { gzipSync } from 'node:zlib';
+import { SIDE, canopy, crownsOf, layoutOf } from '../src/maps/earth/canopy.js';
+import { deflateSync, gzipSync } from 'node:zlib';
 import { CELL, Relief, fetched } from '../src/maps/earth/land.js';
 
 let failed = 0;
@@ -481,6 +482,90 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   const low = boxes.slice(from).filter((b) => b[1] < 4.6);
   const across = (x) => low.some((b) => b[0] < x + 0.4 && b[3] > x - 0.4);
   say(low.length >= 4 && across(-4) && across(4) && !across(0), 'and under a petrol station are its pumps, with a way through between them', `${low.length} boxes`);
+}
+
+/* THE TREES THAT ARE THERE: a picture of heights read by its pieces, the
+ * crowns in it, and what is planted from them. */
+{
+  const m = 2;
+  const high = new Uint8Array(64 * 64);
+  const dome = (x, y, h, r) => {
+    for (let b = -r; b <= r; b += 1) {
+      for (let a = -r; a <= r; a += 1) {
+        high[(y + b) * 64 + x + a] = Math.max(high[(y + b) * 64 + x + a], h - Math.round(Math.hypot(a, b)) * 2);
+      }
+    }
+  };
+  dome(10, 10, 12, 3);
+  dome(40, 30, 20, 4);
+  dome(43, 30, 9, 1);
+  high[50 * 64 + 50] = 2;
+  const c = crownsOf(high, 64, m);
+  say(c.length === 6 && c[2] === 12 && c[5] === 20 && Math.abs(c[0] * 64 - 10.5) < 1e-4, 'a crown is one tree at its own height, and a hedge is none', [...c].filter((_, k) => k % 3 === 2).join(' '));
+
+  /* one picture, its second directory the half size one, one piece in it */
+  const piece = new Uint8Array(512 * 512);
+  for (let k = 0; k < 9; k += 1) {
+    piece[(100 + Math.floor(k / 3)) * 512 + 200 + (k % 3)] = k === 4 ? 15 : 11;
+  }
+  const zip = deflateSync(piece);
+  const file = new Uint8Array(20000 + zip.length);
+  file.set(zip, 20000);
+  const v = new DataView(file.buffer);
+  v.setUint16(0, 0x4949, true);
+  v.setUint16(2, 42, true);
+  v.setUint32(4, 8, true);
+  const book = (o, tags, next) => {
+    v.setUint16(o, tags.length, true);
+    tags.forEach(([id, type, value], k) => {
+      v.setUint16(o + 2 + k * 12, id, true);
+      v.setUint16(o + 4 + k * 12, type, true);
+      v.setUint32(o + 6 + k * 12, 1, true);
+      (type === 3 ? v.setUint16 : v.setUint32).call(v, o + 10 + k * 12, value, true);
+    });
+    v.setUint32(o + 2 + tags.length * 12, next, true);
+  };
+  book(8, [[256, 3, SIDE * 32], [258, 3, 8], [259, 3, 8], [322, 3, 512]], 200);
+  book(200, [[256, 3, SIDE * 16], [258, 3, 8], [259, 3, 8], [322, 3, 512], [324, 4, 1000], [325, 4, 6000]], 0);
+  v.setUint32(1000 + 4 * 33, 20000, true);
+  v.setUint32(6000 + 4 * 33, zip.length, true);
+  say(layoutOf(file.buffer).at === 1000 && layoutOf(new ArrayBuffer(64)) === null, 'the half size picture is found in the file, and in rubbish nothing is');
+  const was = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = async (url, { headers }) => {
+    asked.push(url);
+    if (!url.endsWith('/0000000000.tif')) {
+      return new Response('', { status: 404 });
+    }
+    const [from, to] = headers.range.slice(6).split('-').map(Number);
+    return new Response(file.slice(from, to + 1), { status: 206 });
+  };
+  const got = await canopy(0, 0);
+  const none = await canopy(5000, 5000);
+  const again = asked.length;
+  await canopy(5001, 5001);
+  globalThis.fetch = was;
+  say(got.length === 3 && got[2] === 15 && Math.abs(got[0] * SIDE - 713.5) < 0.01 && Math.abs(got[1] * SIDE - 613.5) < 0.01, 'a tile has its trees from the piece they are in', [...got].join(' '));
+  say(none === null && asked.length === again, 'where there is no picture there is no answer, and it is asked for once');
+
+  /* a street with a house on it, and trees over the road, the roof and a lawn */
+  const n = 2 ** 14;
+  const [X, Y] = [3860.5, 6766.5];
+  const w = new World((Math.atan(Math.sinh(Math.PI * (1 - (2 * Y) / n))) * 180) / Math.PI, (X / n) * 360 - 180);
+  const f = (l) => l.map((p) => p.map((q) => q / 4096));
+  const L = {
+    building: [{ type: 3, tags: { render_height: 6 }, lines: [f([[2060, 2070], [2100, 2070], [2100, 2100], [2060, 2100]])] }],
+    transportation: [{ type: 2, tags: { class: 'minor' }, lines: [f([[1900, 2048], [2300, 2048]])] }],
+    crowns: Float32Array.from([2150, 2053, 9, 2180, 2048, 8, 2080, 2085, 12, 2150, 2120, 17, 2151, 2121, 6].map((q, k) => (k % 3 === 2 ? q : q / 4096))),
+  };
+  w.tilesOf([-300, -300, 300, 300]).forEach(([i, j]) => w.give(i, j, i === Math.floor(X) && j === Math.floor(Y) ? L : { crowns: new Float32Array(0) }));
+  w.begin();
+  const all = w.planted([-200, -200, 200, 200], 10);
+  const road = w.find('ways', [-300, -300, 300, 300])[0];
+  const off = Math.min(...all.map(([, y]) => Math.abs(y - road.line[0][1])));
+  say(all.length === 2 && all.some((t) => t[3] === 17) && off > road.w / 2, 'a tree over the edge of a road is moved to the kerb, one in the middle or on a roof is not planted, and of two at once the tall one stands', `${all.length} trees, ${off.toFixed(1)} m off`);
+  w.tiles.values().next().value.crowns = null;
+  say(w.planted([-3000, -3000, 3000, 3000], 10) === null, 'and where a tile has no answer the trees are dealt as they were');
 }
 
 console.log(failed ? `${failed} failed` : 'all pass');

@@ -24,7 +24,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-export const CREDIT = '© OpenStreetMap contributors, OpenMapTiles, OpenFreeMap, Overture Maps, Mapterhorn';
+export const CREDIT = '© OpenStreetMap contributors, OpenMapTiles, OpenFreeMap, Overture Maps, Mapterhorn, Meta and WRI';
 
 export const Z = 14;
 

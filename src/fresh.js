@@ -363,6 +363,7 @@
     'src/maps/earth/anywhere.js',
     'src/maps/earth/books.js',
     'src/maps/earth/builder.js',
+    'src/maps/earth/canopy.js',
     'src/maps/earth/climate.js',
     'src/maps/earth/facade.js',
     'src/maps/earth/gardens.js',

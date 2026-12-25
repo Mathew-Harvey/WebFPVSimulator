@@ -87524,7 +87524,8 @@ also when they come down as the last two, and 1 for a player who wins. Nothing s
 not, where they are ready to go.
 
 Also: on a small phone held sideways the first two rows of times on the results were under the feedback button. They
-start below it.
+start below it. With a finger the page stands clear of that button, and the same gap there made it eight pixels too tall
+for a 740 by 360 phone, which `ridetouch` caught: so it is for a mouse only.
 
 What went wrong: the steps' own flag in bikes.js had the name of a function there already; caught by the syntax check.
 `check:film` failed on round 22's tree while three browsers shared the machine, and passed by itself with nothing changed.

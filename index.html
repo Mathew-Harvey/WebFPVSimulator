@@ -3413,7 +3413,10 @@
          the strip, over the pads; the splits have the empty half of the results.
          Upright, everything on the results is a size smaller and the buttons
          stay at the foot of it whatever is above them. */
-      @media (max-height: 480px) { .ride-done .ride-p-splits:not([hidden]) { display: block; columns: 2; column-gap: 12px; margin-top: 24px; font-size: 11px; line-height: 14px; } .ride-done .ride-p-splits div { gap: 5px; } }
+      @media (max-height: 480px) { .ride-done .ride-p-splits:not([hidden]) { display: block; columns: 2; column-gap: 12px; margin-top: 5px; font-size: 11px; line-height: 14px; } .ride-done .ride-p-splits div { gap: 5px; } }
+      /* with a mouse this page stands on the right, and the way to report a bug lies
+         over the top of it */
+      @media (max-height: 480px) and (pointer: fine) { .ride-done .ride-p-splits:not([hidden]) { margin-top: 24px; } }
       /* two buttons side by side with words in both: the longer went to two lines
          and the results had to be scrolled */
       @media (pointer: coarse) and (max-width: 800px) { .ride-done .ride-b-foot button { font-size: 12px; padding: 10px 6px; } }

@@ -5933,6 +5933,16 @@ async function sceneGtQuali() {
     check('a rolling start is two rows at one pace, and the car is the driver\'s at GO', start === 'Rolling' && roll.from > 22 && Math.abs(roll.mid[0] - 23) < 1 && roll.mid[1] < 0.3 && Math.abs(roll.v - 23) < 1 && roll.braked < 16 && !roll.auto && roll.gear > 0, JSON.stringify(roll));
     check('and what is said then is not behind the lights', roll.clear >= 0);
     await ev(`${GR} r.garage(); r.prefs.manual = false; r.prefs.rolls = 0; return 1;`);
+    /* the lead of a pad pulled out in the middle of a race: it waits, and says
+     * who drives now. A frame without it, which browsers do, is nothing */
+    await ev(`${GR} r.drive(false); r.lesson = null; window.__pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, mapping: 'standard', connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) }; navigator.getGamepads = () => [window.__pad, null, null, null]; await new Promise((k) => setTimeout(k, 300)); Object.assign(window.__pad.buttons[7], { pressed: true, value: 1 }); return 1;`);
+    check('a pad is taken up in the race', await until(`${GR} return r.hands.who === 'pad' && r.rig.had === 'pad';`, 15000), JSON.stringify(await ev(`${GR} return [r.state, r.hands.who, r.rig.had, r.rig.pad.on, r.rig.pad.moved, r.rig.cfg.use, window.__ui.screen, r.race && r.race.phase, Boolean(r.home)];`)));
+    const blink = await ev(`const { Rig } = await import('/src/input/rig.js'); const g = { had: 'pad', without: 0, pad: { on: false }, stick: { on: false } }; const go = (on, who, dt) => { g.pad.on = on; return Rig.prototype.gone.call(g, who, null, dt); }; const one = [go(false, 'keys', 0.1), go(true, 'keys', 0.1), go(true, 'pad', 0.1)]; const put = [go(true, 'keys', 0.1), go(false, 'keys', 9)]; go(true, 'pad', 0.1); const out = [go(false, 'keys', 0.3), go(false, 'keys', 0.3), go(false, 'keys', 9)]; return [one, put, out].map((q) => q.map(Number).join('')).join(' ');`);
+    check('one out for a moment or put down is not one pulled out, and that is told once', blink === '000 00 010', blink);
+    await ev('navigator.getGamepads = () => [null, null, null, null]; return 1;');
+    check('pulled out, the race waits', await until("return window.__ui.screen === 'paused';", 15000));
+    await ev("window.__ui.act('resume'); return 1;");
+    check('and says who drives when it goes on', await until("const n = document.querySelector('.gt-note'); return Boolean(n && !n.hidden && /unplugged/i.test(n.textContent)) && window.__ui.screen === 'flight';", 15000));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {

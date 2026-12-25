@@ -1854,6 +1854,20 @@ export class GtGame {
         this.does('Space');
       }
       this.handed = I.hand > 0.5;
+      /* the lead came out: the race waits, as it does for Esc, and in a room,
+       * which waits for nobody, it is only said */
+      if (this.unplugged && H) {
+        this.unplugged = false;
+        if (this.hands.who === 'keys' && !this.home) {
+          H.tell('Controller unplugged. The keys drive now', 5000);
+        }
+      }
+      if (this.hands.gone && !this.home) {
+        this.unplugged = true;
+        if (!(this.env.seat && this.env.seat())) {
+          this.act('pause');
+        }
+      }
       if (this.hands.who !== this.lastWho) {
         this.lastWho = this.hands.who;
         if (this.tipMs > 0 && H) {

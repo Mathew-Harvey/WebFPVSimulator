@@ -1999,6 +1999,12 @@ async function sceneRideLoads() {
       await sleep(2500);
       const one = await ev('return window.__made;');
       check('nothing is made on the way, or for the edit', one.length === 0, `${one.length} ${one.slice(0, 6).join(', ')}`);
+      /* and somebody did run beside them, or that was said of nothing: with the
+       * fan never ready it passed (2026-12-25) */
+      if (map === 'dhkaiser') {
+        const ran = await ev('return window.__ride().dh.runner.stats();');
+        check('with a fan running along on the way', ran.started > 0, JSON.stringify(ran));
+      }
       await ev(`${R} ${BEST_BESIDE} r.prefs.ghost = true; r.restart(); r.held = false; return 1;`);
       await until(`${R} return r.state === 'run' && r.model.s > 60;`, 60000);
       /* THE CLOCK IS WRITTEN OVER, not taken out and put in: a node put in
@@ -3251,6 +3257,10 @@ async function sceneDrive() {
       const tones = PANELS.map((q) => { const x = q.reduce((a, c) => a + c[0], 0) / 4; const y = q.reduce((a, c) => a + c[1], 0) / 4; const z = p.canvas.width / 1080; const d = g.getImageData((x - 150) * z, (y - 90) * z, 300 * z, 180 * z).data; const n = new Set(); for (let i = 0; i < d.length; i += 40) n.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return n.size; });
       const at = T.stills.slice(); const posts = r.posts.mesh.visible; const b = [...document.querySelectorAll('.rp button')]; const words = b.map((q) => q.textContent); r.menuKey('Escape');
       return JSON.stringify({ tones, size: [p.canvas.width, p.box.isConnected], at: at.map((i) => Math.round(T.t[i])), posts, words, away: !T.paged && !document.querySelector('.rp'), back: r.state === 'done' && !r.hud.panel.hidden });`));
+    /* left while its page is still on the way: ride-monkey drkiri 77 came to
+     * the menu with the page over it, and a Back that did nothing */
+    const late = await ev("const { Take } = await import('/src/game/drift/take.js'); const T = Object.create(Take.prototype); let back = 0; Object.assign(T, { edit: {}, screen: null, paged: null, close() {}, D: { env: { root: document.body }, dh: { guests: { hold() {} } } } }); T.page({ title: 'x' }, 'x', () => { back += 1; }); T.dispose(); await new Promise((d) => setTimeout(d, 1500)); const n = document.querySelectorAll('.rp').length; document.querySelectorAll('.rp').forEach((q) => q.remove()); return `${n} ${back}`;");
+    check('the page does not come up over the menu when the game has gone', late === '0 0', late);
     check('the run is a page of manga: three moments of it, each a picture, and it goes away again', paged && sheet && sheet.tones.every((n) => n > 25) && Math.abs(sheet.at[0] - sheet.at[1]) > 3000 && Math.abs(sheet.at[0] - sheet.at[2]) > 3000 && sheet.posts && sheet.words.length === 2 && sheet.away && sheet.back && !sheet.size[1], JSON.stringify(sheet));
     await ev("[...document.querySelectorAll('.dr-panel .gs-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");
     check('and plays', await until(`${R} return Boolean(r.take.screen) && document.body.classList.contains('is-film') && r.take.edit.t > 200;`, 10000));
@@ -5324,6 +5334,38 @@ async function sceneNoStore() {
   }
 }
 
+/* The card taken away and given back, as a closed lid or a new driver does
+ * it: the shadow of all that stands still was drawn once and was gone for the
+ * rest of the visit. On Low it is the only square map there is, so what is
+ * wiped at that size after is it being drawn again (twice for one drawing: by
+ * bake, and by three before it draws). */
+async function sceneCardBack() {
+  const low = "localStorage.setItem('webfpv.settings.v3', JSON.stringify({ hasFlown: true, graphics: 'low', graphicsAuto: false }));";
+  for (const map of ['gtring', 'dhsteps', 'surf']) {
+    const page = await openPage({ root: ROOT, width: 640, height: 360, url: `/index.html?map=${map}&fly=1&unlock=1`, seed: [low] });
+    const { ev, until } = asks(page);
+    try {
+      await until(`const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === '${map}');`, 90000);
+      await answerQuadPicker(page, 60000).catch(() => {});
+      await until("return window.__ui.screen === 'flight'", 20000);
+      await sleep(500);
+      await ev(`const gl = document.querySelector('canvas').getContext('webgl2'); window.__card = gl.getExtension('WEBGL_lose_context'); window.__maps = 0; window.__frames = 0;
+        const clear = gl.clear.bind(gl); gl.clear = (b) => { const v = gl.getParameter(gl.VIEWPORT); if (v && v[2] === v[3] && v[2] >= 1024) window.__maps += 1; if (v && v[2] !== v[3]) window.__frames += 1; clear(b); }; return 1;`);
+      await sleep(1500);
+      const before = await ev('const n = window.__maps; window.__card.loseContext(); return n;');
+      await sleep(800);
+      await ev('window.__maps = 0; window.__frames = 0; window.__card.restoreContext(); return 1;');
+      await until('return window.__frames > 12;', 60000);
+      const [maps, frames] = await ev('return [window.__maps, window.__frames];');
+      check(`${map}: given its card back, the shadows of what stands still are drawn again, once`, before === 0 && maps === 2, `${before} before, ${maps / 2} after, ${frames} pictures`);
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 /* Alone on a quad, B gets in: the pause's own row and the line under the
  * takeoff said so in all four games and it worked only in a room. */
 async function sceneGetIn(map) {
@@ -5839,12 +5881,12 @@ async function sceneGtShots() {
     /* and on keys in a window half a screen wide nothing that is said lies on
      * anything: the lamps were on the clock, and the first tip one word a line */
     await ev(`${GR} r.lesson = null; r.start(false); r.lesson = null; r.frame(16, null, false); r.__hold = r.frame; r.frame = () => {}; return 1;`);
-    for (const [w, h] of [[500, 850], [683, 650], [800, 600], [1000, 620], [1280, 720], [1920, 1080]]) {
+    for (const [w, h] of [[500, 850], [683, 650], [800, 600], [1000, 620], [1280, 720], [1920, 1080], [960, 540], [853, 480], [1093, 614], [1536, 730], [3440, 1440], [3840, 2160]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
       await until(`return innerWidth === ${w};`, 5000);
       await sleep(250);
       const lies = await ev(GT_LIES);
-      const tall = await ev(`${GR} const t = r.hud.tip; const was = t.hidden; t.hidden = false; t.textContent = 'W to go, S to brake, A and D to steer.'; const n = t.getBoundingClientRect().height; t.hidden = was; return n;`);
+      const tall = await ev(`${GR} const t = r.hud.tip; const was = t.hidden; t.hidden = false; t.textContent = 'W to go, S to brake, A and D to steer.'; const n = t.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-k')) || 1); t.hidden = was; return n;`);
       check(`nothing said on the road lies on anything on keys at ${w} by ${h}`, lies === '' && tall < 90, `${lies} ${Math.round(tall)}`);
     }
     await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
@@ -6750,10 +6792,10 @@ async function sceneGtLamps() {
 }
 
 /* What a race says, all of it at once, and what of it lies on what. */
-const GT_LIES = `${GR} const H = r.hud; H.fit(); document.querySelector('.gt').classList.remove('is-dry'); const out = [];
+const GT_LIES = `${GR} const H = r.hud; H.fit(); document.querySelector('.gt').classList.remove('is-dry'); const put = [['is-watched', '.gt .is-watched, .gt.is-watched'], ['on', '.gt .gt-plate.on']].map(([c, q]) => [c, [...document.querySelectorAll(q)]]); for (const [c, l] of put) l.forEach((e) => e.classList.remove(c)); const tyred = H.tyres.hidden; H.tyres.hidden = false; const out = [];
           const words = [['Last lap!', 'Marlow brakes late: cover the inside', 'Drag on the left to steer. Go and Brake are on the right.', 'The car is yours at GO!'],
             ['\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u043a\u0440\u0443\u0433!', 'Marlow \u0442\u043e\u0440\u043c\u043e\u0437\u0438\u0442 \u043f\u043e\u0437\u0434\u043d\u043e: \u043f\u0440\u0438\u043a\u0440\u043e\u0439 \u0432\u043d\u0443\u0442\u0440\u0435\u043d\u043d\u044e\u044e', '\u0412\u0435\u0434\u0438 \u043f\u0430\u043b\u044c\u0446\u0435\u043c \u0441\u043b\u0435\u0432\u0430, \u0447\u0442\u043e\u0431\u044b \u0440\u0443\u043b\u0438\u0442\u044c. \u0413\u0430\u0437 \u0438 \u0442\u043e\u0440\u043c\u043e\u0437 \u0441\u043f\u0440\u0430\u0432\u0430.', '\u041d\u0430 GO! \u043c\u0430\u0448\u0438\u043d\u0430 \u0442\u0432\u043e\u044f!']];
-          const see = ['.gt-slip', '.gt-tower', '.gt-lights', '.gt-call.on', '.gt-note', '.gt-tip', '.gt-delta', '.gt-gear', '.gt-speed b', '.ac', '.gt-t-cam', '.gt-t-back', '.gt-t-gas', '.gt-t-brake'];
+          const see = ['.gt-slip', '.gt-tower', '.gt-lights', '.gt-call.on', '.gt-note', '.gt-tip', '.gt-delta', '.gt-gear', '.gt-tyres', '.gt-map', '.gt-speed b', '.ac', '.gt-t-cam', '.gt-t-back', '.gt-t-gas', '.gt-t-brake'];
           const box = (e) => { if (e.matches('.gt-call, .gt-speed b')) { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); } return e.getBoundingClientRect(); };
           const look = (when) => { const on = see.map((c) => document.querySelector('.gt ' + c)).filter((e) => e && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width); const at = on.map(box);
             for (let i = 0; i < on.length; i += 1) { if (at[i].left < -2 || at[i].right > innerWidth + 2 || at[i].bottom > innerHeight + 2) out.push(when + ': off, ' + on[i].className); for (let j = i + 1; j < on.length; j += 1) { const [a, b] = [at[i], at[j]]; const x = Math.min(a.right, b.right) - Math.max(a.left, b.left); const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (x > 5 && y > 5) out.push(when + ': ' + on[i].className + ' on ' + on[j].className + ' ' + Math.round(x) + 'x' + Math.round(y)); } } };
@@ -6763,7 +6805,7 @@ const GT_LIES = `${GR} const H = r.hud; H.fit(); document.querySelector('.gt').c
             H.call.className = 'gt-call on'; H.call.style.transition = 'none'; H.call.textContent = call; H.note.hidden = true; look('go');
             H.tip.hidden = true; H.note.hidden = false; H.note.textContent = note; H.delta.hidden = false; H.delta.textContent = '+0.61'; look('race');
           }
-          H.call.className = 'gt-call'; H.call.style.transition = ''; H.note.hidden = true; H.delta.hidden = true; return out.join(', ');`;
+          H.call.className = 'gt-call'; H.call.style.transition = ''; H.note.hidden = true; H.delta.hidden = true; for (const [c, l] of put) l.forEach((e) => e.classList.add(c)); H.tyres.hidden = tyred; return out.join(', ');`;
 
 async function sceneGtTouch() {
   for (const [w, h] of [[844, 390], [1024, 768], [390, 844]]) {
@@ -6796,7 +6838,7 @@ async function sceneGtTouch() {
        * the phone upright a tip lay on one's place and lap, the gap was behind
        * Camera and the chip for the help was on the gear. */
       await ev(`${GR} r.lesson = null; r.__hold = r.frame; r.frame = () => {}; return 1;`);
-      for (const [pw, ph] of { 844: [[844, 390], [667, 375]], 390: [[390, 844], [390, 664]] }[w] || [[w, h]]) {
+      for (const [pw, ph] of { 844: [[844, 390], [667, 375], [1024, 768], [1180, 820]], 390: [[390, 844], [390, 664], [768, 1024], [820, 1180]] }[w] || [[w, h]]) {
         await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: pw, height: ph, deviceScaleFactor: 1, mobile: true }, page.sessionId);
         await until(`return innerWidth === ${pw} && innerHeight === ${ph};`, 5000);
         await sleep(250);
@@ -8393,6 +8435,7 @@ try {
     if (wanted(`achievements-${g}`) || prizes) await sceneAchievements([g]);
   }
   if (wanted('nostore')) await sceneNoStore();
+  if (wanted('cardback')) await sceneCardBack();
   if (wanted('gt')) await sceneGt();
   if (wanted('gtsound')) await sceneGtSound();
   if (wanted('away')) await sceneAway();

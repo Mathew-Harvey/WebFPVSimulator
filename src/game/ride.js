@@ -3104,7 +3104,11 @@ export class Ride {
       const by = (this.dh.heads || []).filter((q) => near(q, 6));
       const runs = (this.dh.banners || []).filter((pts) => pts.some((q) => near(q, 25)));
       const { clear } = this.env;
-      const hid = (eye, b) => (clear && !clear(eye, b) ? FALL_HID[0] : 0)
+      /* (what they lie against is no wall before the lens: looked at from a
+       * little toward it, or a rider at the foot of a tree was hidden from
+       * everywhere, and the lens went in to them and into the trunk) */
+      const off = (eye, b) => b.map((q, k) => q + (eye[k] - q) * 0.2);
+      const hid = (eye, b) => (clear && !clear(eye, off(eye, b)) ? FALL_HID[0] : 0)
         + (behindBanner(eye, [b[0], b[1] + 0.3, b[2]], runs) || (clear && !clear.small(eye, b)) ? FALL_HID[1] : 0)
         + (by.some((q) => inWay(eye, b, q)) ? FALL_HID[2] : 0);
       /* where they are, and where they are sliding to */
@@ -3152,8 +3156,9 @@ export class Ride {
     let u = 1;
     if (this.env.clear && L.fallT > 0.2) {
       const them = [A[0], A[1] + 0.4, A[2]];
+      const out = them.map((q, k) => q + (this.camPos[k] - q) * 0.2);
       for (; u > 0.3; u -= 0.17) {
-        if (this.env.clear(them.map((q, k) => q + (this.camPos[k] - q) * (u + 0.06)), them)) {
+        if (this.env.clear(them.map((q, k) => q + (this.camPos[k] - q) * (u + 0.06)), out)) {
           break;
         }
       }
@@ -3162,6 +3167,35 @@ export class Ride {
     for (let k = 0; k < 3; k += 1) {
       const q = A[k] + (k === 1 ? 0.4 : 0);
       cam[k] = q + (this.camPos[k] - q) * this.pull;
+    }
+    /* IN A FILM IT DOES NOT GO THROUGH A TREE to get there: on its way round it
+     * was in the trunk of a pine for eight pictures, and in a wall of logs they
+     * had come to rest against. A film can cut, so it is there at once, and
+     * stands there and turns with them for the rest of that fall. */
+    let cut = false;
+    const { clear } = this.env;
+    if (this.edit && clear && clear.nose) {
+      const held = this.fallHeld;
+      const t = this.edit.t;
+      if (held && t >= held.t && t - held.t < 120) {
+        held.t = t;
+        for (let k = 0; k < 3; k += 1) {
+          this.camPos[k] = held.at[k];
+          cam[k] = held.at[k];
+        }
+        this.pull = 1;
+      } else if (u < 0.5 || !clear.nose(cam, [cam[0], cam[1] + 0.02, cam[2]])) {
+        w[1] = Math.max(w[1], this.dh.ground.floor(w[0], w[2]) + 1.2 + Math.min(1, gone) * 1.2);
+        cut = clear.nose(w, [w[0], w[1] + 0.02, w[2]]) && clear(w, [A[0], A[1] + 0.4, A[2]].map((q, k) => q + (w[k] - q) * 0.2));
+        if (cut) {
+          this.fallHeld = { t, at: w };
+          this.camPos = w.slice();
+          this.pull = 1;
+          for (let k = 0; k < 3; k += 1) {
+            cam[k] = w[k];
+          }
+        }
+      }
     }
     /* mostly the rider, and a little of where their bike has got to: never so
      * much of it that they are out toward the edge of the picture, which gets
@@ -3181,7 +3215,7 @@ export class Ride {
     const due = 1 - e * e * (3 - 2 * e);
     /* and no quicker round than can be watched, from however far off */
     const turned = (10 * dt) / Math.max(1e-4, this.fallQ.angleTo(this.quat));
-    this.fallQ.slerp(this.quat, Math.min(1, turned, L.fallLeft > 0.001 ? 1 - due / L.fallLeft : 1));
+    this.fallQ.slerp(this.quat, cut ? 1 : Math.min(1, turned, L.fallLeft > 0.001 ? 1 - due / L.fallLeft : 1));
     L.fallLeft = due;
     this.quat.copy(this.fallQ);
     this.useQuat = true;

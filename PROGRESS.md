@@ -88470,6 +88470,25 @@ set up page rule for 661 to 700 wide (6f2cf2d4) set 11.5px over the bikes' 10.5p
 on the same button. Now 11px, a shade tighter. ridewords and words pass. CSS
 only, no latency change.
 
+### GT list 25: tablets upright, a zoomed page, and a card given back (2026-12-25, 19:00Z)
+
+- **The shadows after a closed lid.** When the graphics card is taken from the page and given back (a laptop that slept, a
+  driver that restarted), the game goes on, but the far shadow map is drawn once and was empty from then on: no stand, tree
+  or rock had a shadow for the rest of the visit, in GT, drift, the bikes and the surf. `lightOf`
+  (`src/maps/downhill/light.js`) draws it again in the next frame, as the quad's own light (`sunworld.js`) has always done.
+  New scene `cardback` takes the card and gives it back on three maps, on Low; without the mend it fails on all three.
+- **A tablet upright** (701 to 960 wide) had the rules of neither a phone nor a wide screen: the first tip lay on the
+  clock and on the minus of the help, the lamps on the order. Same places as on a phone now.
+- **A page zoomed to 125, 150 or 175 percent**, and a window 1000 wide: a big call lay on the order or ran into the note.
+- **The picture of the tyres** was under the first tip on every window up to 1300 wide, for whoever drives with less than
+  all of the help. **Went wrong:** the picture showed it and the new check did not. The race's title card was up in the
+  check, which hides the tip, so on keys the check had never looked at a tip at all. It takes the card down first, and
+  puts it back after, because two later checks read it.
+
+`GT_LIES` is asked at twelve sizes on keys, 500 by 850 to 4K and 21:9, and at eight by touch, in English and Russian.
+
+Latency: no change. One look at a flag in a frame in `aim`, and the map is drawn again only in the first frame after the
+card comes back.
 ### A gap fallen short of, and the helmet at a narrow alley (2026-12-25, whole runs, seeds 81 to 107)
 
 New riders over the ten tracks found two faults that the first thirty odd had not.
@@ -88540,3 +88559,77 @@ right, which is the menus' page and not this one's.
 What went wrong: the check for the loading page passed on the old tree at first, because it put the class on and not the
 page's own styles, which come and go with it. It asks `dressLoading` for the page now.
 Latency: style sheet only, nothing in a frame.
+
+### The film's lens and what a fallen rider lies against (2026-12-25)
+
+The release's own whole runs, on the version before the two mends above, found four things. One was the lift out of the
+waterfall. One was the robot: it let go of a trick on the very picture the wheels touched, at every landing, and so
+hopped down the first stairs of Sakamichi Steps at a third of a metre a second. No hand does that, and mashing the
+key at any rate a hand can keeps five metres a second, so the robot is slower with its thumbs now and the game is as
+it was. The other two were in the film after a fall: the lens in the trunk of a pine at Raijin Ridge for eight pictures,
+and in a wall of logs at Kaiserhang for three.
+
+Both were one fault. Where the lens stands beside a fallen rider is asked by what can be seen of them, and a rider who
+lies against a trunk was hidden from everywhere by that trunk. With nowhere good, the lens went in to a seventh of the
+way, which is on top of them and in the tree. It is asked from a little toward the lens now, so what they lie against is
+no wall. And in a film, where the way round would go through something, it cuts to the place, stands there and only
+turns with them. My first two goes at that cut again and again, four times in a fifth of a second: it has to stay
+where it cut to. In a run nothing cuts, as before.
+
+The two seeds are `--map=dhridge --by=touch --hour=night --mode=manual --seed=1.23` and `--map=dhkaiser --by=pad --hour=night
+--mode=manual --seed=1.55`: both fail on the code before (2c1321b7) and pass with only this put into it.
+
+Latency: no change while riding. One small sum more, ten times a second, while a rider is down.
+
+### The fan runs again (2026-12-25)
+
+The mend for the fan loaded in the middle of a run ("The fan who runs beside you, loaded in the middle of a run", above)
+stopped the fan from running at all, on every track, and I handed it over like that. The mesh for them was visible from
+the moment it was made, so the first stride was taken for shown already and never waited for, and `look` never came to
+its end. The load check passed, because with nobody running nothing is loaded. The GT thread found it: `rideday`, which
+has the check for the fan, failed three times out of three. I had run the scene `downhill` for it, which has none.
+
+The mesh is hidden until it is shown on purpose. `rideday` passes, and `rideloads` on Kaiserhang now also asks that
+somebody did run, so it cannot pass on nothing again. Timber Hollow and Pic de l'Ours rode with the same question put
+to them: a fan ran, and nothing was loaded on the way.
+
+### The random tester has thumbs (2026-12-25, 19:20Z)
+
+`ride-monkey` knew keys and a pad. With `--touch=1` it is a phone: one or two fingers down and drawn along, taps anywhere
+but on what leaves, and the phone turned now and then. Seeds 90 to 93 with `--end=1`, on seven tracks of the four games
+(gtring, gtnuit, gtridge, drhoshi, drkiri, dhsteps, surf): nothing broke. By hand as well: wheel and Go held while the
+phone is turned, and Go held while the pause comes up; both are let go of when the finger is.
+
+Looked at, nothing found: the graphics card taken away in a race and given back (the race goes on, list 25 is what was
+found there), and keys held when the window loses the focus (let go of). Left as it is, in all four games and on a quad:
+a page left for another tab in the middle of a run goes on where it was when one is back, and does not pause.
+
+Latency: no change, a check only.
+
+## 2026-12-25, drift's manga page does not follow you out of the game
+
+`ride-monkey` seed 77 on drkiri, one of the 36 tracks: Manga page pressed on the results and drift left before the page had
+loaded. It came up all the same, over the quad or the menu, with its light and its Back, and Back threw (the cars it goes
+back to were gone). `Take.dispose` lets go of a page still on its way now, as the bikes, surf and GT already did, and a page
+put away with the game does not open the results again (`src/game/drift/take.js`). The seed that failed twice passes, and
+`minigames-check drive` has a line that ends in an error on the page before the mend. Latency: none.
+
+## 2026-12-25, surf round twenty: the film of a heat, frame by frame
+
+Faults only. A bot's heat at each of the nine spots, then its film a tenth of a second at a time: is the lens in the sea, is
+the surfer in the picture, is there water between them. It was never in the sea. Two things found and mended:
+
+- At Forte Grande the shot from low in front of the drop was a second and a half of plain water. They start high there, on
+  a wave that has not stood up, so there is no room for the lens and the water puts it in beside them; it went on looking
+  as far under them as it does from fifteen metres off. It looks at them now by as much as it has been put in
+  (`shoot` in `surf.js`).
+- A jump out over the back was held to the end of its shot, and from in front that was an empty wave for more than a
+  second. The film cuts a third of a second after they have gone (`GONE_S` in `surfedit.js`), unless the wave was good
+  enough for both arms up, which is its own shot.
+
+Also run and nothing found: `ride-monkey` with the bot at all nine spots, twelve seeds; every page in the nine languages at
+four sizes; whole heats by careless hands on six small phones at six spots.
+
+What went wrong: the first try at the check for the second had them ride out and not jump out, which the edit already
+left out, so it passed for the wrong reason on the old tree. It jumps now, and fails there with 1.20 s.
+Latency: only while a film plays, and nothing measurable there.

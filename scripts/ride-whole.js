@@ -95,7 +95,7 @@ const WATCHER = `
   /* a number of this moment's own, the same for a second or two */
   const lot = (k) => { const q = Math.sin((Math.floor(W.n / 90) + 1) * 12.9898 * k + SEED_IN) * 43758.5453; return q - Math.floor(q); };
   const bend = (s) => r.model.bendAt(s, legAt(r.course, s));
-  let wander = 0; let next = 300; let hop = 0; let idle = 0;
+  let wander = 0; let next = 300; let hop = 0; let trick = 0; let idle = 0;
   let heldBy = 0;
   let thumb = null;
   const touchHold = { pedal: false, brake: false, hop: false };
@@ -107,7 +107,10 @@ const WATCHER = `
     if (r.mode === 'assist') S.steer = Math.max(-1, Math.min(1, bend(Math.min(r.course.length - 2, m.s + 3)) * 9 * (0.4 + lot(5)) + wander));
     else S.steer = Math.max(-1, Math.min(1, S.steer + wander * 0.5));
     if (W.n >= next) { next = W.n + 60 + dice() * 420; const what = dice(); hop = what < 0.55 ? W.n + 14 + dice() * 40 : 0; if (what > 0.9 && r.state === 'run') W.view = true; if (what > 0.6 && what < 0.7) idle = W.n + 50; }
-    S.hop = W.n < hop || (m.air && lot(7) > 0.6);
+    if (m.air && lot(7) > 0.6) trick = W.n + 7;
+    /* (and nobody lets go of a trick on the very picture the wheels touch: done
+     * at every landing that is a hop each time, and none of them ridden) */
+    S.hop = W.n < hop || W.n < trick;
     if (W.n < idle) { S.pedal = 0; S.brake = 1; }
     const go = r.state === 'wait' || r.state === 'run';
     if (!go) { S.pedal = 0; S.brake = 0; S.steer = 0; S.hop = false; }
@@ -309,7 +312,7 @@ for (const map of MAPS) {
   for (const by of BY) {
     for (const hour of HOURS) {
       for (const mode of MODE) {
-        await whole(map, by, hour, mode, SEED * 100 + turn);
+        await whole(map, by, hour, mode, Math.round(SEED * 100) + turn);
         turn += 1;
       }
     }

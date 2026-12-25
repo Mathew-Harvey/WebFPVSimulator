@@ -1591,6 +1591,19 @@ console.log('the film');
   check('a friend who had them in shot is used, through a blink, and named', by.has('Kaia') && mine.length > 3 * 7 * 30 * 0.9 && mine.every((q) => q.f), String(mine.length));
   check('and not for a glance', !G.some((q) => q.cut && q.t - G.find((g) => g.w === q.w).t > 19 && q.t - G.find((g) => g.w === q.w).t < 21));
 
+  /* Off a jump out over the back of it, and a second of the sea after that: the lens is in
+   * front, and what it had was the wave they left (2026-12-25). */
+  const over = film().F;
+  const away = over.filter((q) => q.w === 0);
+  const off = away[away.length - 1];
+  /* (off the top of a jump, which is a shot that is held to its end) */
+  for (const q of away.slice(-24)) q.state = 2;
+  away.push(...Array.from({ length: 36 }, (_, i) => ({ ...off, state: 4, u: 80, t: off.t + (i + 1) / 30, at: off.at + (i + 1) / 30 })));
+  away.push(...over.filter((q) => q.w === 1).map((q) => ({ ...q, at: q.at + 1.3 })));
+  planEdit(away);
+  const empty = away.filter((q) => !q.out && !q.again && q.w === 0 && q.state === 4 && q.u > 73).length / 30;
+  check('and whoever goes out over the back is not waited for', empty > 0 && empty < 0.6, `${empty.toFixed(2)} s of the wave they left`);
+
   /* A wave cut short, by the set up page in a room or a setting changed on the
    * pause, is a film all the same: one with a single moment in it stopped the
    * results from coming up. */
@@ -1923,6 +1936,43 @@ console.log('how it is drawn');
       }
     }
     check('whoever waits for a wave is sat on the water where its rope will be', !odd && worst < 0.01 && far < 0.5, `${odd}${worst.toFixed(3)} m off it, ${far.toFixed(2)} m from the rope's place`);
+    /* THE FILM'S SHOTS OF THE DROP, at every spot: at Forte Grande the one from
+     * low in front was a second and a half of plain water (2026-12-25) */
+    let missed = '';
+    let looks = 0;
+    for (const id of ['surf', ...Object.keys(SPOTS)]) {
+      for (const size of ['clean', 'heavy', 'giant']) {
+        for (const shot of ['under', 'boat', 'ahead']) {
+          const B = makeBreak(size, id === 'surf' ? RYUJIN : SPOTS[id]);
+          const m = new SurfModel(B, 'assist');
+          const from = atRope(B, 0);
+          m.reset(0, from);
+          const G = Object.assign(Object.create(Surf.prototype), {
+            at: { brk: B }, people: { out: 0 }, cam: [0, 0, 0, 0, 0, 0], off: null, give: 0, pull: 1, fov: 70, t: from,
+          });
+          const e = { set: 0, t: 0, from: 0, q: {} };
+          for (let i = 0; i < 60 && m.state === 'tow'; i += 1) {
+            for (let j = 0; j < 8; j += 1) {
+              m.step(SURF_STEP, ROPE, G.t);
+              G.t += SURF_STEP;
+            }
+            e.t += 1 / 30;
+            G.shoot(SHOTS[shot], { set: 1, at: 0, h: m.h }, m, 1 / 30, e, 0, m.y);
+            const c = G.cam;
+            const f = [c[3] - c[0], c[4] - c[1], c[5] - c[2]];
+            const d = [m.x - c[0], m.y + 0.9 - c[1], m.z - c[2]];
+            const flat = Math.hypot(f[0], f[2]);
+            const on = d[0] * f[0] + d[1] * f[1] + d[2] * f[2];
+            const up = (d[1] * flat - ((d[0] * f[0] + d[2] * f[2]) / flat) * f[1]) / on / Math.tan((G.fov * Math.PI) / 360);
+            looks += 1;
+            if (!(on > 0) || Math.abs(up) > 0.95) {
+              missed = `${id} ${size} ${shot} ${up.toFixed(2)}`;
+            }
+          }
+        }
+      }
+    }
+    check('in the film whoever is on the rope is in the picture, from every shot there is of it', !missed && looks > 2000, `${missed} ${looks} looks`);
     check('and a fall that is the first thing there is to see is seen from somewhere', !nowhere, nowhere);
     check('and alone their eyes are on the sea, out of the water and on no spring', !wet && jumps < 0.4, `${wet} ${jumps.toFixed(2)} m in one picture at the most`);
     /* and the friends of whoever waits in a room see them sat there too, beside

@@ -88515,6 +88515,10 @@ Faults only. Found and mended, each with a check that was run on the old tree an
 - On the smallest phones (320 by 568, which is also what a newer one set to show everything bigger is wide, and 568 by
   320) Pop lay on the speed, Stall on the meter and the lesson on the score. What is on the wave and its pages are a sixth
   smaller there and nowhere else.
+- When the first thing there was to see was somebody coming off (a page over a film that opens on a fall, straight from
+  the surfer's own eyes) the lens was no place at all, and the picture was empty until they were up. `ride-monkey` found it
+  at Banshee Head on seed 202. How far the lens is kept over the heaps is set with the rest of a cut now, and check:surf
+  has such a fall at every spot.
 
 Looked at and nothing found: two whole heats from the title page on a phone each way up, with the World list, the manga
 page and the film between them; whole heats at 3840 by 2160, 3440 by 1440, 2560 by 1440, 2560 by 1080, 1024 by 768, 900 by

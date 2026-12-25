@@ -86337,3 +86337,62 @@ here, not timed on a graphics card.
 minigames-check --only=gt failed one line, the order of the pause's rows, which still asked for "Your best" where the row
 is "Beside you" since ca15c27d. The words in the check are the row's now; nothing it asks for is looser. Run again: all
 passed. Latency: none, a check.
+
+## 2026-12-25: the GT check follows the renamed pause row
+
+- GT's pause row "Your best" is "Beside you" since its medal cars; the gt scene still looked for the old words and failed on the joined tree. It accepts either, as the bikes' line does.
+
+Checked: minigames-check gt all passed.
+
+## 2026-12-25: GT's new best says by how much
+
+- "New best lap" was the only one of the four without the amount. It reads "New best, -0.42" when there was a best before, as the bikes' does; the first ever stays "New best lap".
+
+Checked: minigames-check gt all passed (its film check failed once on the first run and passed on the next two, one of them without this change); lint:i18n. Latency: none.
+
+## 2026-12-25, GT: Christmas Day, the ninth list
+
+Mat, 2026-12-25 01:09Z: "use this time to polish and keep generating improvement lists and doing them".
+
+- **A see through car on the next medal's time.** Practice had nothing to chase until there was a best lap. The pause row
+  "Beside you" picks nobody, your best, the next medal, or the next on the list (`src/game/gt/pacer.js`). The gap says whose
+  it is under it. The car fades out by the lens and by yours.
+- **A paint shop.** A fourth livery is the player's own: two of 14 colours, one of seven patterns, a number to 99
+  (`src/car/paintshop.js`, `ownpaint.js`). It is on the car, the dash, the film, the manga page and in friends' rooms. It
+  travels in the three marks a seat already carried, so the board is unchanged by it.
+- **The lap of whoever is one above you on the track's list.** A race car's lap brings its run along when it is posted, as
+  a bike's does (`src/share/ridetape.js`, a second kind; 2 to 6 KB). From the pause or from Best laps. "You beat NAME!" and
+  the one above them is next. Needs board f073ec0, and says plainly when the list has none.
+
+Latency: the see through car is the one there already was, one at a time, so no draw more. Paint is about 45 ms and is
+done only in the garage, or for a friend on the grid before the lights. The list's lap is read once, when asked for, and
+the tape is written when the list opens, never in a lap. Proxies, not timed on a graphics card.
+
+Checked on the joined tree: check:gt rules, drill, pace, tape and shop on all nine (42 each); minigames-check gt, gtcup,
+gtfilm, gtload, gtshots, gttouch, controls, fit, ride; together-shots gt; check:rides; ride-monkey 65 and 66;
+lint:preload; a seeded race without a player is the same as before, so the nine films stand. check:lists has two fails
+("moves no button", 15 pixels), the same two on the release branch without any of this. `npm run verify` not run: no
+change to the plant, the ABI or the build.
+
+What went wrong: a ghost a length behind filled the bottom of the picture as a green sheet; the paint shop's first
+name for painting a car took the place of the films' tyre wear; "Silver lap!" hid "You beat NAME!".
+
+## 2026-12-25: the locked track's Steam page clicks and pops in
+
+- The offer a locked track opens was the one page of the games still silent and still appearing with no movement. Its moves, choices and Back sound as on the other pages, and the card pops in (off for reduced motion).
+
+Checked: check:steamlock all pass; walked with keys at 1280x720 and 390x844 (sounds counted: select, move, move, back). Latency: none, the offer is a menu page.
+
+## 2026-12-25: GT's paint shop walked and put into nine languages
+
+- The new paint shop's words (rows, the 14 colours, the patterns), and the next medal ghost's two lines, are in all nine languages. German says Farbe 1 and Farbe 2: Hauptfarbe did not fit the column on a phone on its side.
+- On a phone held upright the sheet lay over the whole of the car being painted. The lens now goes back and tips, so the car stands whole under the page (gt.js, garage only).
+- The paint chips under a row's opening button were half under the button. There is room between them now.
+
+Checked: minigames-check gt, fit and menu all passed; lint:i18n; lint:preload; walked with keys at 1280x720 (de), 844x390 (de), 390x844. Latency: none (menu camera and styles only).
+
+## 2026-12-25: GT's rival words in nine languages
+
+- "Next on the list" and the lines around racing a lap off the track's list, with a pilot's name kept as typed, are in all nine languages (three patterns added).
+
+Checked: lint:i18n; lint:preload; the lines run through tr() in German and Japanese. Latency: none.

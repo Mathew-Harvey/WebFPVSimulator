@@ -4661,8 +4661,8 @@ async function sceneGt() {
     /* who that is, round and round: the best, the next medal's, nobody */
     const whos = [];
     await ev(`${GR} r.fast = r.best.t; r.best.t = 70; return 1;`);
-    for (let i = 0; i < 5; i += 1) {
-      if (i === 3) {
+    for (let i = 0; i < 7; i += 1) {
+      if (i === 4) {
         /* and for whoever has gold there is no next */
         await ev(`${GR} r.best.t = 60; return 1;`);
       }
@@ -4670,7 +4670,26 @@ async function sceneGt() {
       await ev(`${GR} r.toggleGhost(); return 1;`);
     }
     await ev(`${GR} r.best.t = r.fast; return 1;`);
-    check('who drives beside you is your best, a car on the next medal\'s time, or nobody', whos.join() === 'Your best: own,Next medal: medal,Nobody: none,Your best: own,Nobody: none' && await ev(`${GR} return r.prefs.ghost === 1;`), whos.join());
+    check('who drives beside you is your best, a car on the next medal\'s time, a lap off the list, or nobody', whos.join() === 'Your best: own,Next medal: medal,Next on the list: own,Nobody: none,Your best: own,Next on the list: own,Nobody: none' && await ev(`${GR} return r.prefs.ghost === 1;`), whos.join());
+    /* and a lap off the list: the one next above, and when that is beaten the
+     * one above it */
+    await ev(`${GR} const { pacer } = await import('/src/game/gt/pacer.js'); const { setGhostSource, tapeOfLap } = await import('/src/share/rideghosts.js'); const L = r.R.length; const T = { a: 64.2, b: 68.5, c: 71.8 }; window.__keptLap = ['best', 'ghost'].map((k) => ['webfpv.gt.' + k + '.v1.' + r.prefs.car, localStorage.getItem('webfpv.gt.' + k + '.v1.' + r.prefs.car)]); const tape = (t) => tapeOfLap(pacer(r.player.spec, 1.03, 0, L, t, 100).path, 100, L, Math.round(t * 1000)); r.best.t = 68.9; localStorage.setItem(window.__keptLap[0][0], JSON.stringify(r.best)); setGhostSource({ list: async () => [['a', 'Moss Hopper'], ['b', 'Kite Runner'], ['c', 'Slow Coach']].map(([id, name]) => ({ id, name, ms: T[id] * 1000 })), read: async (id) => tape(T[id]) }); r.prefs.ghost = 2; r.toggleGhost(); return 1;`);
+    const foeOne = await until(`${GR} return Boolean(r.rival) && r.beside().path === r.rival.path;`, 5000);
+    const foeIs = await ev(`${GR} const b = r.rival.by; return [r.prefs.ghost, r.pauseValues()['ride-ghost'], b.length, Math.abs(b.at(-1) - 68.5) < 3, b.every((t, i) => !i || t > b[i - 1])].join();`);
+    check('the lap of whoever is one above you on the list is beside you when it is asked for', foeOne && foeIs === '3,Kite Runner,26,true,true', foeIs);
+    /* found from the best laps too, a press from going round with them */
+    await ev(`${GR} r.prefs.ghost = 1; r.rival = null; r.bestLaps(); return 1;`);
+    const foeAsk = await until("return Boolean(document.querySelector('.gt-over .gt-foe'));", 5000) ? await ev("return document.querySelector('.gt-over .gt-foe').textContent;") : '';
+    await snap(page, 'gt-foe');
+    await ev("document.querySelector('.gt-over .gt-foe').click(); return 1;");
+    const foeOn = await until(`${GR} return !document.querySelector('.gt-over') && r.state === 'race' && r.race.practice && r.prefs.ghost === 3 && Boolean(r.rival) && r.rival.name === 'Kite Runner';`, 5000);
+    check('and it is a press on the best laps', foeOn && foeAsk === 'Race Kite Runner, 1:08.500', foeAsk);
+    await ev("window.__stopAt = (r) => r.player.lap === 1 && r.player.dist > 330; await window.__lapAt(40, 0.9); return 1;");
+    await ev(`${GR} r.lapDone({ kind: 'lap', car: r.player, ok: true, time: 68.2, splits: [], n: 3 }); return 1;`);
+    const foeSaid = await ev("return document.querySelector('.gt-call') ? document.querySelector('.gt-call').textContent : '';");
+    const foeTwo = await until(`${GR} return r.rival && r.rival.name === 'Moss Hopper' && r.beside().path === r.rival.path;`, 5000);
+    check('beaten, it says so and the one above them is next', foeTwo && /You beat Kite Runner!/.test(foeSaid), foeSaid);
+    await ev(`${GR} const { setGhostSource } = await import('/src/share/rideghosts.js'); setGhostSource(undefined); for (const [k, v] of window.__keptLap) localStorage.setItem(k, v); r.best = JSON.parse(window.__keptLap[0][1]); r.ghost = JSON.parse(window.__keptLap[1][1]); r.prefs.ghost = 1; r.rival = null; return 1;`);
     /* what to press, for what is in the hand */
     const tips = await ev(`${GR} const was = r.hands.who; const first = r.hands.first; const o = {}; for (const k of ['keys', 'pad', 'radio', 'wheel', 'touch']) { r.hands.who = k; r.hands.first = false; o[k] = r.tips(); } r.hands.who = was; r.hands.first = first; return o;`);
     check('the tips are for the one thing in the hand', /^W to go/.test(tips.keys) && !/stick|trigger/i.test(tips.keys) && /^Right trigger/.test(tips.pad) && /^Stick forward/.test(tips.radio) && !/\bW\b/.test(tips.radio) && /^Pedals/.test(tips.wheel) && /^Drag/.test(tips.touch), JSON.stringify(tips));
@@ -4813,6 +4832,8 @@ async function sceneGt() {
     await ev("const i = document.querySelector('.name-dialog input'); i.value = 'Ring Girl'; i.dispatchEvent(new Event('input')); return 1;");
     await page.tap('Enter');
     check('then the lap goes up', await until(`const s = window.__rideSent[0]; return Boolean(s && s.hill === 'gtring' && s.mode === 'assist' && s.ms === ${Math.round(least * 1000)} && !s.crashes);`, 8000), JSON.stringify(await ev('return window.__rideSent')));
+    const ran = await ev("const { lapOn } = await import('/src/share/rideghosts.js'); const { ghostWrong } = await import('/src/share/ridetape.js'); const { ring } = await import('/src/maps/gtring/course.js'); const s = window.__rideSent[0]; const g = lapOn(s.ghost, ring().length); return [typeof s.ghost, s.ghost ? ghostWrong(s.ghost, s.ms) : '-', g ? g.path.length / 4 : 0].join();");
+    check('with the lap itself beside it, for whoever is one below', /^string,,[5-9]\d\d$/.test(ran), ran);
 
     await press(page, 'KeyG', 'g', 71);
     check('G is the garage', await until(`${GR} return r.state === 'garage';`, 5000));

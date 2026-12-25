@@ -90,6 +90,7 @@ const CSS = `
 .gs-row small { display: block; margin-top: 2px; font: 800 12px/1.3 var(--ui-font); font-style: normal; text-wrap: balance; }
 /* clear of the shadow of the button over it */
 .gs .gs-row button.gs-open + small { margin-top: 5px; }
+.gs .gs-row button.gs-open + .gs-paints { margin-top: 8px; }
 .gs-row button { height: 38px; padding: 0; font: 900 19px/1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 3px 3px 0 var(--i); cursor: pointer; }
 .gs-row button.gs-open { width: 100%; height: auto; min-height: 38px; padding: 5px 8px; font: 900 italic 19px/1.1 var(--ui-font); }
 /* a row with a page behind it and nothing to turn is one wide button, its

@@ -86464,3 +86464,9 @@ Checked: lint:i18n; lint:preload; lines run through tr() in Japanese and German.
 - "Best lap", "Best heat" and "Best ride" on those cards were half English in the Steam languages (three patterns added).
 
 Checked: minigames-check menu, fit and tracks all passed; lint:i18n; lint:preload; seen at 1280x720 in English, German and Japanese. Latency: none (a menu page's styles).
+
+### 2026-12-25 10:01Z, release thread: another check behind its own game
+
+gthours failed "its seat is made in the garage, not when Race is pressed". The seat was made: what says whose it is has
+held the car and its paint since the paint shop, and the check compared it with the car alone. It asks the game's own
+seatFor now. Run again: all passed. Latency: none, a check.

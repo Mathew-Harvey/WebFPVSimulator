@@ -7568,5 +7568,10 @@ export default {
 "1xn426r": "Je peux attendre.",
 "rlrdbn": "Tout en douceur.",
 "10ln7iz": "Tu reviens sur {0} : encore {1} s",
-"1dxyafn": "{0} revient sur toi : à {1} s"
+"1dxyafn": "{0} revient sur toi : à {1} s",
+"zb0z0q": "Donut !",
+"dabu0b": "Donut x{0}",
+"1ro1uk1": "Tente un donut",
+"1oeklcb": "Les gaz, braque à fond, tire le frein à main",
+"ebkaps": "À l’arrêt : les gaz, braquage à fond et frein à main, et c’est un donut."
 };

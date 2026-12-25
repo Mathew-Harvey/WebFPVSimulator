@@ -87463,3 +87463,11 @@ through it now.
 
 Checks: minigames-check --only=surftouch and fit passed; ride-check --only=dhsteps 122/0; lint:i18n ok; lint:preload
 ok. Looked at all four results in Russian at 844x390. Latency: none.
+
+## 2026-12-25, the film screen's camera button, and the bikes' lamp line
+
+The film's camera button showed only the camera's name by the clock ("The broadcast"), which did not say it was a
+button that changes the camera. A small "Camera" stands by it now, left off small screens. The bikes' new set up line
+"With a lamp on your bars." is in the nine languages.
+
+Checks: minigames-check --only=film passed; lint:i18n ok. Latency: none.

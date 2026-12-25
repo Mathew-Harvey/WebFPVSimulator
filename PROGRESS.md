@@ -85574,3 +85574,18 @@ shot down at the ground: the question was what is between, not how near.
 Latency: none. Nothing between a hand and the picture is touched, no draw is
 added, and the search for a lens is made as the film is cut. By reading, not
 timed.
+
+## 2026-12-25: list nine, the filming table on a game pad
+
+- The table at the end of a filming round could not be worked from a pad: no button was lit and the D-pad did nothing. The D-pad walks it now, A presses and B puts it away. The sticks and the keys are left to the quad.
+- The "Round over" note said to press F with a pad in the hand. It shows the pad's menu button, and the pause that button opens lights Results.
+- Filming pages at 3840 by 2160: the pickers and the table grow with the window, nothing to mend.
+
+Checked: a filming round walked on a fake pad to the table and Film again; minigames-check driftbots with three new steps for the pad, menu and overpause. Latency: a D-pad read a frame while that table is up, after the round is over; nothing while flying a take.
+
+## 2026-12-25: GT's set up words and drift's four lines in nine languages
+
+- Added ahead of their code joining: GT's grid, traction control, ABS and brake balance lines and its four controls, and drift's fast bend calls.
+- GT's "4 of 9" would read "4 9" in German, as that pattern is a trick's: asked GT to write it as 4 / 9, which needs no words.
+
+Checked: lint:i18n (7508 strings); the lines looked up in German, Japanese, Russian and Chinese. Latency: none.

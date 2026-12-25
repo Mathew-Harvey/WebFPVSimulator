@@ -112,6 +112,9 @@ body.is-gt .df-hud { display: none !important; }
 .gt:has(> .gt-lights:not([hidden])) .gt-note { top: calc(15% + clamp(34px, 4.4vw, 60px) + 62px) !important; }
 .gt-side { position: absolute; top: calc(52% - 66px); height: 132px; width: 58px; background: var(--k); clip-path: polygon(0 0, 44% 0, 100% 50%, 44% 100%, 0 100%, 52% 50%); opacity: 0; }
 .gt-side::after { content: ''; position: absolute; inset: 7px 9px 7px 11px; background: var(--amber); clip-path: polygon(0 0, 36% 0, 100% 50%, 36% 100%, 0 100%, 62% 50%); }
+/* (from the seat, under the door's mirror: it lay over the one thing that shows
+   who it is) */
+.gt:not(.has-touch) .is-inside > .gt-side { top: calc(70% - 66px); }
 .gt-side.on { opacity: .95; } .gt-side.is-l { left: 256px; transform: scaleX(-1); } .gt-side.is-r { right: 40px; }
 .gt-lights { position: absolute; left: 50%; top: 15%; transform: translateX(-50%) rotate(-1deg); display: flex; gap: 12px; padding: 14px 18px; background: var(--k); border: 5px solid var(--p); box-shadow: 0 0 0 5px var(--k); }
 .gt-lights i { width: clamp(34px, 4.4vw, 60px); aspect-ratio: 1; border-radius: 50%; background: #3a2030; border: 4px solid #000; }

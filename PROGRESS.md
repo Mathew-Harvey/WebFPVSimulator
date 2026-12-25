@@ -87752,6 +87752,38 @@ Checks: minigames-check --only=tracks passed; check:rooms 238 passed, 0 failed; 
 "Rear wing" and its line, "Pole Position", "By a Nose" and the reworded No Aids line are in the nine languages.
 lint:i18n ok (7757). Latency: none.
 
+## 2026-12-25, GT: Christmas Day, the eighteenth list
+
+Mat, 2026-12-25 01:09Z: "use this time to polish and keep generating improvement lists and doing them".
+
+1. **What a race does is learnt before it counts.** Measured in node, `race.step` with twelve cars is 0.17 ms at the
+   median and 0.9 at the 99th hundredth, and that second number had doubled since the seventh list. It is not work: every
+   slow frame is one where V8 threw a function away on meeting something for the first time (a first place lost, a first
+   lap ended) and ran it slowly until it had it again, some thirty frames in a row as lap one ended. The unseen race in
+   the garage (`rehearse`) ran fifteen seconds and never saw a lap end. It runs fifty now, still three thousandths a frame
+   and never after Race is pressed, and three fields that cars were given in mid race are there from the start. Over two
+   tracks, three runs each, with two at a time on a busy machine: about a fifth fewer frames over 0.6 ms, and the runs
+   differ by nearly that among themselves. Tried and left out: setting every whole number in a car to a fraction
+   beforehand, which made everything slower.
+2. **A photo finish.** Four races in twenty four had somebody within a tenth of a second of the player at the flag. It is
+   said, with who and by how much, and the film behind the results is of it, at an eighth of the speed as they cross. On
+   the way: in every film of a pass, half of the other car was behind the results. The view is put by where the page ends.
+3. **A rear wing**, on Race car only, seven steps, set in the garage. `winged` in `help.js`: push on both axles against
+   drag. One driver, a lap each way: three up is 0.65 s at Golden Ridge, three down 0.85 at Grande Nuit and 0.4 at Parco
+   Veloce. The first numbers gave the front too little and the car only pushed wide: the new check in `cars` caught it.
+   Nobody who leaves it alone has a different car, to the last digit.
+4. **Two more achievements**: pole, and a photo finish won. "No Aids" asked for Assists on Manual, which GT has no step
+   called. And both cars on those cards were one small hatchback: a race car with a wing now, and one that slides.
+5. **From the seat the arrow for a car beside you lay over the door's mirror**, which is what shows it. It is under it.
+6. Measured, nothing to mend: the lens from behind, the bonnet and the seat, frame to frame, at 60, 100 and 144 a second.
+
+**Latency:** no change to the input path or to what is drawn in a race; the garage does what it did for longer. By
+reading the change and by `race.step` in node; no card here.
+**Checks:** gt-check on all nine circuits (347 to 378 passed each, 0 failed; the arrow and the cards came after it and
+are of the page only), and on the joined branch minigames gt, gtshots, gtquali, gtcup, gttouch, gtload, gtwheel,
+achievements and words; check:achievements 11 passed; ride-monkey seeds 77 and 78; the nine films are the seeds they were; a seeded race
+is the same to the last digit; lint:i18n and lint:preload. gtshots failed once: a race in it ended in a real photo
+finish, and the check knew two ways for a race to end. `npm run verify` was not run: no plant, ABI or build change.
 ## 2026-12-25, the next track arrives on a game's page
 
 Moving along a game's tracks, the big picture and the track's name were simply there the next instant, a cut where the rest
@@ -87830,3 +87862,48 @@ once and failed once, because a move is handed to the page with the next frame a
 frames now. Not tried: a real phone.
 
 Latency: none added. A press is the same one line it was, and there is nothing in a frame but one comparison.
+
+Later in the same round:
+
+- YOUR OWN BEST WAVE. The Set up page has always had somebody surfing behind it in the player's colours. Once there is
+  a wave of theirs of 3 or better at that spot, it is that one, first, with "Your best wave here" and its mark in the
+  corner. The heat's own tape is made into a ride like the lineup's as the page is turned (`src/game/surfmine.js`):
+  thirty moments a second in whole numbers, 52 KB at the most, one a spot, on this machine only, and not shown on a
+  wave whose shape has been changed since.
+- The lesson went on asking for a turn up to the lip after an air off it, on a long low shoulder. A jump counts.
+- What went wrong: the lead of a pad and the line that says who leads the heat had one name, `this.lead`. For an hour of
+  this branch (da52a10ba to here) every second wave stopped half a second in, for nothing. My own pictures of the
+  unplugged pad were all of a first wave. A clip of a whole heat for the other thing found it; the check has the line in it now.
+
+Three new checks. Latency: nothing while anybody surfs; the wave is packed once, as the page is turned.
+
+
+## 2026-12-25, a way past the drift rival card on a phone
+
+The card that introduces a rival (and a track, the first time) ends on the gas or the brake, and while it is up the phone's
+pedals are not drawn, so a player on glass had no way past it that the screen showed. A press anywhere on the card ends it
+now, and it says Skip in its corner, as the surfing lesson does. Keys and pads are as before.
+Checks: minigames-check drivecircuit all passed, with a line for it; seen at 844x390. Latency: none, one listener on a
+card that is up before the start.
+
+## 2026-12-25, a two line banner in another language
+
+Getting out to film a race in Chinese (or any Steam language) showed "Hold W to take off" and "Chase the cars, or pause
+and pick Race it yourself" half in English: the banner is one string of two lines, and the pattern "Hold {0}" took the
+second line into its hole. The banner and the screen reader's line are now said line by line (src/ui/ui.js).
+Checks: minigames-check words (new, both lines fail on the old code), lint:i18n ok. Latency: none, the words are built
+once when the banner changes.
+
+## 2026-12-25, the achievements page and the film's card arrive too
+
+The track page, the set up sheet and the results settle in as they come; the achievements page and the film's end card
+were simply there the next frame. They arrive the same way now (scale and fade only, none under reduced motion).
+Checks: minigames-check film and achievements all passed. Latency: none, menus.
+
+## 2026-12-25, the fireworks over a finish are up only when they are seen
+
+`stats().firing` in src/maps/downhill/night.js said they were up while the frame or two that warms them was still owed,
+though the group they are in was hidden by day: on a slow machine the ride's own check read that as fireworks by day. It
+asks whether the group is shown as well. Nothing drawn is different. Checks: minigames-check ride passed alone. Latency:
+none.
+

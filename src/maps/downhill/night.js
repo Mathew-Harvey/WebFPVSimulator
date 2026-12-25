@@ -414,7 +414,7 @@ void main() {
         }
       }
     },
-    stats: () => ({ flares: flares.length, lamps: flame ? flame.geometry.drawRange.count - flares.length : 0, made: made.length / 2, on: group.visible, firing: Boolean(works && works.visible) }),
+    stats: () => ({ flares: flares.length, lamps: flame ? flame.geometry.drawRange.count - flares.length : 0, made: made.length / 2, on: group.visible, firing: Boolean(works && works.visible && group.visible) }),
     dispose() {
       made.forEach((o) => o.dispose());
       group.removeFromParent();

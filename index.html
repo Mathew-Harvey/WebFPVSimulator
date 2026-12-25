@@ -3166,6 +3166,8 @@
       .is-bike .ride-flash.is-aside small { font-size: .62em; -webkit-text-stroke-width: 6px; }
       @media (pointer: coarse) { .is-bike .ride-flash.is-aside.is-aside { left: 20px; top: 210px; right: 59%; } }
       @media (pointer: coarse) and (orientation: portrait) { .is-bike .ride-flash.is-aside.is-aside { top: 282px; right: 34%; } }
+      /* the last split is not said large beside the time at the line, which it reached */
+      .is-bike.is-line .ride-split.is-odd, .is-bike.is-line .ride-split.is-even { animation: none; }
       /* a phone has room for a split's name at a little over its size, and for one time at the line */
       @media (pointer: coarse) and (orientation: portrait) and (max-width: 700px) { .is-bike .ride-split { --up: 1.2; } }
       @media (pointer: coarse) and (max-width: 700px), (pointer: coarse) and (max-height: 480px) { .is-bike.is-line .ride-top { visibility: hidden; } }

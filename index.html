@@ -2850,8 +2850,19 @@
       }
       .gate-page-cover .gate-grid {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) minmax(0, 0.55fr);
       }
+      /* The world is a strip under the four, its three pictures side by
+         side as the panels of a page are. */
+      .gate-page-cover .gate-card-world { grid-column: 1 / -1; }
+      .gate-card-world .gate-card-collage { grid-template-columns: 1.4fr 1fr 1fr; grid-template-rows: 1fr; }
+      .gate-card-world .gate-card-collage .gate-card-shot:first-child { grid-row: auto; }
+      .gate-card-world .gate-card-collage .gate-card-shot { object-position: 50% 45%; }
+      /* A strip has no height for a kicker over a name over a line, so the
+         line is what it says and the kicker goes to the far side. */
+      .gate-page-cover .gate-card-world .gate-card-kicker { left: auto; right: calc(var(--gc-bleed) + 14px); top: auto; bottom: 12px; }
+      .gate-page-cover .gate-card-world .gate-card-nm { right: 38%; }
+      .gp-world-quad { right: 3%; top: 4%; width: 20%; max-width: 230px; }
       /* Mini games and the Builder on the cover are plain third and fourth
          columns: the solo page's named areas mean nothing on this grid, and
          a name the grid does not have puts the card in an implicit track
@@ -5403,7 +5414,10 @@
           grid-template-areas: none;
           gap: 10px;
         }
-        .gate-page-cover .gate-grid { grid-template-columns: minmax(0, 1fr); }
+        /* Five doors on the cover since the world joined it: as five
+           strips each lost its kicker under its name, so they stand two by
+           two like every other page, and the world lies across the foot. */
+        .gate-page-cover .gate-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr); }
         /* Five panels on Multiplayer's first page since Maps and Tracks
            joined it: five strips a phone wide cut their kickers off, so they
            take the two column grid like every other page, and the odd one
@@ -5416,9 +5430,11 @@
         .gate-cards { --gc-bleed: 12px; }
         .gate-card-nm { left: calc(var(--gc-bleed) + 8px); right: calc(var(--gc-bleed) + 8px); bottom: 6px; }
         .gate-card-name, .gate-card-mp-host .gate-card-name { font-size: clamp(16px, 4.4vw, 24px); }
-        .gate-page-cover .gate-card-name { font-size: clamp(26px, 8vw, 40px); }
+        .gate-page-cover .gate-card-name { font-size: clamp(18px, 6.2vw, 34px); }
+        .gate-page-cover .gate-card-world .gate-card-name { font-size: clamp(26px, 9vw, 44px); }
+        .gate-page-cover .gate-card-world .gate-card-kicker { left: calc(var(--gc-bleed) + 8px); right: auto; top: 8px; bottom: auto; }
+        .gate-page-cover .gate-card-world .gate-card-nm { right: calc(var(--gc-bleed) + 8px); }
         .gate-card-blurb { display: none; }
-        .gate-page-cover .gate-card-blurb { display: block; font-size: 12.5px; }
         .gate-card-kicker { left: calc(var(--gc-bleed) + 8px); top: 8px; font-size: 10px; }
         .gp-solo-sfx, .gp-bub-a, .gp-bub-b, .gp-career-bub, .gp-free-sfx, .gp-build-bub, .gp-pilot-bub, .gp-dog-sfx, .gp-pilots-bub { display: none; }
         .gate-folio { display: none; }
@@ -5511,7 +5527,12 @@
           grid-auto-columns: minmax(0, 1fr);
           gap: 10px;
         }
-        .gate-card, .gate-card-career { grid-area: auto; grid-column: auto; }
+        .gate-card, .gate-card-career, .gate-page-cover .gate-card-world { grid-area: auto; grid-column: auto; }
+        .gate-page-cover .gate-card-world .gate-card-name { font-size: clamp(18px, 6vh, 28px); }
+        .gate-page-cover .gate-card-world .gate-card-kicker { left: calc(var(--gc-bleed) + 8px); right: auto; top: 8px; bottom: auto; }
+        .gate-page-cover .gate-card-world .gate-card-nm { right: calc(var(--gc-bleed) + 8px); }
+        .gate-card-world .gate-card-collage { grid-template-columns: 1fr; }
+        .gate-card-world .gate-card-collage .gate-card-shot:not(:first-child), .gp-world-quad { display: none; }
         .gate-head-title { font-size: 18px; }
         .gate-card-nm { left: calc(var(--gc-bleed) + 6px); right: calc(var(--gc-bleed) + 6px); bottom: 5px; }
         .gate-card-blurb, .gate-page-cover .gate-card-blurb { display: none; }

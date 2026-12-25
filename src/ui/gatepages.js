@@ -113,6 +113,19 @@ export const GATE_SIDES = [
     caption: 'Draw your own track or map from above, then fly it.',
     action: 'builder',
   },
+  /* The world, a strip under the four: a globe to turn, a box to type an
+   * address in, and every map we have where it lives (world.html). The
+   * owner, 2026-12-25: "use the globe as the place to located the maps",
+   * "i want to be able to fly anywhere on earth". The three pictures are
+   * frames of the game over real places, cut once. */
+  {
+    id: 'world',
+    label: 'The world',
+    kicker: 'Fly anywhere on Earth',
+    arts: ['assets/gate/world-city.jpg', 'assets/gate/world-pyramids.jpg', 'assets/gate/world-jungle.jpg'],
+    caption: 'Your street, the pyramids, the Amazon. Spin the globe or type a place, and fly there.',
+    action: 'world',
+  },
 ];
 
 /*
@@ -711,6 +724,9 @@ const SCENES = {
   builder: () => [
     { cls: 'gp-pencil', svg: svg('0 0 124 82', pencil()) },
     { cls: 'gp-build-bub', svg: svg('0 0 170 100', bubble(170, 80, ['MAKE YOUR', 'OWN!'], [130, 98])) },
+  ],
+  world: () => [
+    { cls: 'gp-world-quad', svg: svg('0 0 220 120', streaks(150, 56, -14, 130, 9, 22, 61) + quad(150, 56, 1, 74, MINT)) },
   ],
   'mp-host': () => [
     { cls: 'gp-sign', svg: svg('0 0 200 110', sign('ROOM OPEN', 'COME IN AND FLY')) },

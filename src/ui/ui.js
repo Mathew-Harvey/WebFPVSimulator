@@ -11081,6 +11081,7 @@ export class Ui {
               label: c.label,
               card: c.id,
               art: c.art,
+              arts: c.arts,
               burst: c.burst,
               /* A browser that has never flown is told which door is its
                * first (the owner's pick of 2026-12-22, item 4 of the
@@ -25540,6 +25541,11 @@ export class Ui {
      * pictures. See BUILDER_CARD. */
     if (action === 'builder') {
       window.location.href = 'src/trackbuilder/index.html';
+      return;
+    }
+    /* The globe, a page of its own like the builder (gatepages.js). */
+    if (action === 'world') {
+      window.location.href = 'world.html';
       return;
     }
 

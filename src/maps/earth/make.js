@@ -489,13 +489,32 @@ function blocks(world, S, box, level, gfx) {
     /* a band a storey, or one to several where it is tall */
     const bands = R.work ? 0 : Math.min(bandsMost + (H > 50 ? 2 : 0), level === 1 ? Math.min(12, Math.max(1, Math.round(H / (H > 40 ? 7 : 3.4)))) : level === 2 && H > 14 ? Math.min(6, Math.round(H / 9)) : 0);
     const step = H / Math.max(1, bands);
-    const glass = R.frame === 'ewGrey' ? 'ewGlass' : 'ewShade';
+    const upright = seeded(b.id, 77);
+    const glass = H > 40 && upright < 0.3 ? ['ewBlue', 'ewGlass', 'ewSlate'][Math.floor(upright * 10)] ?? 'ewGlass' : R.frame === 'ewGrey' ? 'ewGlass' : 'ewShade';
     p.forEach((a, i) => {
       const c = p[(i + 1) % p.length];
       const l = Math.hypot(c[0] - a[0], c[1] - a[1]);
       const wall = (m, h0, h1) => S.quad(m, V(a, h0), V(c, h0), V(c, h1), V(a, h1));
       if (!bands || l < 3.5) {
         wall(R.wall, foot, y + H);
+        return;
+      }
+      if (H > 40 && upright < 0.88) {
+        /* a tower is ribs from the pavement up, or glass from edge to edge
+         * with a rib at the corners: bands as tall as a house are a sock */
+        const n = Math.max(1, Math.min(level === 1 ? 5 : level === 2 ? 3 : 2, Math.round(l / (upright < 0.3 ? 16 : 7)), bands));
+        const lean = upright < 0.3 ? 0.84 : 0.52;
+        const at = (t) => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
+        const strip = (m, t0, t1, h0, h1) => S.quad(m, V(at(t0), h0), V(at(t1), h0), V(at(t1), h1), V(at(t0), h1));
+        const [low, high] = [y + 5, y + H - 3];
+        strip(R.wall, 0, 1, foot, low);
+        strip(R.wall, 0, 1, high, y + H);
+        for (let k = 0; k < n; k += 1) {
+          const [t0, t1] = [(k + (1 - lean) / 2) / n, (k + (1 + lean) / 2) / n];
+          strip(R.wall, k ? (k - (1 - lean) / 2) / n : 0, t0, low, high);
+          strip(glass, t0, t1, low, high);
+        }
+        strip(R.wall, 1 - (1 - lean) / 2 / n, 1, low, high);
         return;
       }
       wall(R.wall, foot, y + step * 0.3);

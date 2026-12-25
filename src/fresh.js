@@ -284,6 +284,7 @@
     'src/game/ridemodel.js',
     'src/game/ridepace.js',
     'src/game/ridepage.js',
+    'src/game/rideplace.js',
     'src/game/rideround.js',
     'src/game/ridesound.js',
     'src/game/rideturns.js',

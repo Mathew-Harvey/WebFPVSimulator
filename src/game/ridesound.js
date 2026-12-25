@@ -38,6 +38,7 @@
  */
 
 import { Trackside, voices } from './ridecrowd.js';
+import { RidePlace } from './rideplace.js';
 
 const FILE = new URL('../../assets/bike/ride.mp3', import.meta.url).href;
 
@@ -96,8 +97,11 @@ const LOUD = 0.42;
 export class RideSound {
   /* `crowds` is where people stand, for a track that has any. `past` for a
    * bike that goes by and is not sat on: as loud as it is near, from the side
-   * it is on, and without the wind in its rider's ears. */
-  constructor(audio, crowds = null, past = false) {
+   * it is on, and without the wind in its rider's ears. `place` is the hill's
+   * id, for what is heard on it with nobody riding (./rideplace.js). */
+  constructor(audio, crowds = null, past = false, place = '') {
+    this.place = place;
+    this.around = null;
     this.audio = audio;
     this.crowds = crowds;
     this.past = past;
@@ -190,6 +194,7 @@ export class RideSound {
     back.connect(slap);
     wall.connect(A.preMaster);
     this.side = this.crowds ? new Trackside(ctx, this.out, this.crowds) : null;
+    this.around = this.place ? new RidePlace(this.place, this.out) : null;
     this.v = voices(ctx, FILE);
     this.on = true;
   }
@@ -414,7 +419,8 @@ export class RideSound {
    * slip, lean, jolt, down, crowd, walls, ear } with pedalling whether the
    * cranks go round, lean 0..1 how far over, jolt how fast a spring is going
    * in, travels a second, crowd 0..1, how much of one is near, walls 0..1, how
-   * closed in the place is, and ear where it is heard from.
+   * closed in the place is, ear where it is heard from, dark after sunset and
+   * still while nobody rides.
    */
   frame(dtMs, r, quiet) {
     if (!this.on) {
@@ -447,6 +453,9 @@ export class RideSound {
     }
     if (quiet) {
       return;
+    }
+    if (this.around && this.around.frame(this.ctx, Boolean(r.dark), Boolean(r.still)) && send) {
+      to(this.around.now.g.gain, this.around.level(r.v, r.air, r.walls), 0.25);
     }
     const S = SURF[r.surface] || SURF.stone;
     const u = Math.min(1, r.v / 17);
@@ -549,6 +558,10 @@ export class RideSound {
     const nodes = this.nodes.splice(0);
     const side = this.side;
     this.side = null;
+    if (this.around) {
+      this.around.dispose();
+      this.around = null;
+    }
     const off = () => {
       if (side) {
         side.dispose();

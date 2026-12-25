@@ -460,7 +460,7 @@ export class Ride {
     this.rig = this.hands.rig;
     this.sheet = null;
     this.againMs = 0;
-    this.sound = env.audio ? new RideSound(env.audio, dh.crowds) : null;
+    this.sound = env.audio ? new RideSound(env.audio, dh.crowds, false, dh.course.id) : null;
     dh.night.bang = (hard) => this.sound && this.sound.event('boom', hard);
     this.hud = root ? this.mountHud(root) : null;
     this.e = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -2354,6 +2354,8 @@ export class Ride {
     H.down = replay ? this.pose.down > 0 : m.down > 0;
     H.crowd = this.crowdAt(this.pose.x, this.pose.z);
     earOf(H.ear, this.cam, this.useQuat ? this.quat : null);
+    H.dark = this.dh.night.group.visible;
+    H.still = Boolean(this.sheet) || this.state === 'wait';
     H.walls = leg.hall ? 1 : (leg.arcade ? 0.85 : (leg.alley ? 0.5 : 0));
     return H;
   }

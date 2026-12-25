@@ -6073,6 +6073,15 @@ async function sceneGtQuali() {
     check('pulled out, the race waits', await until("return window.__ui.screen === 'paused';", 15000));
     await ev("window.__ui.act('resume'); return 1;");
     check('and says who drives when it goes on', await until("const n = document.querySelector('.gt-note'); return Boolean(n && !n.hidden && /unplugged/i.test(n.textContent)) && window.__ui.screen === 'flight';", 15000));
+    /* two cars over the last line together: said, and the film behind the
+     * results is of that, slowed down, with both of them clear of the page */
+    await ev(`${DRIVE} ${GR} r.prefs.laps = 1; r.prefs.rivals = 5; r.prefs.level = 3; r.start(false); r.lesson = null; r.laps = 1; r.race.laps = 1; window.__said = ''; for (const k of ['say', 'tell']) { const f = r.hud[k].bind(r.hud); r.hud[k] = (t, ...as) => { window.__said += t + '|'; return f(t, ...as); }; }
+      window.__stopAt = (g) => { const c = g.player; if (!window.__beside && c.dist > g.R.length - 90) { const q = g.race.cars.filter((o) => o !== c).sort((x, y) => Math.abs(x.dist - c.dist) - Math.abs(y.dist - c.dist))[0]; q.bot.put(c.s + 3, c.d > 0 ? c.d - 2.7 : c.d + 2.7, c.speed); q.hint = -1; window.__beside = q.name; } return false; }; await window.__lapAt(300, 0.93); window.__stopAt = null; return 1;`);
+    const nose = await ev(`${GR} const f = r.frame.bind(r); r.frame = () => {}; const q = r.reel; let slow = 1; let n = 0; while (q.pass && q.t < q.pass.at && n < 2000) { f(1000 / 60, null, false); slow = Math.min(slow, q.rate); n += 1; }
+      const cam = window.__downhill().hours.map.post.camera; r.aim(cam); cam.position.set(r.cam[0], r.cam[1], r.cam[2]); cam.lookAt(r.cam[3], r.cam[4], r.cam[5]); r.aim(cam); cam.updateMatrixWorld(true); const x = (k) => { const v = cam.position.clone(); const p = r.cars.bikes[k].pose; v.set(p[0], p[1] + 0.5, p[2]).project(cam); return (v.x + 1) / 2; };
+      const out = { said: window.__said, by: r.nosed && r.nosed.by, name: window.__beside, pass: q.pass && q.pass.nose, slow, page: document.querySelector('.gt-res').getBoundingClientRect().right / window.innerWidth, at: r.nosed ? [x(r.me), x(r.nosed.k)] : [] }; r.frame = f; delete r.frame; return out;`);
+    check('two cars over the line together is a photo finish, said with who and by how much', /Photo finish!/.test(nose.said) && nose.said.includes(nose.name) && Math.abs(nose.by) < 0.1, JSON.stringify([nose.said, nose.by, nose.name]));
+    check('and the film behind the results is of it, slowed, both cars clear of the page', nose.pass && nose.slow < 0.15 && nose.at.every((x) => x > nose.page && x < 1), JSON.stringify([nose.slow, nose.page, nose.at]));
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {

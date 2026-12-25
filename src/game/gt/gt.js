@@ -138,6 +138,10 @@ const TRACKS = Object.keys(GT_RINGS).filter((id) => mapById(id).id === id);
 const PASS_FROM = 2600;
 const PASS_TO = 1900;
 const PASS_RATE = 0.5;
+/* Over the last line this near to another car, in seconds, is a photo finish:
+ * the film behind the results is of that, and slower still as they cross. */
+const NOSE = 0.1;
+const NOSE_RATE = 0.12;
 /* What was asked for on a circuit that was not up yet: 'race', 'practice' or 'cup',
  * kept here while its map is built (toTrack in src/main.js). */
 let then = '';
@@ -319,7 +323,7 @@ const MIDDLE = 0.42;
  *
  * The browser makes a function quick by watching it run, and throws that away
  * the first time it meets something new: a wheel that slides, a car alongside,
- * a corner. All of that is new in the seconds after the lights go out, which
+ * a corner, a lap that ends. All of that is new in the seconds after the lights go out, which
  * is when a late frame is felt the most: the first race on a page took three
  * times the time of the second for its first ten seconds, with one frame of
  * eleven thousandths of a second in it. So the first race is this one. It is
@@ -329,7 +333,7 @@ const MIDDLE = 0.42;
  * Says true while there is more of it to do.
  */
 const TRIED = { race: null, n: 0 };
-const TRY_STEPS = 900;
+const TRY_STEPS = 3000;
 
 export function rehearse(ms) {
   const T = TRIED;
@@ -338,7 +342,7 @@ export function rehearse(ms) {
   }
   if (!T.race) {
     T.race = new Race({
-      laps: 3, bots: 11, level: 5, seed: 1, goIn: 0.3, wear: true, player: { slot: 11 },
+      laps: 3, bots: 11, level: 5, seed: 1, goIn: 0.3, wear: true, match: true, player: { slot: 11 },
     });
     T.hands = {
       throttle: 0.2, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
@@ -348,6 +352,7 @@ export function rehearse(ms) {
   const till = performance.now() + ms;
   do {
     T.race.step(1 / 60, T.hands);
+    T.race.events.length = 0;
     T.n += 1;
   } while (T.n < TRY_STEPS && performance.now() < till);
   if (T.n >= TRY_STEPS) {
@@ -1538,6 +1543,7 @@ export class GtGame {
     this.helpWith(m);
     this.speeds = speedsFor(m.spec, 0.94);
     this.passes = [];
+    this.nosed = null;
     /* and the hardest each of the others has been met, and the times off */
     this.met = new Map();
     this.offs = 0;
@@ -2330,6 +2336,7 @@ export class GtGame {
           if (mine) {
             this.over(e);
           }
+          this.byANose();
           break;
         default:
       }
@@ -2541,6 +2548,35 @@ export class GtGame {
     const q = this.race.cars.find((o) => o.place === e.to + 1) || null;
     if (q && Math.hypot(q.x - c.x, q.z - c.z) < 9) {
       this.passes.push({ at, k: q.k, to: e.to });
+    }
+  }
+
+  /* Over the last line with another car beside it: said as soon as both of them
+   * are, whichever was first. Among friends each page has its own idea of the
+   * others' hundredths, and nothing is said. */
+  byANose() {
+    const c = this.player;
+    const R = this.race;
+    if (this.nosed || !c || !c.done || c.penalty || this.inRoom || R.practice) {
+      return;
+    }
+    const near = R.cars.filter((o) => o !== c && o.done && !o.penalty && o.finLap === c.finLap && Math.abs(o.time - c.time) < NOSE);
+    if (!near.length) {
+      return;
+    }
+    const q = near.reduce((a, b) => (Math.abs(b.time - c.time) < Math.abs(a.time - c.time) ? b : a));
+    const by = q.time - c.time;
+    this.nosed = { k: q.k, by };
+    this.passes.push({
+      at: (Math.max(q.time, c.time) + 2.5) * 1000, k: q.k, to: 0, nose: true,
+    });
+    if (this.hud) {
+      const s = Math.max(0.01, Math.abs(by)).toFixed(2);
+      if (!this.rockets) {
+        this.hud.say('Photo finish!', 2200, by > 0 ? 'good' : '');
+        this.claim = c.place === 1 ? this.t + 2.3 : 0;
+      }
+      this.hud.tell(by > 0 ? `You beat ${q.name} by ${s} s` : `${q.name} beat you by ${s} s`, 4200);
     }
   }
 
@@ -3470,7 +3506,7 @@ export class GtGame {
     S.in -= dt;
     if (S.in <= 0) {
       S.in = 0.5;
-      const e = this.sheet && this.sheet.el;
+      const e = this.sheet ? this.sheet.el : (this.state === 'done' && this.titled ? this.titled.closest('.gt-res') : null);
       const w = window.innerWidth;
       const box = e ? e.getBoundingClientRect() : null;
       const right = box ? box.right / w : 0.4;
@@ -4254,6 +4290,7 @@ export class GtGame {
       t: pass && from > 0 ? from : 0, i: 0, rate: pass && from > 0 ? PASS_RATE : 1, view: 0, lap: 0, last: 0, hint: 0, pass: from > 0 ? pass : null,
     };
     this.director.key = '';
+    this.pageAt = null;
   }
 
   playReel(dt, quiet = false) {
@@ -4261,6 +4298,10 @@ export class GtGame {
     const T = this.log;
     const D = T.data;
     const w = T.stride;
+    if (r.pass && r.pass.nose && r.rate > 0) {
+      /* (slower and slower up to the line, and away from it again) */
+      r.rate = NOSE_RATE + (PASS_RATE - NOSE_RATE) * clamp((Math.abs(r.t - r.pass.at) - 120) / 500, 0, 1);
+    }
     r.t += dt * 1000 * r.rate;
     if (r.pass && r.t > r.pass.at + PASS_TO) {
       /* that was the best of it, and now all of it */
@@ -4285,6 +4326,8 @@ export class GtGame {
     const a = r.i * w;
     const b = Math.min(T.n - 1, r.i + 1) * w;
     const u = D[b] > D[a] ? clamp((r.t - D[a]) / (D[b] - D[a]), 0, 1) : 0;
+    /* (two cars side by side stood half of them behind the results) */
+    this.shift = this.screen || this.paged ? 0 : this.pageTo(dt);
     const eye = this.cam;
     this.cars.filmShow(D, a + HEAD, b + HEAD, u, r.t, eye);
     this.knocks.play(r.t);

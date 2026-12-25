@@ -289,20 +289,22 @@ function handOver(course, spec) {
       tape = tapeMeshes(C.I.tape, spec.stripes || [0xe8453c, 0xf6f2ea], low);
       own.push(woods, litter, tape);
       const near = [litter.group];
+      let pools = null;
       if (C.I.pools.length) {
-        const pools = buildPuddles(C.I.pools, (s, d) => {
+        pools = buildPuddles(C.I.pools, (s, d) => {
           const q = pointAt(course, s, {});
           const [x, z] = [q.x + q.hz * d, q.z - q.hx * d];
           return { p: [x, C.ground.floor(x, z) + (C.ground.bridged(s) ? 0 : C.relief.drawn(s, d)) + 0.02, z], hx: q.hx, hz: q.hz };
         }, skyOf(spec.sky), low);
         near.push(pools.mesh);
         own.push(pools);
+        pools = pools.mesh;
       }
       range = C.I.range ? rangeMesh(C.I.range, low, anisotropy) : null;
       if (range) {
         own.push(range);
       }
-      return { still: [woods.group, tape.group], near: range ? [...near, range.group] : near, wear: woods.wear };
+      return { still: [woods.group, tape.group], near: range ? [...near, range.group] : near, wear: woods.wear, trees: woods, range: range && range.group.children[0], pools };
     },
     frame(eye, now) {
       hill.frame(eye);

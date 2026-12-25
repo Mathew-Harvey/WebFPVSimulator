@@ -87653,3 +87653,48 @@ by the front wing, and rocks from side to side as if it could hardly wait.
 Checked: three new checks in drivecircuit (a controller taken up, pulled out, and what is said after), and pictures.
 
 Latency: three comparisons a frame. Nothing drawn, nothing on the way from the hands to the car.
+
+## 2026-12-25, bikes: Christmas Day round 24, the light
+
+**Every track had one hour of the day.** The set up page has a row for it now, as the circuits' has: midday, overcast,
+dusk and night, and the hour the track was made in, which is what is picked unless somebody turns it. After sunset every
+rider has a lamp on the bars and the windows of Sakamichi are lit. Filming a rider from here keeps the light that was
+picked, a race day and a film of your run are in it too, and leaving puts the track's own back.
+
+It is the circuits' own code (`src/maps/gtring/hours.js`): the sun is moved, the numbers the shaders have already are
+turned, and what stands still is drawn into the far shadow map again, 2 to 5 ms of script when the row is turned.
+`src/maps/downhill/hours.js` is what a hill has besides: trees, whose light is summed at their corners and was read once
+(`relight` in `foliage.js`), the painted range, the puddles and the dust. A hill is red earth and leaves already, so its
+dusk is paler than a circuit's, and its night is the drift road's full moon, so the wood stands up out of the dark.
+`hoursOf` takes two things more, `made` and `inside`; a circuit gives neither and is as it was.
+
+Not every hour on every track: one whose own is midday has no other midday, and Plan du Loup, where it rains, is never in
+the sun.
+
+A full moon with grey seas stands where the moonlight comes from, over a sky of drawn stars. Making it showed that turning
+the hour painted the sky over the sun and nobody put it back, on the circuits as well: with midday or dusk picked, or the
+circuit's own hour picked again, there was light and no sun. `disc` in `hours.js` says what is seen: the sun, the moon,
+or nothing under cloud, a stadium's lights, and at night on the circuits, which are as they were.
+
+What went wrong: at first the trees were lit as at noon in the middle of the night. The lamp was turned with the bike, so
+laid over in a bend it lit the bank and left the trail dark: it is level now and looks a little round the bend, as a
+rider does. And in the helmet the ground nearer than two metres was cut out of the beam along a straight line, which in a
+car is the dashboard.
+
+Latency: none unless it is picked, and nothing by day whichever is: the same draws, the same shaders, 0.05 thousandths of
+a millisecond a frame to see that there is no lamp. Dusk and night add the circuits' beam to one pass a pixel, three lamps
+on Medium and two on Low, and half a thousandth of a millisecond of script. That is a rise for whoever picks them, the
+same the circuits have; it is off until then. Counted and timed here, never on a card. The stars are in the sky's
+pixels and at night only. Three new checks in `minigames-check --only=ride`.
+
+**A controller that goes flat** in the middle of a run left the bike to itself. The run pauses now, as the GT race does,
+and says that the keys ride when it goes on; in a room, which waits for nobody, it is only said. It is `pulled` in
+`src/input/bodyhands.js`, which the surf's hands are too. Four lines in `minigames-check --only=ride`.
+
+## 2026-12-25, the film screen's camera button, and the bikes' lamp line
+
+The film's camera button showed only the camera's name by the clock ("The broadcast"), which did not say it was a
+button that changes the camera. A small "Camera" stands by it now, left off small screens. The bikes' new set up line
+"With a lamp on your bars." is in the nine languages.
+
+Checks: minigames-check --only=film passed; lint:i18n ok. Latency: none.

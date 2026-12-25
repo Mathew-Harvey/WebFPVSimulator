@@ -3,14 +3,14 @@
  * (./venues.js): where they go, how sideways they are there, and how they
  * are drawn. It answers what ./index.js asks of ./movers.js and ./cars.js.
  *
- * THEY RUN IN PAIRS, a leader and a chaser on its door, each on a line of its
- * own that goes in wide, clips the inside and runs out, and turned to it by as
- * much as the bend is tight: a quarter of a turn's half in a wide one, forty
- * five degrees in a hairpin, thrown a car's length before the bend begins and
- * swung straight through nought into the next when two follow each other.
- * Where they are at any moment is a sum (./driven.js), so every page in a
- * room sees the same car in the same place, and what a quad hits is that sum
- * as well.
+ * THEY RUN IN PAIRS, a leader and a chaser on its door, and they were driven:
+ * by the game's own car and its own rivals, once, by scripts/drift-film.js,
+ * and film/ID.js is where they were (./pairs.js says who they are). Where they
+ * are at any moment is read off that by the clock (./filmed.js), so every page
+ * in a room sees the same car in the same place, and what a quad hits is that.
+ *
+ * A place with no film of its own has them on two lines instead, `linesOf`:
+ * in wide, clipped, out, and turned to it by as much as the bend is tight.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -30,11 +30,13 @@
 
 import * as THREE from 'three';
 import { DrawnCar, P } from '../../car/drawncar.js';
-import { DRIFT_KITS, kitCar } from '../../car/cars-drift.js';
+import { kitCar, kitOf } from '../../car/cars-drift.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
 import { CarFx, smokeIn } from '../../car/fx.js';
 import { CarFilm } from '../../game/drift/attach.js';
 import { circuit, nearest, perRing, roadHeight } from './course.js';
+import { tyreGround } from './ground.js';
+import { PAIRS, PAIR_CAR } from './pairs.js';
 
 const TOP = 33;
 const LATERAL = 8.8;
@@ -49,10 +51,11 @@ const MOST = 0.8;
 const GAP = 5.6;
 const MORE = 0.06;
 const DOOR = 0.75;
-const NAMES = ['Kaito', 'Sumi', 'Rento', 'Noa', 'Daichi', 'Yui', 'Asahi', 'Mei'];
-/* Which car and which of its four paints, in the order they run. */
-const KITS = [0, 5, 9, 2, 7, 10, 3, 4];
 const TAU = Math.PI * 2;
+/* m/s at which each gear is changed up out of, and at which it is at its last
+ * turn, from second */
+const CHANGE = [0, 0, 13, 20.5, 99];
+const REACH = [0, 0, 19, 27, 36];
 
 /* How far sideways a car is at each point of the ring, radians, positive for
  * a left hander: the way it goes is that far clockwise of the way it looks. */
@@ -140,14 +143,15 @@ export const slidersOf = perRing((R) => {
   for (let g = 0; g < pairs; g += 1) {
     for (const q of [0, 1]) {
       const k = g * 2 + q;
-      const kit = KITS[k % KITS.length] % DRIFT_KITS;
+      const who = PAIRS[k % PAIRS.length];
+      const kit = kitOf(who.car, who.paint);
       const at = (from + (g * lap) / pairs) / R.length;
       const element = `${R.id}-car-${k}`;
       vehicles.push({
-        slot: k, road: q, offset: (at - Math.floor(at)) * roads[0].length, topSpeed: TOP, lateral: LATERAL, drift: 1, length: 4.4, width: 1.84, height: 1.28, clearance: 0, kind: 'train', style: kitCar(kit)[0], variant: 1 + kitCar(kit)[1], seed: k + 1, element, name: NAMES[k],
+        slot: k, road: q, offset: (at - Math.floor(at)) * roads[0].length, topSpeed: TOP, lateral: LATERAL, drift: 1, ...PAIR_CAR, clearance: 0, kind: 'train', style: kitCar(kit)[0], variant: 1 + kitCar(kit)[1], seed: k + 1, element, name: who.name,
       });
       riders.push({
-        slot: k, group: g, number: k + 1, name: NAMES[k], car: kitCar(kit)[0], livery: kitCar(kit)[1], kit, element,
+        slot: k, group: g, number: k + 1, name: who.name, car: kitCar(kit)[0], livery: kitCar(kit)[1], kit, element,
       });
     }
   }
@@ -204,14 +208,17 @@ export function buildSliders({
     car.root.name = `car:${k}`;
     car.shell.castShadow = !low;
     car.visible = false;
+    /* (their shade is drawn with their marks) */
+    car.shade.visible = false;
     group.add(car.root);
     return {
-      k, slot: r.slot, name: r.name, car, drawn: car, body: car.body, mesh: car.root, on: false, guest: -1, x: 0, y: 0, z: 0, hx: 1, hz: 0, v: 0, accel: 0, lift: 0, at: 0, far: false, pose: car.pose,
+      k, slot: r.slot, name: r.name, car, drawn: car, body: car.body, mesh: car.root, on: false, guest: -1, x: 0, y: 0, z: 0, hx: 1, hz: 0, v: 0, accel: 0, lift: 0, at: 0, gear: 3, far: false, pose: car.pose, road: { y: 0, nx: 0, ny: 1, nz: 0 },
     };
   });
   const fx = new CarFx({
-    ...smokeIn(light.night), most: low ? 170 : 320, skids: false,
+    ...smokeIn(light.night), most: low ? 170 : 320, skids: true, ribs: low ? 1500 : 3000, rib: 0.72, shades: bikes.length,
   });
+  fx.roads = tyreGround;
   if (veil) {
     veil(fx);
   }
@@ -223,7 +230,6 @@ export function buildSliders({
     b.on = false;
     b.car.visible = false;
   };
-  const under = { y: 0, nx: 0, ny: 1, nz: 0 };
   let last = 0;
   function place(prev, curr, alpha, now) {
     if (held) {
@@ -258,6 +264,7 @@ export function buildSliders({
       if (dt > 0) {
         b.accel += (Math.max(-12, Math.min(8, (v - b.v) / dt)) - b.accel) * Math.min(1, dt * 6);
       }
+      const under = b.road;
       movers.under(b.slot, x, z, under);
       b.x = x;
       b.y = under.y;
@@ -291,8 +298,12 @@ export function buildSliders({
       }
       p[P.brake] = b.accel < -3 && amount < 0.3 ? 0.6 : 0;
       p[P.throttle] = loose > 0.1 ? 0.85 : (b.accel > 0 ? 1 : 0.2);
-      p[P.gear] = v > 24 ? 4 : (v > 15 ? 3 : 2);
-      p[P.revs] = Math.min(1, 0.5 + 0.3 * loose + 0.2 * (v / 33));
+      /* its back wheels go faster than the road by as much as they smoke, and
+       * the engine with them: it howls through a slide and drops as it lets go */
+      const g = b.gear;
+      b.gear = v > CHANGE[g] + 1.2 && g < 4 ? g + 1 : (v < CHANGE[g - 1] - 1.2 && g > 2 ? g - 1 : g);
+      p[P.gear] = b.gear;
+      p[P.revs] = Math.max(0.42, Math.min(0.99, (v * (1 + 0.45 * loose)) / REACH[b.gear]));
       p[P.slip] = slip;
       p[P.speed] = v;
       const much = v > 4 ? loose : 0;
@@ -312,7 +323,8 @@ export function buildSliders({
       if (!b.far) {
         b.car.put(p, 1);
       }
-      fx.from(b.k, p, B, dt);
+      /* (none of them is the driver's own, which is 0) */
+      fx.from(b.k + 1, p, B, dt);
     }
   }
 
@@ -405,6 +417,10 @@ export function buildSliders({
   };
 
   const FAR = low ? 260 : 460;
+  /* m to where a car's shade and its marks are gone */
+  const NEAR = 130;
+  const UP = { y: 0, nx: 0, ny: 1, nz: 0 };
+  let show = 0;
   /* m behind the lens: past the length of a car's shadow at sundown */
   const BEHIND = 25;
   return {
@@ -431,8 +447,10 @@ export function buildSliders({
     /* `ahead` is the way the lens looks. One that is well behind it, or
      * past where any is drawn, is not drawn and not posed. */
     frame(eye, reach, ahead) {
+      let near = 0;
       for (const b of bikes) {
         if (!b.on) {
+          fx.shade(b.k, 0, 0, 1, 0, UP, 0);
           continue;
         }
         const dx = b.x - eye.x;
@@ -446,9 +464,16 @@ export function buildSliders({
         b.far = far;
         b.car.root.visible = !far;
         b.car.wheels.visible = d2 < 170 * 170;
-        b.car.shade.visible = d2 < 130 * 130;
+        const k = far ? 0 : Math.min(1, Math.max(0, (NEAR - Math.sqrt(d2)) / 20));
+        fx.shade(b.k, b.x, b.z, b.hx, b.hz, b.road, k);
+        near = Math.max(near, k);
         b.car.shell.castShadow = !low && d2 < (tier === 'high' ? 80 * 80 : 50 * 50);
       }
+      /* their fresh marks come with the nearest of them, and go with it a
+       * moment later: what they left on other laps is the road's own
+       * (./rubber.js), and is always there */
+      show = near > show ? near : Math.max(near, show - 0.04);
+      fx.shaded(show);
     },
     wear(L) {
       L.wear(group, 0.25, 0, 0);

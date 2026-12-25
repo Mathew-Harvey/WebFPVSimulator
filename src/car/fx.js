@@ -30,7 +30,7 @@
  * low at the car and opening toward the lens, and beside the car it stands as
  * high as it likes. The car and the bend ahead of it are clear.
  *
- *   new CarFx({ light, shade, ink, most, skids })
+ *   new CarFx({ light, shade, ink, most, skids, ribs, rib, shades })
  *     group               add to the scene
  *     smoke(x, y, z, vx, vz, much, tint)      a puff off a tyre
  *     sparks(x, y, z, vx, vz, n)              off a wall
@@ -560,6 +560,58 @@ const SKID_FRAG = /* glsl */ `
   }
 `;
 
+/* AND WITH THE SHADE THE CARS STAND IN, for the cars that are filmed: the
+ * first SHADES pieces are that, one for each car, laid flat under it, and the
+ * rest are lines. It was a picture of its own for each car, so with it in here
+ * the lines come for less than nothing. The oldest of them go pale before they
+ * go, and all of it with `uShow`, how near the nearest car is. */
+const LAID_VERT = /* glsl */ `
+  attribute float dark;
+  uniform float uFrom;
+  uniform float uMany;
+  uniform float uShow;
+  varying vec2 vDark;
+  varying vec3 vFoot;
+  #include <fog_pars_vertex>
+  void main() {
+    int piece = gl_VertexID / 4;
+    int corner = gl_VertexID % 4;
+    float side = float( corner % 2 ) * 2.0 - 1.0;
+    float q = float( piece - SHADES );
+    float age = q < 0.0 ? 0.0 : mod( uFrom - 1.0 - q + uMany, uMany ) / uMany;
+    vDark = vec2( dark * ( q < 0.0 ? 1.0 : uShow * ( 1.0 - smoothstep( 0.72, 0.98, age ) ) ), side );
+    vFoot = vec3( corner < 2 ? -1.0 : 1.0, side, q < 0.0 ? 1.0 : 0.0 );
+    vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
+  }
+`;
+const LAID_FRAG = /* glsl */ `
+  uniform vec3 uInk;
+  uniform vec3 uShade;
+  varying vec2 vDark;
+  varying vec3 vFoot;
+  #include <fog_pars_fragment>
+  void main() {
+    float px = fwidth( vDark.y );
+    float a = vDark.x * mix( 0.8, 1.3, smoothstep( 0.52 - px, 0.6 + px, abs( vDark.y ) ) );
+    vec3 c = uInk;
+    if ( vFoot.z > 0.5 ) {
+      /* ./drawncar.js blob, worked out where it is wanted */
+      float k = max( 0.0, 1.0 - length( max( abs( vFoot.xy ) - vec2( 0.62, 0.5 ), 0.0 ) / vec2( 0.38, 0.5 ) ) );
+      a = vDark.x * k * k * ( 3.0 - 2.0 * k );
+      /* and the darker patch under each tyre */
+      vec2 e = vec2( abs( vFoot.x * 2.8 + 0.06 ) - 1.28, abs( vFoot.y * 1.45 ) - 0.78 ) / vec2( 0.5, 0.3 );
+      e *= e;
+      a = max( a, vDark.x * 1.27 * clamp( ( 1.0 - dot( e, e ) ) * 1.5, 0.0, 1.0 ) );
+      c = uShade;
+    }
+    gl_FragColor = vec4( c, min( a, 0.9 ) );
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }
+`;
+
 /*
  * YOU SEE THROUGH IT, ONCE. ("the smoke needs to be semi transparent", the
  * owner, 2026-12-24.) Puffs laid over each other each with a little let
@@ -625,10 +677,13 @@ export function smokeIn(night = 0) {
 
 export class CarFx {
   constructor({
-    light = 0xf6f1e8, shade = 0xb2a8cc, ink = 0x2a2438, most = 420, skids = true, ribs = RIBS,
+    light = 0xf6f1e8, shade = 0xb2a8cc, ink = 0x2a2438, most = 420, skids = true, ribs = RIBS, rib = RIB, shades = 0,
   } = {}) {
     this.most = most;
     this.ribs = ribs;
+    /* m of road to a piece of a line, and for how many cars it draws the shade */
+    this.rib = rib;
+    this.shades = shades;
     /* how long between two puffs of a tyre at its worst, s: as many as are kept
      * for as long as they live, two cars' worth. The driver's own come closer
      * together: they are seen from close behind, where a gap between two is a
@@ -751,12 +806,12 @@ export class CarFx {
 
     if (skids) {
       const s = new THREE.BufferGeometry();
-      this.sPos = new THREE.BufferAttribute(new Float32Array(this.ribs * 12), 3);
-      this.sDark = new THREE.BufferAttribute(new Float32Array(this.ribs * 4), 1);
+      this.sPos = new THREE.BufferAttribute(new Float32Array((shades + ribs) * 12), 3);
+      this.sDark = new THREE.BufferAttribute(new Float32Array((shades + ribs) * 4), 1);
       this.sPos.setUsage(THREE.DynamicDrawUsage);
       this.sDark.setUsage(THREE.DynamicDrawUsage);
-      const ix = new Uint16Array(this.ribs * 6);
-      for (let i = 0; i < this.ribs; i += 1) {
+      const ix = new Uint16Array((shades + ribs) * 6);
+      for (let i = 0; i < shades + ribs; i += 1) {
         const v = i * 4;
         ix.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], i * 6);
       }
@@ -764,9 +819,12 @@ export class CarFx {
       s.setAttribute('dark', this.sDark);
       s.setIndex(new THREE.BufferAttribute(ix, 1));
       this.sMat = new THREE.ShaderMaterial({
-        uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uInk: { value: new THREE.Color(0x1c1822) } },
-        vertexShader: SKID_VERT,
-        fragmentShader: SKID_FRAG,
+        uniforms: {
+          ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uInk: { value: new THREE.Color(0x1c1822) }, uShade: { value: new THREE.Color(0x161028) }, uFrom: { value: 0 }, uMany: { value: ribs }, uShow: { value: 1 },
+        },
+        defines: shades ? { SHADES: shades } : {},
+        vertexShader: shades ? LAID_VERT : SKID_VERT,
+        fragmentShader: shades ? LAID_FRAG : SKID_FRAG,
         fog: true,
         transparent: true,
         depthWrite: false,
@@ -793,7 +851,7 @@ export class CarFx {
     this.sSent = 0;
     this.sAll = 0;
     if (this.sMesh) {
-      this.sMesh.geometry.setDrawRange(0, 0);
+      this.sMesh.geometry.setDrawRange(0, shades * 6);
     }
     this.ends = new Map();
     this.roads = null;
@@ -1014,7 +1072,7 @@ export class CarFx {
       this.ends.set(key, e);
     }
     const d = e.on ? Math.hypot(x - e.x, z - e.z) : 0;
-    if (e.on && d < RIB) {
+    if (e.on && d < this.rib) {
       return;
     }
     e.gone = e.on ? e.gone + d : 0;
@@ -1033,8 +1091,8 @@ export class CarFx {
     const by = this.onRoad(slot, bx, y - LAID, bz) + LAID;
     if (e.on) {
       if (d < 4) {
-        const i = this.sNext;
-        this.sNext = (i + 1) % this.ribs;
+        const i = this.shades + this.sNext;
+        this.sNext = (this.sNext + 1) % this.ribs;
         this.sN += 1;
         this.sAll = Math.min(this.ribs, this.sAll + 1);
         this.sPos.array.set([e.ax, e.ay, e.az, e.bx, e.by, e.bz, ax, ay, az, bx, by, bz], i * 12);
@@ -1225,19 +1283,58 @@ export class CarFx {
       for (let q = 0; q < 2; q += 1) {
         const a = q ? this.sDark : this.sPos;
         const w = q ? 4 : 12;
+        const o = this.shades * w;
         a.clearUpdateRanges();
         if (!all) {
           const from = (this.sNext - this.sN + this.ribs) % this.ribs;
           if (from + this.sN <= this.ribs) {
-            a.addUpdateRange(from * w, this.sN * w);
+            a.addUpdateRange(o + from * w, this.sN * w);
           } else {
-            a.addUpdateRange(from * w, (this.ribs - from) * w);
-            a.addUpdateRange(0, (from + this.sN - this.ribs) * w);
+            a.addUpdateRange(o + from * w, (this.ribs - from) * w);
+            a.addUpdateRange(o, (from + this.sN - this.ribs) * w);
           }
         }
         a.needsUpdate = true;
       }
-      this.sMesh.geometry.setDrawRange(0, this.sAll * 6);
+      this.sMat.uniforms.uFrom.value = this.sNext;
+      this.sMesh.geometry.setDrawRange(0, (this.shades + this.sAll) * 6);
+    }
+  }
+
+  /* THE SHADE of car `i` (`shades`, above), `k` of it: flat on a road that lies
+   * the way `n` does, { y, nx, ny, nz }. Asked for after frame(), and shaded()
+   * once they all have been, with how much of the marks is to be seen: with
+   * none of either there is nothing to draw. */
+  shade(i, x, z, hx, hz, n, k) {
+    const P0 = this.sPos.array;
+    for (let c = 0; c < 4; c += 1) {
+      const a = c < 2 ? -2.8 : 2.8;
+      const b = c % 2 ? 1.45 : -1.45;
+      const dx = k > 0 ? hx * a - hz * b : 0;
+      const dz = k > 0 ? hz * a + hx * b : 0;
+      const o = (i * 4 + c) * 3;
+      P0[o] = x + dx;
+      P0[o + 1] = n.y + 0.025 - (n.nx * dx + n.nz * dz) / n.ny;
+      P0[o + 2] = z + dz;
+      this.sDark.array[i * 4 + c] = 0.698 * k;
+    }
+  }
+
+  shaded(show) {
+    this.sMesh.visible = show > 0;
+    this.sMat.uniforms.uShow.value = show;
+    if (show > 0) {
+      for (let q = 0; q < 2; q += 1) {
+        const a = q ? this.sDark : this.sPos;
+        if (this.sN === 0) {
+          a.clearUpdateRanges();
+        }
+        /* (no ranges, with marks to send, is all of it) */
+        if (this.sN < this.ribs) {
+          a.addUpdateRange(0, this.shades * a.itemSize * 4);
+        }
+        a.needsUpdate = true;
+      }
     }
   }
 

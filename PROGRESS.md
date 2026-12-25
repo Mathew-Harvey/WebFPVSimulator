@@ -84749,3 +84749,58 @@ CHECKS. New: `npm run check:surfsound`, twelve seconds, which holds it to the re
 LATENCY: nothing on the main thread but less of it: made in 3 ms where it was 8 to 12 (it no longer works out nine seconds of noise), and 14 us a frame where it was 16. The audio's own thread, 15.8 ms a second against 17.0 (offline, the median of 15; no sound card here). The file is decoded by another thread.
 
 WHAT WENT WRONG. It came out 7 dB hotter than the old one at first, and the barrel was no louder than outside it, because the lip coming down beside an ear was most of what there was in both: the new check said so. Under the water the crashes still came through from the waist down. NOBODY HAS HEARD IT: before and now clips for Mat are with the release thread's evidence.
+
+## 2026-12-25, 01:55Z: the pairs you film are driven, they leave rubber, and the tyres howl (drift)
+
+The owner's "do 1 to 6 and also really work at the ai smarts for all 4 sports" (00:35Z), the parts for drift: the filmed drivers, skid marks from the filmed cars, and sound.
+
+THE PAIRS. They ran round on two lines that were sums, the second car so many metres after the first, the same on every lap: a train. Now `scripts/drift-film.js` (`npm run film:drift -- ID`) has them driven, by the game's own car and the rivals of this morning (`bot.js`, `wits.js`), two people who are not alike (`src/maps/gtring/pairs.js`), and keeps the best of some dozens of drives: how far round, how near, how unlike one another, a wheel put wrong and caught, no wall, nobody in anybody. The film is `src/maps/gtring/film/ID.js`, ten places a second, played by `filmed.js` as the GT races are, by the clock and the same on every page. 20 to 54 KB a track, fetched with that track alone. `filmed.js` is shared with GT: without `hz` in a film nothing in it is different.
+- Each pair is held to one clock, so that all of them are back where they began together; it is looked for at which moment of a round they are nearest to where they were a round before (1 to 2 m), and that is made up over six seconds.
+
+THE RUBBER. Two kinds. What the pairs have left on every lap of theirs is in the road's own picture (`rubber.js`, read off the film), and costs a frame nothing. What they are leaving now is drawn, for as far as a car's shade is. The shade each car stands in was a draw of its own; `CarFx` with `shades` draws all of them and all the marks as ONE. So one car in sight is one draw as it was, a pair is one where it was two, three pairs one where it was six.
+
+THE SOUND. Ten recordings of cars sliding, looked at against ours (`docs/drift-sound.md` has each, its licence and the numbers; nothing of them is in the game). Theirs: a narrow band of many notes that cross, 9 to 25 dB over what is a third of an octave away. Ours: a thin note in a wide hiss, 4 dB. The drift cars' tyres are now a choir of seven notes (`choirOf`), the hiss is half and goes through the tyres' own filter, the note comes on high and falls. A car that goes by is its tyres before it is its engine, as a real one is, and the filmed cars change gear and pull through a slide where they held one note. The race cars' tyres are as they were (`slick`). Same number of sound nodes; one loop more is made, before anybody drives.
+
+WHAT WENT WRONG. The first films were at the pace of a rival, 24 degrees at Hoshizaka where the sums had 30; at a fifth over that some tracks had nobody come home, so three paces are tried and the best kept. On Port Calista's two and a half minutes the pair came apart by 32 m, and most drives ended with somebody backwards in the same hairpin: whoever leads now waits for the other, and a bend that somebody was lost at is taken slower on the drives after it (`bad`). 17 to 21 m at the most now, in the straights. A car was thrown 35 m in a fiftieth of a second at the top of the pass, because the curve is drawn by four places and one of them was at the bottom. The join was up to 13 m before the moment for it was looked for.
+
+THE CHECK THAT CHANGED. check:filmed held cars to a quarter of a metre apart, which is what the sums kept; two who drive door to door touch, so it is now that nobody is IN anybody (by more than the 10 cm by which the box is wider than what they met as), and it asks more: that it is a tandem (angle, how near, not the same), and that the join is no jump. `drivesound` holds the tyres to the recordings.
+
+LATENCY: fewer draws in flight, never more (counted from the code: one for shade and marks, against one a car). Placing the pairs is a curve through four places, as GT's are. Low has 1,500 pieces of line, the others 3,000. No GPU here, so this is by count and not by a clock.
+
+## 2026-12-25 03:20Z: the bike's and the surf's real results pages, and jump names that were cut (menus)
+
+The pictures behind the 02:30Z entry did not have the bike's results page in any language (its "results" was mid run: a first run's lesson holds the clock until it is restarted) and had the surf's between waves marks, not the heat's results. Taken again properly, all nine. The surf's fit. On the bike's, long jump names were cut off in Spanish, Portuguese and Russian; all 31 names of the ten tracks measured in every language at 960x600, and 24 shortened in es, pt-BR, fr and ru. All fit now. lint:i18n passes. Steam words only: no latency effect.
+
+## 2026-12-25 02:10Z: GT, parts one to four and most of five: rivals who race, tyres and brakes that wear, marks on filmed cars, sound against recordings
+
+Mat, 2026-12-25 00:35Z: "do 1 to 6 and also really work at the ai smarts for all 4 sports".
+
+ONE, the first lap's queue. Twelve cars came to lap one's first slow bend in single file at 15 to 25 km/h. Two may now go through it side by side: both drive the one racing line, drawn closer to its middle, one a lane over from the other, so they are the same distance apart all the way round. Nobody is told where to be; a lane is taken where there is room for it.
+
+TWO, their wits (`src/game/gt/driver.js`). They pull out of the tow and brake later beside whoever they are after, cover the inside once and never twice, leave a car's width to whoever is alongside, and make mistakes by how good they are: a late brake, a wide exit. All of it goes through the same pedals, tyres and grip as the player's car. Nobody is sped up or held back to keep a race close. `npm run wits:gt` counts it. Eighteen races a circuit on seeds nothing was tuned on, before and after:
+
+| circuit | km/h in the first slow bend | seconds for the field to clear it | passes | on the brakes | knocks |
+|---|---|---|---|---|---|
+| gtardennes | 20 to 39 | 8.3 to 3.8 | 13.4 to 15.3 | 2.7 to 3.2 | 0.9 to 0.4 |
+| gteifelgp | 24 to 46 | 7.3 to 3.5 | 11.1 to 17.6 | 1.4 to 2.7 | 1.1 to 0.3 |
+| gtparco | 37 to 51 | 5.8 to 3.1 | 13.8 to 16.2 | 1.0 to 2.1 | 0.6 to 0.2 |
+| gtridge | 69 to 68 | 3.1 to 2.7 | 9.9 to 12.2 | 1.6 to 2.7 | 0.7 to 0.3 |
+| gtring | 77 to 77 | 2.9 to 2.6 | 14.4 to 15.8 | 2.0 to 2.7 | 2.0 to 0.8 |
+| gtmount | 73 to 77 | | 12.1 to 14.8 | 0.9 to 3.1 | 1.0 to 0.2 |
+| gtreiho | 58 to 61 | | 13.7 to 11.5 | 1.2 to 1.4 | 1.1 to 0.2 |
+| gtnuit | 61 to 72 | | 14.6 to 15.5 | 0.4 to 1.2 | 0.3 to 0.1 |
+| gteifel | 83 to 79 | | 16.8 to 21.1 | 0.5 to 3.0 | 0.6 to 0.5 |
+
+Counted before one last rule: a rival whose nose is by the player's back wheel gives way when the player comes across, because leaning on that wheel turns a car round.
+
+THREE, wear (`src/game/gt/wear.js`). In Manual, for the player and the rivals alike: tyres lose tread with the work they do and up to 13 in 100 of their grip with it, brake discs heat with what they stop, bite less over 660 degrees and cool in the wind, and fuel is weight that burns off. A race of any length takes a tidy driver to about two thirds of the tread, so a short race has it too. Off in Assisted, on every track. Shown on what was there: the tyre boxes empty, two bars are the brakes, litres are on the car's own display.
+
+FOUR, filmed cars. They carry the dents and scrapes of the race they were filmed in, throw sparks where they touch, and flames when the pipe pops. Sparks and flames are extra corners of the sheet that already draws the car's shade, so there is no draw more: 61 of 82 before and 62 of 82 after in the same scene on Medium, 58 to 59 of both on Low, and 384 triangles while two cars burn.
+
+FIVE, sound. A car going by was held to 37 real passes at three circuits, in seven octaves at six moments. Ours was out by 4.6 dB: one knob made it louder and quieter, so a car far off was a near one played quietly, where a real one loses its top first. It is out by 2.4 to 2.8 dB now. Other race cars crack as they change up and bang off the power. Tyres were held to three recordings of a real squeal and left alone: 23 dB over what is round it where those are 20 to 26, a note about 1250 Hz where those are 880 to 1020, overtones 13, 20, 28 and 31 dB down where those are 14, 20 to 34, 25 to 47 and 27 to 60. Nothing recorded is in the game. Read against: freesound.org 462191 (richwise, CC0), 71736 and 71738 (CC0) and 850041 (JeffPearson, CC0), with two circuit recordings of no known licence that were measured only.
+
+CHECKED, on the code before the join with drift's filmed pairs: `check:gt` on all nine, 262 to 293 each, none failed; minigames-check gt, gtload, gtshots, gtfilm, gtcrash, gtwheel, gttrack, gtcup, gttouch, gthours, gtquad. check:gt has two parts more, `wits` and `wear`; gtshots two checks more, gtsound two. Bench:gt and check:carrig: 103 of 103 and 212 of 212. One old check was mended: it counted a car in the middle of a second fresh lock up as one that had never let go. On the joined code: check:gt gtring (293), minigames-check gtsound, gtfilm, gtshots, drift and drivesound, check:filmed (62), check:carcrash (36), check:loud for both car games (7.1 and 7.9 dB over a hovering quad), lint:preload. NOT RUN: `npm run verify` (no change to the quad, the module or the build). Nobody has driven it or heard it.
+
+WHAT WENT WRONG. The first sparks were wide and short and read as paint on the door. A rival leaning on the player's back wheel spun the player from third to ninth in one race of 24, found because check:gt failed on it. My own spark check first read the sheet before anything had been drawn.
+
+LATENCY: no draw more in flight or in a race (above). Script for a second of a twelve car race 6.7 to 7.2 ms with wear and without. One more filter for another car that is heard, on the sound's own thread. Proxies: there is no GPU here.

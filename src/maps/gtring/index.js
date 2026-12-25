@@ -70,7 +70,7 @@ import { hourOf, hoursOf } from './hours.js';
 import { SKIES, gradeOf, lightOf } from '../downhill/light.js';
 import { skyInView } from '../../render/inview.js';
 import { boardArt, boardPartners } from '../../art/partnerboard.js';
-import { pick, pointAt } from './course.js';
+import { circuit, pick, pointAt } from './course.js';
 import { CIRCUITS } from './circuits.js';
 import { circuitDocument } from './document.js';
 import { buildLayout, fileUnder } from './layout.js';
@@ -83,6 +83,7 @@ import { woodMeshes } from './woods.js';
 import { moversOf } from './movers.js';
 import { drivenOf } from './driven.js';
 import { filmedOf } from './filmed.js';
+import { PAIR_CAR } from './pairs.js';
 import { venueWorks } from './venue.js';
 import { litCars } from './venuenight.js';
 import { MOVER_SLOTS } from '../../game/plantworld.js';
@@ -227,6 +228,10 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const logos = boardArt(sellers);
   await step(0.02, 'Surveying the hillside');
   pick(ID, set.real ? (await set.real()).default : null);
+  /* who is there to be filmed, and where they went: their marks are on the
+   * road (./rubber.js) */
+  const played = set.film ? (await set.film()).default : null;
+  circuit().played = played;
   const L = buildLayout();
   const { B, parts, G, C } = L;
   /* and what a small drift place has that a circuit has not */
@@ -438,10 +443,11 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   map.traffic = M.traffic;
   map.restKeepOut = null;
   /* placed here by the clock, and not by the physics module: the race that was
-   * run for the camera (./filmed.js), or a drift place's pairs (./driven.js) */
-  map.driven = V ? drivenOf(M.traffic, MOVER_SLOTS) : filmedOf((await set.film()).default, MOVER_SLOTS);
+   * run for the camera, or the pairs that were driven for it (./filmed.js); a
+   * place with no film of its own has them on two lines (./driven.js) */
+  map.driven = played ? filmedOf(played, MOVER_SLOTS, V ? PAIR_CAR : undefined) : drivenOf(M.traffic, MOVER_SLOTS);
   if (!V) {
-    cars.touching(map.driven.knocked);
+    cars.touching(map.driven.knocked, map.driven.marks);
   }
   map.sails = map.driven;
   map.uploadTraffic = () => ({ vehicles: map.driven.count, problems: [] });

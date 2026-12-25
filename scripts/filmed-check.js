@@ -47,8 +47,9 @@ export { ${[...names].filter((k) => !REAL.includes(k)).map((k) => `N as ${k}`).j
 register(`data:text/javascript,${encodeURIComponent(`export async function resolve(name, context, next) {
   return name === 'three' ? { url: ${JSON.stringify(`data:text/javascript,${encodeURIComponent(STAND)}`)}, shortCircuit: true } : next(name, context);
 }`)}`);
-const { drivenOf } = await import('../src/maps/gtring/driven.js');
-const { nearest, pick } = await import('../src/maps/gtring/course.js');
+const { filmedOf } = await import('../src/maps/gtring/filmed.js');
+const { PAIR_CAR } = await import('../src/maps/gtring/pairs.js');
+const { circuit, nearest, pick } = await import('../src/maps/gtring/course.js');
 const { slidersOf } = await import('../src/maps/gtring/sliders.js');
 const { ACROSS, rubberOf } = await import('../src/maps/gtring/rubber.js');
 const { VENUES } = await import('../src/maps/gtring/venues.js');
@@ -76,12 +77,15 @@ function apart(a, b, L, W) {
 }
 
 console.log('the pairs that go round to be filmed');
-for (const [id, map] of Object.entries(VENUES)) {
+const only = process.argv.slice(2);
+for (const [id, map] of Object.entries(VENUES).filter(([k]) => !only.length || only.includes(k))) {
   pick(map, map.real ? (await map.real()).default : null);
-  const { traffic, riders, R } = slidersOf();
-  const D = drivenOf(traffic, 16);
+  const played = (await map.film()).default;
+  circuit().played = played;
+  const { riders, R } = slidersOf();
+  const D = filmedOf(played, 16, PAIR_CAR);
   const P = Array.from({ length: 16 }, () => ({}));
-  const { length, width } = traffic.vehicles[0];
+  const { length, width } = PAIR_CAR;
   let least = Infinity;
   let at = '';
   let near = 0;
@@ -105,18 +109,25 @@ for (const [id, map] of Object.entries(VENUES)) {
   };
   let marked = 0;
   let slid = 0;
-  const was = riders.map(() => ({ x: 0, z: 0, on: false }));
-  for (let t = 0; t < D.lap * 1000; t += 20) {
+  /* what makes a tandem of it: how far round the one in front is, how near the
+   * other, whether they are the same, and whether anybody puts a wheel wrong */
+  const S = { n: 0, slid: 0, angle: 0, door: 0, unlike: 0 };
+  let turn = 0;
+  const was = riders.map(() => ({ x: 0, z: 0, hx: 0, hz: 0, on: false }));
+  for (let t = 0; t <= D.loop; t += 20) {
     D.poses(t, P);
     for (let i = 0; i < riders.length; i += 1) {
       const a = P[i];
-      /* a car goes as far as its speed says it does (the pass has two ends, and
-       * past them, out of sight, a car is hurried back) */
-      if (a.on && was[i].on && a.speed < 33.2) {
+      /* a car goes as far as its speed says it does, over the join too, and
+       * turns no faster than one can */
+      if (a.on && was[i].on) {
         jump = Math.max(jump, Math.abs(Math.hypot(a.x - was[i].x, a.z - was[i].z) - a.speed * 0.02));
+        turn = Math.max(turn, Math.abs(was[i].hx * a.hz - was[i].hz * a.hx) / 0.02);
       }
       was[i].x = a.x;
       was[i].z = a.z;
+      was[i].hx = a.hx;
+      was[i].hz = a.hz;
       was[i].on = a.on;
       for (let k = i + 1; k < riders.length && a.on; k += 1) {
         const b = P[k];
@@ -145,11 +156,28 @@ for (const [id, map] of Object.entries(VENUES)) {
       far = Math.max(far, d);
       n += 1;
     }
+    for (let g = 0; g < riders.length; g += 2) {
+      const [q, r] = [P[g], P[g + 1]];
+      if (q.on && r.on) {
+        const x = 2 * Math.atan(q.slip || 0);
+        const y = 2 * Math.atan(r.slip || 0);
+        S.n += 1;
+        if (Math.abs(x) > 0.2) {
+          S.slid += 1;
+          S.angle += Math.abs(x);
+          S.door += Math.hypot(q.x - r.x, q.z - r.z) < 7 ? 1 : 0;
+          S.unlike += Math.abs(x - y);
+        }
+      }
+    }
   }
-  check(`${id}: no car is inside another, all the way round`, least > 0.25, `${least.toFixed(2)} m at the nearest, ${at}`);
+  /* they meet as cars do, and lean on a door now and then: the box they are
+   * asked about here is a hand wider than what they met as */
+  check(`${id}: no car is inside another, all the way round`, least > -0.1, `${least.toFixed(2)} m at the nearest, ${at}`);
+  check(`${id}: a tandem and not a train`, S.angle / S.slid > 0.4 && S.slid / S.n > 0.1 && S.door / S.slid > 0.25 && S.unlike / S.slid > 0.1 && S.unlike / S.slid < 0.35, `${((S.angle / S.slid) * 57.3).toFixed(0)} deg in the slides, ${((100 * S.slid) / S.n).toFixed(0)}% of the way sideways, on the door for ${((100 * S.door) / S.slid).toFixed(0)}% of that, ${((S.unlike / S.slid) * 57.3).toFixed(0)} deg from one another`);
   check(`${id}: and a pair is one, close where it is slow`, near / n > 0.3 && far < 22, `within 4 m for ${((near / n) * 100).toFixed(0)}% of the lap, ${far.toFixed(1)} m at the most`);
   check(`${id}: there is rubber under the tyres that slide`, slid > 20 && marked / slid > 0.95, `under ${marked} of ${slid}`);
-  check(`${id}: each goes as fast as it says`, jump < 0.12, `${(jump * 100).toFixed(1)} cm out in a fiftieth of a second at worst`);
+  check(`${id}: each goes as fast as it says`, jump < 0.12 && turn < 5, `${(jump * 100).toFixed(1)} cm out in a fiftieth of a second at worst, ${turn.toFixed(1)} rad/s at the most`);
 }
 
 /*

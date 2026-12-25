@@ -93,7 +93,7 @@ export const HELP = [
   { id: 'full', name: 'Full help', about: 'It brakes, you steer.' },
   { id: 'steer', name: 'Steering help', about: 'You brake. It keeps you on the line.' },
   { id: 'some', name: 'Some help', about: 'You brake. The car keeps itself tidy.' },
-  { id: 'none', name: 'Race car only', about: 'ABS and traction control, as the real one has.' },
+  { id: 'none', name: 'Race car only', about: 'ABS and traction control, as the real one has. Tyres wear, brakes fade and fuel weighs, for everyone.' },
 ];
 /* Where the picked car stands to be looked at: on the road, in the sun, with
  * the mountain behind it. */
@@ -1095,6 +1095,7 @@ export class GtGame {
       laps: this.laps,
       level: this.level,
       practice,
+      wear: p.help === MANUAL,
       seed: cup ? seed + (cup.at + 1) * 1009 : seed,
       bots: field.length,
       field: field.map((k, i) => ({ car: this.cars.entries[k].car, k, ...(room ? room.bots[i] : null) })),
@@ -1133,6 +1134,7 @@ export class GtGame {
     this.unseat();
     this.t = 0;
     this.heatSaid = 0;
+    this.wornSaid = false;
     this.steerSaid = false;
     this.wheel = new Wheel();
     this.nowhere = new Nowhere();
@@ -1275,6 +1277,8 @@ export class GtGame {
      * that is flat before the lights go out is as good a start as any */
     this.player.easy = this.prefs.help === 0;
     this.player.tyres.steady = this.player.easy;
+    /* and the race car as it is wears as it does, theirs with it */
+    this.race.rules(this.prefs.help === MANUAL);
   }
 
   frame(dtMs, ch, paused) {
@@ -1507,8 +1511,20 @@ export class GtGame {
    * a word when a pair of them has been asked for too much, not often. */
   warmth() {
     const heat = this.driving && this.prefs.help > 0 ? this.player.tyres : null;
-    this.hud.warmth(heat);
+    const wear = heat && this.race.wears ? this.player.wear : null;
+    this.hud.warmth(heat, wear);
     if (!heat || this.t < (this.heatSaid || 0)) {
+      return;
+    }
+    if (wear && wear.hot(true) > 1) {
+      this.heatSaid = this.t + 40;
+      this.hud.tell('Front brakes too hot: brake sooner', 2800, true);
+      return;
+    }
+    if (wear && !this.wornSaid && Math.min(wear.tread(0), wear.tread(1), wear.tread(2), wear.tread(3)) < 0.45) {
+      this.wornSaid = true;
+      this.heatSaid = this.t + 20;
+      this.hud.tell(wear.tread(0) + wear.tread(1) < wear.tread(2) + wear.tread(3) ? 'Front tyres half gone: less wheel, more patience' : 'Back tyres half gone: easy on the power out of bends', 2800, true);
       return;
     }
     const front = Math.max(heat.state(0), heat.state(1)) > 1;
@@ -2915,6 +2931,7 @@ export class GtGame {
       D.place = !c || this.race.practice ? '' : `P${c.place}`;
       D.lap = !c || this.race.practice ? '' : `${clamp(c.lap, 1, this.laps)}/${this.laps}`;
       D.said = '';
+      D.fuel = c && this.race.wears ? Math.round(c.wear.litres) : 0;
       this.cockpit.set(m.steerAt, D, performance.now());
       this.cockpit.behind(b, this.cars.bikes);
     }
@@ -3328,6 +3345,7 @@ export class GtGame {
       /* (and under one's own tyres while those are at it: the whole field is
        * on the power as the first of them brakes) */
       h.near = clamp(1.2 / (1 + (d / 9) ** 1.5), 0, 0.95) * (this.prefs.cam === 'cockpit' ? 0.8 : 1) * (1 - 0.35 * (S.cry || 0));
+      h.d = d;
       h.side = d > 0.5 ? (dx * rx + dz * rz) / d : 0;
       const ov = c.model ? c.model.vx : c.vx;
       const oz = c.model ? c.model.vz : c.vz;

@@ -71,6 +71,7 @@ export const VENUES = {
       [20, 'The Drop'], [165, 'The Bowl'], [224, 'Stand Hairpin'], [292, 'The Dip'], [350, 'The Climb'], [466, 'Hilltop'], [524, 'Tower Bend'],
     ],
     slide: { pairs: 2, from: 480 },
+    film: () => import('./film/drhoshi.js'),
     lens: { eye: [-34, 21, 22], at: [70, 0, 46] },
   },
   drkiri: {
@@ -96,6 +97,7 @@ export const VENUES = {
       [118, 'First Corner'], [192, 'The Horseshoe'], [248, 'The Switch'], [296, 'Paddock Bend'], [366, 'Pylon Bend'], [536, 'The Long Right'], [636, 'Boundary'], [876, 'Quarry Bend'], [938, 'The Hook'], [984, 'Last Left'],
     ],
     slide: { pairs: 3, from: 60 },
+    film: () => import('./film/drkiri.js'),
     lens: { eye: [-34, 20, 62], at: [6, 0, 104] },
   },
   /* A road and not a lap: down the hill at night, from the lookout to the
@@ -122,6 +124,7 @@ export const VENUES = {
       [333, 'The Lookout'], [471, 'Lookout Two'], [805, 'Cedar Bend'], [901, 'Fox Bend'], [1068, 'The Top Hairpin'], [1961, 'The Long Hairpin'], [2320, 'Bus Stop'], [2722, 'Hairpin One'], [2824, 'Hairpin Two'], [2945, 'Hairpin Three'], [3041, 'Hairpin Four'], [3315, 'Hairpin Five'], [3415, 'The Lodge'], [3644, 'Last Left'],
     ],
     slide: { pairs: 3, from: 200 },
+    film: () => import('./film/drtoge.js'),
     lens: { eye: [44, 104, -250], at: [-46, 52, -178] },
   },
   /* Two banked ovals and a lap over both of them: along the wall of the big
@@ -151,6 +154,7 @@ export const VENUES = {
       [120, 'The Big Bank'], [220, 'The Wall'], [320, 'The Switch'], [460, 'The Small Bank'], [625, 'The Island'], [685, 'The Button Hook'],
     ],
     slide: { pairs: 3, from: 30 },
+    film: () => import('./film/drbowl.js'),
     lens: { eye: [-34, 34, 74], at: [58, 2, -52] },
   },
   /* A circuit on the plain in the week the rice is ripe: level ground, a wide
@@ -189,6 +193,7 @@ export const VENUES = {
       [282, 'First Right'], [520, 'The Snake'], [690, 'Moat Hairpin'], [866, 'Bridge Bend'], [1016, 'The Sweeper'], [1312, 'Far Hairpin'], [1930, 'The Long Last'],
     ],
     slide: { pairs: 3, from: 60 },
+    film: () => import('./film/drfuta.js'),
     lens: { eye: [-74, 26, -36], at: [10, 4, -76] },
   },
   /* The floor of a narrow valley in the week its maples turn: the straight down
@@ -227,6 +232,7 @@ export const VENUES = {
       [420, 'The Flick'], [508, 'Tail Hairpin'], [650, 'Leaf Bend'], [716, 'Root Hairpin'], [872, 'The Bowl'], [1104, 'Pond Bend'], [1296, 'Stone Bend'], [1412, 'Maple Hairpin'], [1590, 'Last Right'],
     ],
     slide: { pairs: 3, from: 200 },
+    film: () => import('./film/drmomi.js'),
     lens: { eye: [-150, 34, 300], at: [-196, 0, 200] },
   },
   /* Three kilometres of city streets by the sea, a wall and a fence on both
@@ -254,6 +260,7 @@ export const VENUES = {
       [745, 'Ferry Left'], [945, 'The Fountain'], [1105, 'Palm Bend'], [1245, 'Arcade Corner'], [1670, 'Pier Street'], [1965, 'Hotel Corner'], [2590, 'Arena Right'], [2765, 'The Gate'], [2868, 'Beach Hairpin'],
     ],
     slide: { pairs: 3, from: 2440 },
+    film: () => import('./film/drharbor.js'),
     lens: { eye: [560, 26, 214], at: [470, 0, 100] },
   },
   /* Four kilometres over the red hills, the way round it is raced: down the
@@ -302,6 +309,7 @@ export const VENUES = {
       [476, 'Paddock Bend'], [810, 'Top Left'], [862, 'Top Right'], [994, 'Clay Bank'], [1204, 'Creek Right'], [1266, 'Creek Left'], [1444, 'Pine Corner'], [2050, 'Far Turn'], [2196, 'Last Pine'], [3554, 'The Dip'], [3610, 'The Climb'], [3774, 'Bridge Turn'], [3978, 'The Drop'],
     ],
     slide: { pairs: 3, from: 3380 },
+    film: () => import('./film/drclay.js'),
     lens: { eye: [-330, 34, -250], at: [-255, 0, -400] },
   },
 };

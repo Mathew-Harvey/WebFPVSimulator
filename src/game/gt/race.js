@@ -51,6 +51,7 @@ import {
 } from './driver.js';
 import { speedsFor } from './line.js';
 import { Tyres } from './tyres.js';
+import { Wear } from './wear.js';
 
 /* A GT3 car from above, metres. */
 /* s a car lies on its roof before it is put back, and the longest it can be
@@ -331,11 +332,12 @@ export class Race {
       const [a, b] = WORTH[this.R.id] || WORTH.gtring;
       const slot = slots.shift();
       const c = this.add({
-        id: own && own.id ? own.id : `bot${i}`, name: own && own.name ? own.name : who.name, spec, slot, bot: new Driver(spec, who, pace, (o.seed || 1) * 77 + i), livery: i + 1, k: own ? own.k : i,
+        id: own && own.id ? own.id : `bot${i}`, name: own && own.name ? own.name : who.name, spec, slot, bot: new Driver(spec, who, pace, (o.seed || 1) * 77 + i, 0.15 + (0.85 * LEVELS.indexOf(level)) / (LEVELS.length - 1)), livery: i + 1, k: own ? own.k : i,
       });
       c.bot.swing = FORM / (a + 2 * b * (1 - pace));
       c.model = c.bot.car;
       c.tyres = new Tyres(c.model);
+      c.wear = new Wear(c.model, c.tyres);
     }
     for (const c of this.cars) {
       if (!c.model && !c.guest) {
@@ -350,6 +352,7 @@ export class Race {
         ground.of = under.of;
         c.model = new CarModel(c.spec, { ground });
         c.tyres = new Tyres(c.model);
+        c.wear = new Wear(c.model, c.tyres);
         c.heatT = 0;
       }
       if (c.model) {
@@ -358,7 +361,20 @@ export class Race {
       }
       this.toGrid(c);
     }
+    this.rules(Boolean(o.wear));
     this.rank();
+  }
+
+  /* Whether the race uses anything up, tyres, brakes and fuel, for everybody
+   * in it that is driven from here: ./wear.js. */
+  rules(wear) {
+    this.wears = wear;
+    const km = this.practice ? 0 : ((this.laps + 1) * this.L) / 1000;
+    for (const c of this.cars) {
+      if (c.wear) {
+        c.wear.set(wear, km);
+      }
+    }
   }
 
   add(c) {
@@ -368,7 +384,7 @@ export class Race {
        * engine from the next, and everything read off twelve sorts of car
        * is slow and made anew) */
       id: '', name: '', spec: null, slot: 0, bot: null, player: false, guest: false, livery: 0, k: undefined, late: false,
-      tyres: null, ground: null, stand: null, heatT: 0, still: 0, start: 0, finLap: 0, revs: 0, knockT: -9, inTow: false, isOff: false,
+      tyres: null, wear: null, ground: null, stand: null, heatT: 0, still: 0, start: 0, finLap: 0, revs: 0, knockT: -9, inTow: false, isOff: false,
       offPlace: 0, offSpeed: 0, moved: false, seenBack: undefined, est: false, easy: false,
       /* where it is on the lap, for everybody's eyes */
       s: 0, d: 0, speed: 0, on: true, lap: 0, dist: 0, place: 0, pace: c.bot ? c.bot.pace : 1,
@@ -497,10 +513,12 @@ export class Race {
       const c = this.cars[i];
       if (c.bot) {
         if (think) {
+          c.bot.last = !this.practice && this.laps > 1 && c.lap >= this.laps;
           c.bot.think(1 / 30, c, this.cars);
           if (!held) {
             /* the rivals' tyres are the same tyres */
             c.tyres.step(1 / 30);
+            c.wear.step(1 / 30);
           }
         }
         /* nobody has the same hands: a moment after the lights */
@@ -529,6 +547,7 @@ export class Race {
           if (c.heatT <= 0) {
             c.heatT += 1 / 60;
             c.tyres.step(1 / 60);
+            c.wear.step(1 / 60);
           }
         }
       }
@@ -829,6 +848,9 @@ export class Race {
    * the lap that was left counts, and the clock starts at the line. */
   outLap(c) {
     this.placeCar(c, this.R.startS - 160, 0, 38);
+    if (c.wear) {
+      c.wear.reset();
+    }
     c.lap = 0;
     c.dist = -160;
     c.mark = Math.floor(c.dist / MARK);

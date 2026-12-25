@@ -88247,3 +88247,31 @@ pad is taken away just before a whole run is stepped in one go, the game pauses 
 play later, as it should (`BodyHands.pulled`, with its own check), and on a slow machine that half second fell inside the
 stepped run, so the pause lay over the results. The check puts the pad down first now, and waits as briefly as before.
 Three at once beside the rest: all passed. No game code. Latency: none.
+
+## 2026-12-25, surf round seventeen: a long sitting, full rooms and long words
+
+Faults only. Found and mended:
+
+- Every results page and every Change track page of a sitting was kept by the window until somebody next sized it: 11
+  buttons and 88 pieces a results page, 48 and 142 for each look at Change track, in all four games. `resultActs` in
+  `src/ui/gamesheet.js` and `src/ui/trackpage.js` each added a resize listener that took itself off at the next resize and
+  not before. One listens at a time now. Four heats on, the page holds what it held after one.
+- A full room. The card between two waves listed everybody, so with thirty it ran 118 pixels off the top at 1280 by 720
+  and 1,400 on a phone on its side. It lists the best and always the player with the place they have: five there, eight on
+  the results. A long name ends in dots and not on a second line. On a tablet the card stands over what is said of the
+  next wave, which lay on the totals.
+- The results in a room said "Best in the water" for good. A friend still surfing could beat it, the list under it said so
+  and the badge did not. It follows the list. And there is no 21th.
+- In a window 1024 wide, in Spanish, Russian and the rest, what is said on a wave lay on the corner of the score, and a
+  shout touched the tip under it at every size. Both have room.
+
+Looked at and nothing found: the Set up, how to, results, Change track and film pages in all nine languages at four
+sizes (no word cut, none out of its button, no English but the spots' names, which are names); eight monkeys over eight
+spots with the results in it; the film, the manga page and Set up opened and shut again and again (nothing kept).
+
+What went wrong: my check first shut the Change track page before it takes a press, which it does not for a moment after it
+opens, and then blamed the light the pad is on. And my room of thirty handed the game the same marks it had, changed
+under it, so nothing had moved.
+
+Four new checks in minigames-check (surf), each failing on the page as it was. Latency: nothing in a frame. Less for the
+collector in a long sitting, and thirty rows fewer built between two waves.

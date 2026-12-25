@@ -262,6 +262,7 @@
     'src/game/surfedit.js',
     'src/game/surffall.js',
     'src/game/surfgoals.js',
+    'src/game/surfheat.js',
     'src/game/surfjudge.js',
     'src/game/surflesson.js',
     'src/game/surfmodel.js',

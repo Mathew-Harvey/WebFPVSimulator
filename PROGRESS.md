@@ -86331,3 +86331,9 @@ its corners: the same triangles, a quarter of the points or less.
 
 Latency: nothing in the flight loop or the input path; no draw, pass or texture more, and fewer points. Proxies, counted
 here, not timed on a graphics card.
+
+### 2026-12-25 09:27Z, release thread: a check that still looked for an old word
+
+minigames-check --only=gt failed one line, the order of the pause's rows, which still asked for "Your best" where the row
+is "Beside you" since ca15c27d. The words in the check are the row's now; nothing it asks for is looser. Run again: all
+passed. Latency: none, a check.

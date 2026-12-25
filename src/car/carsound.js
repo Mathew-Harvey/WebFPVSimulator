@@ -409,6 +409,7 @@ export class CarSound {
     this.wasBlow = 0;
     this.wasGear = 1;
     this.popAt = 0;
+    this.top = 0;
     this.swell = 0;
     this.stut = 0;
     /* how much of the grip is gone, for the engine to stand back for, and how
@@ -437,13 +438,6 @@ export class CarSound {
     this.out = keep(ctx.createGain());
     this.out.gain.value = 0;
     this.pan = null;
-    if (this.lite && ctx.createStereoPanner) {
-      this.pan = keep(ctx.createStereoPanner());
-      this.out.connect(this.pan);
-      this.pan.connect(A.preMaster);
-    } else {
-      this.out.connect(A.preMaster);
-    }
     /* A filter whose corner moves is worked out again for every sample while
      * it does. For every 128 of them, three milliseconds, is as smooth to an
      * ear, and it is most of what these cost. */
@@ -454,6 +448,21 @@ export class CarSound {
       f.frequency.automationRate = 'k-rate';
       return f;
     };
+    if (this.lite) {
+      /* what the air leaves of it by the time it is here */
+      this.air = filter('lowpass', 12000);
+      this.air.Q.value = 0;
+      this.out.connect(this.air);
+      if (ctx.createStereoPanner) {
+        this.pan = keep(ctx.createStereoPanner());
+        this.air.connect(this.pan);
+        this.pan.connect(A.preMaster);
+      } else {
+        this.air.connect(A.preMaster);
+      }
+    } else {
+      this.out.connect(A.preMaster);
+    }
     /* the engine: three loops into one filter and one soft clip */
     this.tone = filter('lowpass', 900);
     this.tone.Q.value = 0.8;
@@ -614,7 +623,7 @@ export class CarSound {
    * inside 0 to 1: heard from the seat }, the tyres: { pushF, skidF, pushL, skidL,
    * pushR, skidR, the `push` and the `slide` of the wheels, m/s, spin how much
    * faster than the road one turns, m/s }, and for a lite one { near 0 to 1, side
-   * -1 to 1, closing m/s }. Whoever has no wheels to read gives howl, m/s of
+   * -1 to 1, closing m/s, d how far off it is, m }. Whoever has no wheels to read gives howl, m/s of
    * rubber over the road, for all of them.
    */
   frame(dtMs, h, quiet) {
@@ -740,14 +749,27 @@ export class CarSound {
     to(this.dull.frequency, 5600 - 2900 * clamp(fast / 18, 0, 1), 0.06);
     grit = Math.max(grit, clamp((h.spin || 0) / 11, 0, 1)) * firm;
     sing(this.scrub.f.frequency, (460 + 46 * Math.min(fast, 16) + 6 * h.v) * (this.slick ? 1.9 : 1), 0.05, this.scrub.g, SC * (this.slick ? 1.35 : 1) * grit, 0.035);
-    to(this.wash.f.frequency, 300 + 11 * h.v, 0.06);
-    to(this.wash.g.gain, (0.032 + 0.0054 * h.v) * (1 + 0.25 * inside), 0.06);
     if (this.lite) {
+      /* HOW FAR OFF IT IS is more than how loud. In fifteen passes recorded at
+       * a circuit, sixteen at another and six at a third the top went first:
+       * three seconds off, eight thousand Hz was down by thirty decibels and
+       * more and two hundred by no more than fifteen, and the last half second
+       * before the car is there is the air it tears and its tyres, all of it
+       * at once. With one knob for the whole of it a car far off was a near one
+       * played quietly. */
+      const here = 1 / (1 + ((h.d || 0) / 22) ** 1.2);
+      const by = here * here;
+      to(this.air.frequency, 2300 + 6000 * here ** 1.2, 0.05);
+      to(this.wash.f.frequency, 300 + 11 * h.v + 700 * by, 0.05);
+      to(this.wash.g.gain, (0.032 + 0.0054 * h.v) * (1 + 1.6 * by), 0.05);
       if (this.pan) {
         to(this.pan.pan, clamp(h.side || 0, -0.9, 0.9), 0.05);
       }
+      this.crack(dtMs, h, near);
       return;
     }
+    to(this.wash.f.frequency, 300 + 11 * h.v, 0.06);
+    to(this.wash.g.gain, (0.032 + 0.0054 * h.v) * (1 + 0.25 * inside), 0.06);
     const u = clamp(h.v / 45, 0, 1);
     to(this.wind.f.frequency, 260 + 1500 * u, 0.1);
     to(this.wind.g.gain, 0.34 * u * u * (1 - 0.35 * inside) * (A.mix.wind > 0 ? 0.35 + A.mix.wind : 0), 0.1);
@@ -784,6 +806,34 @@ export class CarSound {
         this.shot(210, 0.8, 1.1, 80, 'lowpass', 0.012);
         this.shot(1250, 0.7, 0.55, 42, 'bandpass', 0.012);
       }
+    }
+  }
+
+  /* Another race car's gearbox and its pipe. One more gear on full power is a
+   * crack, which carries further than any note it has, and off the power at
+   * high revs what fuel is left goes bang, in ones and twos. Nobody says which
+   * gear it is in, so the gear is read from the revs: down by a tenth of them
+   * all at once and still on the power. */
+  crack(dtMs, h, near) {
+    if (!this.slick || near < 0.1) {
+      this.top = 0;
+      return;
+    }
+    const at = clamp(h.rpm / this.redline, 0, 1);
+    this.top = Math.max(at, this.top * Math.exp(-dtMs / 1400));
+    this.popAt -= dtMs;
+    if (h.load > 0.5) {
+      if (at < this.top - 0.1) {
+        this.top = at;
+        this.shot(210, 0.8, 1.1, 80, 'lowpass');
+        this.shot(1250, 0.7, 0.8, 42, 'bandpass');
+      }
+      this.popAt = Math.min(this.popAt, 60);
+    } else if (h.load < 0.05 && at > 0.6 && this.popAt <= 0) {
+      const odd = Math.abs(Math.sin(this.audio.ctx.currentTime * 71));
+      this.popAt = 90 + 420 * odd * odd;
+      this.shot(260, 0.8, 0.9, 70, 'lowpass');
+      this.shot(1500, 0.8, 0.45, 34, 'bandpass');
     }
   }
 

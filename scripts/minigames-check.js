@@ -2302,6 +2302,37 @@ async function sceneGtSound() {
         out[car] = { all: db(d, 1.3, 2.9) - db(d, 0.4, 1), tyres: db(b, 1.3, 2.9) - db(b, 0.4, 1), top, bites: Math.max(...[12, 12.5, 13, 13.5, 14].map(at)) };
       }
       return JSON.stringify(out);`));
+    /* Another car goes by, as 37 passes recorded at three circuits have it
+     * (Goodwood is freesound.org 462191, CC0): two seconds off its hiss is
+     * down by some fourteen decibels more than its rumble. It was one knob for all of
+     * it, and a car far off was a near one played quietly. The gears are in
+     * there too: a crack for one more, and bangs off the power. */
+    const by = JSON.parse(await ev(`
+      const { PassingCar } = await import('/src/car/passing.js');
+      const SR = 44100; const out = {};
+      const go = async (car, each) => {
+        const oc = new OfflineAudioContext(1, SR * 8, SR);
+        const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+        const P = new PassingCar({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0 } }, () => car, 0.8);
+        let shots = 0; P.of(0).shot = () => { shots += 1; };
+        P.d = each(0).d; P.frame(16, each(0), false);
+        for (let t = 0.095; t < 7.9; t += 0.095) oc.suspend(t).then(() => { P.frame(95, each(t), false); oc.resume(); });
+        const buf = await oc.startRendering();
+        const band = async (lo, hi) => { const c = new OfflineAudioContext(1, buf.length, SR); const s = c.createBufferSource(); s.buffer = buf; let n = s; for (const [k, f] of [['highpass', lo], ['highpass', lo], ['lowpass', hi], ['lowpass', hi]]) { const q = c.createBiquadFilter(); q.type = k; q.frequency.value = f; n.connect(q); n = q; } n.connect(c.destination); s.start(); const d = (await c.startRendering()).getChannelData(0); const at = (a, b) => { let q = 0; for (let i = Math.round(a * SR); i < Math.round(b * SR); i += 1) q += d[i] * d[i]; return 10 * Math.log10(q / ((b - a) * SR) + 1e-12); }; return +(at(3.8, 4.2) - at(1.8, 2.2)).toFixed(1); };
+        return { low: await band(125, 500), high: await band(4000, 8000), shots };
+      };
+      const past = (t) => { const x = (t - 4) * 45; const d = Math.hypot(x, 6); return { k: 0, d, v: 45, side: x / d, slide: 0 }; };
+      for (const [voice, redline] of [['gt10', 8650], ['gt8', 7200], ['gtflat', 9000], ['gt6t', 7000]]) {
+        const car = { voice, redline };
+        const steady = await go(car, (t) => ({ ...past(t), revs: 0.85, throttle: 1 }));
+        const gears = await go(car, (t) => ({ ...past(4), revs: 0.75 + 0.22 * ((t % 2) / 2), throttle: 1 }));
+        const lift = await go(car, (t) => ({ ...past(4), revs: 0.9 - 0.02 * t, throttle: 0 }));
+        out[voice] = { low: steady.low, high: steady.high, quiet: steady.shots, gears: gears.shots, lift: lift.shots };
+      }
+      return JSON.stringify(out);`));
+    const each = Object.values(by);
+    check('another car two seconds off has lost far more of its hiss than of its rumble', each.every((q) => q.high - q.low > 8), each.map((q) => `${q.low} and ${q.high} dB`).join('; '));
+    check('one more gear on the power is a crack, off it the pipe bangs, and flat out in one gear it does neither', each.every((q) => q.quiet === 0 && q.gears === 6 && q.lift > 12 && q.lift < 90), each.map((q) => `${q.gears}, ${q.lift}, ${q.quiet}`).join('; '));
     const say = (k) => Object.values(stop).map((q) => q[k].toFixed(2)).join(', ');
     check('hard on the brakes its tyres come up over the engine, by four decibels and more where they are heard', Object.values(stop).every((q) => q.tyres > 4), say('tyres'));
     check('in bites, as the brakes let go and take again', Object.values(stop).every((q) => q.bites > 0.12), say('bites'));

@@ -3345,6 +3345,7 @@ export class GtGame {
       /* (and under one's own tyres while those are at it: the whole field is
        * on the power as the first of them brakes) */
       h.near = clamp(1.2 / (1 + (d / 9) ** 1.5), 0, 0.95) * (this.prefs.cam === 'cockpit' ? 0.8 : 1) * (1 - 0.35 * (S.cry || 0));
+      h.d = d;
       h.side = d > 0.5 ? (dx * rx + dz * rz) / d : 0;
       const ov = c.model ? c.model.vx : c.vx;
       const oz = c.model ? c.model.vz : c.vz;

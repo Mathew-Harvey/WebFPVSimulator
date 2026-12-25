@@ -87074,3 +87074,35 @@ What went wrong: round 17's pictures of the words were taken with the lesson put
 sees them. The new check first measured the box round a line that leans, and called its high far end an overlap.
 
 Latency: none. A word stands in another place, and the road's sums are the hill's own shader, proxy only.
+
+## 2026-12-25 Surf, round ten: in the barrel with them
+
+A heat at Devil's Stair and one on a phone at Foghorn Ledge, looked at a picture at a time.
+
+- **The best wave of a heat could not be seen.** Between two of the player's waves a rival's best is shown, from outside
+  and ahead of them. In the deepest barrels that is the wrong side of the curtain: a 6.1 at Foghorn Ledge was two seconds
+  of white water. While there is water in the way the lens goes in under the lip in front of them, to whichever of
+  twenty six places has room and nothing between (`within` in src/game/surf.js), and comes out with them.
+- **In there they were stood through the roof.** A wall that goes on round over somebody has their head in it if they
+  stand upright on the side of it: 281 pictures of 303 in the two deepest rides. Where their head was drawn is asked for,
+  and while that is water they lie out from the wall, where the hole is, and get up as there is room (`room` in
+  src/maps/surf/surfers.js and moves.js). 123 of 303, and those are the wave shutting on them.
+- **Foghorn Ledge let a surfer sit under its lip.** Its barrel is the one whose wall leans out, and a board stayed high on
+  that for up to 2.2 s. It comes down the wall, the harder the more it leans (`sheds` in src/maps/surf/spots.js), at that
+  spot alone and not on its small waves.
+- **The board's track up a steep face was a ruled white beam.** Its water is going up past it, so it is ragged there,
+  thinner, and comes apart sooner (src/maps/surf/spray.js).
+
+What went wrong: the first `sheds` was for every spot, and it made the big waves easier than the small ones on keys in
+Manual (7.1 ridden of 10 against 6.8). The check was right and the sum was at fault: only one spot has such a wall. The
+first check of a rival's barrel passed with the fault still in, since none of its rides went deep; it has two that do now
+(298 pictures of 308 behind water without the mend, 97 with it). And the ragged track was a herringbone at first: metres
+from the rope times how steep it is there, so a hair's more steepness moved the pattern by its whole length. It is one
+scale or the other now. Only a heat at two spots, looked at up close, showed it.
+
+Checked: check:surf 171 passed (four new), minigames surf, ride-monkey surffog, the four lints. Not flown.
+
+Latency: nothing in the input path. A surfer in a barrel asks for one or two heights of the sea a picture, about two
+thousandths of a millisecond in node, and only in there. The lens in a barrel costs fourteen thousandths of a millisecond a
+picture, only while a rival's wave is played back, when nobody is riding. A few sums more to a dot of a board's track. No
+draw added. Not timed on a GPU.

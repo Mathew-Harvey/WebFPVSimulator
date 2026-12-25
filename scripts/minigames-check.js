@@ -4189,11 +4189,11 @@ async function sceneDriveCircuit() {
       for (let n = 0; n < 1300; n += 1) { if (r.state === 'wait') r.me.input.throttle = 1; r.frame(16.7, null, false); const X = W().mesh.position; const c = r.me.car; const C = r.cams.cam; if (n < 60) continue;
         far = Math.max(far, Math.hypot(X.x - c.x, X.z - c.z)); low = Math.min(low, X.y - c.y); lens = Math.min(lens, Math.hypot(X.x - C[0], X.y - C[1], X.z - C[2])); u.set(0, 1, 0).applyQuaternion(W().mesh.quaternion); least = Math.min(least, u.y);
         if (had) gap = Math.max(gap, Math.hypot(X.x - had[0], X.y - had[1], X.z - had[2])); had = [X.x, X.y, X.z]; shots = Math.max(shots, W().shot); busy = Math.max(busy, W().busy); }
-      W().flip = real; r.cheer(true); let over = 1; for (let n = 0; n < 90; n += 1) { r.frame(16.7, null, false); u.set(0, 1, 0).applyQuaternion(W().mesh.quaternion); over = Math.min(over, u.y); } const still = W().roll;
+      W().flip = real; const paint = W().mesh.geometry.attributes.color.array; const sum = () => paint.reduce((a, b) => a + b, 0); W().glow(undefined); const day = sum(); W().glow(1); const dark = sum() / day; W().glow(undefined); r.cheer(true); let over = 1; for (let n = 0; n < 90; n += 1) { r.frame(16.7, null, false); u.set(0, 1, 0).applyQuaternion(W().mesh.quaternion); over = Math.min(over, u.y); } const still = W().roll;
       r.prefs.cam = 'quad'; r.frame(16.7, null, false); const own = W().mesh.visible; r.prefs.cam = 'chase'; r.filmers.set('x', {}); r.frame(16.7, null, false); const friend = r.wing.mesh.visible; r.filmers.delete('x'); r.frame(16.7, null, false); const back = W().mesh.visible;
       delete r.readHands; delete r.hold.step; r.finish(); r.done(); const after = W().mesh.visible; Object.assign(r.prefs, was); r.toGarage(); const home = W().mesh.visible; r.wired = wired;
-      return JSON.stringify({ wired, paid, first, far, low, lens, least, gap, shots, busy, over, still, own, friend, back, after, home });`));
-    check('a camera quad flies with the car, near it and over it, clear of the lens, and never jumps', wing.first && wing.far < 16 && wing.low > 1 && wing.lens > 1.6 && wing.least > 0.45 && wing.gap < 1.2 && wing.shots > 1 && wing.busy > 0.8, JSON.stringify(wing));
+      return JSON.stringify({ dark, wired, paid, first, far, low, lens, least, gap, shots, busy, over, still, own, friend, back, after, home });`));
+    check('a camera quad flies with the car, near it and over it, clear of the lens, and never jumps', wing.first && wing.far < 16 && wing.low > 1 && wing.lens > 1.6 && wing.least > 0.45 && wing.gap < 1.2 && wing.shots > 1 && wing.busy > 0.8 && wing.dark > 2, JSON.stringify(wing));
     check('it rolls right over when the stands cheer, and is not up in its own picture, beside a friend\'s quad, or after the run', wing.over < -0.8 && wing.still === 0 && !wing.own && !wing.friend && wing.back && !wing.after && !wing.home, JSON.stringify(wing));
     check('something else is no longer drawn for it, and where nothing was it stays at home', wing.paid.join() === '1,wire,28,0,false,true' && wing.wired === false, JSON.stringify([wing.paid, wing.wired]));
     /* a controller's lead pulled out mid run: the car waits, and says who has it */
@@ -4204,7 +4204,18 @@ async function sceneDriveCircuit() {
     check('pulled out, the run waits', await until("return window.__ui.screen === 'paused';", 15000));
     await ev("window.__ui.act('resume'); return 1;");
     check('and says who drives when it goes on', await until(`${R} return /unplugged/i.test(r.hud.flashBox.textContent) && r.hud.flashBox.classList.contains('is-on') && window.__ui.screen === 'flight';`, 15000), await ev(`${R} return [r.hands.src, r.state, r.hud.flashBox.textContent, window.__ui.screen].join();`));
-    await ev(`${R} navigator.getGamepads = window.__pads; r.toGarage(); return 1;`);
+    await ev(`${R} navigator.getGamepads = window.__pads; return 1;`);
+    /* Tab, by a slip of the left hand, and then the hand brake: it presses no
+     * button of the page (the form for a bug came up in the middle of a slide) */
+    const slip = [];
+    for (const word of ['Report', 'Pause']) {
+      slip.push(await ev(`${R} r.begin('run'); r.held = false; r.state = 'run'; const b = [...document.querySelectorAll('button')].find((x) => x.textContent.startsWith('${word}') && x.getBoundingClientRect().width > 8); b.focus(); return document.activeElement === b;`));
+      await page.tap('Space');
+      await sleep(400);
+      slip.push(await ev("return window.__ui.screen === 'flight' && document.activeElement === document.body && [...document.querySelectorAll('.name-dialog')].every((d) => d.hidden);"));
+    }
+    check('the hand brake presses no button that Tab has lit', slip.every(Boolean), slip.join());
+    await ev(`${R} r.toGarage(); return 1;`);
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
     check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
     /* laid on the plane of the car, one in six was under a road with crests in it */

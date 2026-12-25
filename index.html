@@ -3152,6 +3152,7 @@
       .ride-flash.is-small { font-size: clamp(26px, 3.4vw, 44px); -webkit-text-stroke-width: 9px; text-shadow: 4px 4px 0 var(--ri); }
       /* a sentence, or a word in a language with longer ones: one line of it */
       .ride-flash.is-long { font-size: clamp(24px, 4.2vw, 56px); -webkit-text-stroke-width: 9px; text-shadow: 5px 5px 0 var(--ri); }
+      @media not all and (pointer: coarse) { .ride-hud.ride-hud.ride-hud .ride-flash.is-aside { top: auto; bottom: 8%; left: 34px; right: 44%; text-align: left; transform-origin: 0 100%; font-size: clamp(34px, 5.6vw, 84px); } .ride-hud.ride-hud.ride-hud .ride-flash.is-aside.is-long { font-size: clamp(24px, 4.2vw, 56px); } }
       .ride-flash.is-long small { font-size: .55em; -webkit-text-stroke-width: 7px; }
       .ride-flash.is-small small { font-size: .62em; -webkit-text-stroke-width: 7px; }
       .ride-medals { display: flex; gap: 8px 16px; margin: 10px 0 2px; font: 800 12px/1.15 var(--ui-font); font-variant-numeric: tabular-nums; }

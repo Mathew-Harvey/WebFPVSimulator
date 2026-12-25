@@ -85801,3 +85801,24 @@ somebody who was down, 34 m off, where a fall is not looked at: mended.
 
 Checked: check:crowd, check:downhill on three hills, minigames-check film.
 Latency: nothing in the flight loop but two comparisons a bike a frame.
+
+And in the same round, four that the release thread sent:
+
+- **The way out of a corner** was past twenty degrees off the middle for 3.6 in a
+  hundred of Sakamichi (`rideedges`, not run after the change of 03:29 that
+  made the lens go less far round, which is what went wrong). It goes a little
+  further round again, 0.4 where it was 0.3 and once 0.85. The same measure
+  at Plan du Loup had the way out of its switchbacks 47 degrees off, which is
+  the edge of the picture: past forty degrees of bend it goes 0.2 more and looks
+  along the way out as well, which turns nobody's front wheel. 36 now.
+- **A rider with level feet was a statue from behind** on a fast straight. The
+  bike is let move under them, the hips go the other way and the shoulders after
+  them, and the knees give and take: less in a bend, hardly any from the helmet.
+- **"Into the wall!"** lay across whoever was in the air over their bars. It is
+  down in the left corner while they fall. On a phone it is where it was, as
+  the hands are there.
+- New checks: nobody still on a straight, and the people stand back (a tenth of
+  them within three metres of the middle at the most: 14 to 30 in a hundred
+  before at the four hills looked at).
+
+Latency: a dozen sines a rider a frame, no draw. By reading, not timed.

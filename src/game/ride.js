@@ -713,6 +713,7 @@ export class Ride {
     this.flash = tr(text);
     this.flashMs = ms;
     this.small = false;
+    this.aside = false;
   }
 
   /* ---------------------------------------------------------------- */
@@ -1786,6 +1787,7 @@ export class Ride {
     if (what === 'crash') {
       this.crashes += 1;
       this.say(trf('{0}!', tr(m.why)), 1400);
+      this.aside = true;
       L.sagV += 1.4;
       if (this.sound) {
         this.sound.event('crash');
@@ -3417,6 +3419,9 @@ export class Ride {
       H.flash.textContent = show;
       H.flash.classList.toggle('is-on', Boolean(show));
       H.flash.classList.toggle('is-small', Boolean(this.small));
+      /* somebody in the air over their own bars is what there is to look at:
+       * the word for it is down in the corner and not across them */
+      H.flash.classList.toggle('is-aside', Boolean(this.aside));
       H.flash.classList.toggle('is-long', !this.small && wide(show) > 22);
       /* what it was worth, under the word that was called for it */
       if (show && this.gain) {

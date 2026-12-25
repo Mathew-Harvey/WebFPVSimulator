@@ -208,7 +208,7 @@ await test('two tabs do not take each other\'s, and a save with a part missing i
   const st2 = store();
   st2.setItem(KEEP_KEY, JSON.stringify({ v: 1, unlocked: {} }));
   const d = createKeeper({ storage: st2 });
-  assert.equal(d.list().length, 45);
+  assert.equal(d.list().length, 47);
   feed(d, { game: 'car', kind: 'lap', ok: true });
   assert.ok(d.unlocked('GT_FIRST_LAP'));
   assert.equal(tidyMem({ played: ['car', 'car', 'bike', 'surf'] }).played.length, 3);

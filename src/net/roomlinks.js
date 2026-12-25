@@ -51,6 +51,20 @@ const INVITE_RE = /^[A-Za-z0-9_-]{16}$/;
 export const JOIN_TOKEN_MS = 60 * 1000;
 const JOIN_TOKEN_KEY = 'webfpv.together.join';
 
+/* A whole invite link pasted into a box for a code, which holds seven and
+ * would keep "https:/" of it: the code out of the link goes in instead. */
+export function takePastedLink(input) {
+  input.addEventListener('paste', (e) => {
+    const m = /[?&]room=([A-Za-z0-9]+)/.exec((e.clipboardData && e.clipboardData.getData('text')) || '');
+    const code = m ? normaliseCode(m[1]) : '';
+    if (code) {
+      e.preventDefault();
+      input.value = code;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+}
+
 /* The sim's link parameters a room address replaces, so an address that
  * was on one world and is now on another does not carry both. */
 const WORLD_PARAMS = ['map', 'share', 'mapshare', 'craft', 'fly', 'room', 'i'];

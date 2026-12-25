@@ -121,6 +121,20 @@ try {
   const lost = await ev(`${RIDE} const f = window.fetch; window.fetch = () => Promise.reject(new Error('gone')); const a = await ride(3, () => ({})).finally(() => { window.fetch = f; }); return [a.real, mid(a.l)];`);
   check('without the file a ride still sounds', lost[0] === false && lost[1] > -45, lost.join(', '));
 
+  /* the hill itself, with nobody riding (src/game/rideplace.js) */
+  const places = await ev(`const { PLACES, placeOf, LONG, RATE } = await import('/src/game/rideplace.js'); const o = {};
+    for (const id of Object.keys(PLACES)) { for (const dark of [false, true]) { const p = placeOf(id, dark); let n = 0; while (!p.next() && n < 99) { n += 1; } const d = p.data; let e = 0; let peak = 0; let bad = 0; for (const x of d) { e += x * x; peak = Math.max(peak, Math.abs(x)); bad += Number.isFinite(x) ? 0 : 1; }
+      o[id + (dark ? ' night' : '')] = [d.length === LONG * RATE && !bad, Math.round(1000 * Math.sqrt(e / d.length)) / 1000, Math.round(100 * peak) / 100, Math.round(100 * Math.abs(d[0] - d[d.length - 1]) / d.reduce((m, x, k) => (k ? Math.max(m, Math.abs(x - d[k - 1])) : m), 0)) / 100, d.slice(9000, 9400).join().length + d.slice(200000, 200400).join().length]; } } return o;`);
+  const P = Object.entries(places);
+  check('all ten hills have a sound of their own by day and by night', P.length === 20 && P.every(([, q]) => q[0] && q[1] > 0.05 && q[1] < 0.35 && q[2] < 2.2) && new Set(P.map(([, q]) => q.slice(1).join())).size >= 19, JSON.stringify(places));
+  check('and goes round with no step bigger than there is in it anywhere', P.every(([, q]) => q[3] <= 1), P.map(([, q]) => q[3]).join(' '));
+  const hill = await ev(`${RIDE} const { RidePlace } = await import('/src/game/rideplace.js');
+    const at = async (still, v, dark) => { const ctx = new OfflineAudioContext(1, 8 * SR, SR); Object.defineProperty(ctx, 'state', { get: () => 'running' }); const s = new RideSound({ ctx, preMaster: ctx.destination, enabled: true, mix: { effects: 1, wind: 0 } }, null, false, 'dhhollow'); const made = [];
+      for (let i = 0; i < 8 * 30; i += 1) { ctx.suspend(i / 30).then(() => { s.frame(1000 / 30, { v: 0, air: true, surface: 'dirt', braking: 0, pedalling: 1, scrape: 0, slip: 0, lean: 0, jolt: 0, down: false, crowd: 0, walls: 0, dark, still: still && i < 60, ...(i < 60 ? {} : { v }) }, false); if (s.around.now && !made.length) { made.push(i); } ctx.resume(); }); }
+      const d = (await ctx.startRendering()).getChannelData(0); let e = 0; for (let i = 3 * SR; i < 8 * SR; i += 1) { e += d[i] ** 2; } return [db(e / (5 * SR)), made[0] ?? -1]; };
+    return { stood: await at(true, 0, false), fast: await at(true, 15, false), never: await at(false, 0, false), night: await at(true, 0, true) };`);
+  check('it is made on the set up page, heard at the gate and gone at speed', hill.stood[1] > 0 && hill.stood[0] > -52 && hill.stood[0] < -26 && hill.stood[0] - hill.fast[0] > 12 && hill.never[1] === -1 && hill.night[0] > -52, JSON.stringify(hill));
+
   /* from a quad that stands still beside the track with a bike going by, from
    * the left to the right, and then a page over it */
   const past = await ev(`

@@ -42,6 +42,7 @@ import { PLANS } from '../game/gt/plans.js';
 import { MEDALS, medalsOf } from '../game/ridegoals.js';
 import { tr, trf } from '../i18n/i18n.js';
 import { lockedMap, onRing, onVenue } from '../maps/registry.js';
+import { takePastedLink } from '../net/roomlinks.js';
 import { FREE, listsOf } from '../maps/tracks.js';
 import { hasLists } from '../share/ridelists.js';
 import { STEAM_EDITION } from '../steam/edition.js';
@@ -558,6 +559,20 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     const img = el('img');
     img.alt = '';
     img.decoding = 'async';
+    /* THE NEXT TRACK ARRIVES, rather than being there: its picture settles in
+     * once it has loaded and its name slides to its place. Not the first,
+     * which comes with the page, and neither for a pilot who asked for less
+     * movement. Transform and opacity alone, so nothing is laid out again. */
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const arrive = (e, from, ms) => !still && e.animate && e.animate([from, { opacity: 1, transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.2,.9,.3,1)' });
+    let pictured = false;
+    img.addEventListener('load', () => {
+      if (pictured) {
+        arrive(img, { opacity: 0.35, transform: 'scale(1.07)' }, 220);
+      }
+      pictured = true;
+    });
+    let named = '';
     const level = el('span', 'tp-level');
     const name = el('h3');
     const medal = el('span', 'tp-medal');
@@ -644,6 +659,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     code.autocomplete = 'off';
     code.spellcheck = false;
     code.dataset.osk = 'code';
+    takePastedLink(code);
     const joinBtn = btn('qp-btn', tr('Join'));
     join.append(code, joinBtn);
     bar.append(...(trackOnly ? [] : [say('span', 'tp-ask', 'How do you want to play?')]), goBtn, ...(trackOnly ? [] : [...(rooms ? [friends] : []), film, ...(rooms ? [join] : [])]), back);
@@ -676,6 +692,10 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         img.src = src;
       }
       name.textContent = tr(t.name);
+      if (named && named !== t.id) {
+        arrive(name, { opacity: 0, transform: 'translateX(26px)' }, 200);
+      }
+      named = t.id;
       level.hidden = !card.level;
       levelOf(level, card.level || '');
       steam.hidden = !off;

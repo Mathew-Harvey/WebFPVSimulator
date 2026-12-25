@@ -110,6 +110,8 @@ const PROMPT = `const m = await import('/src/share/supportprompt.js');
   const head = p && p.querySelector('.support-prompt-head');
   const r = a ? a.getBoundingClientRect() : null;
   if (a) { a.addEventListener('click', (e) => e.preventDefault()); a.click(); }
+  /* a beacon's words are read on a promise, which a busy machine keeps late */
+  for (let i = 0; i < 20 && !window.__beacons.some((b) => b.includes('steam_click')); i += 1) { await new Promise((r2) => setTimeout(r2, 100)); }
   await new Promise((r2) => setTimeout(r2, 200));
   return { head: head ? head.textContent : '', words: p ? p.querySelector('.support-prompt-message').textContent : '',
     href: a ? a.href : '', beacons: window.__beacons,

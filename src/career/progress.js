@@ -61,7 +61,7 @@
  */
 
 import { MEDAL_RANK } from './objectives.js';
-import { TITLES, saveTitle } from './titles.js';
+import { TITLES, kept, saveTitle } from './titles.js';
 import {
   LEVEL_QUESTIONS, PARTS, PASS_COUNT, parentsOf, partById, partOf, partsInOrder, treeLessons,
 } from './tree.js';
@@ -152,7 +152,7 @@ function parse(text) {
 }
 
 /* Read, never throwing: a corrupt entry is a fresh career, not a crash. */
-export function loadProgress(storage = globalThis.localStorage) {
+export function loadProgress(storage = kept()) {
   let p = null;
   try {
     if (!storage) {
@@ -185,7 +185,7 @@ export function loadProgress(storage = globalThis.localStorage) {
   }
 }
 
-export function saveProgress(p, storage = globalThis.localStorage) {
+export function saveProgress(p, storage = kept()) {
   try {
     if (storage) {
       storage.setItem(PROGRESS_KEY, JSON.stringify(p));

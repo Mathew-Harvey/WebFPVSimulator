@@ -11,9 +11,9 @@
  *     now (tandem, zone), and the take's points in mint;
  *   - lettered callouts down the right in the chase's hand and place
  *     (ACTION!, MONEY SHOT!, THROUGH THE SMOKE!, LOST THE SHOT, CUT!);
- *   - and when the take is cut, the card in the middle: the grade stamped
- *     on it, the points, the three scores, and the best take on this
- *     browser.
+ *   - and when the take is cut, nothing in the middle: the pilot may want to
+ *     fly on (the owner, 2026-12-24). The round's note at the edge and its
+ *     table (src/ui/drifthud.js) say how the take went.
  *
  * Nothing here covers the centre third but the focus box, which is a thin
  * line round the car the pilot is already looking at. Every write is
@@ -38,9 +38,10 @@
 
 import { TAKE_MS } from '../game/film.js';
 import {
-  INKS, callSize, letterCanvas, paintCall, paintTitle, sideRoom,
+  INKS, callSize, letterCanvas, paintCall, sideRoom,
 } from './lettering.js';
-import { tr } from '../i18n/i18n.js';
+import { tr, translating } from '../i18n/i18n.js';
+import { uiScale } from './uiscale.js';
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -78,7 +79,14 @@ export function filmCallText(e, words = null) {
       return { word: 'Money shot!', line: `${e.zone}  +${e.points}`, fill: INKS.amber };
     case 'smoke':
       return { word: words && words.smoke ? words.smoke : 'In the smoke!', line: `+${e.points}`, fill: INKS.drift };
+    case 'fell':
+      return { word: 'What a wipeout!', line: `+${e.points}`, fill: INKS.drift };
+    case 'hail':
+      return { word: 'Hello, camera!', line: `${e.name}  +${e.points}`, fill: INKS.mint };
     case 'lost':
+      if (e.over && words && words.over) {
+        return { word: 'Got it all!', line: words.over, fill: INKS.mint };
+      }
       return { word: 'Lost the shot', line: words && words.lost ? words.lost : 'Find a car', fill: INKS.bail, lost: true };
     case 'cut':
       return { word: 'Cut!', line: "That's a take", fill: INKS.cream };
@@ -88,6 +96,12 @@ export function filmCallText(e, words = null) {
       return null;
   }
 }
+
+/* Two of the bars' words are also a quad's frame and a button that shuts a
+ * page, and another language has another word for each: these are looked up
+ * under names of their own. */
+const SHOT = { Frame: 'Frame, of a shot', Close: 'Close, in a shot' };
+const shotWord = (w) => (translating() && SHOT[w] ? tr(SHOT[w]) : w);
 
 function bar(label) {
   const row = el('div', 'film-bar');
@@ -111,8 +125,8 @@ export class FilmHud {
     this.focus = el('div', 'film-focus is-off');
     this.finder.append(this.focus);
 
-    /* REC and the timecode. */
-    this.rec = el('div', 'film-rec score-cut');
+    /* REC and the timecode: the strip along the slate's head. */
+    this.rec = el('div', 'film-rec');
     this.dot = el('span', 'film-rec-dot');
     this.recWord = el('span', 'film-rec-word', 'STBY');
     this.tc = el('span', 'film-tc', timecode(0));
@@ -120,9 +134,9 @@ export class FilmHud {
     this.rec.append(this.dot, this.recWord, this.tc);
 
     /* The slate. */
-    this.slate = el('div', 'film-slate score-cut');
+    this.slate = el('div', 'film-slate');
     this.subject = el('div', 'film-subject', '');
-    this.bars = [bar('Frame'), bar('Close'), bar('Steady')];
+    this.bars = [bar(shotWord('Frame')), bar(shotWord('Close')), bar('Steady')];
     const bars = el('div', 'film-bars');
     for (const b of this.bars) {
       bars.append(b.row);
@@ -133,22 +147,10 @@ export class FilmHud {
     this.chips.append(this.tandem, this.zone);
     this.points = el('div', 'film-points', '0');
     this.best = el('div', 'film-best', '');
-    this.slate.append(this.take, this.subject, bars, this.chips, this.points, this.best);
+    this.slate.append(this.rec, this.take, this.subject, bars, this.chips, this.points, this.best);
 
     this.calls = el('div', 'chase-calls film-calls');
-    this.card = el('div', 'film-card is-off');
-    /* The card is a button: a tap or a click anywhere on it starts another
-     * take (main.js sets onReset to the flight reset), as R does. A phone
-     * has no R, and the card is most of its screen. */
-    this.onReset = null;
-    this.card.addEventListener('click', () => {
-      this.card.classList.add('is-off');
-      if (this.onReset) {
-        this.onReset();
-      }
-    });
-
-    this.root.append(this.finder, this.rec, this.slate, this.calls, this.card);
+    this.root.append(this.finder, this.slate, this.calls);
     root.append(this.root);
     this.visible = false;
     this.last = {};
@@ -167,7 +169,6 @@ export class FilmHud {
     }
   }
 
-  /* A new run: the card down, a new take number when it starts. */
   /* The words a map says its own way (Ridgeline MX's roost for Drift
    * Matsuri's smoke): { find, smoke, lost }, or null for the drift's. */
   setWords(words) {
@@ -176,7 +177,6 @@ export class FilmHud {
 
   reset() {
     this.calls.textContent = '';
-    this.card.classList.add('is-off');
     this.last = {};
   }
 
@@ -196,12 +196,13 @@ export class FilmHud {
       L.state = state;
       this.recWord.textContent = tr(state === 'rec' ? 'REC' : (state === 'done' ? 'CUT' : 'STBY'));
       this.rec.classList.toggle('is-rec', state === 'rec');
+      this.slate.classList.toggle('is-cut', state === 'done');
     }
     const frames = Math.floor(v.timeMs / (1000 / 30));
     if (frames !== L.frames) {
       L.frames = frames;
       this.tc.textContent = timecode(v.timeMs);
-      this.tc.classList.toggle('is-late', v.running && TAKE_MS - v.timeMs <= 10000);
+      this.tc.classList.toggle('is-late', v.running && (v.takeMs || TAKE_MS) - v.timeMs <= 10000);
     }
     const pts = Math.round(v.score);
     if (pts !== L.pts) {
@@ -230,11 +231,12 @@ export class FilmHud {
       this.tandem.textContent = tr(tandem);
       this.tandem.hidden = !tandem;
     }
-    const zone = v.zone ? `${v.zone} x1.5` : '';
-    if (zone !== L.zone) {
-      L.zone = zone;
-      this.zone.textContent = tr(zone);
-      this.zone.hidden = !zone;
+    if (v.zone !== L.zone) {
+      L.zone = v.zone;
+      /* the name is put in the pilot's language by itself: the figure after
+       * it is the same in all of them */
+      this.zone.textContent = v.zone ? `${tr(v.zone)} x1.5` : '';
+      this.zone.hidden = !v.zone;
     }
     /* The focus box on the subject, by a transform: sx and sy are -1 to 1
      * across the picture, sy up. */
@@ -259,7 +261,7 @@ export class FilmHud {
     }
   }
 
-  /* The events of a frame: callouts, and the card at the cut. */
+  /* The events of a frame: the callouts, and the take's number. */
   events(list) {
     if (!list) {
       return;
@@ -268,12 +270,8 @@ export class FilmHud {
       if (e.type === 'action') {
         this.takeNo += 1;
         this.take.textContent = tr(`Take ${this.takeNo}`);
-        this.card.classList.add('is-off');
       }
       this.call(e);
-      if ((e.type === 'cut' || e.type === 'crash') && e.summary) {
-        this.showCard(e.summary, e.newBest);
-      }
     }
   }
 
@@ -290,7 +288,7 @@ export class FilmHud {
       fill: t.fill,
       line: t.line,
       lineFill: t.lost ? INKS.slate : INKS.mint,
-      size: callSize(1.25),
+      size: callSize(1.25 * uiScale()),
       align: 'right',
       maxW: sideRoom(COLUMN_RIGHT),
     });
@@ -306,36 +304,5 @@ export class FilmHud {
         this.calls.removeChild(call);
       }
     }, CALL_MS + 200);
-  }
-
-  /* The take's card: the grade stamped, the points, the three scores, the
-   * seconds both cars of a battle were in the shot, and the best. */
-  showCard(s, newBest) {
-    const title = letterCanvas('lettering film-card-title');
-    paintTitle(title, [{ text: `Take ${this.takeNo}`, fill: INKS.cream }], 30, { maxW: 260 });
-    const pct = (x) => `${Math.round(x * 100)}`;
-    const line = (label, value) => {
-      const r = el('div', 'film-card-line');
-      r.append(el('span', 'film-card-label', label), el('span', 'film-card-value', value));
-      return r;
-    };
-    const stamp = el('div', `film-card-grade is-${s.grade.toLowerCase()}`, s.grade);
-    const head = el('div', 'film-card-head');
-    head.append(title, stamp);
-    this.card.replaceChildren(
-      head,
-      el('div', 'film-card-points', `${s.score}`),
-      el('div', 'film-card-why', s.reason === 'crash' ? `Camera down at ${s.seconds} s, the footage is kept` : `${s.seconds >= 60 ? 'A full minute' : `${s.seconds} s`} of footage`),
-      line('Frame', pct(s.frame)),
-      line('Close', pct(s.close)),
-      line('Steady', pct(s.smooth)),
-      line(this.words && this.words.inShot ? this.words.inShot : 'Cars in shot', `${pct(s.inShot)}%`),
-      line(this.words && this.words.tandem ? this.words.tandem : 'Battle in frame', `${s.tandemS} s`),
-      line('Money shots', String(s.money)),
-      line(this.words && this.words.smokeLabel ? this.words.smokeLabel : 'In the smoke', String(s.smoke)),
-      el('div', 'film-card-best', newBest ? 'Best take yet!' : (this.bestScore > 0 ? `Best take ${this.bestScore}` : '')),
-      el('div', 'film-card-next', 'Tap for another take'),
-    );
-    this.card.classList.remove('is-off');
   }
 }

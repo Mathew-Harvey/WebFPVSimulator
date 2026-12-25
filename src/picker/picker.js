@@ -153,11 +153,14 @@ function ratingOf(raw) {
  *   tracks   the board's /api/tracks list, as it sends it
  *   maps     the board's /api/maps list
  *   worlds   [{ id, name, note, thumb, added, rating, flownSeconds,
- *            lead }], the shipped worlds, each with its thumbnail's address
- *            as the host can reach it, the day it shipped (WORLD_ADDED in
- *            src/maps/registry.js) so Newest can place it, and `lead` for
- *            one the host wants first whatever the order (a map in its
- *            season)
+ *            lead, ground }], the shipped worlds, each with its thumbnail's
+ *            address as the host can reach it, the day it shipped
+ *            (WORLD_ADDED in src/maps/registry.js) so Newest can place it,
+ *            `lead` for one the host wants first whatever the order (a map
+ *            in its season), and `ground` for a mini game's track, a circuit
+ *            or a surf spot, which Top rated puts after the places made to
+ *            fly in until pilots have rated it, and `words` for what else
+ *            finds it in the search box: a wave is looked for as surf
  *   board    the board's origin, which the pictures are fetched from
  *
  * Every entry carries the item it came from as `item`, so a host's button
@@ -178,6 +181,8 @@ export function entriesFrom({
       note: w.note || '',
       official: true,
       lead: Boolean(w.lead),
+      ground: Boolean(w.ground),
+      words: w.words || '',
       rating: ratingOf(w.rating),
       hours: secondsOf(w.flownSeconds),
       best: null,
@@ -280,19 +285,22 @@ function byNewest(a, b) {
  * day it shipped, its stars and its hours like any map, and is ordered by
  * them. Only a host's `lead` stays first (the North Pole over Christmas),
  * and the sort is stable, so worlds nobody has rated or flown yet keep the
- * host's order among themselves.
+ * host's order among themselves. The mini games' tracks are the newest worlds
+ * there are, so with no stars given Top rated opened Freestyle on nine
+ * circuits and a surf spot: `ground` settles that tie before the days do.
  */
 export function sortShelf(entries, shelf, order = 'rated', needle = '') {
   const want = String(needle || '').trim().toLowerCase();
   const on = entries.filter((e) => e.shelf === shelf && (!want
     || e.name.toLowerCase().includes(want)
     || e.author.toLowerCase().includes(want)
-    || String(e.designer || '').toLowerCase().includes(want)));
+    || String(e.designer || '').toLowerCase().includes(want)
+    || String(e.words || '').includes(want)));
   const cmp = order === 'newest'
     ? (a, b) => byNewest(a, b) || byScore(a, b)
     : order === 'flown'
       ? (a, b) => (b.hours || 0) - (a.hours || 0) || b.times - a.times || byScore(a, b)
-      : (a, b) => byScore(a, b) || (b.hours || 0) - (a.hours || 0) || byNewest(a, b);
+      : (a, b) => byScore(a, b) || Number(a.ground || 0) - Number(b.ground || 0) || (b.hours || 0) - (a.hours || 0) || byNewest(a, b);
   const lead = on.filter((e) => e.official && e.lead);
   const official = on.filter((e) => e.official && !e.lead).sort(cmp);
   /* A host's pinned entries, the simulator's own tracks in this browser,
@@ -535,7 +543,12 @@ function letter(doc, box, lines, px, maxW) {
         throw new Error('no 2d');
       }
       box.append(c);
-      paintTitle(c, line.map(([text, ink]) => ({ text, fill: INKS[ink] || ink })), px, { maxW: maxW > 0 ? maxW : 0 });
+      /* In a box grown for a tall window (the simulator's src/ui/uiscale.js)
+       * it is painted that much finer, up to twice the screen's points. */
+      const zoom = c.currentCSSZoom > 1 ? c.currentCSSZoom : 0;
+      const view = doc.defaultView;
+      const dpr = zoom && view ? Math.min(2, (view.devicePixelRatio || 1) * zoom) : 0;
+      paintTitle(c, line.map(([text, ink]) => ({ text, fill: INKS[ink] || ink })), px, { maxW: maxW > 0 ? maxW : 0, dpr });
     }
     box.append(make(doc, 'span', 'wp-sr', words));
     box.classList.remove('is-text');
@@ -665,7 +678,7 @@ function stampOf(entry) {
  *                laid out canvas, for an entry with no picture; without it
  *                such an entry shows its initial
  *
- * Returns a controller: setEntries, setShelf, setLoading, setRooms, select,
+ * Returns a controller: setEntries, setShelf, setLoading, setAway, setRooms, setOff, setNames, select,
  * move, moveShelf, activate, current, handleKey, nav, setZone, zone, refresh
  * and destroy.
  */
@@ -686,6 +699,10 @@ export function createPicker(host, opts = {}) {
      * passes pilotsChip offers the switch; the board's picker is as it was. */
     pilots: Boolean(opts.pilots),
     rooms: opts.rooms || '',
+    /* Tabs a host is not asking about just now, by shelf id and 'rooms'
+     * (setOff). They are not drawn and no key reaches them. */
+    off: [],
+    away: '',
   };
   const root = make(doc, 'div', 'wp');
   const head = make(doc, 'div', 'wp-head');
@@ -850,13 +867,21 @@ export function createPicker(host, opts = {}) {
     return shown.find((e) => e.key === state.selected) || shown[0] || null;
   }
 
+  const on = () => PICKER_SHELVES.filter((s) => !state.off.includes(s.id));
+  const roomsOn = () => Boolean(opts.onRooms) && !state.off.includes('rooms');
+
+  /* What a shelf is called today: the host's word for it where the quad it is
+   * named after is not what the player came with (setNames). */
+  const called = (s) => ({ ...s, ...((state.names && state.names[s.id]) || null) });
+
   function paintTitle_() {
-    const s = shelfOf(state.shelf);
+    const s = called(shelfOf(state.shelf));
     const count = state.entries.filter((e) => e.shelf === s.id).length;
-    const n = PICKER_SHELVES.indexOf(s) + 1;
-    kick.textContent = count ? `Chapter 0${n} · ${count} ${s.word}` : `Chapter 0${n}`;
+    const n = PICKER_SHELVES.findIndex((q) => q.id === s.id) + 1;
+    const word = count === 1 ? s.word.replace(/s$/, '') : s.word;
+    kick.textContent = count ? `Chapter 0${n} · ${count} ${word}` : `Chapter 0${n}`;
     const w = root.clientWidth || 1000;
-    const sig = `${s.id}|${w > 760}`;
+    const sig = `${s.id}|${w > 760}|${s.label}`;
     if (sig === titleSig) {
       return;
     }
@@ -894,13 +919,16 @@ export function createPicker(host, opts = {}) {
       const e = tabEntry(s.id);
       return e ? e.key : '';
     });
-    const sig = `${state.shelf}|${counts.join(',')}|${pics.join(',')}|${opts.counts !== false}|${state.rooms}|${zone === 'rail' && onRoomsTab}`;
+    const sig = `${state.shelf}|${counts.join(',')}|${pics.join(',')}|${opts.counts !== false}|${state.rooms}|${zone === 'rail' && onRoomsTab}|${PICKER_SHELVES.map((s) => called(s).label)}|${state.off}`;
     if (sig === railSig) {
       return;
     }
     railSig = sig;
     rail.replaceChildren();
-    PICKER_SHELVES.forEach((s, k) => {
+    PICKER_SHELVES.map(called).forEach((s, k) => {
+      if (state.off.includes(s.id)) {
+        return;
+      }
       const b = make(doc, 'button', 'wp-shelf');
       b.type = 'button';
       b.setAttribute('role', 'tab');
@@ -921,7 +949,7 @@ export function createPicker(host, opts = {}) {
       rail.append(b);
       letter(doc, name, [s.tab.map(([t, ink]) => [t.toUpperCase(), ink])], 28, b.offsetWidth ? b.offsetWidth * 0.7 : 140);
     });
-    if (opts.onRooms) {
+    if (roomsOn()) {
       const b = make(doc, 'button', 'wp-shelf wp-rooms');
       b.type = 'button';
       b.setAttribute('aria-label', 'Rooms');
@@ -997,7 +1025,7 @@ export function createPicker(host, opts = {}) {
     who.append(name);
     const line = make(doc, 'div', 'wp-line');
     const kind = entry.kind === 'track'
-      ? (entry.shelf === 'whoop' ? 'Whoop track' : '5 inch track')
+      ? (entry.shelf === 'whoop' ? 'Whoop track' : ((state.names && state.names.five && state.names.five.one) || '5 inch track'))
       : 'Freestyle map';
     const bits = [];
     const add = (text, strong) => {
@@ -1170,7 +1198,7 @@ export function createPicker(host, opts = {}) {
     if (!official.length && !pilots.length) {
       strip.append(make(doc, 'p', 'wp-empty', state.loading
         || (state.needle ? 'Nothing on this shelf matches that.'
-          : (state.pilots ? 'No pilot has shared one on this shelf yet.' : 'Nothing on this shelf yet.'))));
+          : (state.pilots ? state.away || 'No pilot has shared one on this shelf yet.' : 'Nothing on this shelf yet.'))));
       return;
     }
     const cards = [];
@@ -1297,8 +1325,9 @@ export function createPicker(host, opts = {}) {
   }
 
   function moveShelf(dir) {
-    const i = PICKER_SHELVES.findIndex((s) => s.id === state.shelf);
-    const next = PICKER_SHELVES[(i + dir + PICKER_SHELVES.length) % PICKER_SHELVES.length];
+    const shelves = on();
+    const i = shelves.findIndex((s) => s.id === state.shelf);
+    const next = shelves[(i + dir + shelves.length) % shelves.length];
     setShelf(next.id, true);
   }
 
@@ -1356,8 +1385,9 @@ export function createPicker(host, opts = {}) {
       /* Right off the last shelf is the Rooms tab, and Left off it is the
        * last shelf again: the tab is the end of the rail, not a shelf the
        * shelves wrap through. */
-      const last = PICKER_SHELVES.length - 1;
-      const at = PICKER_SHELVES.findIndex((s) => s.id === state.shelf);
+      const shelves = on();
+      const last = shelves.length - 1;
+      const at = shelves.findIndex((s) => s.id === state.shelf);
       if (onRoomsTab) {
         if (dir === 'left') {
           onRoomsTab = false;
@@ -1370,7 +1400,7 @@ export function createPicker(host, opts = {}) {
         }
         return true;
       }
-      if (dir === 'right' && opts.onRooms && at === last) {
+      if (dir === 'right' && roomsOn() && at === last) {
         onRoomsTab = true;
         paintRail();
       } else if (dir === 'left' || dir === 'right') {
@@ -1437,6 +1467,15 @@ export function createPicker(host, opts = {}) {
 
   return {
     root,
+    /* What an empty shelf of pilots' builds says when the host could not
+     * read them, '' when it could. */
+    setAway(text) {
+      const t = text || '';
+      if (t !== state.away) {
+        state.away = t;
+        paint();
+      }
+    },
     setEntries(entries) {
       state.entries = entries || [];
       state.loading = '';
@@ -1460,7 +1499,26 @@ export function createPicker(host, opts = {}) {
     },
     setShelf: (id) => setShelf(id, false),
     setPilots: (on) => setPilots(on, false),
+    /* { shelf id: { label, note, title, tab, one } } over the shelf's own words
+     * (`one`: what one thing on it is), or null for those */
+    setNames(names) {
+      state.names = names;
+      paintTitle_();
+      paintRail();
+    },
     pilots: () => state.pilots,
+    /* The tabs this page is not asking about, [] for all of them. A shelf
+     * that goes while it is showing gives way to the first that stays. */
+    setOff(ids) {
+      state.off = ids;
+      if (!roomsOn()) {
+        onRoomsTab = false;
+      }
+      if (ids.includes(state.shelf)) {
+        setShelf(on()[0].id, false);
+      }
+      paintRail();
+    },
     setRooms(text) {
       const t = text ? String(text) : '';
       if (t !== state.rooms) {

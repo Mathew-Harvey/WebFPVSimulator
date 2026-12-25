@@ -1012,6 +1012,15 @@ export const ELEMENTS = {
     dims: { ...ROOM_SIZES.chair },
     microDims: { ...ROOM_SIZES.chair },
   },
+  trackCar: {
+    id: 'trackCar',
+    label: 'Drift car',
+    group: 'track',
+    kind: KIND.OBSTACLE,
+    turns: 'quarter',
+    note: 'One of the driving game\u2019s drift cars, parked: the Six, the Coupe or the Eight. Solid, so fly round it, over it or through its gaps. It faces the way you point it.',
+    dims: { ...ROOM_SIZES.trackCar },
+  },
   banner: {
     id: 'banner',
     label: 'Banner',
@@ -1543,7 +1552,7 @@ export function applyGatePreset(dims, preset, shape = 'square') {
  * draws. It is written out rather than derived from Object.keys so a future
  * reorder is one obvious edit. */
 export const PALETTE_ORDER = [
-  'gate', 'flaggedGate', 'doubleStack', 'flaggedDoubleStack', 'ladder', 'tower', 'diveGate', 'letter', 'barrier', 'flag', 'cone', 'waypoint',
+  'gate', 'flaggedGate', 'doubleStack', 'flaggedDoubleStack', 'ladder', 'tower', 'diveGate', 'letter', 'barrier', 'trackCar', 'flag', 'cone', 'waypoint',
 ];
 
 /*

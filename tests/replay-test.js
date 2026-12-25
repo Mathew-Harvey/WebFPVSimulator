@@ -371,17 +371,23 @@ const SPONSORED = [
   }),
 ];
 
-/* What a viewer gets besides the picture, read off the page once a frame. */
+/* What a viewer gets besides the picture, read off the page once a frame. A
+ * quad in the air hides the cursor whatever clean says (fpv-nocursor, since
+ * 2026-12-19), so that is off for the reading: what is left is clean's own. */
 const FRAME_STATE = `(() => {
+  const flown = document.documentElement.classList.contains('fpv-nocursor');
+  document.documentElement.classList.remove('fpv-nocursor');
   const view = document.getElementById('view');
   const under = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
   const tiers = window.__gateTiers();
-  return {
+  const read = {
     buffer: view.width + ' by ' + view.height,
     ui: getComputedStyle(document.getElementById('ui')).display,
     cursor: under === view ? getComputedStyle(view).cursor : 'covered by ' + (under ? under.tagName : 'nothing'),
     lit: tiers.aim.active || tiers.gates.some((g) => g.tier !== 'dark' || g.glowOn || g.haloOn || g.cueOn),
   };
+  document.documentElement.classList.toggle('fpv-nocursor', flown);
+  return read;
 })()`;
 
 /* Replay one lap, a screenshot and a state read at every step. */

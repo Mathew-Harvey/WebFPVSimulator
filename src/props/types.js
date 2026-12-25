@@ -56,6 +56,10 @@ export const CONTAINER_STYLES = ['40ft', '20ft', '40ft open'];
 export const SCAFFOLD_STYLES = ['open', 'netted'];
 export const BRIDGE_STYLES = ['road', 'footbridge'];
 export const CAR_STYLES = ['kei', 'keivan', 'hatch', 'sedan', 'wagon', 'minivan', 'van', 'boxtruck', 'minibus', 'r32', 'e82'];
+/* The drift cars of the driving game (src/car/cars-drift.js: the Six, the Coupe, the Eight), parked. */
+export const DRIFT_CAR_STYLES = ['six', 'coupe', 'eight'];
+/* How many liveries each of them has (src/car/cars-drift.js); the variant wraps round them. */
+export const DRIFT_LIVERIES = 4;
 export const TREE_STYLES = ['sakura', 'street', 'pine'];
 
 /*
@@ -304,6 +308,17 @@ export const PROP_TYPES = {
     dims: { variant: 1 },
     limits: { variant: [1, 99, INT] },
     labels: { variant: 'Variant' },
+  },
+  driftCar: {
+    label: 'Drift car',
+    key: '',
+    group: 'street',
+    turns: 'quarter',
+    styles: DRIFT_CAR_STYLES,
+    note: 'A drift car from the driving game, parked, nose the way you point it: the Six, the Coupe or the Eight. Variant picks its paint, from the first to the last of that car\u2019s liveries and round again.',
+    dims: { variant: 1 },
+    limits: { variant: [1, 99, INT] },
+    labels: { variant: 'Livery' },
   },
   rail: {
     label: 'Rail',
@@ -662,6 +677,8 @@ export function approxHeight(type, dims, style, tilt = 0) {
     /* The town's machine, drawn to 2.04 with its header. */
     case 'vending': return 2.05;
     case 'car': return (CAR_H[style] ?? CAR_H.kei) + 0.1;
+    /* The Eight's roof, 1.40 m, and the Coupe's wing a little over it. */
+    case 'driftCar': return 1.5;
     /* The rail's bar, the ledge's edge and the pipe's coping, drawn up to
      * 3.5 cm over the height. */
     case 'rail': case 'ledge': case 'quarterPipe': return (d.height ?? 1) + 0.05;

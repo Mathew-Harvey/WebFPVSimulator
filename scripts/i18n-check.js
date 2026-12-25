@@ -178,7 +178,9 @@ for (const code of shipped) {
 }
 i18n.useCatalogue(null);
 
-/* 6. Strings that are no longer in the code in one piece. */
+/* 6. Strings that are no longer in the code in one piece, for --stale and only
+ * then: thousands of words looked for through all the code there is had come to
+ * a minute of a lint that is run after every merge, for a number nobody read. */
 function walk(dir, out) {
   for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, f.name);
@@ -192,18 +194,22 @@ function walk(dir, out) {
   }
   return out;
 }
-const code = i18n.fold([...walk(path.join(root, 'src'), []), path.join(root, 'index.html')]
-  .map((p) => fs.readFileSync(p, 'utf8')).join('\n')
-  .replace(/\\u2019/g, '’').replace(/\\'/g, "'").replace(/&amp;/g, '&'));
-const stale = ids.filter((id) => !/\{[a-zA-Z0-9]+\}/.test(source[id]) && !code.includes(source[id]));
+function stale() {
+  const code = i18n.fold([...walk(path.join(root, 'src'), []), path.join(root, 'index.html')]
+    .map((p) => fs.readFileSync(p, 'utf8')).join('\n')
+    .replace(/\\u2019/g, '’').replace(/\\'/g, "'").replace(/&amp;/g, '&'));
+  return ids.filter((id) => !/\{[a-zA-Z0-9]+\}/.test(source[id]) && !code.includes(source[id]));
+}
 
 if (bad) {
   console.error(`i18n-check: ${bad} failure(s)`);
   process.exit(1);
 }
 if (process.argv.includes('--stale')) {
-  for (const id of stale) {
+  const gone = stale();
+  for (const id of gone) {
     console.log(`not in the code in one piece: ${source[id]}`);
   }
+  console.log(`${gone.length} strings are not in the code in one piece`);
 }
-console.log(`i18n-check: ok. ${ids.length} strings, ${shipped.length} languages, ${patterns.length} patterns. ${stale.length} strings are not in the code in one piece (--stale lists them).`);
+console.log(`i18n-check: ok. ${ids.length} strings, ${shipped.length} languages, ${patterns.length} patterns.`);

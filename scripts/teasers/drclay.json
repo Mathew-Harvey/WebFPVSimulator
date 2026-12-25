@@ -1,0 +1,9 @@
+{
+  "set": { "car": "r32", "livery": 2 },
+  "moments": [
+    { "at": 0.139, "cam": "trackside", "seconds": 2.2 },
+    { "at": 0.551, "cam": "trackside", "seconds": 1.8 },
+    { "at": 0.9, "cam": "seat", "seconds": 1.4 },
+    { "at": 0.252, "cam": "chase", "seconds": 2.6 }
+  ]
+}

@@ -10,10 +10,19 @@
  * crossings into the laps the board is sent.
  *
  * THE CLOCK. The board's GO is a time on its clock, sent five seconds
- * ahead. Each page pings, keeps the eight latest answers and believes the
- * one that came back fastest, because the fastest round trip is the one
- * whose half way point is best known. Its offset puts GO on this page's own
- * monotonic clock to within a few milliseconds of every other page's.
+ * ahead, and a room's sea is that clock (src/maps/surf). Each page pings. The
+ * board wrote its time in the answer after this page asked and before this
+ * page read it, so every answer is two walls the truth stands between, and the
+ * tightest pair, out of all the answers kept, is what is believed: the middle
+ * of it. For one quick answer that is half way round its trip, to within a few
+ * milliseconds of every other page's.
+ *
+ * AN ANSWER WAITS FOR THE PICTURE. A page that takes a quarter of a second to
+ * draw reads its answers a quarter of a second late, all of them, and half way
+ * round the quickest was still a tenth of a second out and more: two people on
+ * one sea saw two waves half a second apart. The asking does not wait, only
+ * the reading does, so the walls of different answers are put together, and
+ * the page goes on asking, once a second, until they are close.
  *
  * A LAP, in a room, is timed from GO: the first lap the board is told is
  * the run from the grid through the first full lap, and each one after is
@@ -50,12 +59,17 @@ export const RACE_LAPS_MAX = 10;
 export const COUNT_JOIN_MS = 1500;
 /* A round trip slower than this says nothing useful about the clock. */
 const RTT_LIMIT_MS = 5000;
-const SAMPLES_KEPT = 8;
-/* After a welcome, a burst of pings to learn the clock quickly, then one
- * now and then to follow a drifting one. */
+const SAMPLES_KEPT = 16;
+/* After a welcome, a burst of pings to learn the clock quickly, one a second
+ * while it is known to no better than SURE_MS, and then one now and then to
+ * follow a drifting one. A line that is slow both ways never is, so it stops
+ * asking that often after a while. */
 const PING_BURST = 6;
 const PING_BURST_MS = 350;
+const PING_SOON_MS = 1000;
+const PING_SOON = 45;
 const PING_EVERY_MS = 15000;
+const SURE_MS = 60;
 /* A lap the board has not taken this long after it was sent was refused:
  * its answer comes back in one round trip, and no track is lapped faster
  * than the board's floor of a second and a half. */
@@ -70,6 +84,8 @@ export class BoardClock {
     this.samples = [];
     this.offset = null;
     this.rtt = Infinity;
+    /* how far apart the walls are, ms */
+    this.apart = Infinity;
     this.coarseOnly = true;
   }
 
@@ -88,20 +104,44 @@ export class BoardClock {
     if (!Number.isFinite(rtt) || rtt < 0 || rtt > RTT_LIMIT_MS || !Number.isFinite(s)) {
       return false;
     }
-    this.samples.push({ rtt, offset: s - (c + rtt / 2) });
+    this.samples.push({ rtt, least: s - at, most: s - c });
     if (this.samples.length > SAMPLES_KEPT) {
       this.samples.shift();
     }
-    let best = this.samples[0];
-    for (const x of this.samples) {
-      if (x.rtt < best.rtt) {
-        best = x;
-      }
-    }
-    this.offset = best.offset;
-    this.rtt = best.rtt;
+    this.weigh();
     this.coarseOnly = false;
     return true;
+  }
+
+  /* Where the walls of all the answers are. Where they do not meet, one of the
+   * two clocks has been moved since the oldest of them (a laptop that slept),
+   * and the old ones go until they do. */
+  weigh() {
+    const S = this.samples;
+    let least;
+    let most;
+    for (;;) {
+      least = -Infinity;
+      most = Infinity;
+      this.rtt = Infinity;
+      for (const x of S) {
+        least = Math.max(least, x.least);
+        most = Math.min(most, x.most);
+        this.rtt = Math.min(this.rtt, x.rtt);
+      }
+      /* (two: each side's own time is in whole thousandths) */
+      if (least <= most + 2 || S.length < 2) {
+        break;
+      }
+      S.shift();
+    }
+    this.offset = (least + most) / 2;
+    this.apart = most - least;
+  }
+
+  /* Known as well as two people on one wave need it to be. */
+  get sure() {
+    return this.apart <= SURE_MS;
   }
 
   get known() {
@@ -123,6 +163,7 @@ export class BoardClock {
  *   send(msg)       a message for the board, { t: ... }
  *   you()           this pilot's id in the room
  *   now()           this page's clock, performance.now()
+ *   later(go)       runs `go` once this frame is out of the way
  *
  * The shell drives it: heard(race) on every 'race' the board sends,
  * frame() once a frame, lap(crossLocalMs) on every clean lap the sim's own
@@ -131,8 +172,11 @@ export class BoardClock {
  * pilot is in, and 'go' once, at GO.
  */
 export class RoomRace {
-  constructor({ send, you, now = () => performance.now() }) {
+  constructor({
+    send, you, now = () => performance.now(), later = (go) => go(),
+  }) {
     this.send = send;
+    this.later = later;
     this.you = you;
     this.now = now;
     this.clock = new BoardClock();
@@ -146,6 +190,8 @@ export class RoomRace {
     this.lapsSent = 0;
     this.lapSentAt = 0;
     this.pings = 0;
+    /* asked once a second since the clock was last well known */
+    this.soon = 0;
     this.nextPingAt = 0;
   }
 
@@ -158,6 +204,7 @@ export class RoomRace {
   welcome(m, at) {
     this.clock.coarse(m.now, at);
     this.pings = 0;
+    this.soon = 0;
     this.nextPingAt = at;
     this.heard(m.race);
   }
@@ -196,14 +243,28 @@ export class RoomRace {
     return r && r.goAt && (r.phase === 'count' || r.phase === 'live') ? this.clock.toLocal(r.goAt) : 0;
   }
 
-  /* Pings to learn the clock: a burst after a welcome, then a slow beat. */
+  /* Pings to learn the clock: a burst after a welcome, more while it is not
+   * well known, then a slow beat. It goes once the frame is done with, and the time
+   * in it is then: sent from the middle of one, its answer waits for the rest of
+   * the frame to be drawn, and a page that takes a third of a second over that
+   * is a third of a second wrong. */
   ping(at) {
     if (at < this.nextPingAt) {
       return false;
     }
     this.pings += 1;
-    this.nextPingAt = at + (this.pings < PING_BURST ? PING_BURST_MS : PING_EVERY_MS);
-    return this.send({ t: 'ping', c: Math.round(at) }) !== false;
+    if (this.clock.sure) {
+      this.soon = 0;
+    }
+    let next = PING_EVERY_MS;
+    if (this.pings < PING_BURST) {
+      next = PING_BURST_MS;
+    } else if (!this.clock.sure && (this.soon += 1) <= PING_SOON) {
+      next = PING_SOON_MS;
+    }
+    this.nextPingAt = at + next;
+    this.later(() => this.send({ t: 'ping', c: Math.round(this.now()) }));
+    return true;
   }
 
   frame() {

@@ -77,9 +77,10 @@ import {
 } from './bake.js';
 import { cityReferences, boomColliderExtent } from './references.js';
 import { buildPlaces } from './places/index.js';
+import { POOL_WATER } from './places/pool.js';
 import { drawnBoxes } from './drawn.js';
 import { yieldToPaint } from '../../ui/loading.js';
-import { qualityFor } from '../../render/quality.js';
+import { effectiveBudget, pictureSizeNow, qualityFor } from '../../render/quality.js';
 import { makeShadowRate } from '../../render/shadowrate.js';
 import { warmPrograms } from '../../render/warm.js';
 import { sunWorld } from '../../render/sunworld.js';
@@ -506,10 +507,11 @@ class CityPipeline extends Pipeline {
      * frame. High keeps minScale 1 so 1080p matches the measured budget. */
     const dpr = window.devicePixelRatio || 1;
     let scale = this.forceScale
-      || this.preferScale
+      || (pictureSizeNow() === 'full' ? 0 : this.preferScale)
       || (dpr < 1.5 ? 1.5 : Math.min(dpr, 2));
-    if (w * h * scale * scale > this.pixelBudget) {
-      scale = Math.max(this.minScale, Math.sqrt(this.pixelBudget / (w * h)));
+    const budget = effectiveBudget(this.pixelBudget, w, h);
+    if (w * h * scale * scale > budget) {
+      scale = Math.max(this.minScale, Math.sqrt(budget / (w * h)));
     }
     /*
      * THE RENDER SCALE AND AUTO, which never reached this pipeline: the
@@ -3014,8 +3016,17 @@ export async function buildMap(shell, onProgress, options) {
    * here either. A town with no gates has no target and never gains one. */
   const CITY_AIM = { active: false, sceneIndex: -1, correct: true, distance: 0 };
 
+  /* Where a quad goes into water (src/game/water.js): the canal and the lake,
+   * by the names their sheets have, and the pool in its hall. */
+  for (const name of ['canalWater', 'lakeWater']) {
+    scene.getObjectsByProperty('name', name).forEach((m) => {
+      m.userData.water = { hue: m.material.color.getHex() };
+    });
+  }
+
   return {
     id: 'city',
+    waters: [POOL_WATER],
     name: 'The town',
     mode: 'freestyle',
     graphics: q.id,

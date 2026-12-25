@@ -527,6 +527,11 @@ function buildCourse(raw) {
       s.flagH = gateFlagHeight(el.dims) * (kind === KIND.APERTURE ? gateScale : SCALE);
       s.flagPoleR = GATE_FLAG_POLE_R * (kind === KIND.APERTURE ? gateScale : SCALE);
     }
+    /* A drift car says which car and which livery; nothing is written for any other piece. */
+    if (el.type === 'trackCar') {
+      s.style = el.style;
+      s.livery = el.livery;
+    }
     /* Null for anything that carries no printed vinyl. */
     s.dress = dress.has(el.id) ? dress.get(el.id) : null;
     structures.push(s);

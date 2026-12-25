@@ -35,6 +35,8 @@
  *                                  failed to, for a map that copies the sign
  *                                  into an atlas of its own (Bardwell's
  *                                  house).
+ *   partnerArt(p) -> Promise       the artwork alone, or null, for a board of
+ *                                  another shape (./partnerboard.js).
  *   makePartnerMark(THREE, p, { width, height, look, shade }) -> Mesh
  *       Exactly makeStfMark's contract in ./stf.js: a plane `width` by
  *       `height` in its own XY plane facing +Z, lit by the same cel ramp,
@@ -234,11 +236,21 @@ const SIGNS = new Map();
 
 const TYPES = { svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp' };
 
-function loadArtwork(p, entry) {
+/* The artwork itself, asked for once a partner: a Promise of the picture, or of
+ * null where there is none or it did not come. ./partnerboard.js paints it on
+ * boards of its own shape. */
+const ARTS = new Map();
+export function partnerArt(p) {
   if (!p.logo) {
-    return Promise.resolve(entry.canvas);
+    return Promise.resolve(null);
   }
-  const file = p.logo.colour;
+  if (!ARTS.has(p.slug)) {
+    ARTS.set(p.slug, fetchArt(p.logo.colour));
+  }
+  return ARTS.get(p.slug);
+}
+
+function fetchArt(file) {
   const url = new URL(`../../${LOGO_DIR}/${file}`, import.meta.url).href;
   const type = TYPES[String(file).split('.').pop().toLowerCase()] || 'application/octet-stream';
   return fetch(url)
@@ -261,19 +273,24 @@ function loadArtwork(p, entry) {
       };
       img.src = blobUrl;
     }))
-    .then((img) => {
+    .catch((e) => {
+      console.warn(`partnermark: ${file} did not load (${e.message}); the lettered panel stands`);
+      return null;
+    });
+}
+
+function loadArtwork(p, entry) {
+  return partnerArt(p).then((img) => {
+    if (img) {
       paintSign(entry.canvas, p, img);
       entry.dataUrl = null;
       entry.ready = true;
       for (const t of entry.live) {
         t.needsUpdate = true;
       }
-      return entry.canvas;
-    })
-    .catch((e) => {
-      console.warn(`partnermark: ${file} did not load (${e.message}); the lettered panel stands`);
-      return entry.canvas;
-    });
+    }
+    return entry.canvas;
+  });
 }
 
 function signFor(p) {

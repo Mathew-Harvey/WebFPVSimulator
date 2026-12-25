@@ -230,12 +230,86 @@
          (lint:shell's fold pass). A short window that is not a phone's
          sideways one (those have their own rules under 560 px) spends less
          on the heading's gap and on each row's padding, and the whole list
-         is in sight again. The rows stay over 40 px tall. */
+         is in sight again. A place to drive or ride has a row more to start
+         it, so the padding went from 7 px to 5 (2026-12-23). A finger's
+         rows keep their 44 px, below. */
       @media (max-height: 760px) and (min-height: 561px) {
         .screen-paused h2 { margin-bottom: 6px; }
         .screen-paused .menu-stage { margin-top: 10px; }
-        .screen-paused .row { padding-top: 7px; padding-bottom: 7px; }
+        .screen-paused .row { padding-top: 5px; padding-bottom: 5px; }
       }
+      /* A phone on its side: the list starts right under the heading, and a
+         mini game's goes two by two, so Film it, Change track and Leave are
+         all in sight (2026-12-24). The room below is measured to fit,
+         fitMenuHeight. */
+      @media (max-height: 480px) {
+        .screen.screen-paused h2 { margin-bottom: 0; }
+        .screen.screen-paused .menu-stage { margin-top: 2px; }
+        .screen.screen-paused .menu.is-game { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+        .screen.screen-paused .menu.is-game > :is(.row-primary, .menu-section) { grid-column: 1 / -1; }
+      }
+      /* A MINI GAME'S PAUSE IS THE GAMES' OWN PAPER (src/ui/gamesheet.js):
+         the cream card, the ink and the hard drop of the set up page and the
+         results, so pausing does not look like leaving the game
+         (2026-12-24). The same rows and the same keys. The cursor is painted
+         inside the row, so no row grows by it. */
+      /* and taller than 1080 it grows with the window, as they do
+         (src/ui/uiscale.js) */
+      .screen.screen-paused:has(.menu.is-game) :is(h2, .menu-stage) { zoom: var(--ui-k, 1); }
+      .screen.screen-paused .menu.is-game {
+        --i: #1d1a2b;
+        padding: 4px 0 6px; color: var(--i); background: var(--cream);
+        border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i);
+        /* a long list scrolls inside the card, fitted above the command bar
+           (fitMenuHeight), so the card keeps its foot at every height */
+        overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--i) transparent;
+        /* the row the cursor scrolls to stops clear of the fade below */
+        scroll-padding-bottom: 40px;
+      }
+      @media (min-width: 561px) and (min-height: 561px) {
+        .screen.screen-paused .menu.is-game { transform: rotate(-0.7deg); }
+      }
+      /* more below: the foot fades to the paper and points down */
+      .screen.screen-paused .menu.is-game.has-more::after {
+        content: '\25BE'; grid-column: 1 / -1; display: block; position: sticky; bottom: -6px;
+        height: 34px; margin-top: -34px; text-align: center; font: 900 20px/46px var(--ui-font);
+        color: var(--i); background: linear-gradient(rgba(243, 234, 212, 0), var(--cream) 80%);
+        pointer-events: none;
+      }
+      .screen.screen-paused .menu.is-game .row { margin: 0 5px; padding-left: 19px; padding-right: 17px; border-left-color: transparent; color: var(--i); background: none; font-size: clamp(15px, 1.35vw, 18px); font-weight: 800; }
+      /* and close enough that the card ends above the command bar on a
+         laptop, its foot in sight */
+      @media (max-height: 860px) and (min-height: 481px) {
+        .screen.screen-paused .menu.is-game .row { padding-top: 6px; padding-bottom: 6px; }
+        .screen.screen-paused .menu.is-game .row.row-primary { padding-top: 9px; padding-bottom: 9px; }
+        .screen.screen-paused .menu.is-game .menu-section { margin-top: 8px; }
+      }
+      /* a phone held upright has no room for the word and both quads side by
+       * side: the quads go under the word, which they were lying over */
+      @media (max-width: 420px) {
+        .screen.screen-paused .menu.is-game .row.row-cards { flex-wrap: wrap; row-gap: 4px; }
+      }
+      /* half as wide on a sideways phone, a row gives its words the margins */
+      @media (max-height: 480px) {
+        .screen.screen-paused .menu.is-game .row { padding-left: 13px; padding-right: 11px; }
+        /* and a long value goes on to a second line, not to three dots. Nor
+           is one word of it cut where the row's name is long (Encendido beside
+           "Tu mejor marca a tu lado"): the name gives way, it wraps. */
+        .screen.screen-paused .menu.is-game .row-value { max-width: 70%; min-width: min-content; white-space: normal; line-height: 1.15; }
+      }
+      .screen.screen-paused .menu.is-game .row.on { background: #fff; box-shadow: inset 0 0 0 3px var(--i); }
+      .screen.screen-paused .menu.is-game :is(.row-value, .row-link::after) { color: #b3221f; font-style: italic; font-weight: 900; }
+      .screen.screen-paused .menu.is-game .row-grey { color: rgba(29, 26, 43, 0.5); }
+      .screen.screen-paused .menu.is-game .row-grey .row-value { color: inherit; }
+      .screen.screen-paused .menu.is-game .row-warn { color: #7a4200; }
+      .screen.screen-paused .menu.is-game .row.row-primary { justify-content: center; margin: 4px 10px 8px; padding-left: 14px; border-radius: 0; background: var(--amber); box-shadow: inset 0 0 0 3px var(--i), 4px 4px 0 var(--i); font-style: italic; }
+      .screen.screen-paused .menu.is-game .row-primary .row-label { flex: 0 1 auto; color: var(--i); font-size: 1.15em; font-weight: 900; }
+      .screen.screen-paused .menu.is-game .row.row-primary.on { outline: 4px solid #f0567f; outline-offset: 2px; }
+      .screen.screen-paused .menu.is-game .menu-section { color: #b3221f; border-bottom: 3px solid var(--i); margin-inline: 8px; padding-inline: 16px; }
+      .screen.screen-paused .menu.is-game .step { background: #fff; color: var(--i); box-shadow: inset 0 0 0 2px var(--i); }
+      .screen.screen-paused .menu.is-game .row-switch { box-shadow: inset 0 0 0 2px var(--i); }
+      .screen.screen-paused .menu.is-game .sw-seg { color: var(--i); }
+      .screen.screen-paused .menu.is-game .sw-seg.on { background: var(--mint); color: var(--i); }
       /* contain: layout style on the two blocks whose numbers change in
          flight, so a new number lays out its own block and nothing around
          it. */
@@ -1222,87 +1296,88 @@
       /* DRIFT MATSURI'S CAMERA (src/ui/filmhud.js): a viewfinder over the
          picture, because the pilot is the camera. Brackets in the corners,
          a focus box on the car being scored, REC and the timecode top left,
-         the slate down the left under it, the callouts down the right in
-         the chase's place and hand, and the take's card in the middle at
-         the cut. The palette's: cream for type, amber for the clock, mint
+         the slate down the left under it, and the callouts down the right
+         in the chase's place and hand. Nothing comes up in the middle at
+         the cut (src/ui/drifthud.js). The palette's: cream for type, amber for the clock, mint
          for points, sakura red for REC. */
       .film-hud { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-      /* Infected's strip is its clock: the airtime over it goes (ui.js osdTag). */
-      .osd.is-tag .osd-clock { visibility: hidden; }
-      .film-hud.is-off, .film-card.is-off, .film-focus.is-off { display: none; }
-      .film-finder { position: absolute; inset: clamp(10px, 2.2vw, 28px); }
+      /* Infected's strip is its clock: the airtime over it goes (ui.js osdTag).
+         And filming is not a run, so RUN FREE goes too (osdFilm). */
+      .osd.is-tag .osd-clock, .osd.is-filming .osd-clock { visibility: hidden; }
+      .film-hud.is-off, .film-focus.is-off { display: none; }
+      /* On a window taller than 1080 what the pilot reads while filming grows
+         with it, as every page and display of the games does: the slate was
+         a stamp in the corner of a 4K screen, and the volts, the height and
+         the tips with it. At 1080 and under nothing moves. */
+      @media (min-height: 1081px) {
+        .is-camera { --banner-size: calc(30px * var(--ui-k, 1)); }
+        .is-camera :is(.osd, .music-dock, .bug-chip, .film-corner) { zoom: var(--ui-k, 1); }
+      }
+      /* outside the instruments: it stood across the volts and the height */
+      .film-finder { position: absolute; inset: clamp(6px, .8vw, 10px); }
       .film-corner { position: absolute; width: clamp(22px, 3vw, 40px); height: clamp(22px, 3vw, 40px); border: 0 solid rgba(243, 234, 212, 0.85); filter: drop-shadow(0 0 1px rgba(8, 12, 9, 0.9)); }
       .film-corner.is-tl { left: 0; top: 0; border-left-width: 3px; border-top-width: 3px; }
       .film-corner.is-tr { right: 0; top: 0; border-right-width: 3px; border-top-width: 3px; }
       .film-corner.is-bl { left: 0; bottom: 0; border-left-width: 3px; border-bottom-width: 3px; }
       .film-corner.is-br { right: 0; bottom: 0; border-right-width: 3px; border-bottom-width: 3px; }
       .film-focus {
-        position: fixed; left: 50%; top: 50%; width: clamp(54px, 7vw, 96px); height: clamp(40px, 5vw, 68px);
-        margin: calc(clamp(40px, 5vw, 68px) / -2) 0 0 calc(clamp(54px, 7vw, 96px) / -2);
-        border: 2px solid rgba(243, 234, 212, 0.7); border-radius: 3px;
+        --fw: calc(clamp(54px, 7vw, 96px) * var(--ui-k, 1)); --fh: calc(clamp(40px, 5vw, 68px) * var(--ui-k, 1));
+        position: fixed; left: 50%; top: 50%; width: var(--fw); height: var(--fh);
+        margin: calc(var(--fh) / -2) 0 0 calc(var(--fw) / -2);
+        border: calc(2px * var(--ui-k, 1)) solid rgba(243, 234, 212, 0.7); border-radius: 3px;
         box-shadow: 0 0 0 1px rgba(8, 12, 9, 0.6);
       }
       .film-focus.is-good { border-color: var(--mint); }
-      .film-rec {
-        position: absolute; left: clamp(26px, 4vw, 54px); top: clamp(22px, 3.4vw, 44px);
-        display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: 0.12em; color: var(--cream);
-        font-size: clamp(13px, 1.5vw, 17px);
+      /* THE SLATE is a paper card like the games' own (.ride-top), and REC is
+         the strip along its head. It was outlined type straight on the sky,
+         which left the two tags ink on ink, and stood under the song's name.
+         It starts below that, and grows with a tall window
+         (src/ui/uiscale.js), as those cards do. */
+      .film-slate {
+        --ri: #1d1a2b; position: absolute; left: 24px; top: 58px; zoom: var(--ui-k, 1);
+        min-width: 196px; max-width: 300px; box-sizing: border-box; padding: 0 12px 7px;
+        display: flex; flex-direction: column; align-items: stretch; line-height: 1.05;
+        color: var(--ri); background: var(--cream); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri);
+        transform: rotate(-1.5deg);
       }
-      .film-rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--slate); box-shadow: 0 0 0 2px rgba(8, 12, 9, 0.8); }
+      .film-rec {
+        display: flex; align-items: center; gap: 7px; margin: 0 -12px 7px; padding: 3px 10px 6px;
+        font-size: 15px; font-weight: 900; letter-spacing: 0.08em; color: var(--cream); background: var(--ri);
+      }
+      .film-rec-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--slate); }
       .film-rec.is-rec .film-rec-dot { background: #ff4a5c; animation: film-blink 1s steps(2, jump-none) infinite; }
-      .film-tc { font-variant-numeric: tabular-nums; color: var(--amber); margin-left: 4px; }
+      .film-tc { font-variant-numeric: tabular-nums; color: var(--amber); margin-left: auto; padding-left: 12px; }
       .film-tc.is-late { color: #ff7d96; }
       @keyframes film-blink { from { opacity: 1; } to { opacity: 0.25; } }
-      .film-slate {
-        position: absolute; left: clamp(26px, 4vw, 54px); top: calc(clamp(22px, 3.4vw, 44px) + 34px);
-        display: flex; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.05;
-        max-width: 30vw;
-      }
-      .film-take { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--sakura); font-weight: 800; }
-      .film-subject { font-size: clamp(15px, 1.7vw, 20px); font-weight: 800; font-style: italic; color: var(--cream); margin-bottom: 3px; }
-      .film-subject.is-none { color: var(--slate); }
-      .film-bars { display: flex; flex-direction: column; gap: 3px; }
+      .film-take { font-size: 12px; letter-spacing: 0.06em; font-weight: 800; color: #6a5f77; }
+      .film-subject { font-size: 18px; font-weight: 900; font-style: italic; margin: 1px 0 6px; }
+      .film-subject.is-none { color: #6a5f77; }
+      .film-bars { display: flex; flex-direction: column; gap: 4px; }
       .film-bar { display: flex; align-items: center; gap: 8px; }
-      .film-bar-label { width: 48px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream); font-weight: 700; }
-      .film-bar-track { position: relative; width: clamp(80px, 9vw, 120px); height: 7px; background: rgba(8, 12, 9, 0.55); border: 1px solid rgba(243, 234, 212, 0.55); border-radius: 2px; overflow: hidden; }
-      .film-bar-fill { position: absolute; inset: 0; background: var(--mint); transform-origin: left center; transform: scaleX(0); }
-      .film-bar-fill.is-low { background: var(--amber); }
-      .film-chips { display: flex; gap: 6px; margin-top: 4px; min-height: 18px; }
-      .film-chip { font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; color: #0b1116; }
+      .film-bar-label { flex: 1 1 auto; font-size: 12px; font-weight: 800; }
+      .film-bar-track { position: relative; flex: 0 0 108px; box-sizing: border-box; height: 11px; background: #d9cfb6; border: 2px solid var(--ri); overflow: hidden; }
+      .film-bar-fill { position: absolute; inset: 0; background: #2fbf86; transform-origin: left center; transform: scaleX(0); }
+      .film-bar-fill.is-low { background: #ff9f3d; }
+      /* over, it is the mark and no more: the pilot flies on beside it */
+      .film-slate.is-cut :is(.film-bars, .film-chips) { display: none; }
+      .film-points { font-size: 40px; font-weight: 900; font-style: italic; line-height: 1; margin-top: 7px; font-variant-numeric: tabular-nums; }
+      .film-best { font-size: 12px; font-weight: 700; }
+      .film-best:not(:empty) { margin-top: 2px; }
+      /* what the shot is worth more for, stuck on over the card's foot: it
+         comes and goes, and the card does not change its height for it */
+      .film-chips { position: absolute; left: 8px; top: calc(100% - 2px); display: flex; gap: 6px; }
+      .film-chip { font-size: 13px; font-weight: 900; font-style: italic; white-space: nowrap; padding: 3px 8px 4px; color: var(--ri); border: 3px solid var(--ri); }
       .film-chip.is-tandem { background: var(--amber); }
       .film-chip.is-zone { background: var(--sakura); }
-      .film-points { font-size: clamp(30px, 3.6vw, 44px); font-weight: 800; font-style: italic; color: var(--mint); margin-top: 2px; font-variant-numeric: tabular-nums; }
-      .film-best { font-size: 12px; letter-spacing: 0.08em; color: var(--cream); }
-      .film-card {
-        position: absolute; left: 50%; top: 18%; transform: translateX(-50%) rotate(-1.5deg);
-        pointer-events: auto; cursor: pointer;
-        min-width: 260px; padding: 14px 22px 16px; display: flex; flex-direction: column; gap: 3px;
-        background: #f6efdc; color: #0b1116; border: 3px solid #0b1116; box-shadow: 7px 8px 0 #0b1116;
-        background-image: repeating-linear-gradient(-45deg, #0b1116 0 14px, #f6efdc 14px 28px);
-        background-size: 100% 16px; background-repeat: no-repeat; padding-top: 26px;
-      }
-      .film-card-head { display: flex; align-items: center; padding-right: 64px; }
-      .film-card-grade {
-        position: absolute; right: -18px; top: 6px;
-        width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-        font-size: 40px; font-weight: 900; font-style: italic; color: #f6efdc; background: #d8333d;
-        border: 3px solid #0b1116; transform: rotate(-12deg);
-      }
-      .film-card-grade.is-s { background: #e0a21c; }
-      .film-card-grade.is-a { background: #d8333d; }
-      .film-card-grade.is-b { background: #2e4382; }
-      .film-card-grade.is-c, .film-card-grade.is-d { background: #6b6f7a; }
-      .film-card-points { font-size: 38px; font-weight: 900; font-style: italic; line-height: 1; }
-      .film-card-why { font-size: 12px; color: #4a4560; margin-bottom: 6px; }
-      .film-card-line { display: flex; justify-content: space-between; gap: 24px; font-size: 14px; border-bottom: 1px dashed rgba(11, 17, 22, 0.25); padding: 1px 0; }
-      .film-card-label { letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; font-weight: 700; }
-      .film-card-value { font-weight: 800; font-variant-numeric: tabular-nums; }
-      .film-card-best { margin-top: 6px; font-weight: 800; color: #d8333d; }
-      .film-card-next { font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; text-align: center; margin-top: 6px; padding: 6px 10px; border: 2px solid #0b1116; background: #0b1116; color: #f6efdc; }
       @media (max-height: 560px) {
-        .film-slate { top: calc(clamp(22px, 3.4vw, 44px) + 26px); }
-        .film-bars { display: none; }
-        .film-card { top: 8%; transform: translateX(-50%) scale(0.85); }
+        .film-slate { left: max(14px, env(safe-area-inset-left)); top: 54px; min-width: 150px; max-width: 200px; padding: 0 9px 4px; border-width: 3px; box-shadow: 4px 4px 0 var(--ri); }
+        /* (no song's name on glass, but the volts are up there) */
+        .touch-fly-on .film-slate { top: 38px; }
+        .film-rec { margin: 0 -9px 5px; padding: 1px 8px 4px; font-size: 12px; }
+        .film-subject { font-size: 14px; margin-bottom: 0; }
+        .film-points { font-size: 26px; margin-top: 3px; }
+        .film-take, .film-bars { display: none; }
+        .film-chip { font-size: 11px; padding: 2px 6px 3px; border-width: 2px; }
       }
       @media (prefers-reduced-motion: reduce) { .film-rec.is-rec .film-rec-dot { animation: none; } }
       /* THE YARD TRACK (src/ui/yardhud.js): near a house map's track, its
@@ -2205,6 +2280,17 @@
            two, not three with a one word widow. */
         max-width: min(84vw, 30em);
       }
+      /* Before a quad takes off to film one of the driven, ridden or surfed
+         games: their own card, paper and ink, where the plain amber line was
+         a system message over a drawn world. */
+      .banner.is-card, .touch-fly-on .banner.is-card {
+        background: var(--cream); color: #17131f; border: 4px solid #17131f;
+        box-shadow: 6px 6px 0 #17131f; padding: 10px 20px 12px;
+        transform: translateX(-50%) rotate(-1.2deg); text-shadow: none;
+        font-size: calc(var(--banner-size) * 0.6); line-height: 1.4;
+        font-weight: 700; letter-spacing: 0; width: max-content; max-width: min(84vw, 36em);
+      }
+      .banner.is-card::first-line { font-size: calc(var(--banner-size) * 0.95); font-weight: 900; font-style: italic; }
 
       /* A notice that arrives while a menu is up (setMenuNotice in
          src/ui/ui.js, MENUS-PLAN.md 1.8): a line above the command bar, not
@@ -2360,7 +2446,10 @@
         --bf-grey: #9c9c9c;
         align-items: stretch;
         justify-content: flex-start;
-        padding: 0;
+        /* The frame's bars are cleared by each screen's own padding, and
+           this one had none at the foot, so the key hints lay over the last
+           rows and the status line. */
+        padding: 0 0 var(--bar-bot);
         background: var(--bf-bg);
         color: var(--bf-text);
         font-family: "Segoe UI", system-ui, sans-serif;
@@ -2668,6 +2757,21 @@
         .gate-tool { padding: 0 8px; font-size: 10.5px; }
         .screen-title.is-gate .brand-chips { gap: 6px 8px; }
       }
+      /* A phone held upright: Settings and Controls go under the row, where
+         they were a stack of two running off the side of it. */
+      @media (max-width: 560px) {
+        .screen-title.is-gate .brand-chips { flex-wrap: wrap; }
+      }
+      @media (pointer: coarse), (max-width: 480px), (max-height: 480px) { .screen-paused .menu .row { box-sizing: border-box; min-height: 44px; } }
+      /* but never shorter than the quad's pictures, or in the two columns of a
+       * phone on its side they lay over the heading above */
+      .screen.screen-paused .menu .row.row-cards { min-height: min-content; }
+      /* A finger needs 44 px and this row has 28: the stamps answer that much
+         further out than they are drawn, so the cards keep their height. */
+      @media (pointer: coarse), (max-width: 560px), (max-height: 480px) {
+        .gate-tool { position: relative; }
+        .gate-tool::after { content: ""; position: absolute; inset: -11px -3px; }
+      }
       .beta-tag { cursor: help; }
       .beta-tag {
         flex: 0 0 auto;
@@ -2780,6 +2884,22 @@
        * world behind is the only thing drawing per frame. The lettering is
        * painted once, by letterGateNames.
        */
+      /* Taller than 1080 the gate pages grow with the window
+         (src/ui/uiscale.js), as the mini games' own pages do. */
+      .screen-title.is-gate .title-copy { zoom: var(--ui-k, 1); }
+      /* and what floats over those pages grows with them: the key strip,
+         the music and the bug chip, over the gate pages and over a game.
+         The gate page leaves the taller strip its room. */
+      #ui.on-grown :is(.frame-top, .frame-bot, .music-dock, .bug-chip),
+      .is-riding :is(.frame-top, .frame-bot, .music-dock, .bug-chip) { zoom: var(--ui-k, 1); }
+      .screen-title.is-gate { --bar-bot: calc(44px * var(--ui-k, 1)); }
+      /* The map library, Fly solo's maps and tracks and the picker that Host
+         a room opens, grows the same way, and so does a track's own page,
+         Before you fly. */
+      .screen-courses > :is(.room-picker, .board-note, .menu-stage),
+      .screen-launch > * { zoom: var(--ui-k, 1); }
+      /* the page leaves its grown bars that much more */
+      .screen-courses, .screen-launch { --bar-top: calc(48px * var(--ui-k, 1)); --bar-bot: calc(52px * var(--ui-k, 1)); }
       .gate-cards {
         --gc-ink: #0b1116;
         --gc-paper: #f7f0dc;
@@ -2898,6 +3018,26 @@
           "career career career career free free pilots pilots build build games games"
           "career career career career times times clubs clubs week week week week";
       }
+      /* In the window a laptop's browser leaves (657 px high, 585 on a small
+         one) three lines of type on a small panel pushed its own name off
+         the top of it, over the tag: Mini games was half gone (2026-12-23).
+         The name and the tag stay, the line goes. And a name is drawn on one
+         line whatever its words wrap to, so it is one line high: Maps and
+         Tracks stood a line up from the others. */
+      .gate-page-solo .gate-card-nm { grid-template-columns: minmax(0, 1fr); }
+      .gate-page-solo .gate-card-name.is-lettered { white-space: nowrap; }
+      @media (min-width: 861px) and (max-height: 800px) {
+        .gate-page-solo :is(.gate-card-mytimes, .gate-card-clubs) .gate-card-blurb { display: none; }
+      }
+      @media (min-width: 861px) and (max-height: 760px) {
+        .gate-page-solo :is(.gate-card-freestyle-5inch, .gate-card-pilots, .gate-card-builder, .gate-card-games) .gate-card-blurb { display: none; }
+      }
+      @media (min-width: 861px) and (max-height: 660px) {
+        .gate-page-solo :is(.gate-card-race-5inch, .gate-card-race-whoop65) .gate-card-blurb { display: none; }
+      }
+      @media (min-width: 861px) and (max-height: 640px) {
+        .gate-page-solo :is(.gate-card-mytimes, .gate-card-clubs) .gate-card-kicker { display: none; }
+      }
       .gate-card-week { grid-area: week; }
       .gate-card-mytimes { grid-area: times; }
       .gate-card-clubs { grid-area: clubs; }
@@ -2906,7 +3046,7 @@
       .gate-card-mp-find { grid-area: find; }
       .gate-card-mp-code { grid-area: code; }
       .gate-card-mp-pilot { grid-area: pilot; }
-      /* The mini games page: the seven games, four over three. Every
+      /* The mini games page: the twelve games, four a row. Every
          card needs a name here: one without lands in an implicit row, and
          Quad Ball and Ridgeline MX were there for a day, squashed to a line
          nobody could see (2026-10-30, scripts/minigames-check.js reads the
@@ -2914,18 +3054,448 @@
          when a panel is chosen (src/ui/ui.js gameDoor), not by a switch. */
       .gate-page-games .gate-grid {
         grid-template-columns: repeat(12, minmax(0, 1fr));
-        grid-template-rows: repeat(2, minmax(0, 1fr));
+        grid-template-rows: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
         grid-template-areas:
-          "dog dog dog rib rib rib goat goat goat inf inf inf"
-          "drift drift drift drift ball ball ball ball moto moto moto moto";
+          "ring ring ring drive drive drive surf surf surf steps steps steps"
+          "dog dog dog rib rib rib ball ball ball goat goat goat"
+          "inf inf inf inf drift drift drift drift moto moto moto moto";
+      }
+      /* Eleven panels are pictures with a name on them. The words of the one
+         under the cursor are read, and all of them at once were a page of
+         boxes with no picture left (2026-12-22). */
+      .gate-page-games .gate-card:not(.on, :hover) .gate-card-blurb { display: none; }
+      .gate-page-games .gate-card:is(.on, :hover) .gate-card-chips { display: none; }
+      /* On a laptop's height the words push the name up over the tag: the
+         words say it better than the tag does, so the tag stands aside. And
+         under that there is room for a tag and a name and no more. */
+      @media (min-width: 901px) and (min-height: 761px) and (max-height: 800px) {
+        .gate-page-games .gate-card:is(.on, :hover) .gate-card-kicker { visibility: hidden; }
+        .gate-page-games .gate-card-blurb { font-size: 11.5px; line-height: 1.3; padding: 5px 8px; }
+      }
+      /* A 720 high window too: the panels are strips there, and the chosen
+         one's words covered its whole picture (2026-12-24). */
+      @media (min-width: 901px) and (max-height: 760px) {
+        .gate-page-games .gate-card .gate-card-blurb, .gate-page-games .gate-card .gate-chip:not(.is-best) { display: none; }
+        /* but what you have done stays: your own time was on no card at all
+           on a laptop, the one thing there worth coming back to see */
+        .gate-page-games .gate-card .gate-card-chips { display: none; }
+        .gate-page-games .gate-card .gate-card-chips:has(.is-best) { display: flex; margin-top: 3px; }
       }
       .gate-card-mg-dogfight { grid-area: dog; }
       .gate-card-mg-ribbon { grid-area: rib; }
       .gate-card-mg-goats { grid-area: goat; }
+      .gate-card-mg-drive { grid-area: drive; }
       .gate-card-mg-drift { grid-area: drift; }
       .gate-card-mg-ball { grid-area: ball; }
       .gate-card-mg-moto { grid-area: moto; }
+      .gate-card-mg-dhsteps { grid-area: steps; }
+      .gate-card-mg-surf { grid-area: surf; }
+      .gate-card-mg-gtring { grid-area: ring; }
       .gate-card-mg-infected { grid-area: inf; }
+      /* The downhill courses' ride mode (src/game/ride.js): the clock on a
+         slip of paper, the call lettered across the middle. */
+      .is-riding .osd, .is-riding .banner, .is-riding .score-hud, .is-riding .film-hud, .is-riding .touch-fly > :not(.touch-pause) { display: none !important; }
+      /* Pause stays, over the ride's own page: on a phone it is the only way
+         to the menu and so the only way out. */
+      /* a set up page and the results may be as tall as the window: nothing
+         shows round them */
+      .is-riding:is(.is-setup, .is-results) .music-dock { visibility: hidden; }
+      .is-riding .touch-fly .touch-pause { z-index: 7; pointer-events: auto; }
+      /* (30 px high: a thumb gets the corner round it as well, short of Camera) */
+      .is-riding .touch-fly .touch-pause::after { content: ''; position: absolute; inset: -8px -12px -10px -6px; }
+      /* The room's round is the filmers': whoever is riding, surfing or at a
+         wheel has a clock and a score of their own, and the filmers' table
+         came down over the wave a minute into every one. */
+      .is-riding .df-hud { display: none !important; }
+      .ride-hud { --ri: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); z-index: 6; overflow: hidden; }
+      /* taller than 1080 the ride's HUD grows with the window
+         (src/ui/uiscale.js); its sheets grow by their own --z */
+      .ride-hud > :not(.gs) { zoom: var(--ui-k, 1); }
+      /* the pause sheet has the screen to itself: on a phone the buttons were
+         lying on its rows */
+      .ride-hud.is-paused > * { display: none; }
+      .ride-hud.is-setup > :not(.is-setup) { display: none; }
+      .ride-hud [hidden], .ride-hud.is-wait .ride-gauge { display: none; }
+      .ride-hud.is-edit :is(.ride-top, .ride-strip, .ride-gauge, .ride-flash, .ride-tip, .ride-touch) { display: none; }
+      /* The rush: two sheets of ink strokes round the edge of the frame, cut
+         clear of the middle, shown in turn. Only opacity and transform ever
+         change, so the compositor does it all. */
+      .ride-rush { position: absolute; inset: 0; opacity: 0; }
+      .ride-wipe { position: absolute; inset: 0 -22%; visibility: hidden; background: var(--ri); border: solid var(--amber); border-width: 0 14px; }
+      .ride-rush canvas { position: absolute; inset: 0; width: 100%; height: 100%; animation: ride-rush .16s steps(1) infinite; }
+      .ride-rush canvas + canvas { animation-delay: -.08s; }
+      @keyframes ride-rush { 0% { opacity: 1; } 50% { opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { .ride-rush { display: none; } }
+      .ride-top { position: absolute; left: 24px; top: 58px; padding: 10px 20px 9px 14px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); transform: rotate(-1.5deg); }
+      .ride-time { font: 900 italic 38px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
+      .ride-best { font: 800 13px/1.5 var(--ui-font); letter-spacing: .04em; }
+      .is-bike .ride-best { white-space: pre-line; line-height: 1.3; margin-top: 3px; }
+      .ride-split { font: 900 italic 15px/1.3 var(--ui-font); }
+      .ride-split:empty { display: none; }
+      /* the split as the television has it: a tag in green or in red, that
+         jumps up as it comes and settles under the clock */
+      .ride-split.is-up, .ride-split.is-down { width: max-content; margin: 5px 0 1px -4px; padding: 2px 10px 3px 8px; color: var(--cream); background: #0c7a56; transform-origin: 0 0; }
+      .ride-split.is-down { background: #b3292a; }
+      .ride-split.is-odd { animation: ride-split-a 1.5s both; }
+      .ride-split.is-even { animation: ride-split-b 1.5s both; }
+      @keyframes ride-split-a { 0% { transform: scale(.6); } 10%, 72% { transform: scale(var(--up, 1.55)); } 100% { transform: none; } }
+      @keyframes ride-split-b { 0% { transform: scale(.6); } 10%, 72% { transform: scale(var(--up, 1.55)); } 100% { transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .ride-split.is-odd, .ride-split.is-even { animation: none; } }
+      .ride-gauge { position: absolute; right: 30px; bottom: 26px; text-align: right; color: var(--cream); transform: rotate(-3deg); }
+      .ride-gauge b { font: 900 italic 84px/.8 var(--ui-font); font-variant-numeric: tabular-nums; -webkit-text-stroke: 8px var(--ri); paint-order: stroke fill; text-shadow: 5px 5px 0 var(--ri); }
+      .ride-gauge span, .ride-gauge em { font: 900 italic 20px/1 var(--ui-font); -webkit-text-stroke: 5px var(--ri); paint-order: stroke fill; margin-left: 8px; }
+      .ride-gauge em { display: block; margin-top: 10px; color: var(--amber); }
+      .ride-strip { position: absolute; right: 34px; top: 21%; height: 42%; width: 6px; background: var(--ri); box-shadow: 0 0 0 2px var(--cream); }
+      .ride-hud.is-room .ride-strip { top: 36%; height: 36%; }
+      .ride-strip span { position: absolute; right: 16px; transform: translateY(-50%); white-space: nowrap; font: 800 11px/1 var(--ui-font); color: var(--cream); -webkit-text-stroke: 3px var(--ri); paint-order: stroke fill; letter-spacing: .03em; }
+      .ride-strip span { color: transparent; -webkit-text-stroke: 0; }
+      .ride-strip span.is-next { right: 24px; color: var(--cream); -webkit-text-stroke: 4px var(--ri); font-size: 13px; }
+      .ride-strip span::after { content: ''; position: absolute; right: -16px; top: 50%; width: 12px; height: 3px; margin-top: -1px; background: var(--cream); } .ride-strip span.is-next::after { right: -24px; }
+      .ride-dot { position: absolute; left: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; background: var(--amber); border: 4px solid var(--ri); transform: rotate(45deg); }
+      .ride-flash { position: absolute; left: 7%; right: 7%; top: 20%; text-align: center; text-wrap: balance; font: 900 italic clamp(38px, 7vw, 92px)/1 var(--ui-font); color: var(--amber); -webkit-text-stroke: 12px var(--ri); paint-order: stroke fill; text-shadow: 7px 7px 0 var(--ri); transform: rotate(-4deg) scale(.7); opacity: 0; }
+      .ride-flash.is-on { opacity: 1; transform: rotate(-4deg) scale(1); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
+      .ride-flash small { display: block; margin-top: 6px; font-size: .42em; color: var(--mint); -webkit-text-stroke-width: 8px; }
+      .ride-flash.is-small { font-size: clamp(26px, 3.4vw, 44px); -webkit-text-stroke-width: 9px; text-shadow: 4px 4px 0 var(--ri); }
+      /* a sentence, or a word in a language with longer ones: one line of it */
+      .ride-flash.is-long { font-size: clamp(24px, 4.2vw, 56px); -webkit-text-stroke-width: 9px; text-shadow: 5px 5px 0 var(--ri); }
+      /* WHILE IT IS RIDDEN a word is under the clock and not across the next
+         bend: the middle of the picture is for the gate and the finish */
+      .is-bike .ride-flash.is-aside.is-aside { top: 210px; left: 30px; right: 59%; text-align: left; text-wrap: wrap; transform: rotate(-2deg) scale(.7); transform-origin: 0 0; font-size: clamp(25px, 3.3vw, 50px); -webkit-text-stroke-width: 8px; text-shadow: 4px 4px 0 var(--ri); }
+      .is-bike .ride-flash.is-aside.is-aside.is-on { transform: rotate(-2deg); }
+      .is-bike .ride-flash.is-aside.is-small, .is-bike .ride-flash.is-aside.is-long { font-size: clamp(22px, 2.5vw, 38px); }
+      .is-bike .ride-flash.is-aside small { font-size: .62em; -webkit-text-stroke-width: 6px; }
+      @media (pointer: coarse) { .is-bike .ride-flash.is-aside.is-aside { left: 20px; top: 210px; right: 59%; } }
+      @media (pointer: coarse) and (orientation: portrait) { .is-bike .ride-flash.is-aside.is-aside { top: 282px; right: 34%; } }
+      /* the last split is not said large beside the time at the line, which it reached */
+      .is-bike.is-line .ride-split.is-odd, .is-bike.is-line .ride-split.is-even { animation: none; }
+      /* a phone has room for a split's name at a little over its size, and for one time at the line */
+      @media (pointer: coarse) and (orientation: portrait) and (max-width: 700px) { .is-bike .ride-split { --up: 1.2; } }
+      @media (pointer: coarse) and (max-width: 700px), (pointer: coarse) and (max-height: 480px) { .is-bike.is-line .ride-top { visibility: hidden; } }
+      .ride-flash.is-long small { font-size: .55em; -webkit-text-stroke-width: 7px; }
+      .ride-flash.is-small small { font-size: .62em; -webkit-text-stroke-width: 7px; }
+      .ride-medals { display: flex; gap: 8px 16px; margin: 10px 0 2px; font: 800 12px/1.15 var(--ui-font); font-variant-numeric: tabular-nums; }
+      .ride-medals span { display: grid; grid-template-columns: auto auto; column-gap: 7px; align-items: center; opacity: .62; }
+      .ride-medals i { grid-row: 1 / span 2; box-sizing: border-box; width: 26px; height: 26px; border: 3px dashed var(--ri); border-radius: 50%; }
+      .ride-medals b { font: 900 italic 14px/1.1 var(--ui-font); }
+      .ride-medals .is-won { opacity: 1; } .ride-medals .is-won i { border-style: solid; background: #cf8240; box-shadow: 2px 2px 0 var(--ri); }
+      .ride-medals .is-won.is-m1 i { background: #dbe4ec; } .ride-medals .is-won.is-m2 i { background: var(--amber); }
+      .ride-gauge.is-push b { color: var(--amber); }
+      .ride-tip { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: max-content; max-width: min(700px, 74vw); padding: 11px 18px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); font: 800 15px/1.45 var(--ui-font); text-align: center; white-space: pre-line; }
+      .ride-panel { position: absolute; left: clamp(20px, 5vw, 70px); top: 50%; transform: translateY(-50%) rotate(-1deg); box-sizing: border-box; width: min(468px, calc(100vw - 40px)); max-height: 92vh; overflow: auto; padding: 20px 24px 18px; background: var(--cream); color: var(--ri); border: 5px solid var(--ri); box-shadow: 10px 10px 0 var(--ri); pointer-events: auto; }
+      .ride-credit { position: absolute; right: 26px; bottom: 24px; font: 900 italic 19px/1.2 var(--ui-font); color: var(--cream); -webkit-text-stroke: 6px var(--ri); paint-order: stroke fill; }
+      .ride-credit:empty, .ride-hud.is-paused .ride-credit { display: none; }
+      .ride-p-by { font: 900 italic 14px/1.3 var(--ui-font); margin: -4px 0 10px; }
+      .ride-p-kick { font: 900 13px/1.2 var(--ui-font); letter-spacing: .06em; }
+      .ride-p-time { font: 900 italic 66px/1.05 var(--ui-font); font-variant-numeric: tabular-nums; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
+      .ride-p-pb { font: 900 italic 17px/1 var(--ui-font); padding: 7px 10px; background: var(--mint); border: 3px solid var(--ri); transform: rotate(3deg); }
+      .ride-p-row { display: flex; gap: 20px; margin: 8px 0 12px; }
+      .ride-p-row b { display: block; font: 900 italic 22px/1.1 var(--ui-font); }
+      .ride-p-row span { font: 800 12px/1.2 var(--ui-font); }
+      .ride-p-splits { border-top: 3px solid var(--ri); padding-top: 8px; font: 800 13px/1.55 var(--ui-font); }
+      .ride-p-splits div, .ride-b-rows div { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+      .ride-p-splits span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .ride-b-tabs { display: flex; gap: 6px; margin-top: 14px; border-bottom: 3px solid var(--ri); }
+      .ride-b-tabs button { padding: 6px 12px; font: 900 13px/1 var(--ui-font); color: var(--ri); background: transparent; border: 3px solid transparent; border-bottom: 0; cursor: pointer; }
+      .ride-b-tabs button.is-on { background: var(--ri); color: var(--cream); }
+      @media (pointer: coarse), (max-width: 480px), (max-height: 480px) { .ride-b-tabs button { min-height: 44px; } }
+      .ride-p-splits .is-find { background: #ffd34f; box-shadow: 0 0 0 2px #ffd34f; } .ride-p-splits .is-find i { margin-left: auto; font-style: normal; color: #b3301c; }
+      .ride-b-tabs + .ride-p-splits { border-top: 0; }
+      .ride-hud .ride-done .gs-line.is-day { min-height: 3.75em; line-height: 1.55; }
+      .ride-done .gs-line i { display: inline-block; padding: 0 5px; margin-left: 3px; font-style: normal; font-variant-numeric: tabular-nums; border: 2px solid var(--ri); } .ride-done .gs-line .is-under { background: #ff8a6b; } .ride-done .gs-line .is-over { background: var(--mint); }
+      .ride-b-rows { padding-top: 8px; font: 800 14px/1.7 var(--ui-font); }
+      .ride-b-rows i { font-style: normal; min-width: 26px; } .ride-b-rows span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ride-b-rows em { font-style: normal; font-size: 11px; opacity: .75; }
+      .ride-b-rows .is-me { background: var(--amber); margin: 0 -8px; padding: 0 8px; }
+      .ride-b-rows p, .ride-b-foot p { margin: 6px 0 0; font: 800 13px/1.4 var(--ui-font); }
+      .ride-b-foot { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 8px; }
+      .ride-b-foot p { flex-basis: 100%; margin: 0; }
+      .ride-b-foot select, .ride-b-foot button { padding: 9px 8px; font: 800 14px/1 var(--ui-font); color: var(--ri); background: #fff; border: 3px solid var(--ri); min-width: 0; flex: 1 1 0; cursor: pointer; }
+      .ride-b-foot button { background: var(--mint); font-weight: 900; box-shadow: 3px 3px 0 var(--ri); }
+      .ride-p-acts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; margin-top: 14px; }
+      .ride-p-acts button { padding: 11px 5px; font: 900 13px/1 var(--ui-font); color: var(--ri); background: #fff; border: 3px solid var(--ri); box-shadow: 3px 3px 0 var(--ri); cursor: pointer; }
+      .ride-p-acts button.is-first { grid-column: 1 / -1; font-size: 20px; background: var(--amber); }
+      .ride-p-acts button:hover, .ride-p-acts button:focus-visible { background: var(--sakura); outline: none; }
+      .ride-panel button.is-pick { box-shadow: 0 0 0 4px var(--sakura), 5px 5px 0 4px var(--ri); }
+      .ride-touch { position: absolute; inset: 0; }
+      .ride-steer { position: absolute; left: 0; bottom: 0; width: 50%; height: 72%; pointer-events: auto; touch-action: none; }
+      .ride-steer i { position: absolute; left: 24%; bottom: 42px; width: 62px; height: 62px; margin-left: -31px; border-radius: 50%; background: rgba(255,250,235,.55); border: 4px solid var(--ri); }
+      .ride-touch button { position: absolute; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; font: 900 italic 17px/1 var(--ui-font); color: var(--ri); background: rgba(255,250,235,.8); border: 4px solid var(--ri); }
+      .ride-t-pedal { right: 22px; bottom: 30px; width: 104px; height: 104px; border-radius: 50%; }
+      .ride-t-brake { right: 138px; bottom: 22px; width: 84px; height: 84px; border-radius: 50%; }
+      .ride-t-hop { right: 150px; bottom: 124px; width: 78px; height: 78px; border-radius: 50%; }
+      /* Six and nine letters where English has three and five: Russian's word
+       * for a jump stood out of its button. */
+      html:not([lang="en"]) .ride-t-hop, html:not([lang="en"]) .ride-t-brake, html:not([lang="en"]) .ride-t-pedal { padding: 0; font-size: 14px; }
+      .ride-t-again { left: 50%; top: 16px; transform: translateX(-50%); padding: 9px 14px; }
+      /* the surf game (src/game/surf.js), in the ride's own clothes */
+      .surf-hud .ride-top { min-width: 158px; } .surf-hud .ride-split:empty { display: none; }
+      .surf-hud .ride-time { font-size: 46px; line-height: .95; }
+      .surf-flow { position: relative; height: 18px; margin: 5px 0 4px; border: 3px solid var(--ri); background: #cfe0ea; overflow: hidden; }
+      .surf-flow i { position: absolute; inset: 0; background: #2bc3a4; transform: scaleX(0); transform-origin: 0 50%; }
+      .surf-flow.is-full i { background: var(--amber); }
+      .surf-flow span, .surf-flow b { position: absolute; top: 0; font: 900 italic 12px/12px var(--ui-font); } .surf-flow span { left: 5px; } .surf-flow b { right: 5px; }
+      .gs .surf-page:not(.is-pick) { background: var(--mint); } .gs.surf-res .gs-foot.is-results .gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; } @media (max-width: 520px) { .gs.surf-res .gs-foot.is-results .gs-more:has(> button:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } } .surf-goals { margin: 2px 0 12px; font: 800 14px/1.3 var(--ui-font); } .surf-goals > b { display: block; margin-bottom: 3px; font: 900 italic 14px/1.3 var(--ui-font); }
+      .surf-goal { position: relative; padding: 2px 0 2px 22px; } .surf-goal::before { content: ''; position: absolute; left: 1px; top: 4px; width: 11px; height: 11px; border: 3px solid var(--ri); box-sizing: border-box; }
+      .surf-goal.is-done::before { background: #2bc3a4; } .surf-heat .surf-goal { margin: 5px 8px 0; padding-left: 20px; font: 900 italic 14px/1.3 var(--ui-font); }
+      .surf-hud .ride-tip { bottom: 84px; font-size: 16px; max-width: min(600px, 44vw); text-wrap: balance; }
+      .surf-hud .ride-tip.is-now { background: #ff6f5e; font-size: clamp(17px, 2vw, 28px); }
+      /* a shout keeps off the marks, and off the buttons across from them */
+      .surf-hud .ride-flash:where(:not(.is-small, .is-long)) { font-size: clamp(34px, 5.6vw, 84px); }
+      /* what they have just done is shouted from the water beside them, and
+         not over their head: the picture is them */
+      @media not all and (pointer: coarse) { @media (min-width: 761px) and (min-height: 481px) { .surf-hud.surf-hud.surf-hud:not(.is-over) .ride-flash { top: auto; bottom: max(19%, 158px); left: 26px; right: 62%; text-align: left; transform-origin: 0 100%; } } }
+      @media (min-width: 761px) and (min-height: 481px) { .surf-hud .ride-flash { left: 254px; right: 254px; }
+        /* through their own eyes the board is where the tips are, so the tips go up */
+        .surf-hud.is-eyes:not(.is-over) .ride-tip { bottom: auto; top: 40px; max-width: min(520px, 37vw); } .surf-hud.is-eyes.is-taught:not(.is-over) .ride-tip { top: 104px; } .surf-hud.is-eyes:not(.is-over) .ride-flash { top: 24%; }
+        /* the marks on the left and whoever got them on the right of them */
+        @media not all and (pointer: coarse) { .surf-hud .surf-heat { left: 22px; bottom: 56px; transform: rotate(-1deg); } .surf-hud.is-over .ride-tip { left: 75%; bottom: 26px; } }
+        /* a wave that is over: the card says what the panel up there said, so
+         * the panel goes, and the shout and the advice stand down the left over
+         * it. What the sea is doing with them is the picture. */
+        @media not all and (pointer: coarse) { .surf-hud.surf-hud.is-over .ride-top { visibility: hidden; } .surf-hud.surf-hud.is-over .ride-flash { top: 72px; left: 26px; right: 50%; text-align: left; transform-origin: 0 0; } .surf-hud.surf-hud.is-over .surf-note { left: 22px; top: calc(86px + clamp(28px, 3.8vw, 56px)); max-width: min(560px, 46vw); transform: rotate(-1deg); text-align: left; } }
+        /* and a shout goes under a card there is to read */
+        .surf-hud.is-taught:not(.is-over) .ride-flash { top: 24%; }
+        /* after a fall: what it was, what to do about it, and whoever fell, one under the other */
+        .surf-hud.is-over .ride-flash { top: 5%; font-size: clamp(28px, 3.8vw, 56px); } .surf-hud.is-over .surf-note { top: 18%; } }
+      /* a move to learn: its key in a ring that fills as it is made */
+      .surf-learn { position: absolute; left: 50%; top: 16px; transform: translateX(-50%) rotate(-.6deg); display: flex; align-items: center; gap: 11px; max-width: min(470px, 42vw); padding: 5px 12px 5px 6px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); }
+      /* a small window, in the languages with long words: what is said on a wave
+         starts where the score ends */
+      @media not all and (pointer: coarse) { @media (min-width: 761px) and (max-width: 1180px) and (min-height: 481px) {
+        .surf-hud.is-busy .surf-learn { left: 338px; transform: rotate(-.6deg); max-width: calc(100vw - 610px); }
+        .surf-hud.is-busy .surf-note { left: 338px; transform: rotate(-1deg); max-width: min(440px, 100vw - 410px); }
+        .surf-hud.is-busy.is-eyes:not(.is-over) .ride-tip { left: 338px; transform: none; max-width: min(440px, 100vw - 410px); }
+        /* and the word for the next wave stands in the corner, clear of the card */
+        .surf-hud.is-over .ride-tip { left: auto; right: 22px; transform: none; max-width: 38vw; }
+        @media (max-width: 900px) { .surf-hud .surf-heat { bottom: 88px; } } } }
+      .surf-learn[hidden] { display: none; }
+      /* How far along, filled from the left. It was a conic gradient: the first
+         one a page paints makes the browser build itself a shader, and on the
+         owner's PC that held the card for 140 ms at the start of every game. A
+         flat colour with a straight cut asks for nothing new. */
+      .surf-ring { --r: 0%; position: relative; flex: none; display: grid; place-items: center; min-width: 56px; height: 56px; border-radius: 28px; padding: 5px; box-sizing: border-box; background: #cdd6da; }
+      .surf-ring::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #2bc3a4; clip-path: inset(0 calc(100% - var(--r)) 0 0); }
+      .surf-ring b { position: relative; display: grid; place-items: center; min-width: 100%; height: 100%; padding: 0 10px; box-sizing: border-box; border-radius: 30px; background: #fff; border: 3px solid var(--ri); font: 900 italic 17px/1.05 var(--ui-font); text-align: center; }
+      .surf-learn-says { font: 900 italic 17px/1.2 var(--ui-font); }
+      .surf-dots { display: flex; gap: 5px; margin-top: 5px; } .surf-dots i { width: 9px; height: 9px; box-sizing: border-box; border: 3px solid var(--ri); border-radius: 50%; } .surf-dots i.is-done { background: #2bc3a4; }
+      .surf-learn.is-done { background: var(--amber); } .surf-learn.is-done .surf-ring b { background: #2bc3a4; }
+      /* the other key held: it shakes its head, once, and the key asked for is lit */
+      .surf-learn.is-wrong .surf-ring b { background: #ff6f5e; } .surf-learn.is-wrong .surf-ring { animation: surf-no .34s linear; }
+      @keyframes surf-no { 20%, 60% { translate: -7px 0; } 40%, 80% { translate: 7px 0; } }
+      @media (prefers-reduced-motion: reduce) { .surf-learn.is-wrong .surf-ring { animation: none; } }
+      .surf-skip { align-self: flex-start; pointer-events: auto; padding: 5px 8px; background: none; border: 0; color: var(--ri); font: 800 13px/1 var(--ui-font); text-decoration: underline; cursor: pointer; }
+      /* the four parts of the wave, each as wide as it is long (surf.js) */
+      .surf-meter { position: absolute; left: 50%; bottom: 40px; display: flex; width: min(480px, 40vw); height: 12px; transform: translateX(-50%); border: 3px solid var(--ri); box-shadow: 0 0 0 2px var(--cream), 5px 6px 0 var(--ri); }
+      .surf-meter span { box-sizing: border-box; flex: none; height: 12px; padding-top: 20px; text-align: center; white-space: nowrap; font: 900 italic 13px/1 var(--ui-font); color: var(--cream); -webkit-text-stroke: 4px var(--ri); paint-order: stroke fill; }
+      .surf-meter .is-a { background: #17659a; } .surf-meter .is-b { background: #57a9cf; } .surf-meter .is-c { background: var(--mint); } .surf-meter .is-d { background: #ff6f5e; } .surf-meter.is-soft .is-pit, .surf-meter:not(.is-soft) .is-soft { display: none; }
+      .surf-meter.is-told .is-b { background: var(--amber); } .surf-meter .surf-at { position: absolute; inset: 0; }
+      .surf-meter .ride-dot { top: 50%; left: 0; transition: none; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-width: 3px; }
+      .surf-meter.is-hot .ride-dot { background: var(--mint); }
+      .surf-meter.is-now .ride-dot { background: #ff6f5e; animation: surf-now .22s steps(2) infinite; }
+      @keyframes surf-now { 50% { transform: rotate(45deg) scale(1.7); } }
+      .surf-hud.is-rival .ride-top { display: none; }
+      .ride-hud.is-edit :is(.surf-meter, .surf-heat, .surf-note, .surf-learn), :is(.ride-hud.is-over, .surf-hud.is-sat) :is(.surf-meter, .ride-gauge) { display: none; } .surf-hud.is-over .ride-tip { bottom: 8px; }
+      .surf-note { position: absolute; left: 50%; top: 36%; transform: translateX(-50%) rotate(-1deg); max-width: min(620px, 82vw); padding: 9px 16px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 5px 5px 0 var(--ri); font: 800 16px/1.35 var(--ui-font); text-align: center; }
+      .surf-note:empty { display: none; }
+      /* what a fall was about may still be there on the next wave: up under the
+         lesson then, and not on top of whoever is surfing it */
+      .surf-hud.is-busy .surf-note { top: 112px; }
+      @media (pointer: coarse) and (max-height: 480px) { .surf-hud.is-busy .surf-note { top: 94px; left: 264px; right: 226px; transform: rotate(-1deg); max-width: none; padding: 5px 10px; font-size: 13px; } }
+      @media (max-width: 760px) and (min-height: 481px) { .surf-hud.is-busy .surf-note { top: 308px; left: 14px; right: 18px; transform: none; max-width: none; } }
+      .surf-heat { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%) rotate(-1deg); display: flex; align-items: center; gap: 22px; padding: 14px 20px; background: var(--cream); color: var(--ri); border: 5px solid var(--ri); box-shadow: 9px 9px 0 var(--ri); animation: surf-in .22s cubic-bezier(.2,1.6,.4,1); }
+      @keyframes surf-in { from { transform: translateX(-50%) translateY(60px) rotate(3deg); } }
+      .surf-mark { text-align: center; min-width: 130px; }
+      /* whose wave that is, behind the Set up page */
+      .surf-mine { position: absolute; right: 26px; bottom: 30px; display: flex; align-items: center; gap: 14px; padding: 10px 16px 11px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); transform: rotate(-1.5deg); font: 900 italic 15px/1.15 var(--ui-font); }
+      .surf-mine b { font-size: 40px; line-height: .9; font-variant-numeric: tabular-nums; }
+      @media (max-width: 860px), (max-height: 420px) { .surf-mine { display: none; } }
+      /* the judges' cards, up one at a time, and the mark down on them after */
+      .surf-judges { display: flex; gap: 7px; margin: 0 0 8px; }
+      .surf-judges b { position: relative; flex: 1 1 0; padding: 7px 0 6px; background: #fff; border: 3px solid var(--ri); box-shadow: 3px 3px 0 var(--ri); font: 900 italic 22px/1 var(--ui-font); font-variant-numeric: tabular-nums; text-align: center; animation: surf-card .2s cubic-bezier(.2,1.8,.4,1) var(--at) both; }
+      .surf-judges b:nth-child(odd) { rotate: -3deg; } .surf-judges b:nth-child(even) { rotate: 2deg; }
+      .surf-judges b.is-struck { animation: surf-card .2s cubic-bezier(.2,1.8,.4,1) var(--at) both, surf-fade .12s linear calc(var(--stamp) - 200ms) forwards; } .surf-judges .is-struck::after { content: ''; position: absolute; left: 8%; right: 8%; top: 46%; height: 4px; background: #ff6f5e; transform-origin: 0 50%; animation: surf-strike .12s ease-out calc(var(--stamp) - 200ms) both; }
+      .surf-heat.is-judged .surf-mark :is(b, span) { animation: surf-stamp .26s cubic-bezier(.3,1.5,.5,1) var(--stamp) both; } .surf-mark.is-told :is(b, span) { animation: surf-stamp .26s cubic-bezier(.3,1.5,.5,1) both; }
+      .surf-heat.is-judged { animation: surf-in .22s cubic-bezier(.2,1.6,.4,1), surf-jolt .3s linear calc(var(--stamp) + 90ms); }
+      @keyframes surf-jolt { 15% { translate: 0 9px; rotate: 2deg; } 45% { translate: 0 -5px; rotate: -1.4deg; } 75% { translate: 0 2px; rotate: .5deg; } }
+      @keyframes surf-fade { to { color: #0008; } }
+      @keyframes surf-card { from { transform: translateY(26px) scale(.2); opacity: 0; } }
+      @keyframes surf-strike { from { transform: scaleX(0); } }
+      @keyframes surf-stamp { from { transform: scale(2.6) rotate(-14deg); opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { .surf-judges b, .surf-judges b.is-struck, .surf-judges .is-struck::after, .surf-heat.is-judged, .surf-heat.is-judged .surf-mark :is(b, span), .surf-mark.is-told :is(b, span) { animation: none; } }
+      .surf-mark b { display: block; font: 900 italic 84px/.9 var(--ui-font); font-variant-numeric: tabular-nums; }
+      .surf-mark span { display: inline-block; margin-top: 6px; padding: 5px 9px; font: 900 italic 15px/1 var(--ui-font); background: var(--amber); border: 3px solid var(--ri); transform: rotate(-3deg); }
+      /* what a mark was made of: the moves, what repeats lost, one to try */
+      .surf-made { min-width: 270px; max-width: 360px; font: 800 15px/1.6 var(--ui-font); font-variant-numeric: tabular-nums; }
+      .surf-made > div { display: flex; justify-content: space-between; gap: 18px; } .surf-made b { font: 900 italic 17px/1.4 var(--ui-font); }
+      .surf-made .is-lost { opacity: .7; font-size: 13px; } .surf-made .is-lost b { font-size: 14px; } .surf-made p { margin: 5px 0 0; padding-top: 6px; border-top: 3px solid var(--ri); font: 800 14px/1.3 var(--ui-font); }
+      .surf-practice { margin: 8px 0 2px; font: 800 14px/1.35 var(--ui-font); }
+      .surf-rows { min-width: 300px; font: 800 15px/1.75 var(--ui-font); font-variant-numeric: tabular-nums; }
+      .surf-rows > div { display: grid; grid-template-columns: 20px 1fr repeat(3, 38px) 52px; gap: 4px; padding: 0 8px; }
+      .surf-rows i { font-style: normal; text-align: right; opacity: .55; } .surf-rows i.is-in { opacity: 1; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 3px; }
+      .surf-rows span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .surf-rows em { font: 900 italic 18px/1.45 var(--ui-font); text-align: right; }
+      .surf-rows .is-me { background: var(--amber); }
+      .surf-why { max-width: 330px; margin: 5px 8px 0; padding-top: 6px; border-top: 3px solid var(--ri); font: 800 14px/1.3 var(--ui-font); }
+      .surf-res { width: min(500px, calc(100vw - 36px)); padding-bottom: 0; }
+      .surf-res .surf-rows { min-width: 0; margin: 6px 0 10px; border-top: 3px solid var(--ri); padding-top: 6px; }
+      .surf-res .ride-b-tabs { margin-top: 6px; } .surf-res .surf-goals { margin-bottom: 0; }
+      /* a phone on its side: two and two, and the first thing on it is the mark */
+      @media (max-height: 480px) {
+        .surf-hud .surf-res { width: min(600px, calc(100vw - 130px)); padding-bottom: 0; }
+        .surf-res .surf-rows { font-size: 13px; line-height: 1.45; margin: 3px 0 4px; padding-top: 3px; }
+        /* the marks in the list's own size, or the player's own row is under the
+           flag and Post buttons, which stay over the foot of the page */
+        .surf-res .surf-rows em { font-size: 14px; line-height: inherit; }
+        .surf-res .gs-facts { margin: 5px 0; }
+      }
+      /* and on the smallest of them the fourth of four, who may be the player,
+         was half under the buttons */
+      @media (max-height: 380px) and (max-width: 739px) { .surf-res .surf-rows { line-height: 1.28; margin: 0 0 3px; padding-top: 1px; } }
+      /* a window that is not tall enough for all of it, which is most small
+         laptops: what the heat did goes beside the marks and not under the
+         buttons, where nobody saw it */
+      @media (max-height: 720px) and (min-width: 740px) {
+        .surf-hud .surf-res { width: min(770px, calc(100vw - 130px)); }
+        .surf-res:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 28px; align-content: start; align-items: start; }
+        .surf-res > * { grid-column: 1; } .surf-res > .gs-tag { justify-self: start; }
+        .surf-res > .gs-facts { grid-column: 2; grid-row: 2 / span 2; margin: 6px 0 0; flex-wrap: wrap; gap: 6px 16px; } .surf-res > .surf-goals { grid-column: 2; grid-row: 4 / span 6; margin-top: 8px; }
+        .surf-res > .gs-foot { grid-column: 1 / -1; }
+      }
+      /* a phone on its side: the goals close up, or the third of them stood
+         under the buttons */
+      @media (max-height: 480px) { .surf-res > .surf-goals { margin-top: 2px; font-size: 12.5px; line-height: 1.2; } .surf-res > .surf-goals > b { margin-bottom: 0; font-size: 12.5px; } .surf-res .surf-goal { padding-block: 0; } }
+      .surf-wipe { position: absolute; inset: 0; --w: 0; }
+      .surf-wipe { overflow: hidden; }
+      /* a page of the sea as it is printed on a paper screen, and who is up next */
+      .surf-wipe i { position: absolute; left: -14%; right: -10%; height: 130%; top: 0; transform: translateY(calc((1.08 - var(--w) * 1.4) * 100% / 1.3)); will-change: transform; background: var(--cream); clip-path: polygon(0 6%, 5% 2%, 11% 5%, 17% 1%, 24% 6%, 31% 2%, 38% 5%, 46% 0, 53% 5%, 60% 2%, 68% 6%, 75% 1%, 82% 5%, 89% 2%, 95% 6%, 100% 3%, 100% 100%, 0 100%); }
+      .surf-wipe i:nth-child(1) { background: #17659a; margin-top: -9vh; } .surf-wipe i:nth-child(2) { background: #a9c4e2; margin-top: -4vh; left: -18%; }
+      .surf-wipe i:nth-child(3) { --l: #bcd3e6; --d: #8fb4d4; background: radial-gradient(circle at 50% 100%, var(--cream) 0 13%, var(--l) 14% 21%, var(--cream) 22% 34%, var(--l) 35% 42%, var(--cream) 43% 56%, var(--d) 57% 65%, transparent 66%) 0 0 / 200px 100px, radial-gradient(circle at 50% 100%, var(--cream) 0 13%, var(--l) 14% 21%, var(--cream) 22% 34%, var(--l) 35% 42%, var(--cream) 43% 56%, var(--d) 57% 65%, transparent 66%) 100px 50px / 200px 100px, var(--cream); }
+      .surf-wipe b { position: absolute; left: 14%; right: 10%; top: 40%; text-align: center; font: 900 italic clamp(46px, 9vw, 150px)/1.05 var(--ui-font); color: var(--amber); -webkit-text-stroke: 14px var(--ri); paint-order: stroke fill; text-shadow: 8px 8px 0 var(--ri); transform: rotate(-3deg); }
+      .surf-wipe b:empty { display: none; }
+      @media (pointer: coarse) { .surf-heat { bottom: 28px; } .surf-meter { bottom: 114px; width: 28vw; } .surf-hud .ride-tip { bottom: auto; top: 60px; left: auto; right: 14px; transform: rotate(-1deg); max-width: 40vw; font-size: 14px; } .surf-hud .ride-t-again, .ride-t-cam { left: auto; top: max(8px, env(safe-area-inset-top)); transform: none; padding: 9px 12px; background: var(--cream); font-size: 14px; border-width: 3px; box-shadow: 3px 3px 0 var(--ri); } .surf-hud .ride-t-again { right: calc(max(12px, env(safe-area-inset-right)) + 184px); } .ride-t-cam { right: calc(max(12px, env(safe-area-inset-right)) + 82px); } }
+      @media (max-height: 480px) { .surf-learn { top: 8px; left: auto; right: 290px; transform: none; gap: 9px; max-width: calc(100vw - 512px); padding: 5px 9px 5px 6px; } .surf-ring { min-width: 52px; height: 52px; padding: 5px; } .surf-ring b { padding: 0 6px; font-size: 14px; } .surf-learn-says { font-size: 14px; } .surf-dots { gap: 3px; margin-top: 4px; } .surf-dots i { width: 9px; height: 9px; border-width: 2px; } .surf-hud .ride-flash { top: 27%; } }
+      /* a phone on its side: a shout keeps under the tip, and between waves it is over the marks with what to do next time below it. Then only
+         the button that does something is seen: the others are clear and not gone, for a thumb is often still on one at the fall. */
+      /* a narrow window with a mouse: what to learn is under the slip, the
+         shout under that, and the meter over the speed */
+      @media not all and (pointer: coarse) { @media (max-width: 760px) and (min-height: 481px) { .surf-learn { top: 214px; left: 22px; right: auto; transform: none; max-width: calc(100vw - 60px); } .surf-hud .ride-flash { top: 326px; font-size: clamp(34px, 8vw, 60px); } .surf-meter { bottom: 138px; width: 76vw; } } }
+      @media (pointer: coarse) and (max-height: 480px) { .surf-heat { left: calc(50% - 60px); } .surf-hud .ride-flash { top: 140px; font-size: 44px; -webkit-text-stroke-width: 9px; } .surf-hud.is-over .ride-flash { top: 14px; left: 12px; right: 280px; font-size: 36px; } .surf-hud.is-over .surf-note { top: 78px; left: 12px; right: calc(34vw + 26px); transform: rotate(-1deg); max-width: none; font-size: 14px; padding: 6px 12px; } .surf-hud.is-over .ride-top { display: none; } }
+      @media (pointer: coarse) { .surf-hud.is-over .ride-tip { bottom: auto; } }
+      /* and nothing on a phone on its side is over the surfer or over the rest
+         of it: the marks start under what there is to learn, a tip waits till
+         that has gone, a shout is out over the flat, and the meter is down by
+         the speed. Between waves the tip is over the one button it is about. */
+      /* a phone's card: two keys on two lines, or Skip was pushed off the screen; held sideways its words smaller, between the clock and Restart */
+      @media (pointer: coarse) { .surf-hud .surf-ring b { max-width: 96px; text-wrap: balance; } .surf-hud .surf-learn .surf-skip { font-size: 12px; padding: 5px 0; } }
+      @media (pointer: coarse) and (max-height: 480px) { .surf-hud .surf-learn .surf-ring b { max-width: 84px; font-size: 13px; } .surf-hud .surf-learn-says { font-size: 13px; line-height: 1.12; } }
+      @media (pointer: coarse) and (max-height: 480px) { .surf-hud .ride-top { top: 95px; } .surf-hud.is-taught .ride-tip { display: none; } .surf-hud:not(.is-over) .ride-flash { top: 249px; left: 20px; right: auto; font-size: 26px; -webkit-text-stroke-width: 7px; text-shadow: 3px 3px 0 var(--ri); white-space: nowrap; text-align: left; transform-origin: 0 0; } .surf-hud:not(.is-over) .ride-flash small { display: inline; margin: 0 0 0 10px; font-size: 14px; -webkit-text-stroke-width: 5px; } .surf-meter { bottom: 78px; } .surf-hud .ride-gauge { bottom: 6px; } .surf-hud .ride-gauge b { font-size: 38px; } .surf-hud .ride-gauge em { position: absolute; right: calc(100% + 8px); bottom: 6px; white-space: nowrap; } }
+      @media (pointer: coarse) { .surf-hud:is(.is-over, .is-rival) .ride-tip { top: auto; bottom: 146px; left: auto; right: 12px; max-width: 220px; } .surf-hud:is(.is-over, .is-rival) :is(.ride-t-hop, .ride-t-brake, .ride-steer i) { opacity: 0; } .surf-hud :is(.ride-t-again, .ride-t-cam) { box-sizing: border-box; min-height: 40px; font-size: 14px; line-height: 1; } }
+      /* (on a phone the cards are over the corner that has the mark, and the shout) */
+      @media (max-width: 760px), (max-height: 480px) { .surf-hud.is-over.is-judged :is(.ride-top, .ride-flash) { display: none; } .surf-judges { gap: 4px; margin-bottom: 4px; } .surf-judges b { padding: 5px 0 4px; font-size: 17px; } }
+      @media (max-width: 760px), (max-height: 480px) { .surf-heat { gap: 12px; padding: 8px 12px; } .surf-mark b { font-size: 48px; } .surf-mark { min-width: 84px; } .surf-rows { min-width: 240px; font-size: 13px; } .surf-heat .surf-rows > div { grid-template-columns: 14px minmax(48px, 1fr) repeat(3, 30px) 40px; padding: 0 6px; } .surf-heat .surf-rows em { font-size: 16px; line-height: inherit; } .surf-hud .ride-time { font-size: 40px; } .surf-hud .ride-top { min-width: 0; } }
+      @media (pointer: coarse) { .ride-gauge { right: auto; left: 50%; bottom: 14px; transform: translateX(-50%) rotate(-3deg); } .ride-gauge b { font-size: 52px; } .is-bike .ride-tip { bottom: auto; top: 84px; left: calc(50% + 26px); max-width: min(430px, 46vw); font-size: 14px; } .ride-tip { bottom: auto; top: 88px; } .ride-strip span { display: none; } }
+      /* the bike's: Restart, Camera and the shell's own Pause in a row at the
+         top right, and on a phone held upright nothing over anything else */
+      .is-bike .ride-t-again { left: auto; right: 194px; top: 8px; transform: none; } .is-bike .ride-t-cam { right: 98px; top: 8px; padding: 9px 12px; } .is-bike .ride-t-again, .is-bike .ride-t-cam { min-height: 44px; font-size: 15px; }
+      .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; } .ride-done .ride-page:not(.is-pick) { background: var(--mint); }
+      @media (max-width: 480px), (max-height: 480px) { .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { gap: 6px; } .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) button { font-size: 11.5px; line-height: 1.1; padding-inline: 1px; } }
+      @media (max-width: 520px) { .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .ride-hud .ride-done .gs-foot.is-results .gs-more:has(> .ride-page) button { font-size: 11.5px; letter-spacing: -.02em; padding-inline: 2px; } }
+      .ride-done { width: min(468px, calc(100vw - 40px)); } .ride-done .gs-facts { margin-bottom: 6px; } .ride-done .ride-b-tabs { margin-top: 8px; }
+      /* a phone on its side: the list goes beside the time and not under it,
+         so the buttons are never below the fold */
+      @media (max-height: 480px) {
+        .ride-hud .ride-done { width: min(600px, calc(100vw - 130px)); column-gap: 22px; }
+        .ride-done:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-content: start; align-items: start; }
+        .ride-done > * { grid-column: 1; justify-self: stretch; } .ride-done > .gs-tag { justify-self: start; white-space: nowrap; }
+        .ride-done > .ride-done-list { grid-column: 2; grid-row: 1 / span 6; } .ride-done > .gs-foot { grid-column: 1 / -1; justify-self: auto; } .ride-done .ride-b-tabs { margin-top: 0; }
+        /* and Ride again over the other five, as GT's two lines: this sheet is
+         * narrower than the others', and seven in one line cut their words */
+        .ride-hud .gs.ride-done .gs-foot.is-results:has(.gs-more > .ride-page) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+        .ride-hud .gs.ride-done .gs-foot.is-results:has(.gs-more > .ride-page) .gs-first { grid-template-columns: minmax(0, 2fr) minmax(max-content, 1fr); }
+        .ride-hud .gs.ride-done .gs-foot.is-results:has(.gs-more > .ride-page) .gs-more button { font-size: 12px; padding-inline: 2px; letter-spacing: 0; }
+        .ride-done .gs-facts { gap: 4px 12px; margin: 6px 0 4px; flex-wrap: nowrap; } .ride-done .gs-facts b { font-size: 17px; } .ride-done .gs-facts > div { font-size: 11px; white-space: nowrap; }
+        .ride-done .gs-title { flex-wrap: nowrap; } .ride-done .gs-badge { font-size: 13px; padding: 5px 8px; white-space: nowrap; }
+        @media (max-width: 780px) { .ride-hud .ride-done .gs-title { gap: 10px; } .ride-hud .ride-done .gs-badge { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 11px; line-height: 1.1; padding: 3px 6px; white-space: normal; } }
+        .ride-hud .ride-done .gs-line { font-size: 13px; line-height: 1.3; margin: 5px 0 4px; }
+        .ride-medals { gap: 6px 9px; margin: 4px 0 0; font-size: 11px; } .ride-medals i { width: 20px; height: 20px; } .ride-medals b { font-size: 12px; }
+      }
+      @media (pointer: coarse) and (orientation: portrait) { .is-bike .ride-top { top: 74px; } .is-bike .ride-tip { left: 50%; top: 200px; max-width: 84vw; } .is-bike .ride-gauge { left: 24px; bottom: 132px; transform: rotate(-3deg); } }
+      /* (narrower than a big phone the speed lay under Hop: it stands over the pads there) */
+      @media (pointer: coarse) and (orientation: portrait) and (max-width: 460px) { .is-bike .ride-gauge { bottom: 212px; } }
+      @media (pointer: coarse) and (orientation: portrait) and (max-width: 460px) and (max-height: 700px) { .is-bike .ride-gauge b { font-size: 42px; } .is-bike .ride-gauge em { margin-top: 6px; } }
+      /* The surfing on a phone smaller than most, on its side: the lesson has
+       * the top, and the wave's card starts under it. */
+      @media (pointer: coarse) and (max-height: 480px) and (max-width: 800px) {
+        .surf-hud .ride-top { left: 12px; top: 90px; }
+        .surf-learn { max-width: calc(100vw - 330px); } .surf-hud .ride-steer i { bottom: 24px; }
+        .surf-heat { left: calc(50% - 88px); max-width: calc(100vw - 268px); box-sizing: border-box; }
+        .surf-hud .ride-tip { max-width: 34vw; } .surf-hud:not(.is-over) .ride-tip { top: 58px; max-width: 29vw; padding: 7px 9px; font-size: 12.5px; line-height: 1.35; }
+      }
+      /* A tablet: the buttons along the top are over there, so what there is to
+         read starts under them, and stood up it is beside the score. */
+      @media (pointer: coarse) and (min-width: 761px) and (min-height: 481px) {
+        .surf-heat { bottom: 222px; } /* over what is said of the next wave, and not under it */
+        .surf-hud.is-eyes:not(.is-over) .ride-tip { top: 64px; } .surf-hud.is-taught:not(.is-over) .ride-tip, .surf-hud.is-eyes.is-taught:not(.is-over) .ride-tip { top: 118px; }
+        @media (max-width: 1100px) { .surf-learn { top: 62px; left: 284px; transform: rotate(-.6deg); max-width: calc(100vw - 310px); } .surf-hud.is-busy .surf-note { top: 166px; left: 284px; transform: rotate(-1deg); } .surf-hud.is-taught:not(.is-over) .ride-tip, .surf-hud.is-eyes.is-taught:not(.is-over) .ride-tip { top: 166px; } }
+      }
+      /* And stood up: one thing under another, and the thumbs' half kept clear. */
+      @media (pointer: coarse) and (orientation: portrait) and (max-width: 520px) {
+        .surf-learn { top: 62px; left: 12px; right: 16px; transform: none; max-width: none; gap: 10px; padding: 6px 10px 6px 7px; }
+        .surf-ring { min-width: 56px; height: 56px; padding: 5px; } .surf-ring b { padding: 0 7px; font-size: 15px; } .surf-learn-says { font-size: 15px; } .surf-skip { margin-left: auto; }
+        /* Skip beside the dots and not in a column of its own, or five lines of German ran down over the wave's card */
+        .surf-hud .surf-learn:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); } .surf-hud .surf-learn > div { grid-area: 1 / 2; } .surf-hud .surf-learn > .surf-ring { grid-area: 1 / 1; }
+        .surf-hud .surf-learn > .surf-skip { grid-area: 1 / 2; justify-self: end; align-self: end; } .surf-hud .surf-learn-says { font-size: 14px; line-height: 1.15; } .surf-hud .surf-dots { margin-top: 9px; min-height: 12px; }
+        .surf-hud .ride-top { left: 12px; top: 164px; padding: 7px 9px 6px 9px; } .surf-hud .ride-best { font-size: 11.5px; letter-spacing: 0; } .surf-hud .ride-split { font-size: 12.5px; }
+        .surf-hud .ride-tip { top: 164px; left: auto; right: 14px; width: auto; max-width: calc(100vw - 246px); padding: 7px 8px; font-size: 12.5px; line-height: 1.35; }
+        /* over the meter and not over their face, which is as far up as there is room for it */
+        .surf-hud .ride-flash { top: 312px; font-size: 38px; -webkit-text-stroke-width: 8px; } .surf-hud:not(.is-over) .ride-flash { top: auto; bottom: 254px; font-size: 34px; }
+        .surf-meter { bottom: 230px; width: 76vw; }
+        .surf-hud .ride-gauge { left: 16px; bottom: 122px; transform: rotate(-3deg); } .surf-hud .ride-gauge b { font-size: 40px; } .surf-hud .ride-gauge span { margin-left: 4px; font-size: 14px; }
+        .surf-hud.is-over .ride-top { display: none; }
+        .surf-hud:is(.is-over, .is-rival) .ride-tip { top: auto; bottom: 62px; left: 14px; right: 146px; max-width: none; font-size: 15px; }
+        .surf-hud.is-over .ride-flash { top: 108px; font-size: 34px; } .surf-hud.is-over .surf-note { top: 168px; left: 12px; right: 16px; max-width: none; transform: none; font-size: 14px; padding: 6px 10px; }
+        .surf-heat { flex-direction: column; gap: 6px; width: calc(100vw - 66px); bottom: 150px; padding: 8px 10px; }
+        .surf-mark { display: flex; align-items: center; gap: 12px; } .surf-mark b { font-size: 40px; } .surf-mark span { margin: 0; } .surf-rows { min-width: 0; width: 100%; } .surf-heat > div:last-child { width: 100%; } .surf-made { max-width: none; }
+      }
+      /* the smallest phones there are, and the ones set to show everything
+         bigger, are as wide as that: what is on the wave a sixth smaller, or a
+         thumb's button is on the speed and the lesson is on the score */
+      @media (pointer: coarse) and (max-width: 344px), (pointer: coarse) and (max-width: 639px) and (max-height: 344px) {
+        .surf-hud > :is(.ride-top, .surf-learn, .ride-tip, .surf-note, .surf-meter, .ride-gauge, .surf-heat), .surf-hud .ride-touch :is(.ride-t-pedal, .ride-t-brake, .ride-t-hop) { zoom: .84; }
+        .surf-hud { --ui-k: .84; } .surf-res .surf-rows > div { grid-template-columns: 14px minmax(48px, 1fr) repeat(3, 30px) 40px; padding: 0 6px; }
+      }
+      @media (pointer: coarse) and (max-width: 344px) { .surf-learn { top: 70px; } .surf-heat { width: calc(119vw - 66px); } .surf-meter { width: 90vw; } }
+      @media (pointer: coarse) and (max-width: 639px) and (max-height: 344px) { .surf-heat { max-width: calc(119vw - 268px); } .surf-learn { left: 14px; transform: rotate(-.6deg); max-width: calc(119vw - 348px); } .surf-hud:not(.is-over) .ride-flash { top: 238px; font-size: 21px; } .surf-hud .surf-res { width: calc(119vw - 130px); } .surf-meter { width: 38vw; } }
+      /* ten splits down a short window push the buttons off it: two columns */
+      @media (max-height: 760px) { .ride-done .ride-p-splits { columns: 2; column-gap: 24px; font-size: 12px; } .ride-p-splits div { break-inside: avoid; } }
+      @media (max-height: 560px) { .ride-p-splits:not(.is-race) { display: none; } .ride-p-time { font-size: 48px; } }
+      /* the smallest phones. On its side the tip lies between the clock and
+         the strip, over the pads; the splits have the empty half of the results.
+         Upright, everything on the results is a size smaller and the buttons
+         stay at the foot of it whatever is above them. */
+      @media (max-height: 480px) { .ride-done .ride-p-splits:not([hidden]) { display: block; columns: 2; column-gap: 12px; margin-top: 5px; font-size: 11px; line-height: 14px; } .ride-done .ride-p-splits div { gap: 5px; } }
+      /* two of them side by side had half of each name on a small phone, over an empty half page. (Where the board's lists are on the page too there is not the height) */
+      @media (pointer: coarse) and (max-height: 480px) and (max-width: 860px), (pointer: coarse) and (orientation: portrait) and (max-width: 480px) and (min-height: 620px) { .ride-hud .ride-done:not(:has(.ride-b-tabs)) .ride-p-splits:not([hidden]) { columns: 1; } }
+      /* with a mouse this page stands on the right, and the way to report a bug lies
+         over the top of it */
+      @media (max-height: 480px) and (pointer: fine) { .ride-done .ride-p-splits:not([hidden]) { margin-top: 24px; } }
+      /* two buttons side by side with words in both: the longer went to two lines
+         and the results had to be scrolled */
+      @media (pointer: coarse) and (max-width: 800px) { .ride-done .ride-b-foot button { font-size: 12px; padding: 10px 6px; } }
+      @media (pointer: coarse) and (orientation: landscape) and (max-width: 800px) { .is-bike .ride-tip { left: 224px; right: 52px; top: 62px; width: auto; max-width: none; padding: 7px 12px; transform: none; text-wrap: balance; } }
+      /* the time and its badge on one line of a phone held up, for the buttons
+       * are two lines and all of it has to be on the glass */
+      @media (orientation: portrait) and (max-width: 480px) { .ride-hud .ride-done .gs-title.is-big { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; font-size: 38px; } .ride-hud .ride-done .gs-badge { flex: 0 1 auto; min-width: 0; margin: 0; white-space: normal; } }
+      @media (pointer: coarse) and (orientation: portrait) and (max-width: 385px) {
+        .is-bike .ride-tip { left: 14px; right: 52px; width: auto; max-width: none; padding: 9px 12px; transform: none; text-wrap: balance; }
+        .ride-hud .ride-done .gs-title.is-big { font-size: 34px; margin: 2px 0; } .ride-done .ride-p-splits { column-gap: 14px; font-size: 11px; line-height: 14px; }
+        .ride-hud .ride-done { padding-top: 8px; padding-bottom: 6px; } .ride-hud .ride-done .gs-title.is-big { display: flex; align-items: center; gap: 10px; } .ride-done .gs-badge { flex: 0 1 auto; min-width: 0; font-size: 11px; line-height: 1.1; padding: 4px 7px; margin: 0; white-space: normal; }
+        .ride-hud .ride-done .gs-line { font-size: 13px; line-height: 1.25; margin: 2px 0; }
+        .ride-done .ride-b-rows { padding-top: 6px; font-size: 12px; line-height: 17px; } .ride-done .ride-b-foot { margin-top: 5px; } .ride-done .ride-b-tabs { margin-top: 5px; }
+        .ride-done > .gs-foot { gap: 6px; } .ride-done .gs-foot button { padding: 9px 6px; min-height: 42px; } .ride-done .gs-more button { font-size: 12px; line-height: 1.15; }
+      }
+      /* and on the shortest of them the name of the track goes, which is on the
+       * gate behind it: every button is on the glass */
+      @media (pointer: coarse) and (orientation: portrait) and (max-width: 385px) and (max-height: 700px) { .ride-done > .gs-tag { display: none; } .ride-done .ride-b-stage > .ride-b-rows { min-height: 66px; } }
       .gate-card-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
       .gate-chip {
         padding: 3px 6px;
@@ -2937,11 +3507,14 @@
       .gate-chip.is-friends { background: var(--gc-ink); color: var(--cream); border-color: var(--cream); }
       /* A mini game's best, the pilot's own: a gold stamp, cocked. */
       .gate-chip.is-best { background: var(--amber); transform: rotate(-3deg); box-shadow: 2px 2px 0 var(--gc-ink); text-transform: none; letter-spacing: 0.04em; font-size: 11px; }
+      .gate-chip.is-best.is-fresh { animation: gc-stamp .35s .3s cubic-bezier(.3,1.5,.5,1) both; }
+      @keyframes gc-stamp { from { transform: rotate(-14deg) scale(2.4); opacity: 0; } 40% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .gate-chip.is-best.is-fresh { animation: none; } }
       .gp-ribbon { right: 3%; top: 4%; width: 46%; max-width: 300px; }
       /* In a card a third of the page wide, the quad rides the right half,
          clear of the title and caption on the left. */
       .gate-card-mg-dogfight .gp-dog { left: auto; right: 4%; top: 6%; width: 46%; }
-      .gate-card-mg-dogfight .gp-dog-sfx { top: 12%; left: 52%; }
+      .gate-card-mg-dogfight .gp-dog-sfx { top: 31%; left: 60%; width: 28%; }
       /* The Mini games panel wears the NEW! sticker in its top right
          corner, so its POW! sits on the left, under the kicker, and the
          two never overprint (fun.md FUN-22). */
@@ -3225,11 +3798,21 @@
       .host-band[hidden] { display: none; }
       /* A one map mini game played through the cards (src/ui/ui.js
          mapGamePick): the cards are not drawn behind its pages, only while
-         one is open, so nothing can leave the screen empty. */
-      html:has(.name-dialog:not([hidden])) .screen-courses.is-gamepick > *,
-      html:has(#tg.has-modal) .screen-courses.is-gamepick > *,
-      html:has(.name-dialog:not([hidden])):has(.screen-courses.is-gamepick) .frame-top,
-      html:has(#tg.has-modal):has(.screen-courses.is-gamepick) .frame-top { visibility: hidden; }
+         one is open, so nothing can leave the screen empty.
+         The class on html is there so that nothing on it is asked ":has()"
+         the rest of the time: while one is, each number that changes on a
+         flying quad's screen has the whole page's style worked out again. */
+      html:has(.name-dialog:not([hidden])) :is(.screen-courses, .screen-freestyle).is-gamepick > *,
+      html:has(#tg.has-modal) :is(.screen-courses, .screen-freestyle).is-gamepick > *,
+      html.is-gamepassing :is(.screen-courses, .screen-freestyle).is-gamepick > *,
+      html.is-gamepassing.is-gamepicking .frame-top,
+      html.is-gamepassing.is-gamepicking .frame-bot,
+      html.is-gamepicking:has(.name-dialog:not([hidden])) .frame-top,
+      html.is-gamepicking:has(#tg.has-modal) .frame-top { visibility: hidden; }
+      /* Picking where to drive (src/ui/ui.js pickToDrive): the quad's rows
+         under the picker are not asked. Nor are the whoops' shelf and the
+         rooms, which the picker leaves out itself (setOff). */
+      .is-carpick :is(.screen-freestyle, .screen-courses) :is(.menu, .menu-scroll, .menu-foot, .menu-note) { display: none; }
       .host-band > * { transform: skewX(4deg); }
       .host-band-words {
         flex: 1 1 auto; min-width: 0;
@@ -3279,6 +3862,12 @@
         .host-band:has(.host-band-options:not([hidden])) .host-band-cancel { padding: 5px 12px; text-align: center; }
         .host-band-opens { display: none; }
         .host-band-opens-short { display: inline; }
+      }
+      /* A phone held upright: beside Cancel and the kicker the title had
+         sixty pixels and was lettered to fit them. Each has its own line. */
+      @media (max-width: 560px) {
+        .host-band { flex-wrap: wrap; gap: 8px 10px; }
+        .host-band-words { flex: 1 1 100%; grid-template-columns: minmax(0, 1fr); row-gap: 5px; }
       }
       /* The same words as a tab on the chosen map's panel, which is
          pinned to the bottom of the page and holds Host a room here. */
@@ -4726,6 +5315,11 @@
            thirty five pixels of list, and the shell check measures it. */
         padding: 2px 11px; line-height: 1.25;
       }
+      /* A phone held upright: four choices side by side lay over the words
+         that say what they choose, so they stand closer. */
+      @media (max-width: 480px) {
+        .sw-seg:nth-last-child(n+4), .sw-seg:nth-last-child(n+4) ~ .sw-seg { padding-inline: 6px; letter-spacing: 0; font-size: 0.68em; }
+      }
       .sw-seg:hover { color: var(--cream); background: rgba(232, 168, 184, 0.12); }
       .sw-seg.on {
         background: rgba(232, 168, 184, 0.9); color: #14180f;
@@ -5032,6 +5626,11 @@
         .chip-rows-1 .screen:not(.screen-title) { padding-top: calc(2vh + var(--bar-top) + 40px); }
         .chip-rows-2 .screen:not(.screen-title) { padding-top: calc(2vh + var(--bar-top) + 76px); }
         .music-dock.on-title { display: none; }
+      }
+      /* A phone on its side: a long track's name lay the dock over the title
+         page's Controls button. Up into the corner, clear of that row. */
+      @media (max-height: 480px) and (orientation: landscape) {
+        .music-dock.on-title:not(.under-chip) { top: max(6px, env(safe-area-inset-top)); }
       }
       /* A short window spends its height on the curve and the rows: the
          lede is the one thing here that repeats what the row notes say, and
@@ -5409,6 +6008,8 @@
            take the two column grid like every other page, and the odd one
            out, Mini games, takes the whole last row. */
         .gate-page-mpway .gate-card:last-child { grid-column: 1 / -1; }
+        /* and Mini games' odd one out, the same */
+        .gate-page-games .gate-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
         .gate-card { grid-area: auto; box-shadow: 5px 5px 0 var(--gc-ink); }
         .gate-card-career { grid-column: 1 / -1; }
         .gate-card-chips { display: none; }
@@ -5420,6 +6021,24 @@
         .gate-card-blurb { display: none; }
         .gate-page-cover .gate-card-blurb { display: block; font-size: 12.5px; }
         .gate-card-kicker { left: calc(var(--gc-bleed) + 8px); top: 8px; font-size: 10px; }
+        /* Four panels down a phone whose browser keeps its bars are a
+           hundred pixels each, and the words in them are half of that: they
+           stood over the panel's own name, and Mini games had no name on it
+           at all. There a panel is a tag, a name and a picture, like every
+           page behind it. */
+        @media (max-height: 760px) and (orientation: portrait) {
+          .gate-page-cover .gate-card-blurb { display: none; }
+        }
+        /* Six rows of games on a short phone leave a card under 60 px, and
+           the name's ink came up over the tag that says what the game is.
+           Each keeps to its own edge there. */
+        @media (max-height: 760px) and (orientation: portrait) {
+          .gate-page-games .gate-card-kicker { top: 3px; padding: 2px 7px; font-size: 9px; letter-spacing: 0.1em; }
+          .gate-page-games .gate-card-nm { bottom: 1px; }
+          /* and a long one is on one line, where the lettering, which fits
+             itself to the card, sat across the middle of two */
+          #ui:not(.no-manga) .gate-page-games .gate-card-name { white-space: nowrap; }
+        }
         .gp-solo-sfx, .gp-bub-a, .gp-bub-b, .gp-career-bub, .gp-free-sfx, .gp-build-bub, .gp-pilot-bub, .gp-dog-sfx, .gp-pilots-bub { display: none; }
         .gate-folio { display: none; }
         /* The art is half a phone's width here, so the mark comes down with
@@ -5466,7 +6085,9 @@
       }
       @media (max-height: 520px) {
         .screen-title {
-          padding: 1.6vh 3.5vw 1.4vh;
+          /* (a phone's notch is wider than 3.5vw: the wordmark and the first
+             panel's name began under it) */
+          padding: 1.6vh max(3.5vw, env(safe-area-inset-right)) 1.4vh max(3.5vw, env(safe-area-inset-left));
         }
         .screen-title .brand-sub,
         .screen-title .brand-best,
@@ -5511,7 +6132,32 @@
           grid-auto-columns: minmax(0, 1fr);
           gap: 10px;
         }
+        /* The mini games are twelve, and twelve in one row were slivers sixty
+           pixels wide with half a name on each: four a row, as on a laptop. */
+        .gate-page-games .gate-grid {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-rows: none;
+          grid-auto-rows: minmax(0, 1fr);
+          grid-auto-flow: row;
+          gap: 7px 9px;
+        }
+        .gate-page-games .gate-card-kicker { display: none; }
+        /* eleven, four a row: the last takes the empty place beside it */
+        .gate-page-games .gate-card:last-child:nth-child(4n + 3) { grid-column: span 2; }
         .gate-card, .gate-card-career { grid-area: auto; grid-column: auto; }
+        /* Fly solo is nine or ten panels, and in one row they were slivers
+           with half a name: five a row too, the career twice as wide where
+           there is room for it, and only it keeps its tag. */
+        .gate-page-solo .gate-grid,
+        .gate-page-solo .gate-grid.has-week {
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          grid-template-rows: none;
+          grid-auto-rows: minmax(0, 1fr);
+          grid-auto-flow: row;
+          gap: 7px 9px;
+        }
+        .gate-page-solo .gate-grid:not(.has-week) .gate-card-career { grid-column: span 2; }
+        .gate-page-solo .gate-card:not(.gate-card-career) .gate-card-kicker { display: none; }
         .gate-head-title { font-size: 18px; }
         .gate-card-nm { left: calc(var(--gc-bleed) + 6px); right: calc(var(--gc-bleed) + 6px); bottom: 5px; }
         .gate-card-blurb, .gate-page-cover .gate-card-blurb { display: none; }
@@ -6020,6 +6666,10 @@
         padding: 7px 16px; cursor: pointer;
       }
       .howto-tab:hover { color: var(--cream); }
+      @media (pointer: coarse), (max-width: 560px), (max-height: 480px) {
+        .howto-tab { position: relative; }
+        .howto-tab::after { content: ""; position: absolute; inset: -7px -3px; }
+      }
       .howto-tab.on {
         background: rgba(232, 168, 184, 0.16);
         box-shadow: inset 0 0 0 1px var(--sakura);
@@ -6737,13 +7387,20 @@
        * lint:shell measures this screen's menu, nor on a phone, whose
        * layout below has its own sizes.
        */
-      @media (max-height: 800px) and (min-width: 861px) {
+      @media (max-height: 899px) and (min-width: 861px) {
         .screen-results .menu {
           max-height: 160px; overflow-y: auto; overscroll-behavior: contain;
           scrollbar-width: thin;
           scrollbar-color: rgba(232, 168, 184, 0.45) rgba(16, 22, 17, 0.55);
         }
         .screen-results .results-hero-time { font-size: clamp(44px, min(9vw, 11vh), 112px); }
+      }
+      /* From there the menu stands whole, seven or eight rows of it now, so
+       * the number alone gives the note its line back: at 1600 by 900 the
+       * last row was cut and the best line was under the fold, on a bigger
+       * screen than the ones above, which show both. */
+      @media (min-height: 900px) and (max-height: 1000px) and (min-width: 861px) {
+        .screen-results .results-hero-time { font-size: clamp(44px, min(9vw, 7.2vh), 112px); }
       }
       @keyframes results-rise {
         from { opacity: 0; transform: translateY(12px); }
@@ -7416,8 +8073,8 @@
       .name-dialog-box.qp-page {
         --qp-paper: #f7f0dc; --qp-paper-2: #efe5c9; --qp-quiet: #5d6b78; --qp-red: #c8423a;
         position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
-        width: min(1180px, calc(100vw - 32px)); height: min(680px, calc(100vh - 32px));
-        padding: 0; overflow: hidden; color: var(--ink-line);
+        width: min(1180px, calc(100vw - 32px)); height: min(680px, calc(100vh / var(--ui-k, 1) - 32px));
+        zoom: var(--ui-k, 1); padding: 0; overflow: hidden; color: var(--ink-line);
         background: var(--qp-paper); border: 4px solid var(--ink-line); border-radius: 0;
         box-shadow: 10px 10px 0 var(--ink-line);
       }
@@ -7554,6 +8211,8 @@
         box-shadow: 4px 4px 0 var(--ink-line);
       }
       .qp-btn:focus-visible { outline: 3px solid var(--sakura); outline-offset: 2px; }
+      /* a mouse is told it is a button, as the title page's cards tell it */
+      @media (hover: hover) { .qp-btn:hover { transform: translate(-1px, -1px); filter: brightness(1.06); } }
       .qp-btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink-line); }
       .qp-btn.qp-fly { padding: 13px 40px; font-size: 22px; background: var(--amber); }
       .qp-check { display: flex; align-items: center; gap: 8px; cursor: pointer; font: 700 13px/1.2 var(--ui-font); }
@@ -7605,11 +8264,26 @@
       @media (max-height: 520px) {
         .qp-fit, .qp-foot { display: none; }
         .qp-kicker { display: none; }
+        /* two short cards side by side: a long name is a little smaller */
+        .qp-page .qp-name { font-size: clamp(17px, 2.6vw, 24px); padding: 7px 10px 0; letter-spacing: 0.02em; }
+        /* and the stamp goes under the name, not over its end */
+        .qp-page .qp-stamp { top: 36px; right: 8px; font-size: 11px; padding: 4px 7px 3px; letter-spacing: 0.08em; }
       }
       @media (prefers-reduced-motion: reduce) { .qp-panel, .qp-speed { transition: none; } }
       /* Discard, on the unsaved guard. The only button in this product
          that throws work away, so it is the only one wearing a warning
          colour: quiet until the pointer is on it, and never the default. */
+      /* Over a ride it is on the ride's own paper (src/ui/gamesheet.js): the
+         results it is asked from are cream and ink, and a grey glass box on
+         them was another program's. */
+      .is-riding .name-dialog-box:not(.qp-page) { zoom: var(--ui-k, 1); color: #1d1a2b; background: var(--cream); border: 5px solid #1d1a2b; border-radius: 0; box-shadow: 10px 10px 0 #1d1a2b; transform: rotate(-0.6deg); }
+      .is-riding .name-dialog-box:not(.qp-page) h2 { color: #1d1a2b; font: 900 italic 30px/1.1 var(--ui-font); }
+      .is-riding .name-dialog-box:not(.qp-page) :is(p, .lede, .name-dialog-label, .name-dialog-hint) { color: #1d1a2b; font-weight: 700; }
+      .is-riding .name-dialog-box:not(.qp-page) .name-dialog-err { color: #a3211f; }
+      .is-riding .name-dialog-box:not(.qp-page) .name-dialog-input { color: #1d1a2b; background: #fff; border: 3px solid #1d1a2b; border-radius: 0; font-weight: 800; }
+      .is-riding .name-dialog-box:not(.qp-page) .name-dialog-input::placeholder { color: #1d1a2b; opacity: 0.55; }
+      .is-riding .name-dialog-box:not(.qp-page) .name-dialog-btn { min-height: 44px; padding: 8px 18px; color: #1d1a2b; background: #fff; border: 3px solid #1d1a2b; border-radius: 0; box-shadow: 4px 4px 0 #1d1a2b; font-weight: 900; }
+      .is-riding .name-dialog-box:not(.qp-page) .name-dialog-btn.on { background: var(--amber); }
       .name-dialog-btn.danger { color: #ff8f8f; border-color: rgba(255, 143, 143, 0.35); }
       .name-dialog-btn.danger:hover { color: var(--deep); background: #ff8f8f; border-color: #ff8f8f; }
       /*

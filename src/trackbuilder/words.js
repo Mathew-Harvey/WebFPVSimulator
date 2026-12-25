@@ -124,7 +124,7 @@ export function wordsFor(doc) {
  */
 export function simulatorLink(doc, { fly = false } = {}) {
   const w = wordsFor(doc);
-  return `../../index.html?map=${w.map}&craft=${w.craft}${fly ? '&fly=1' : ''}`;
+  return `../../index.html?map=${w.map}&craft=${w.craft}${fly ? '&fly=1' : '&from=builder'}`;
 }
 
 /*

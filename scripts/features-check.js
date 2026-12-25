@@ -371,7 +371,10 @@ async function scenarioQuad() {
       preview.lines.join(' / '));
     check('quad: and who made it, and its rating', /by Checker/.test(preview.text) && preview.rating === '3.5 of 5 from 2 ratings', preview.rating);
 
-    await clickText(page, '.tune-preview .feel-chip', '4 stars');
+    /* five stars to look at, and each says its number to a screen reader */
+    await page.evaluate("document.querySelector('.tune-preview .feel-chip[aria-label=\"4 stars\"]').scrollIntoView({ block: 'center' }), 1");
+    const star = await json(page, `(() => { const r = document.querySelector('.tune-preview .feel-chip[aria-label="4 stars"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    await clickAt(page, star.x, star.y);
     await page.until("/counted/.test(document.querySelector('.tune-rate .name-dialog-err').textContent)", 10000);
     const rated = await json(page, `({
       call: window.__board.calls.filter((c) => c.method === 'POST' && c.path === '/api/ratings').pop(),

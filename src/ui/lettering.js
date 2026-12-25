@@ -832,7 +832,8 @@ export function paintTitle(canvas, runs, px, opts = {}) {
       m = measure(m.s * (opts.maxW / m.W));
     }
   }
-  const dpr = dprNow();
+  /* a heading in a zoomed box asks for that many more points */
+  const dpr = opts.dpr > 0 ? opts.dpr : dprNow();
   const W = Math.ceil(m.W);
   const H = Math.ceil(m.H);
   canvas.width = Math.ceil(W * dpr);

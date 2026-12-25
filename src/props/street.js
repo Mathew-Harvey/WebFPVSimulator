@@ -1737,6 +1737,37 @@ export function carLayout(el) {
 }
 
 /* ------------------------------------------------------------------ *
+ * THE DRIFT CARS, parked: the Six, the Coupe and the Eight of the driving
+ * game (src/car/cars-drift.js), drawn by the model that is driven
+ * (./driftcars.js, fetched only by a map or a builder that holds one, see
+ * ./driftcarhook.js). Their solids are boxes in the drawn car's own
+ * proportions, written here as the town's parked cars' are, centred on the
+ * piece with the nose on +x: length, width and roof from the cars' specs
+ * (src/car/specs-drift.js) and bodies, a sill and a waist to stand the
+ * glass on, and a cabin set back from the nose.
+ * ------------------------------------------------------------------ */
+const DRIFT_KINDS = {
+  six: { L: 4.5, W: 1.76, sill: 0.3, waist: 0.88, roof: 1.34, cab: [-1.5, 0.55] },
+  coupe: { L: 4.36, W: 1.75, sill: 0.32, waist: 0.9, roof: 1.41, cab: [-1.3, 0.6] },
+  eight: { L: 4.55, W: 1.86, sill: 0.32, waist: 0.9, roof: 1.4, cab: [-1.4, 0.65] },
+};
+
+export function driftCarLayout(el) {
+  const k = DRIFT_KINDS[el.style] || DRIFT_KINDS.six;
+  const P = new Parts();
+  const o = { draw: false, kind: 'obstacle' };
+  P.box('carBody', -(k.L - 0.16) / 2, 0, -(k.W - 0.07) / 2, (k.L - 0.16) / 2, k.sill, (k.W - 0.07) / 2, { ...o, name: 'under' });
+  P.box('carBody', -k.L / 2, k.sill, -k.W / 2, k.L / 2, k.waist, k.W / 2, { ...o, name: 'body' });
+  const cw = (k.W - 0.24) / 2;
+  P.box('carBody', k.cab[0], k.waist, -cw, k.cab[1], k.roof, cw, { ...o, name: 'glass' });
+  return P.list;
+}
+
+export function driftCarDraw(el, parts, K) {
+  K.town('driftcar', { style: el.style, variant: el.dims?.variant }, [0, 0, 0], 0);
+}
+
+/* ------------------------------------------------------------------ *
  * THE PARKED CAR OPEN UNDERNEATH, for a map flown small. At the town's
  * own scale the 0.13 m under a car's floor is the slot `under` closes, but
  * Heads' house is drawn 3.5 times life size round a 75 mm whoop, and there

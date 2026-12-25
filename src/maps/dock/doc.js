@@ -45,7 +45,7 @@ const GROUPS = [
   { cars: [['e82', 4], ['r32', 5]], at: 20 },
   { cars: [['r32', 6], ['e82', 6]], at: 400 },
 ];
-const GAP = 8.5;
+const GAP = 9.5;
 const SPEED = 19;
 
 function rows() {

@@ -43,6 +43,7 @@ import { cel, flat } from '../maps/city/vendored/core/toon.js';
 import { bake } from '../maps/city/vendored/core/util.js';
 import * as TownTex from '../maps/city/vendored/core/textures.js';
 import { buildCar, CAR } from '../art/cars.js';
+import { driftCarObject } from './driftcarhook.js';
 import { makeVendingMachine } from '../maps/city/vendored/world/vending.js';
 import { paintGateHeader, paintGateSleeve, bannerCanvas, BANNER_SIZE } from '../art/banners.js';
 import { styleOf, tiltOf } from './types.js';
@@ -290,6 +291,14 @@ function texture(canvasEl, repeat = false) {
   return t;
 }
 
+/* What is painted as water a quad goes into (src/game/water.js). Not a
+ * paddy's, which is a hand deep, nor what falls or is foam. */
+const WATERS = new Set([
+  'afWater', 'alWater', 'alWaterDeep', 'cdWater', 'dkWater', 'fkWater', 'fkWaterDeep', 'fsWater',
+  'homeWater', 'homeWaterDeep', 'hyWater', 'kiPond', 'kzWater', 'pkWater', 'pkWaterDeep', 'pkWaterSky',
+  'sfWater', 'tgWater', 'twWater', 'twWaterDeep', 'ymWater', 'dhWater', 'dhPool',
+]);
+
 /* A named material, made once, and once more for each look that dims it. */
 export function propMaterial(name, look = null) {
   const s = SPEC[name];
@@ -325,6 +334,9 @@ export function propMaterial(name, look = null) {
   }
   m.userData.propCast = !s.noCast && !s.net;
   m.userData.propReceive = !s.noReceive;
+  if (WATERS.has(name)) {
+    m.userData.water = true;
+  }
   MATS.set(key, m);
   return m;
 }
@@ -541,6 +553,20 @@ function sheetBox(axis) {
   return g;
 }
 
+/*
+ * A unit box without face `k` (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), for what
+ * is fixed flat to a wall, a door, a trim, a board of a shutter: the face in
+ * the wall is never seen, and it was two triangles of twelve. A part asks for
+ * it by `hug`, the face it lies against.
+ */
+function hugBox(k) {
+  const g = new THREE.BoxGeometry(1, 1, 1);
+  const idx = Array.from(g.index.array);
+  g.setIndex([...idx.slice(0, k * 6), ...idx.slice(k * 6 + 6)]);
+  g.clearGroups();
+  return g;
+}
+
 /* How thin paint is, at most, to be drawn as a sheet. */
 const SHEET = 0.03;
 
@@ -553,6 +579,7 @@ const UNIT = {
   box: new THREE.BoxGeometry(1, 1, 1),
   floorBox: floorBox(),
   sheet: [sheetBox(0), sheetBox(1), sheetBox(2)],
+  hug: [0, 1, 2, 3, 4, 5].map(hugBox),
   ball: roundSphere(new THREE.IcosahedronGeometry(1, 1)),
   blob: new THREE.IcosahedronGeometry(1, 0),
   leaf: roundBlob(),
@@ -1395,6 +1422,13 @@ export class PropKit {
       obj = buildCar({ kind: opts.kind, color: CAR[opts.colour] ?? CAR.white, variant: opts.variant });
     } else if (kind === 'vending') {
       obj = makeVendingMachine(opts.variant ?? 0, opts.seed ?? 1);
+    } else if (kind === 'driftcar') {
+      /* The driving game's own car (./driftcars.js), here once it has come:
+       * a map or the builder that holds one fetches it first. */
+      obj = driftCarObject(opts.style, opts.variant);
+      if (!obj) {
+        return;
+      }
     } else {
       return;
     }
@@ -1504,6 +1538,10 @@ export class PropKit {
           return;
         }
       }
+      if (p.hug >= 0) {
+        this.box(p.m, p.lo[0], p.lo[1], p.lo[2], p.hi[0], p.hi[1], p.hi[2], UNIT.hug[p.hug]);
+        return;
+      }
       if (this.onFloor && this.onFloor(p)) {
         this.box(p.m, p.lo[0], p.lo[1], p.lo[2], p.hi[0], p.hi[1], p.hi[2], UNIT.floorBox);
         return;
@@ -1605,6 +1643,11 @@ export class PropKit {
         root.add(g);
       }
       g.add(mesh);
+      /* Kept by the chunk and not by the mesh: most maps fold a chunk's
+       * batches into one of many colours after this. */
+      if (b.material.userData.water) {
+        (g.userData.water ||= []).push({ geometry: geo, hue: b.material.color.getHex() });
+      }
     }
     this.batches.clear();
     return root;

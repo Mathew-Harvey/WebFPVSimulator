@@ -79,6 +79,7 @@ export class RemotePilot {
     this.pos = new Float64Array(KEEP * 3);
     this.quat = new Float64Array(KEEP * 4);
     this.reset = new Uint8Array(KEEP);
+    this.ride = new Uint8Array(KEEP);
     this.n = 0;
     this.head = 0;
     this.lastRaw = 0;
@@ -149,6 +150,7 @@ export class RemotePilot {
     this.quat[h * 4 + 2] = qz;
     this.quat[h * 4 + 3] = qw;
     this.reset[h] = pose.resets;
+    this.ride[h] = pose.ride || 0;
     this.spinning = pose.spinning;
     this.head = (h + 1) % KEEP;
     this.n = Math.min(KEEP, this.n + 1);
@@ -158,7 +160,8 @@ export class RemotePilot {
 
   /* True between two kept poses that must not be smoothed across. */
   cutAt(a, b) {
-    if (this.reset[a] !== this.reset[b]) {
+    /* put back, or off the quad and onto the bike (pose.js FLAG_RIDE) */
+    if (this.reset[a] !== this.reset[b] || ((this.ride[a] ^ this.ride[b]) & 0x20)) {
       return true;
     }
     const dt = (this.t[b] - this.t[a]) / 1000;
@@ -281,11 +284,13 @@ export class RemotePilot {
     out.qw = qw;
     /* Not a cut, so the same count either side. */
     out.resets = this.reset[i2];
+    out.ride = this.ride[i1];
     return true;
   }
 
   copyPose(i, out) {
     out.resets = this.reset[i];
+    out.ride = this.ride[i];
     out.px = this.pos[i * 3];
     out.py = this.pos[i * 3 + 1];
     out.pz = this.pos[i * 3 + 2];

@@ -41,7 +41,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { GRAPHICS_IDS, autoMinPixels, bootGuessGraphics, qualityFor, pixelRatioFor, internalScale } from '../src/render/quality.js';
+import { GRAPHICS_IDS, autoMinPixels, bootGuessGraphics, qualityFor, pixelRatioFor, internalScale, setPictureSize, pictureSizeNow } from '../src/render/quality.js';
 import { PACING_MODES, pacingTimerOn } from '../src/ui/ui.js';
 import { isIntegratedGpu } from '../src/render/gpuinfo.js';
 
@@ -340,6 +340,42 @@ for (const raw of NOT_INTEGRATED) {
     half < s,
     `100 percent gives ${s.toFixed(3)}, 50 percent gives ${half.toFixed(3)}`,
   );
+}
+
+/* PICTURE SIZE (Settings, Screen, Picture size, 2026-12-24): Standard is
+ * exactly what shipped, Sharp and Full only ever raise a ceiling, and Full on
+ * a 4K screen draws the screen's own pixels and no more. */
+{
+  const saved = globalThis.window;
+  globalThis.window = { devicePixelRatio: 1, innerWidth: 3840, innerHeight: 2160 };
+  const vp = { w: 3840, h: 2160 };
+  const mpx = (id) => {
+    const pr = pixelRatioFor(id, 1, vp);
+    return vp.w * vp.h * pr * pr;
+  };
+  setPictureSize('standard');
+  const std = mpx('high');
+  check('picture size: Standard on 4K High is still the 2.07 Mpx ceiling', Math.abs(std - 2.0736e6) < 2e3, `${(std / 1e6).toFixed(2)} Mpx, which is 1080p drawn for a 4K screen`);
+  setPictureSize('sharp');
+  const sharp = mpx('high');
+  check('picture size: Sharp on 4K is 1440p', Math.abs(sharp - 3.6864e6) < 2e3, `${(sharp / 1e6).toFixed(2)} Mpx`);
+  setPictureSize('full');
+  const full = mpx('high');
+  check('picture size: Full on 4K is every pixel of the screen', Math.abs(full - 8.2944e6) < 2e3, `${(full / 1e6).toFixed(2)} Mpx`);
+  const city = internalScale(3840, 2160, qualityFor('high').city, null, 1);
+  check('picture size: Full never supersamples the town past the glass', city <= 1.0001 && city >= 0.999, `scale ${city.toFixed(3)}`);
+  const lowFull = mpx('low');
+  const lowCity = internalScale(3840, 2160, qualityFor('low').city, null, 1);
+  check('picture size: Full on Low draws the town at scale 1, not its 0.85', Math.abs(lowCity - 1) < 1e-6, `scale ${lowCity.toFixed(3)}`);
+  check('picture size: Full on Low is every pixel too, not 0.85 of them', Math.abs(lowFull - 8.2944e6) < 2e3, `${(lowFull / 1e6).toFixed(2)} Mpx`);
+  globalThis.window.innerWidth = 1920;
+  globalThis.window.innerHeight = 1080;
+  const vp2 = { w: 1920, h: 1080 };
+  const pr2 = pixelRatioFor('high', 1, vp2);
+  check('picture size: a 1080p screen is untouched by Full', Math.abs(1920 * 1080 * pr2 * pr2 - 2.0736e6) < 2e3);
+  setPictureSize('bogus');
+  check('picture size: an unknown value is Standard', pictureSizeNow() === 'standard');
+  globalThis.window = saved;
 }
 
 const w = Math.max(...rows.map((r) => r[0].length));

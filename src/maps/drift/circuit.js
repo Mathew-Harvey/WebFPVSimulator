@@ -265,7 +265,7 @@ function crowdRows(P, decor, a0, a1, at, h, rows, dy, along, rise = 0) {
       const x = along === 'x' ? a + jitter : c;
       const y = along === 'x' ? c : a + jitter;
       decor.push({
-        t: 'fan', x, y, h: hh, shirt: SHIRTS[(seat * 5 + r) % SHIRTS.length], tall: 1.5 + ((seat * 13) % 5) * 0.05, cheer: (seat * 11) % 4 === 0,
+        t: 'fan', x, y, h: hh, along, shirt: SHIRTS[(seat * 5 + r) % SHIRTS.length], tall: 1.5 + ((seat * 13) % 5) * 0.05, cheer: (seat * 11) % 4 === 0,
       });
     }
     if (along === 'x') {

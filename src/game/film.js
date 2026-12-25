@@ -31,8 +31,8 @@
  *            that is where the judges are looking.
  *
  * The best car in the picture is the SUBJECT, and the shot is scored on it,
- * BASE points a second at its best, for a TAKE of TAKE_MS from the first
- * feed in the air. A crash ends the take early and keeps what was filmed.
+ * BASE points a second at its best, for a TAKE of TAKE_MS (or the map's own
+ * length) from the first feed in the air. A crash ends the take early and keeps what was filmed.
  * Things worth a callout are events: ACTION at the start, a MONEY SHOT (a
  * tandem in a zone, framed and steady for MONEY_HOLD_MS), THROUGH THE SMOKE
  * (low behind a sliding car), LOST (the shot gone for LOST_MS after holding
@@ -49,6 +49,13 @@
  *                                    which group it runs in
  *   film.setGroups(groups)           [{ name, size }]
  *   film.setZones(zones)             [{ name, x, z, r }], world metres
+ *   film.setTake(ms)                 how long this map's take is, TAKE_MS
+ *                                    unless it says so: a downhill course's
+ *                                    is one run from the gate to the line
+ *   film.setAlone(true)              a map with one thing to film at a time:
+ *                                    nobody can be asked for two in the
+ *                                    picture there, so the money shot is the
+ *                                    one of them in a zone
  *   film.step(step, cam, poses, crashed)
  *                                    step: the lap clock, whole ms
  *                                    cam: { x, y, z, fx, fy, fz, ux, uy, uz,
@@ -59,10 +66,17 @@
  *                                    poses: readVehicles' array at `step`
  *                                    crashed: the shell called a crash since
  *                                      the last feed
+ *   film.setSight(sees)              sees(cam, pose): whether there is nothing in
+ *                                    the way, on a map where there can be
  *   film.view()                      the live shot, one object reused
  *   film.drainEvents()               what happened since the last drain,
  *                                    or null
  *   film.reset()                     a new run
+ *   film.setTake(ms, longest)        how long this take is, and the longest a
+ *                                    take here can be, where they are not alike
+ *   film.turn(n)                     the next take is the nth. A map whose takes
+ *                                    differ hears of it (film.onTurn(n)); left
+ *                                    alone they go round by themselves
  *
  * A step that goes backwards is a new run. A feed more than GAP_MS after
  * the last (the craft sat landed while the clock ran) scores nothing over
@@ -132,6 +146,17 @@ const SMOKE_SLIP = 0.15;
 const SMOKE_COOL_MS = 4000;
 export const SMOKE_POINTS = 150;
 
+/* How often it is asked whether there is anything in the way. */
+const SIGHT_MS = 64;
+
+/* SOMETHING THAT HAPPENS TO THEM, caught: they come off, or they see the
+ * camera and wave at it. A pose says so (`fell`, `hail`), and it is on film
+ * where they were in the picture within CAUGHT_MS of it. A map whose poses say
+ * neither has neither. */
+const CAUGHT_MS = 500;
+export const FELL_POINTS = 150;
+export const HAIL_POINTS = 100;
+
 /* The shot lost: nothing in the picture for LOST_MS after holding a
  * subject for at least LOST_AFTER_MS. */
 const LOST_MS = 1500;
@@ -145,9 +170,11 @@ export const GRADES = [
   { at: 1500, grade: 'C' },
   { at: 0, grade: 'D' },
 ];
-export function gradeOf(score) {
+/* The grades are for TAKE_MS of filming: a longer take is held to as much
+ * more, so an S is the same flying on every map. */
+export function gradeOf(score, takeMs = TAKE_MS) {
   for (const g of GRADES) {
-    if (score >= g.at) {
+    if (score * TAKE_MS >= g.at * takeMs) {
       return g.grade;
     }
   }
@@ -183,12 +210,22 @@ export class Film {
     this.cars = [];
     this.groups = [];
     this.zones = [];
+    this.takeMs = TAKE_MS;
+    this.longestMs = TAKE_MS;
+    this.nth = 0;
+    this.told = false;
+    this.onTurn = null;
+    this.startStep = -1;
+    this.alone = false;
     /* Scratch, sized to the groups when they come. */
     this.seen = new Int32Array(8);
+    this.sees = null;
+    this.caught = [];
+    this.last = -1;
     this.live = {
       on: false, running: false, done: false, timeMs: 0, score: 0,
       subject: '', frame: 0, close: 0, smooth: 1, tandem: 0, zone: '', onShotMs: 0, grade: 'D',
-      sx: 0, sy: 0,
+      sx: 0, sy: 0, takeMs: TAKE_MS,
     };
     this.events = [];
     this.reset();
@@ -204,7 +241,7 @@ export class Film {
   }
 
   setCars(cars) {
-    this.cars = cars.map((c) => ({ slot: c.slot, group: c.group, height: c.height || 1.3, label: c.label || '' }));
+    this.cars = cars.map((c) => ({ slot: c.slot, group: c.group, height: c.height || 1.3, label: c.label || '', friend: Boolean(c.friend) }));
   }
 
   setGroups(groups) {
@@ -212,11 +249,41 @@ export class Film {
     this.seen = new Int32Array(Math.max(1, this.groups.length));
   }
 
+  setSight(sees) {
+    this.sees = sees;
+  }
+
   setZones(zones) {
     this.zones = zones.map((z) => ({ name: z.name, x: z.x, z: z.z, r2: z.r * z.r }));
   }
 
+  setTake(ms, longest = ms) {
+    this.takeMs = ms > 0 ? Math.round(ms) : TAKE_MS;
+    this.longestMs = Math.max(this.takeMs, longest > 0 ? Math.round(longest) : 0);
+    this.live.takeMs = this.takeMs;
+  }
+
+  turn(n) {
+    this.nth = n;
+    this.told = true;
+    if (this.onTurn) {
+      this.onTurn(n);
+    }
+  }
+
+  setAlone(on) {
+    this.alone = Boolean(on);
+  }
+
   reset() {
+    if (this.startStep >= 0 && this.onTurn) {
+      /* one has been filmed: unless somebody has said whose is next */
+      if (!this.told) {
+        this.nth += 1;
+        this.onTurn(this.nth);
+      }
+      this.told = false;
+    }
     this.lastStep = -1;
     this.startStep = -1;
     this.running = false;
@@ -235,6 +302,11 @@ export class Film {
     this.tandemMs = 0;
     this.money = 0;
     this.smoke = 0;
+    this.last = -1;
+    this.caught = [];
+    this.sawAt = -1e9;
+    this.sawWho = -1;
+    this.saw = true;
     this.moneyHold = 0;
     this.moneyZone = -1;
     this.smokeAt = -1e9;
@@ -319,6 +391,12 @@ export class Film {
     const th = this.tanHalf;
     const tw = this.tanHalf * this.aspect;
     let smokeHit = false;
+    if (this.caught.length !== this.cars.length) {
+      /* (here, for a bot's film has the map's own cars put on it and never
+       * asks for any) */
+      this.caught = this.cars.map(() => ({ at: -1e9, fell: false, hail: false }));
+    }
+    const { caught } = this;
     for (let i = 0; i < this.cars.length; i += 1) {
       const c = this.cars[i];
       const pose = poses[c.slot];
@@ -350,6 +428,7 @@ export class Film {
         continue;
       }
       seen[c.group] += 1;
+      caught[i].at = step;
       const f = framing(sx, sy);
       const cl = closeness(d);
       const v = f * cl;
@@ -360,6 +439,20 @@ export class Film {
         bestC = cl;
         bestSx = sx;
         bestSy = sy;
+      }
+    }
+
+    /* and nobody is in a picture with a hill of water between them and it: a
+     * quad held behind the wave made two thousand points of the back of it */
+    if (best >= 0 && this.sees) {
+      if (this.sawWho !== best || step - this.sawAt >= SIGHT_MS) {
+        this.sawWho = best;
+        this.sawAt = step;
+        this.saw = this.sees(cam, poses[this.cars[best].slot]);
+      }
+      if (!this.saw) {
+        caught[best].at = -1e9;
+        best = -1;
       }
     }
 
@@ -398,6 +491,7 @@ export class Film {
         this.tandemMs += dt;
       }
       this.onShot += dt;
+      this.last = best;
       this.offShot = 0;
       this.lostCalled = false;
     } else {
@@ -406,15 +500,36 @@ export class Film {
       }
       if (this.offShot >= LOST_MS && !this.lostCalled) {
         this.lostCalled = true;
-        this.events.push({ type: 'lost', step });
+        /* one who has gone home was not lost: it is over, and it was all got */
+        const p = this.last >= 0 ? poses[this.cars[this.last].slot] : null;
+        this.events.push({ type: 'lost', step, over: Boolean(p && !p.on) });
       }
       if (this.offShot > 0 || this.onShot < LOST_AFTER_MS) {
         this.onShot = 0;
       }
     }
 
+    /* Caught on film. */
+    for (let i = 0; i < this.cars.length; i += 1) {
+      const pose = poses[this.cars[i].slot];
+      const h = caught[i];
+      const fell = Boolean(pose && pose.on && pose.fell);
+      const hail = Boolean(pose && pose.on && pose.hail);
+      const got = step - h.at < CAUGHT_MS;
+      if (fell && !h.fell && got) {
+        this.score += FELL_POINTS;
+        this.events.push({ type: 'fell', step, points: FELL_POINTS });
+      }
+      if (hail && !h.hail && got) {
+        this.score += HAIL_POINTS;
+        this.events.push({ type: 'hail', step, points: HAIL_POINTS, name: this.cars[i].label });
+      }
+      h.fell = fell;
+      h.hail = hail;
+    }
+
     /* The money shot. */
-    if (tandem && zone >= 0 && bestV >= MONEY_SHOT && smooth >= MONEY_STEADY) {
+    if ((tandem || (this.alone && best >= 0)) && zone >= 0 && bestV >= MONEY_SHOT && smooth >= MONEY_STEADY) {
       this.moneyHold += dt;
       if (this.moneyHold >= MONEY_HOLD_MS && this.moneyZone !== zone) {
         this.moneyZone = zone;
@@ -440,7 +555,7 @@ export class Film {
     const t = step - this.startStep;
     live.on = true;
     live.running = true;
-    live.timeMs = t > TAKE_MS ? TAKE_MS : t;
+    live.timeMs = t > this.takeMs ? this.takeMs : t;
     live.score = this.score;
     live.subject = best >= 0 ? (this.groups[this.cars[best].group]?.name || this.cars[best].label) : '';
     live.frame = best >= 0 ? bestF : 0;
@@ -451,10 +566,10 @@ export class Film {
     live.onShotMs = this.onShot;
     live.sx = bestSx;
     live.sy = bestSy;
-    live.grade = gradeOf(this.score);
+    live.grade = gradeOf(this.score, this.takeMs);
 
-    if (crashed || t >= TAKE_MS) {
-      this.finish(step, crashed && t < TAKE_MS ? 'crash' : 'cut');
+    if (crashed || t >= this.takeMs) {
+      this.finish(step, crashed && t < this.takeMs ? 'crash' : 'cut');
     }
   }
 
@@ -466,8 +581,9 @@ export class Film {
     this.summary = {
       reason,
       score: Math.round(this.score),
-      grade: gradeOf(this.score),
-      seconds: Math.round(Math.min(TAKE_MS, step - this.startStep) / 100) / 10,
+      grade: gradeOf(this.score, this.takeMs),
+      takeMs: this.takeMs,
+      seconds: Math.round(Math.min(this.takeMs, step - this.startStep) / 100) / 10,
       inShot: this.frameMs / fl,
       frame: this.frameMs ? this.frameSum / fr : 0,
       close: this.frameMs ? this.closeSum / fr : 0,

@@ -1,0 +1,9 @@
+{
+  "set": { "rivals": 3, "seed": 1 },
+  "moments": [
+    { "at": 0.0022, "cam": "heli", "seconds": 2 },
+    { "at": 0.079, "cam": "trackside", "seconds": 2.1 },
+    { "at": 0.5467, "cam": "trackside", "seconds": 1.9 },
+    { "at": 0.5993, "cam": "chase", "seconds": 2 }
+  ]
+}

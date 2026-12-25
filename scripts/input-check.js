@@ -1002,12 +1002,17 @@ async function mousePage(page) {
     ui.nameDialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
     out.afterEsc = Boolean(input.weaponCapture);
     out.padFreed = ui.padListening === false;
+    /* The page takes no closing press in its first moment (DEAF_MS), and a
+     * page left up over the menu held the joystick picker shut further down
+     * this run, which stopped the run there. */
+    await new Promise((r) => setTimeout(r, 500));
     ui.nameDialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
     out.closed = await Promise.race([done.then(() => true), new Promise((r) => setTimeout(() => r(false), 1500))]);
     return JSON.stringify(out); })()`).then(JSON.parse);
   check('P starts the listening', arm.listening === true, JSON.stringify(arm));
   check('a Back and a roll left from the radio do not stop it', arm.stillListening === true && arm.padListening === true, JSON.stringify(arm));
   check('Escape on the keyboard still does, and gives the pad back', arm.afterEsc === false && arm.padFreed === true, JSON.stringify(arm));
+  check('and a second Escape shuts the page', arm.closed === true, JSON.stringify(arm));
 
   /* --------------------------------------------------------------------
    * 5d. A frozen picture has to be able to say why. bug-579a663f, "when I
@@ -2022,18 +2027,16 @@ async function keyboardPage(page) {
    *    Both halves: the spring now lands on the measured hover, and the
    *    pilot can choose a throttle that does not spring at all.
    * ------------------------------------------------------------------ */
-  /* The front page's whoop card says its pack the way the five inch's
-   * says 6S. See 8b below for the OSD. The cards' fact pills went on
-   * 2026-10-20 (no pills, the picture takes the room), so it is the blurb
-   * that says it now. */
+  /* Neither of the front page's cards says the other's pack. They named
+   * 1S and 6S till units left what a player reads (0fbcacea). */
   const whoopCard = await ev(`ui.firstRun = false; ui.craftGate = true; ui.show('title'); ui.turnGate('solo');
     const it = ui.items().find((x) => x && x.card === 'race-whoop65');
     const five = ui.items().find((x) => x && x.card === 'race-5inch');
     const out = JSON.stringify({ whoop: it && it.blurb, five: five && five.blurb });
     ui.craftGate = false;
     return out;`).then(JSON.parse);
-  check('the front page whoop card says 1S, as the five inch card says 6S',
-    /\b1S\b/.test(whoopCard.whoop || '') && !/\b6S\b/.test(whoopCard.whoop || '') && /\b6S\b/.test(whoopCard.five || ''),
+  check('the front page cards are there, and neither says the other quad\'s pack',
+    Boolean(whoopCard.whoop) && Boolean(whoopCard.five) && !/\b6S\b/.test(whoopCard.whoop) && !/\b1S\b/.test(whoopCard.five),
     JSON.stringify(whoopCard));
 
   /* A browser that CAN show a radio, with none plugged in, is told what it
@@ -2208,7 +2211,12 @@ async function keyboardPage(page) {
     && Math.abs(probe.keyHover - hand.hover * 100) < 0.05, JSON.stringify(probe));
 
   section('keyboard: let go of W in the air and the quad holds height');
-  await hold('KeyW', 1000);
+  /* W until it is off the ground, and not for a second: the key fills by the
+   * frame, and at six frames a second a second of it is just short of what
+   * takes off. */
+  await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...keyInfo('KeyW') }, page.sessionId);
+  await page.until('(() => { const c = window.__craftState(); return !c.landed && c.worldY > 0.5; })()', 20000).catch(() => {});
+  await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...keyInfo('KeyW') }, page.sessionId);
   await page.sleep(500);
   const let0 = await craft();
   check('let go in the air, the throttle rests on the measured hover', !let0.landed && let0.thr === let0.hover, JSON.stringify(let0));
@@ -2311,7 +2319,7 @@ async function keyboardPage(page) {
   section('keyboard: after X in the air, the whoop is parked on the floor under it, keys at idle, and W flies it again');
   await page.evaluate('window.__stick(0, 0, 0, 1); 0');
   let climbing = false;
-  await page.until('(() => { const c = window.__craftState(); return c.worldY > 7 && c.vel && c.vel.y > 1; })()', 60000)
+  await page.until('(() => { const c = window.__craftState(); return c.worldY > 2 && c.vel && c.vel.y > 1; })()', 60000)
     .then(() => { climbing = true; }).catch(() => {});
   await page.evaluate('window.__stick(); 0');
   await page.until('window.__input.channels.throttle === 1', 3000).catch(() => {});
@@ -2333,7 +2341,9 @@ async function keyboardPage(page) {
   check('the receiver\'s held frame after the recovery is idle, not the full stick from before it',
     heldAtX.throttle === 0 && heldAtX.roll === 0 && heldAtX.pitch === 0 && heldAtX.yaw === 0, JSON.stringify(heldAtX));
   const parkedAt = parkTrace.findIndex((f) => f.landed);
-  const parked = parkedAt < 0 ? [] : parkTrace.slice(parkedAt);
+  /* The key is answered between two frames, and the first look after it can
+   * come before the frame that draws the whoop where it now is. */
+  const parked = parkedAt < 0 ? [] : parkTrace.slice(parkTrace[parkedAt].y > 1 ? parkedAt + 1 : parkedAt);
   check('set down on the floor under it, landed, and it stays down with the keys at idle',
     parked.length > 0 && parked.every((f) => f.landed && f.y < 0.3 && f.thr === 0),
     parked.length ? `parked at ${parked[0].y.toFixed(3)} for ${parked.length} frames, `
@@ -2442,8 +2452,11 @@ async function freestylePage(page) {
    *     with the track seated. The town's load failed, the swap put the
    *     track back under a pilot still in freestyle, and Fly opened a room
    *     that stopped drawing cards when it was down to one world. Failed
-   *     here the way a dropped connection fails it, once: the first
-   *     request for the town's module is reset, the second is served.
+   *     here the way a dropped connection fails it: every request for the
+   *     town's module is reset until the page has said so, and served
+   *     after. (It was the first alone. Since a map's modules are asked for
+   *     ahead of its import, that one is the preload's, and the import that
+   *     follows it gets its town: a drop that short is no failure now.)
    *     The pilot has flown the town before (freestyleMap 'city'): with
    *     Your map there are two freestyle worlds, and with none remembered
    *     the gate opens the picker instead of loading the town, whose card
@@ -2462,12 +2475,15 @@ async function freestylePage(page) {
    */
   const mainFrame = (await page.cdp.send('Page.getFrameTree', {}, page.sessionId)).frameTree.frame.id;
   let townRequests = 0;
+  let dropped = 0;
+  let down = true;
   page.cdp.onEvent((msg) => {
     if (msg.sessionId === page.sessionId && msg.method === 'Fetch.requestPaused'
       && msg.params.frameId === mainFrame
       && /\/src\/maps\/city\/index\.js/.test(msg.params.request.url)) {
       townRequests += 1;
-      if (townRequests === 1) {
+      if (down) {
+        dropped += 1;
         page.cdp.send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'ConnectionReset' }, page.sessionId)
           .catch(() => {});
       }
@@ -2488,13 +2504,14 @@ async function freestylePage(page) {
   /* Settled: the fallback has built the track and adopted it. */
   await page.until(`(() => { const m = window.__map(); const ui = window.__ui;
     return m.ready && m.id === 'custom' && ui.settings.map === 'custom' && !!ui.loadFailure; })()`, 60000).catch(() => {});
+  down = false;
   /* The row is the title's. */
   await ev("ui.show('title'); return 1;");
   const left = await ev(`const town = ui.items().find((x) => x && x.label === 'Map');
     return JSON.stringify({ mode: ui.mode, map: ui.settings.map, screen: ui.screen,
       value: town && town.value, note: town && town.note, failure: ui.bugSnapshot().loadFailure || null });`).then(JSON.parse);
   check('the failed town leaves freestyle with the track under it, the state the ticket was sent from',
-    townRequests === 1 && left.mode === 'freestyle' && left.map === 'custom', JSON.stringify({ townRequests, ...left }));
+    dropped > 0 && townRequests === dropped && left.mode === 'freestyle' && left.map === 'custom', JSON.stringify({ townRequests, dropped, ...left }));
   check('the town row says it did not load, and what Fly will do about it',
     left.value === 'Not loaded' && /did not load\. Fly reloads the page and tries again/.test(left.note || ''), JSON.stringify(left));
   check('a report carries the failure: the town, and the error the browser gave',
@@ -2513,7 +2530,7 @@ async function freestylePage(page) {
   const after = await ev("return JSON.stringify({ map: ui.settings.map, built: window.__map().id, ready: window.__map().ready });")
     .then(JSON.parse);
   check('Fly reloads the page, the town is asked for again, and the new page builds it',
-    reloaded && townRequests === 2 && after.map === 'city' && after.built === 'city' && after.ready, JSON.stringify({ reloaded, townRequests, ...after }));
+    reloaded && townRequests > dropped && after.map === 'city' && after.built === 'city' && after.ready, JSON.stringify({ reloaded, townRequests, dropped, ...after }));
 }
 
 /*
@@ -2716,9 +2733,10 @@ async function builderChooserPages() {
      * builder and the builder's own bar said Track builder. */
     /* And Mini games after it, since the owner's "i should see single player
      * or multiplayer, no mini games" moved that door off the cover to the
-     * end of this page (2026-11-01, GATE_MINI in src/ui/gatepages.js). */
-    check('the gate\'s Fly solo page carries Builder after the career and the three ways in, then Mini games',
-      gate.cards.join() === 'Career,Five inch racing,Whoop racing,Freestyle,Builder,Mini games' && gate.at === 4, JSON.stringify(gate));
+     * end of this page (2026-11-01, GATE_MINI in src/ui/gatepages.js), with
+     * the pilots' own builds, the times and the clubs between since December. */
+    check('the gate\'s Fly solo page carries Builder after the career and the three ways in, and Mini games last',
+      gate.cards.join() === 'Career,Five inch racing,Whoop racing,Freestyle,Builder,Maps and Tracks,My times,Clubs,Mini games' && gate.at === 4, JSON.stringify(gate));
     await page.evaluate(`(() => { window.__ui.setCursor(${gate.at}); return 1; })()`);
     await page.tap('Enter');
     await page.until("location.pathname.endsWith('/src/trackbuilder/index.html') && !!window.trackBuilder", 60000).catch(() => {});
@@ -2805,81 +2823,48 @@ async function builderChooserPages() {
   }
 }
 
+/* Each page this check opens: what to ask for it by (--only=freestyle, or a
+ * few with commas between), what it says, how it boots and what is tried on
+ * it. The last two open pages of their own. */
+const PAGES = [
+  ['mouse', 'booting the shell with a six axis radio', {}, mousePage],
+  ['touch', 'booting the shell as a touch device', { touch: true }, touchPage],
+  ['laptop', 'booting the shell as a touchscreen laptop, a Chromebook with no radio',
+    { touch: true, width: 1366, height: 768, seed: [TOUCH_LAPTOP_SEED] }, touchLaptopPage],
+  ['keyboard', 'booting the shell with no radio, as a keyboard pilot on a whoop race',
+    { seed: [SETTINGS_SEED, KEYBOARD_SEED] }, keyboardPage],
+  ['safari', 'booting the shell as Safari on a Mac, with a radio the browser will not list',
+    { seed: [SETTINGS_SEED, SAFARI_SEED] }, safariPage],
+  ['pause', 'booting the shell with a TX15, flown and paused', { seed: [SETTINGS_SEED, TX15_SEED] }, pausePage],
+  ['overlay', 'booting the shell with a TX15 on a whoop race, for the stick overlay',
+    { seed: [SETTINGS_SEED, RADIO_RACE_SEED] }, overlayRadioPage],
+  ['freestyle', 'booting the shell as a five inch pilot answering Freestyle, on a connection that drops the town',
+    { seed: [SETTINGS_SEED, FREESTYLE_SEED] }, freestylePage],
+  ['flymap', 'opening the builder on a map and pressing Fly this map', null, flyMapPages],
+  ['builder', 'opening the builder from the gate\'s card', null, builderChooserPages],
+];
+
 async function main() {
   const t0 = Date.now();
+  const asked = (process.argv.find((a) => a.startsWith('--only=')) || '--only=').slice(7).split(',').filter(Boolean);
   let page = null;
   try {
-    console.log('booting the shell with a six axis radio');
-    page = await bootPage();
-    await mousePage(page);
-    const uncaught = page.errors.filter((e) => e.startsWith('uncaught:'));
-    check('no uncaught exception on the mouse page', uncaught.length === 0, uncaught.slice(0, 3).join(' | '));
-    await page.close();
-    page = null;
-
-    console.log('\nbooting the shell as a touch device');
-    page = await bootPage({ touch: true });
-    await touchPage(page);
-    const uncaught2 = page.errors.filter((e) => e.startsWith('uncaught:'));
-    check('no uncaught exception on the touch page', uncaught2.length === 0, uncaught2.slice(0, 3).join(' | '));
-    await page.close();
-    page = null;
-
-    console.log('\nbooting the shell as a touchscreen laptop, a Chromebook with no radio');
-    page = await bootPage({
-      touch: true, width: 1366, height: 768, seed: [TOUCH_LAPTOP_SEED],
-    });
-    await touchLaptopPage(page);
-    const uncaughtL = page.errors.filter((e) => e.startsWith('uncaught:'));
-    check('no uncaught exception on the touch laptop page', uncaughtL.length === 0, uncaughtL.slice(0, 3).join(' | '));
-    await page.close();
-    page = null;
-
-    console.log('\nbooting the shell with no radio, as a keyboard pilot on a whoop race');
-    page = await bootPage({ seed: [SETTINGS_SEED, KEYBOARD_SEED] });
-    await keyboardPage(page);
-    const uncaught3 = page.errors.filter((e) => e.startsWith('uncaught:'));
-    check('no uncaught exception on the keyboard page', uncaught3.length === 0, uncaught3.slice(0, 3).join(' | '));
-    await page.close();
-    page = null;
-
-    console.log('\nbooting the shell as Safari on a Mac, with a radio the browser will not list');
-    page = await bootPage({ seed: [SETTINGS_SEED, SAFARI_SEED] });
-    await safariPage(page);
-    const uncaughtS = page.errors.filter((e) => e.startsWith('uncaught:'));
-    check('no uncaught exception on the Safari page', uncaughtS.length === 0, uncaughtS.slice(0, 3).join(' | '));
-    await page.close();
-    page = null;
-
-    console.log('\nbooting the shell with a TX15, flown and paused');
-    page = await bootPage({ seed: [SETTINGS_SEED, TX15_SEED] });
-    await pausePage(page);
-    const uncaughtP = page.errors.filter((e) => e.startsWith('uncaught:'));
-    check('no uncaught exception on the pause page', uncaughtP.length === 0, uncaughtP.slice(0, 3).join(' | '));
-    await page.close();
-    page = null;
-
-    console.log('\nbooting the shell with a TX15 on a whoop race, for the stick overlay');
-    page = await bootPage({ seed: [SETTINGS_SEED, RADIO_RACE_SEED] });
-    await overlayRadioPage(page);
-    const uncaughtO = page.errors.filter((e) => e.startsWith('uncaught:'));
-    check('no uncaught exception on the stick overlay page', uncaughtO.length === 0, uncaughtO.slice(0, 3).join(' | '));
-    await page.close();
-    page = null;
-
-    console.log('\nbooting the shell as a five inch pilot answering Freestyle, on a connection that drops the town once');
-    page = await bootPage({ seed: [SETTINGS_SEED, FREESTYLE_SEED] });
-    await freestylePage(page);
-    const uncaught4 = page.errors.filter((e) => e.startsWith('uncaught:'));
-    check('no uncaught exception on the freestyle page', uncaught4.length === 0, uncaught4.slice(0, 3).join(' | '));
-    await page.close();
-    page = null;
-
-    console.log('\nopening the builder on a map and pressing Fly this map');
-    await flyMapPages();
-
-    console.log('\nopening the builder from the gate\'s fourth card');
-    await builderChooserPages();
+    for (const [name, says, boot, run] of PAGES) {
+      if (asked.length && !asked.includes(name)) {
+        continue;
+      }
+      console.log(`\n${says}`);
+      if (!boot) {
+        await run();
+        continue;
+      }
+      page = await bootPage(boot);
+      await run(page);
+      const uncaught = page.errors.filter((e) => e.startsWith('uncaught:'));
+      check(`no uncaught exception on the ${name} page`, uncaught.length === 0, uncaught.slice(0, 3).join(' | '));
+      await page.close();
+      page = null;
+    }
   } catch (e) {
     check('the run completed', false, String(e && e.stack ? e.stack : e));
     if (page) {

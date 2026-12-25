@@ -3912,6 +3912,49 @@ section('the check names a stick that no channel reads');
   check('start again is offered', rig.view().canRestart === true);
 }
 
+/*
+ * A WHEEL ON THE DESK. A pedal at rest is a stick held over, so a part of a
+ * rig is never the quad's by itself, but it was left out without a word and
+ * with no way back for a pilot who flies with one.
+ */
+section('a steering wheel plugged in is named, never taken by itself, and flown with when it is chosen');
+{
+  const wheel = { ...makePad([0, -1, -1, 0], 10, 'MOZA R9 Base (Vendor: 346e Product: 0002)'), index: 1 };
+  const radio = makePad([0, 0, -1, 0], 4, 'EdgeTX Radio (Vendor: 1209 Product: 4f54)');
+  const store = memoryStorage();
+  const desk = (...on) => {
+    installEnv(null, store);
+    const nav = () => on;
+    navigator.getGamepads = nav;
+    const im = new InputManager();
+    im.seedPadRoster();
+    return im;
+  };
+  let im = desk(wheel);
+  check('alone, it is not the sticks', im.firstGamepad() === null && im.padChoice.kind === 'auto');
+  check('and it is named', im.padSummary().rigs.join() === 'MOZA R9 Base' && im.padSummary().count === 0);
+  check('beside a radio the radio flies and nobody is asked', (() => {
+    im = desk(radio, wheel);
+    return im.firstGamepad() === radio && im.takePadPickQueue() === null && im.padSummary().rigs.length === 1;
+  })());
+  im.startPadPick('hotplug');
+  check('a page nobody asked for has no card for it', im.padPickView().pads.length === 1);
+  im.cancelPadPick();
+  im.startPadPick('menu');
+  const seen = im.padPickView().pads;
+  check('Choose joystick has a card for each', seen.length === 2 && /MOZA/.test(seen[1].name));
+  im.padPick.phase = 'confirm';
+  im.padPick.candidateKey = seen[1].key;
+  check('chosen by hand it is flown with', im.acceptPadPick() && im.firstGamepad() === wheel && im.padSummary().rigs.length === 0);
+  im.driving = true;
+  check('but not while a car is driven with it', im.firstGamepad() === null);
+  im.driving = false;
+  im = desk(radio, wheel);
+  check('and it is still the choice on the next visit', im.firstGamepad() === wheel);
+  im.setPadChoice({ kind: 'auto' });
+  check('let go of, it is left to the cars again', im.firstGamepad() === radio && im.padSummary().rigs.length === 1);
+}
+
 console.log(failed ?`\n${failed} failed, ${passed} passed` : `\nall ${passed} passed`);
 for (const f of fails) {
   console.log(`  FAIL ${f}`);

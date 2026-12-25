@@ -63,6 +63,12 @@ const out = await clubs.postClubLap({ trackId: 'trk-1', lapMs: 12345 });
 check(Array.isArray(out.failed) && out.failed.length === 1 && out.failed[0].name === 'Field night'
   && /closed/.test(out.failed[0].why), `a club that refuses the lap is named: ${JSON.stringify(out.failed)}`);
 check(clubs.myClubs().length === 1, 'a closed club is kept, not forgotten');
+/* The lap as the race clocks it, never the whole number typed in above, which
+ * is why every lap was refused and this passed (2026-12-24). */
+let went = null;
+globalThis.fetch = async (url, req) => { went = JSON.parse(req.body); return { ok: true, status: 200, json: async () => ({ improved: true }) }; };
+await clubs.postClubLap({ trackId: 'trk-1', lapMs: 12399.2500002382794, threeMs: 38000.7 });
+check(went && went.lapMs === 12399 && went.threeMs === 38001, `a lap goes up in whole milliseconds: ${JSON.stringify(went)}`);
 
 const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const at = src.indexOf('function noteMyLap');

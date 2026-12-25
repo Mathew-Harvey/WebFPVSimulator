@@ -43,13 +43,15 @@ const SEEN = 170;
 
 /*
  * THE HOURS. `rise` is how high the sun stands, in degrees, for the ones
- * that say. `night` is how much of the light on a car is its own lamps', and
+ * that say, and `disc` what is seen of it in the sky: the sun, the moon or, as
+ * under cloud or a stadium's lights, nothing. `night` is how much of the light on a car is its own lamps', and
  * `beam` how bright that is, as the sky's light is.
  */
 export const HOURS = ['own', 'midday', 'overcast', 'dusk', 'night'];
 export const MADE = {
   midday: {
     rise: 58,
+    disc: 'sun',
     sun: { color: 0xfff6e4, intensity: 3.5 },
     fill: { color: 0x9dbbf2, intensity: 0.95 },
     bounce: { color: 0xd6d2c8, intensity: 0.32 },
@@ -82,6 +84,7 @@ export const MADE = {
   },
   dusk: {
     rise: 13,
+    disc: 'sun',
     sun: { color: 0xff9350, intensity: 2.7 },
     fill: { color: 0x6c7cd0, intensity: 0.8 },
     bounce: { color: 0x9a7098, intensity: 0.25 },
@@ -182,6 +185,7 @@ export function hourOf(base, hour, made = MADE) {
     coat: w.coat,
     night: w.night,
     beam: w.beam,
+    disc: w.disc,
   };
 }
 
@@ -346,7 +350,7 @@ export function hoursOf({
       now = to;
       T = hourOf(base, now, made);
       map.relight(now === 'own' ? null : T);
-      light.turn(T, roots);
+      light.turn(T, roots, now === 'own' ? 'sun' : T.disc);
       shine();
       return true;
     },

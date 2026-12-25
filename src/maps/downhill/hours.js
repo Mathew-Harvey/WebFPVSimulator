@@ -43,7 +43,7 @@ const HILL = {
     hemi: { sky: 0x8a98d8, ground: 0x5c5478, intensity: 1.25 },
     grade: { shadowTint: 0xa4a0d8, lightTint: 0xffeedc, saturation: 1.06, vignette: 0.2, warmth: 0.03 },
   },
-  night: MADE.moonlit,
+  night: { ...MADE.moonlit, disc: 'moon' },
 };
 
 /* A thing painted for its track's own light, seen in another: what to

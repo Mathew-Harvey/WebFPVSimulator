@@ -733,10 +733,40 @@ export function gradeOf(post, sky) {
 }
 
 /*
+ * AND THE MOON, for a clear night (./hours.js): a disc with grey seas in one
+ * flat tone and a ring of light round it, and the stars, which are drawn and
+ * not scattered: small round ones, and here and there a big one with four
+ * points as ink would have it. They go out toward the horizon and round the
+ * moon. In the sky's pixels and at night only.
+ */
+const STARS = `{
+          vec3 dhV = normalize( vDir );
+          float dhS = max( dot( dhV, uDhSun ), 0.0 );
+          vec2 dhP = dhV.xz / ( 1.0 + max( dhV.y, 0.0 ) ) * 46.0;
+          vec2 dhC = floor( dhP );
+          vec3 dhH = fract( sin( vec3( dot( dhC, vec2( 127.1, 311.7 ) ), dot( dhC, vec2( 269.5, 183.3 ) ), dot( dhC, vec2( 419.2, 371.9 ) ) ) ) * 43758.5453 );
+          vec2 dhF = abs( dhP - dhC - 0.2 - 0.6 * dhH.xy );
+          float dhBig = step( 0.972, dhH.z );
+          float dhR = dhBig > 0.5 ? sqrt( dhF.x ) + sqrt( dhF.y ) : length( dhF ) * 4.2;
+          float dhStar = step( 0.62, dhH.z ) * ( 1.0 - smoothstep( 0.26, 0.4, dhR / ( 0.55 + 0.8 * fract( dhH.z * 13.7 ) + 0.4 * dhBig ) ) );
+          dhStar *= smoothstep( 0.06, 0.4, dhV.y ) * ( 1.0 - smoothstep( 0.9, 0.99, dhS ) );
+          col = mix( col, vec3( 0.86, 0.92, 1.0 ), dhStar * ( 0.45 + 0.55 * dhH.y ) );
+          float dhA = dhS * dhS;
+          dhA *= dhA;
+          col = mix( col, uDhWarm, clamp( dhA * dhA * 0.2 + smoothstep( 0.978, 0.98, dhS ) * 0.1 + smoothstep( 0.988, 0.9895, dhS ) * 0.14, 0.0, 0.5 ) );
+          /* about the middle of the disc, across and up, 1 at its edge */
+          vec3 dhX = normalize( cross( vec3( 0.0, 1.0, 0.0 ), uDhSun ) );
+          vec2 dhQ = vec2( dot( dhV, dhX ), dot( dhV, cross( uDhSun, dhX ) ) ) / 0.085;
+          float dhSea = min( min( length( dhQ - vec2( 0.3, 0.3 ) ) - 0.3, length( dhQ - vec2( -0.16, 0.42 ) ) - 0.24 ), length( dhQ - vec2( 0.3, -0.3 ) ) - 0.2 );
+          col = mix( col, vec3( 0.98, 0.98, 0.9 ) * ( 0.76 + 0.24 * smoothstep( -0.03, 0.03, dhSea ) ), step( 0.5, dhS ) * ( 1.0 - smoothstep( 0.96, 1.0, length( dhQ ) ) ) );
+        }
+        ${SKY_OUT}`;
+
+/*
  * THE SUN ITSELF, in the dome: a disc and the light round it, in rings as a
  * poster paints one. Four lines on the sky's own pixels.
  */
-function sunInSky(scene, dir, warm) {
+function sunInSky(scene, dir, warm, moon = false) {
   scene.traverse((o) => {
     const m = o.material;
     if (o.name === 'backdrop') {
@@ -744,7 +774,7 @@ function sunInSky(scene, dir, warm) {
         c.renderOrder = 2;
       }
     }
-    if (!m || !m.isShaderMaterial || !m.uniforms.uTop || !m.fragmentShader.includes(SKY_OUT)) {
+    if (!m || !m.isShaderMaterial || !m.uniforms.uTop || !m.fragmentShader.includes(SKY_OUT) || m.fragmentShader.includes('uDhWarm')) {
       return;
     }
     /* after everything that stands in front of it: drawn first, as three
@@ -753,7 +783,7 @@ function sunInSky(scene, dir, warm) {
     m.uniforms.uDhSun = { value: dir };
     m.uniforms.uDhWarm = { value: warm };
     m.fragmentShader = m.fragmentShader.replace('varying vec3 vDir;', 'varying vec3 vDir;\n      uniform vec3 uDhSun, uDhWarm;')
-      .replace(SKY_OUT, `{
+      .replace(SKY_OUT, moon ? STARS : `{
           float dhS = max( dot( normalize( vDir ), uDhSun ), 0.0 );
           float dhA = dhS * dhS;
           dhA *= dhA;
@@ -1310,11 +1340,16 @@ export function lightOf(map, renderer, opts) {
   const shafts = tier === 'high' ? shaftsOf(map.post, toSun, u.uDhSunAir.value) : null;
   /* The sun is where `T` says and as bright: every vector and colour here is
    * the one the shaders hold, so they are told by it being changed. What
-   * stands still is drawn into the far map again (`roots`, as bake). */
+   * stands still is drawn into the far map again (`roots`, as bake). `disc` is
+   * what is seen of it, 'sun', 'moon' or nothing: whoever painted the sky anew
+   * painted over the one that was there. */
   const strong = sun.intensity;
-  const turn = function turn(T, roots) {
+  const turn = function turn(T, roots, disc = '') {
     toSun.set(...T.sun.at).normalize();
     u.uDhSunAir.value.set(T.air);
+    if (disc) {
+      sunInSky(map.scene, toSun, u.uDhSunAir.value, disc === 'moon');
+    }
     u.uDhLean.value.set(toSun.x / toSun.y, toSun.z / toSun.y);
     if (near) {
       lowBox();

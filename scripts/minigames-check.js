@@ -4110,8 +4110,10 @@ async function sceneDriveCircuit() {
       r.press(); const told = r.hud.box.querySelector('.dr-meet b').textContent; const first = go(1000); const lens1 = by(r.rivalPose); const second = go(1900); const lens2 = by(r.me.pose); const after = go(1500); const left = r.hud.box.querySelectorAll('.dr-meet').length;
       r.press(); const again = r.meet.on; r.prefs.skill = 2; r.press(); const next = r.meet.on; go(600); gas = 1; const cut = go(66); const barred = [r.held, r.me.car.speed]; gas = 0; r.nextRound(); const half = r.meet.on;
       r.met = null; r.press(); const on = r.meet.on; r.restart(); const back = [on, r.meet.on, r.hud.box.classList.contains('is-meet')];
-      r.readHands = hands; Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 0, clutch: 0 }); Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ told, first, second, after, left, again, next, cut, barred, half, back, lens1, lens2 });`));
+      r.toGarage(); r.prefs.mode = 'battle'; r.met = null; r.press(); const card = r.hud.box.querySelector('.dr-meet'); const way = card ? [card.querySelector('.dr-skip').textContent, getComputedStyle(card).pointerEvents] : []; if (card) card.querySelector('.dr-skip').click(); const tap = [...way, go(66)[0], r.meet.on, r.hud.box.querySelectorAll('.dr-meet').length];
+      r.readHands = hands; Object.assign(r.me.input, { throttle: 0, brake: 0, hand: 0, clutch: 0 }); Object.assign(r.prefs, was); r.toGarage(); return JSON.stringify({ told, first, second, after, left, again, next, cut, barred, half, back, lens1, lens2, tap });`));
     check('a rival is met before the count, from in front, and then your own car, and nobody twice', met.told === 'Pro' && met.first.join() === 'them,3000' && met.second.join() === 'me,3000' && met.after[0] === '' && met.after[1] < 3000 && met.left === 0 && !met.again && met.next && !met.half && [met.lens1, met.lens2].every(([f, d, up]) => f > 2 && d < 8 && up > 0.3), JSON.stringify(met));
+    check('a press on the card ends it too, and it says Skip: a phone has no pedals drawn while it is up', met.tap.join() === 'Skip,auto,,false,0', JSON.stringify(met.tap));
     check('the gas ends it, and starts the count and not the car; so does going back to the line', met.cut[0] === '' && met.cut[1] > 2900 && met.barred[0] === true && met.barred[1] < 1 && met.back.join() === 'true,false,false', JSON.stringify([met.cut, met.barred, met.back]));
     const seen = JSON.parse(await ev(`${R} const V = { eye: [10, 60, 10], at: [80, 20, 40] }; const was = r.prefs.mode; r.toGarage(); r.prefs.mode = 'run'; r.press(); const unknown = r.meet.on;
       r.meet.track(V, r.hud.picture(), { kicker: 'Easy', name: 'Hoshizaka Drift Park', says: 'Start here.', tally: '540 m' }); const c = r.cams.cam; const go = (ms) => { for (let t = 0; t < ms; t += 33) r.frame(33, null, false); return [...c]; };
@@ -7608,8 +7610,27 @@ async function sceneLessonTouch(name) {
   }
 }
 
+/* A banner is lines, each a sentence of its own. Said whole, the pattern
+ * "Hold {0}" took the line under it and left both half in English: the
+ * words a pilot sees getting out to film a race. The gate is enough for it. */
+async function sceneWords() {
+  console.log('words: a banner of two lines, in another language');
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?edition=steam&lang=zh-Hans' });
+  const { ev, until } = asks(page);
+  try {
+    await until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+    const said = await ev("const u = window.__ui; u.setBanner('Hold W to take off\\nChase the cars, or pause and pick Race it yourself.'); const out = [u.banner.textContent, u.announcer.textContent]; u.setBanner(''); return out;");
+    for (const [where, text] of [['banner', said[0]], ['screen reader\'s line', said[1]]]) {
+      check(`both lines of the ${where} are said, each its own`, text.split('\n').length === 2 && !/take off|Chase|pause/.test(text) && /W/.test(text), JSON.stringify(text));
+    }
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   if (wanted('pattern')) await scenePattern();
+  if (wanted('words')) await sceneWords();
   for (const [map, card, verb] of [['dhsteps', 'mg-dhsteps', 'Ride'], ['surf', 'mg-surf', 'Surf'], ['drhoshi', 'mg-drive', 'Drive'], ['gtring', 'mg-gtring', 'Race']]) {
     if ([wanted('hands'), picked(`hands-${map}`)].some(Boolean)) {
       await sceneHands(map, card, verb);

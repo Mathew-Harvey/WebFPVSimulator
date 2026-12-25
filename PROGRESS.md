@@ -87804,3 +87804,18 @@ Later in the same round:
   unplugged pad were all of a first wave. A clip of a whole heat for the other thing found it; the check has the line in it now.
 
 Three new checks. Latency: nothing while anybody surfs; the wave is packed once, as the page is turned.
+## 2026-12-25, a way past the drift rival card on a phone
+
+The card that introduces a rival (and a track, the first time) ends on the gas or the brake, and while it is up the phone's
+pedals are not drawn, so a player on glass had no way past it that the screen showed. A press anywhere on the card ends it
+now, and it says Skip in its corner, as the surfing lesson does. Keys and pads are as before.
+Checks: minigames-check drivecircuit all passed, with a line for it; seen at 844x390. Latency: none, one listener on a
+card that is up before the start.
+
+## 2026-12-25, a two line banner in another language
+
+Getting out to film a race in Chinese (or any Steam language) showed "Hold W to take off" and "Chase the cars, or pause
+and pick Race it yourself" half in English: the banner is one string of two lines, and the pattern "Hold {0}" took the
+second line into its hole. The banner and the screen reader's line are now said line by line (src/ui/ui.js).
+Checks: minigames-check words (new, both lines fail on the old code), lint:i18n ok. Latency: none, the words are built
+once when the banner changes.

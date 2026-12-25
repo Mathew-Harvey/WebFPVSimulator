@@ -385,10 +385,10 @@ export class Director {
       to[2] += m.hx * back;
       fov = 40;
       rate = 1e3;
-      /* between the two, and nearer the one the film is about */
-      look[0] += (q[0] - x) * 0.4;
-      look[1] += (q[1] - y) * 0.4;
-      look[2] += (q[2] - z) * 0.4;
+      /* between the two of them, or there is only one in the picture */
+      look[0] += (q[0] - x) * 0.5;
+      look[1] += (q[1] - y) * 0.5;
+      look[2] += (q[2] - z) * 0.5;
     } else if (S.kind === 'back') {
       const [u, o, h] = RIDES.back;
       to = [x + hx * u + rx * o, y + h, z + hz * u + rz * o];

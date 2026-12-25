@@ -2716,14 +2716,16 @@ async function sceneAway() {
       }
       return ev('const m = window.__gpuMemory(); return { heap: performance.memory.usedJSHeapSize / 1e6, shapes: m.geometries, pictures: m.textures, programs: m.programs };');
     };
+    /* the menu's own world draws a thing or two for the first time as late as
+     * the third visit, so what is held level is the fourth and the sixth */
     const was = [];
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 6; i += 1) {
       await getIn('mg-drive');
       await sleep(1500);
       await leave();
       was.push(await weigh());
     }
-    const [, a, , b] = was;
+    const [, , , a, , b] = was;
     check('in and out of a drift car leaves no shape, picture or program', a.shapes === b.shapes && a.pictures === b.pictures && a.programs === b.programs, JSON.stringify([a, b]));
     check('nor its paint', b.heap - a.heap < 2.4, `${was.map((q) => q.heap.toFixed(1)).join(', ')} MB`);
     check('no errors on the page', pageErrors(page).length === 0, pageErrors(page).slice(0, 3).join(' | '));

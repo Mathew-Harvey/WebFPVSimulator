@@ -416,9 +416,11 @@ export function landPaint({
         Object.assign(shader.uniforms, uniforms);
       }
       /* where a trail's ruts wander goes by how far down it is and nothing
-       * else, and slowly: its corners read that and not its every pixel */
+       * else, and slowly: its corners read that and not its every pixel. In
+       * waves, long ones: read off the paint it turned at every corner of the
+       * mesh, and a wheel track was a row of straight pieces */
       const drawn = body(I, low);
-      const rut = drawn.includes('vDhRut') ? ['\nuniform sampler2D uDhLand;\nvarying vec2 vDhRut;\n', '\n  vDhRut = textureLod( uDhLand, vec2( dhAt.w / 47.0, 0.37 ), 0.0 ).rg;\n'] : ['', ''];
+      const rut = drawn.includes('vDhRut') ? ['\nvarying vec2 vDhRut;\n', '\n  vDhRut = 0.48 + vec2( 0.15, 0.14 ) * sin( dhAt.w * vec2( 0.23, 0.19 ) + vec2( 0.0, 2.1 ) ) + vec2( 0.11, 0.12 ) * sin( dhAt.w * vec2( 0.071, 0.087 ) + vec2( 1.3, 4.0 ) );\n'] : ['', ''];
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>${VERT_HEAD}${rut[0]}${vert[0]}`)
         .replace('#include <project_vertex>', `#include <project_vertex>${VERT_BODY}${rut[1]}${vert[1]}`);

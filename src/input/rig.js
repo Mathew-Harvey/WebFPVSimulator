@@ -94,6 +94,9 @@ export const ACTIONS = [
     id: 'back', group: 'On the road', name: 'Look back', code: 'KeyC', keys: ['KeyC'], pad: [{ button: 2 }], usual: { button: 1 }, only: 'gt',
   },
   {
+    id: 'horn', group: 'On the road', name: 'Horn', code: 'KeyH', keys: ['KeyH'], pad: [{ button: 12 }], only: 'drift',
+  },
+  {
     id: 'restart', group: 'On the road', name: 'Start again', names: { gt: 'Back on the track' }, code: 'KeyR', keys: ['KeyR'], pad: [{ button: 8 }], padGt: [{ button: 12 }], usual: { button: 5 },
   },
   {

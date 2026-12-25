@@ -28,6 +28,7 @@
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import { at, find, room, wrapS } from '../src/game/drift/course.js';
+import { Horn } from '../src/game/drift/horn.js';
 import { Banter, SAID } from '../src/game/drift/banter.js';
 import { GREETS, Rivalry } from '../src/game/drift/rivalry.js';
 import { DriftBot, planOf } from '../src/game/drift/bot.js';
@@ -446,6 +447,31 @@ say(stood.length > 5 && stood.filter((a) => a > 0.2).length > 0.8 * stood.length
   }
   say(all && least > 3 && near > 5 && without.join() === 'drtoge', `a battle won is ten seconds of donuts on every road with the room: ${least.toFixed(1)} times round at the least, never nearer than ${near.toFixed(1)} m to the rival's car`);
   say(bows.length > 5 && bows.every(([, stood, faces, n]) => stood && faces > 0.8 && n > 3), `and the Cup ends with the car stopped and its nose to the lens: ${bows.map(([id, , f, n]) => `${id.slice(2)} ${f.toFixed(2)} ${n}`).join(', ')}`);
+}
+
+/* the horn (../src/game/drift/horn.js): answered by who can hear it, once, and
+ * then not again for a while */
+{
+  const said = [];
+  for (const near of [8, 90, Infinity]) {
+    const H = new Horn();
+    const heard = [];
+    let on = false;
+    let refused = 0;
+    for (let t = 0; t < 9000; t += 16) {
+      if (t % 1008 === 0 || t === 160) {
+        refused += H.toot(null) ? 0 : 1;
+      }
+      const now = H.frame(16, near, 'late');
+      if (now && !on) {
+        heard.push(t);
+      }
+      on = now;
+    }
+    said.push([heard, refused]);
+  }
+  const [[close, no], [far], [none]] = said;
+  say(close[0] > 400 && close[0] < 700 && close.length === 2 && close[1] - close[0] > 4000 && no === 1 && !far.length && !none.length, `a horn is answered after ${close[0]} ms by a rival who can hear it, and not every time: ${JSON.stringify(said)}`);
 }
 
 /* what a rival says (../src/game/drift/banter.js): seldom, never twice, and

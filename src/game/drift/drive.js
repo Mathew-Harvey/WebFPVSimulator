@@ -1370,6 +1370,7 @@ export class Drive {
       return false;
     }
     if (!g.clear) {
+      const { car } = this.me;
       const dx = car.x - g.x;
       const dz = car.z - g.z;
       const f = Math.abs(dx * g.hx + dz * g.hz);

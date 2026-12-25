@@ -87390,3 +87390,18 @@ was the page it was typed on (Escape was). The card offers Back to that page now
 tracks scene checks the card and both ways off it.
 
 Checks: minigames-check --only=tracks all passed. Latency: none.
+
+## 2026-12-25 13:49Z, drift, round 35: something on the mirror
+
+A little quad on a cord hangs from the mirror in the driver's seat, in the car's own colours, with a yellow tail. It
+is a weight on a string (`dangle()` in `src/game/drift/cabin.js`): pushed by what the car is doing, read from its pose
+as the needles are, so it hangs straight on a straight, stands out at forty five degrees in a bend taken at one g, and
+does the same in a film as it did in the run. It reads the pose and writes to nothing.
+
+It is one more thing to draw, so something had to go: the three needles of the dials were a draw each, of the same
+paint, and are one now, turned by hand in one small buffer. The seat draws one thing less than it did.
+
+Checked: a new check in the drive scene (still on a straight, out in a bend, still after, not thrown when the car is
+put down elsewhere, the needles one mesh), and pictures in all three cars, by day, dusk and moonlight, High and Low.
+
+Latency: one draw fewer from the seat, none anywhere else. Forty eight points and three steps of a pendulum a frame.

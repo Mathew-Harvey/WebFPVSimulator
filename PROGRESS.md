@@ -80432,3 +80432,11 @@ rainforest, the primids the red sea , hawaii".
 - Went wrong: the strips first lay at the depth of the far windows and flickered through them. They stand 16 cm off the wall.
 - Still there, before this too: in Midtown what is over 1.2 km off is plain far ground for the first two seconds in the air.
 - check:live (two new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6 AM (Perth): towers that went blank from near
+
+- An old fault: one tower recipe in three had two windows in a bay, one over the other, and `pierced` cuts the holes of a bay
+  side by side, so each was walled up by the other's wall. From afar, where a window is laid on the wall, they showed; from
+  near the tower was blank. They are one window now, crossed by its floors like the rest, for a third fewer triangles.
+- live-check has a line that no bay of a tower has one window over another. Seen in Perth, New York and Sydney on High.
+- check:live, check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

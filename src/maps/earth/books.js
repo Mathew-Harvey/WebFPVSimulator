@@ -90,14 +90,11 @@ function tower(b, r, walls) {
       ? [arch(1.2, h - 2, 1, { bay: 3.2 })]
     : type < 0.7
       ? [sash(1.5, h - 1.5, 0.8, { bay: 2.9, dress: false, panes: 1 })]
-      : [sash(4.6, h * 0.36, h * 0.1, { bay: 5.2, dress: false, panes: 4 })];
-  if (!glassy && !old && type >= 0.7) {
-    rep[0].holes.push({ ...rep[0].holes[0], y: h * 0.57 });
-  }
+      : [sash(4.6, h - 1.4, 0.8, { bay: 5.2, dress: false, panes: 4 })];
   return {
     dome: old && b.p.length > 7 && b.h > 1.8 * roundOf(b).rad ? pick(walls.old, r(42)) : null,
     wall: glassy ? pick(walls.glasses ?? ['ewSlate', 'ewGrey', 'ewBlue', 'ewIvory'], r(33)) : wall, trim: glassy ? 'ewGrey' : pick(['ewIvory', 'ewWhite', 'ewGrey'], r(34)), frame: glassy ? 'ewGrey' : 'ewDark', roof: 'flat',
-    floors: stack(k, { h, rep: [shop({ bay: 5, h: h - 1.4 })], course: 0.5 }, (i) => ({ h, rep, decks: glassy || (!old && type < 0.7) ? { n: Math.max(1, Math.round(h / 3.5)), t: glassy ? 0.5 : 1.2 } : null, course: glassy ? 0.18 : 0.34, pil: !glassy && i > 0 && r(35) < 0.4 ? { w: 0.4 } : null })),
+    floors: stack(k, { h, rep: [shop({ bay: 5, h: h - 1.4 })], course: 0.5 }, (i) => ({ h, rep, decks: old ? null : { n: Math.max(1, Math.round(h / 3.5)), t: glassy ? 0.5 : type < 0.7 ? 1.2 : 1.5 }, course: glassy ? 0.18 : 0.34, pil: !glassy && i > 0 && r(35) < 0.4 ? { w: 0.4 } : null })),
     cornice: false, parapet: { h: 1.2 }, plain: false,
     sign: walls.signs && r(36) < 0.8 ? { m: pick(SIGNS, r(37)), rim: 'ewDark', n: 3, more: [pick(SIGNS, r(38)), pick(SIGNS, r(39))] } : null,
     boards: walls.signs && r(40) < 0.6 ? pick(SIGNS, r(41)) : null,

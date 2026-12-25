@@ -86936,6 +86936,24 @@ games' results take a switch or a button.
 Checks: minigames-check --only=rideedges all passed with the fix, 9 failed without it.
 Latency: none, two assignments on the results page.
 
+## 2026-12-25, the downhill results on a phone, and drift's horn
+
+**Five buttons in one row on an upright phone.** Under "Ride again" the downhill's results kept five across, 53 px each,
+and in Russian the words ran out of them. Three across now, like the surf, GT and drift. Added to the ride check, which
+fails on the old style (every one of the five under 80 px) and passes now.
+
+**Horn**, the drift car's new key (the drift thread's `01189c80`), put in the nine languages ahead of its merge.
+
+Checks: minigames-check --only=ride all passed, lint:i18n ok. Latency: none.
+
+## 2026-12-25, and the same results on a phone held sideways
+
+"Ride again" broke into "Ride / agai" in Russian there: seven buttons in one line, none wide enough. Ride again and Film
+it now sit over the other five, as GT and drift do. Held by a second line in the ride check, which fails on the old style.
+
+Checks: minigames-check --only=ride all passed on the second run (the first had one unrelated wait, "W rolls it over the
+start", time out under load). Latency: none.
+
 ## 2026-12-25, bikes: Christmas Day round 17, the middle of the picture
 
 **What you landed is called under the clock.** "Sent it!" with its points came up large across the middle on every
@@ -86955,6 +86973,35 @@ it is the uneven sizes and the patches of light that make it a wood. A hill seen
 
 Latency: none in the flight loop. By proxy, the far hills read the paint two times fewer a pixel and do some thirty plain
 sums more, and the trail reads it once less a corner. No graphics card here to time it.
+
+## 2026-12-25, the random tester's find: the pause over the GT garage
+
+A tester that presses random things went round all 36 tracks to the end of a run (`scripts/ride-monkey.js`, seed 41, 30 s each). 35 came through. On `gtreiho` the pause was opened over the garage, where there is no lap and no race, and changing "Beside you" there threw (`goal()` read `this.race.practice` of nothing). With the next medal's car picked already, opening that page threw by itself. `goal()` answers nothing when there is no race. The gt scene of `scripts/minigames-check.js` asks for the pause's words from the garage with that picked, and turns the row. Latency: none, one comparison on a lap, nothing in a quad's flight.
+
+## 2026-12-25, the surf's results on a phone held sideways
+
+"Surf again" was 86 px wide in Russian there and broke over two lines, beside the other six in one line. It is sized by
+its word now, the five behind it get the rest in a smaller face, and everything is one line. Held by the surf check in
+Russian words, which fails on the old style (86 px).
+
+Checks: minigames-check --only=surf all passed. Latency: none.
+
+## 2026-12-25, one layout for the four games' results on a phone held sideways
+
+Drift had the same squeeze as the surf ("Ride again" 86 px in Russian, two lines), and GT without a next step cut
+"Set up". The surf's own rules are now one rule in the sheet for all four: Ride again and Film it as wide as their words,
+the rest share what is left, smaller when there are five. The downhill's and GT's sheets are narrower, so theirs put
+Ride again and Film it over the other five, as GT already did with a next step beside them.
+
+Checks: minigames-check --only=ride,surf,gt,drive all passed (284), and every game measured in Russian at 844x390.
+Latency: none.
+
+## 2026-12-25, the bikes' results fit a phone again
+
+Five buttons in two rows (the menus' change of today, which made them readable) left the results 16 to 37 px taller than the
+glass at 844 x 390, 740 x 360, 390 x 844 and 360 x 640: `ridetouch` said so. On a phone on its side the splits are two
+columns, so all six show where the last was cut. Held up, the time and its badge share a line, and on the shortest
+phones the track's name goes, which is on the gate behind it. Latency: none, the results' styles only.
 
 ## 2026-12-25, bikes: Christmas Day round 18, ridden as somebody new
 

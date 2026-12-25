@@ -2560,6 +2560,7 @@ export default {
 "lplsem": "{0}º ou melhor leva a copa",
 "jzupr6": "{0}º ou melhor leva a copa",
 "bf5qhb": "R recomeçar, V câmera, M e N assistências, L marchas, G fantasma.",
+"b54uw0": "Buzina",
 "du2ecx": "V câmera, C olhar para trás, R voltar à pista, M e N assistências, G fantasma.",
 "13zhesg": "{0}, menos",
 "crjad4": "{0}, mais",

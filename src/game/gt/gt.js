@@ -2370,8 +2370,12 @@ export class GtGame {
   }
 
   /* A lap on one's own is for the next medal up: it, or nothing in a race and
-   * with all three. */
+   * with all three. In the garage there is no lap and no race, and the pause
+   * page can be opened there and asks. */
   goal() {
+    if (!this.race) {
+      return null;
+    }
     const t = (this.drill ? this.drill.best : this.best && this.best.t) || 1e9;
     if (this.goalFor !== t || this.goalIn !== this.race) {
       this.goalFor = t;

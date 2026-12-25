@@ -2560,6 +2560,7 @@ export default {
 "lplsem": "{0}e ou mieux et la coupe est à toi",
 "jzupr6": "{0}e ou mieux et la coupe est à toi",
 "bf5qhb": "R recommencer, V caméra, M et N aides, L vitesses, G fantôme.",
+"b54uw0": "Klaxon",
 "du2ecx": "V caméra, C regarder derrière, R retour en piste, M et N aides, G fantôme.",
 "13zhesg": "{0}, moins",
 "crjad4": "{0}, plus",

@@ -196,6 +196,13 @@ const TAGS = [
   { id: 'chill', label: 'Chill', ink: 'slate' },
 ];
 const WAY_NAMES = { freestyle: 'Freestyle', '5inch': 'Five inch', whoop: 'Whoop' };
+/* The shelf with nothing on it, one sentence a kind: a kind dropped into a
+ * hole in lower case went to the page in English in nine languages. */
+const EMPTY_SAYS = {
+  freestyle: 'No listed freestyle rooms right now. Host one: pick a map, open the room, and send the code to a friend.',
+  '5inch': 'No listed five inch rooms right now. Host one: pick a map, open the room, and send the code to a friend.',
+  whoop: 'No listed whoop rooms right now. Host one: pick a map, open the room, and send the code to a friend.',
+};
 const WAY_PICTURES = { freestyle: 'assets/gate/freestyle.jpg', '5inch': 'assets/gate/race.jpg', whoop: 'assets/gate/whoop.jpg' };
 const REPORT_WHYS = [
   { id: 'words', label: 'Rude or hurtful words' },
@@ -3840,7 +3847,7 @@ export function createTogether(shell) {
       } else if (!lobby.rooms.length) {
         body = h('div.empty', null, h('div', null, h('div.who', { style: { width: '160px', margin: '0 auto' } }, bust(store.avatar, 'wow')),
           lettered('NOBODY IS HOSTING', [INKS.cream, INKS.amber], 36, 600),
-          h('p', { text: `No listed ${WAY_NAMES[lobbyWay].toLowerCase()} rooms right now. Host one: pick a map, open the room, and send the code to a friend.` }),
+          h('p', { text: EMPTY_SAYS[lobbyWay] }),
           h('div.btnrow', { style: { justifyContent: 'center' } }, btn('Pick a map', 'sakura', hostFromShelf, { 'data-k': 'pick' }))));
       } else {
         body = h('div.rooms', null, lobby.rooms.map((r) => roomCard(r)));

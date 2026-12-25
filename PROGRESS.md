@@ -87251,3 +87251,21 @@ together-shots gt (its first run beside three others ran out of time waiting for
 `npm run verify` not run: no change to the plant, the ABI or the build. Not driven.
 
 Latency: nothing in the input path and nothing drawn. A sort of twelve numbers when a car passes a mark every kilometre and a half.
+
+## 2026-12-25, the burst stickers and the empty Rooms shelf
+
+"NEW!" and "POW!" on the menu cards are SVG text, which the Steam translator skips, so burst() asks tr() itself and draws
+a longer word smaller. The empty Rooms shelf dropped a lower case kind into its sentence ("rooms freestyle" in Russian):
+three whole sentences now, same English. On a short screen the shelf's rows close up and the empty state drops the face,
+so the words and Pick a map are on the screen. Latency: none.
+
+One more drift line in nine languages for its thread ("Their sticker is on your car now.").
+
+## 2026-12-25, Mini games opens on the game last chosen
+
+Each game's track page remembers its track, but the Mini games page started on GT after every reload. The game chosen
+there is kept in the browser now (webfpv.games.last.v1) and the page starts on it. Held by a check in the menu scene,
+which failed on the old code (cursor on GT) and passes now.
+
+Checks: minigames-check --only=menu all passed; check:rooms 238 passed, 0 failed after the Rooms shelf change. Latency:
+none, one localStorage read on turning to the page.

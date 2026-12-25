@@ -1987,6 +1987,49 @@ console.log('how it is drawn');
   check('nobody is surfed through, and they are no more than there were', through === 0 && most <= 3, `${through} pictures, ${most} at once`);
   check('and off a turn there is no one way to stand', easy > 2000 && usual < 0.5 * easy, `${ways.size} ways in ${easy} pictures, the usual one ${((100 * usual) / easy).toFixed(0)} in a hundred`);
 
+  /*
+   * THE DOLPHINS, once a heat, at every spot: seen for a good second, never in
+   * the surfer's way, and never in one picture with whoever sits out there,
+   * whose turn they have: that is why they cost a frame nothing it had not
+   * been asked for before.
+   */
+  const pods = [];
+  let crowd = 0;
+  let nearest = 99;
+  for (const id of ['surf', ...Object.keys(SPOTS)]) {
+    const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+    const good = new SurfBot(0.7, 2);
+    let saw = 0;
+    let asked = false;
+    drawn(B, 1, (m, t) => good.think(m, SURF_STEP, t), (e, s, cam, m, t, G) => {
+      const P = G.people;
+      if (!asked) {
+        asked = true;
+        P.alone(false);
+        P.with([1, 2, 3], true);
+      }
+      const { many } = P.pod;
+      if (!many) return false;
+      crowd += [0, 1, 2].some((i) => P.mate(i).on) ? 1 : 0;
+      let any = false;
+      for (let i = 0; i < many; i += 1) {
+        const c = P.pod.seen[i];
+        nearest = Math.min(nearest, m.state === 'ride' ? Math.hypot(c[0] - P.self.x, c[1] - P.self.y, c[2] - P.self.z) : 99);
+        const d = c.map((v, j) => v - cam[j]);
+        const f = [cam[3] - cam[0], cam[4] - cam[1], cam[5] - cam[2]];
+        const flat = Math.hypot(f[0], f[2]);
+        const on = (d[0] * f[0] + d[2] * f[2]) / flat;
+        const over = Math.abs(d[2] * f[0] - d[0] * f[2]) / flat / on / Math.tan((G.fov * Math.PI) / 360) / 1.78;
+        any = any || (on > 0 && over < 0.95 && Math.abs(high(cam, G.fov, ...c)) < 0.95 && !B.depth(...cam.slice(0, 3).map((q, j) => q + d[j] * 0.8), t).wet);
+      }
+      saw += any ? 1 : 0;
+      return false;
+    });
+    pods.push(`${id} ${saw}`);
+  }
+  check('dolphins come once a heat at every spot, and are seen', pods.every((q) => Number(q.split(' ')[1]) > 60), pods.join(', '));
+  check('never with anybody else out there, and never in the way', crowd === 0 && nearest > 3.5, `${crowd} pictures of both, ${nearest.toFixed(1)} m at the nearest`);
+
   /* AND FROM ON THE BOARD, where the picture is a head and heads go round only
    * so fast: a board coming down tail first turned the lot about in one, and so
    * did a nose that went straight up a wall. */

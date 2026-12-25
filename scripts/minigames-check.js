@@ -4194,6 +4194,12 @@ async function sceneSurf() {
     }
     await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 450, deviceScaleFactor: 1, mobile: false }, page.sessionId);
     check('the goals are not under the buttons in a short window', under.length === 0, under.join(', '));
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await sleep(300);
+    /* in the long words a Russian pilot reads, which English does not show */
+    const flat = await ev("const bs = [...document.querySelectorAll('.surf-res .gs-foot button')]; const was = bs.map((b) => b.textContent); ['Ещё заплыв', 'Снимать', 'Подготовка', 'Смотреть фильм', 'Сменить трассу', 'Страница манги', 'Выйти'].forEach((t, i) => { if (bs[i]) bs[i].textContent = t; }); const go = document.querySelector('.surf-res .gs-go').getBoundingClientRect().width; const cut = bs.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent); bs.forEach((b, i) => { b.textContent = was[i]; }); return [Math.round(go), cut.join()];");
+    check('and on a phone on its side, in Russian, Surf again is a button you can read and no word is cut', flat[0] >= 100 && !flat[1], JSON.stringify(flat));
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 450, deviceScaleFactor: 1, mobile: false }, page.sessionId);
     const lit = () => ev("const b = document.querySelector('.surf-res .is-pick'); return b ? b.textContent : '';");
     check('a pad is on Surf again first', await lit() === 'Surf again', await lit());
     /* a page just up takes no arrow, from a hand still steering */

@@ -3065,8 +3065,10 @@ export class GtGame {
       S.in = 0.5;
       const e = this.sheet && this.sheet.el;
       const w = window.innerWidth;
-      const right = e ? e.getBoundingClientRect().right / w : 0.4;
+      const box = e ? e.getBoundingClientRect() : null;
+      const right = box ? box.right / w : 0.4;
       S.to = right > 0.75 ? 0.4 : right;
+      S.foot = box ? box.bottom / window.innerHeight : 1;
     }
     return S.to;
   }
@@ -3101,7 +3103,13 @@ export class GtGame {
     /* as far off as shows the whole of it beside the page: with the page over
      * its nose half of what is being chosen was not to be seen */
     const page = this.pageTo(dt);
-    const r = clamp(4.55 / (1.84 * (1 - page) * Math.tan(0.3316) * (window.innerWidth / window.innerHeight)), 7.3, 11);
+    /* The paint shop on a phone held upright lay over the whole of what was
+     * being painted: there the lens goes back until all of the car is in, and
+     * the view is tipped so that it stands in the room under the page. */
+    const under = this.shop && window.innerWidth < window.innerHeight && this.pageAt.foot < 0.82;
+    /* (a tenth less than the page's foot: what is looked at is over the car) */
+    this.tip = under ? Math.atan((this.pageAt.foot - 0.1) * Math.tan((38 * Math.PI) / 360)) : 0;
+    const r = under ? 15 : clamp(4.55 / (1.84 * (1 - page) * Math.tan(0.3316) * (window.innerWidth / window.innerHeight)), 7.3, 11);
     cam[0] = p[P.x] + dx * r;
     cam[1] = p[P.y] + 1.35 + 0.25 * Math.sin(this.spinAt * 0.11);
     cam[2] = p[P.z] + dz * r;
@@ -3639,6 +3647,9 @@ export class GtGame {
     through(camera, this.peek);
     if (!this.peek && (this.state === 'garage' || this.table || (this.reel && !this.screen && !this.paged)) && camera.aspect > 1.2) {
       camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * (this.shift || 0.36)));
+    }
+    if (!this.peek && this.state === 'garage' && this.tip) {
+      camera.rotateX(this.tip);
     }
     if (Math.abs(camera.fov - this.fov) > 0.02) {
       camera.fov = this.fov;

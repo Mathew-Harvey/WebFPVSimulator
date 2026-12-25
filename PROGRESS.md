@@ -88613,3 +88613,23 @@ loaded. It came up all the same, over the quad or the menu, with its light and i
 back to were gone). `Take.dispose` lets go of a page still on its way now, as the bikes, surf and GT already did, and a page
 put away with the game does not open the results again (`src/game/drift/take.js`). The seed that failed twice passes, and
 `minigames-check drive` has a line that ends in an error on the page before the mend. Latency: none.
+
+## 2026-12-25, surf round twenty: the film of a heat, frame by frame
+
+Faults only. A bot's heat at each of the nine spots, then its film a tenth of a second at a time: is the lens in the sea, is
+the surfer in the picture, is there water between them. It was never in the sea. Two things found and mended:
+
+- At Forte Grande the shot from low in front of the drop was a second and a half of plain water. They start high there, on
+  a wave that has not stood up, so there is no room for the lens and the water puts it in beside them; it went on looking
+  as far under them as it does from fifteen metres off. It looks at them now by as much as it has been put in
+  (`shoot` in `surf.js`).
+- A jump out over the back was held to the end of its shot, and from in front that was an empty wave for more than a
+  second. The film cuts a third of a second after they have gone (`GONE_S` in `surfedit.js`), unless the wave was good
+  enough for both arms up, which is its own shot.
+
+Also run and nothing found: `ride-monkey` with the bot at all nine spots, twelve seeds; every page in the nine languages at
+four sizes; whole heats by careless hands on six small phones at six spots.
+
+What went wrong: the first try at the check for the second had them ride out and not jump out, which the edit already
+left out, so it passed for the wrong reason on the old tree. It jumps now, and fails there with 1.20 s.
+Latency: only while a film plays, and nothing measurable there.

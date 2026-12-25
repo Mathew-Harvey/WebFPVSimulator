@@ -449,15 +449,37 @@ export function reach(b, [lat, lon]) {
   return (nile || sanaa) && b.area > 45 ? (3 + Math.round(seeded(b.id, 1) * 3.4)) * 3.2 : 0;
 }
 
+/*
+ * The dead cities, [lat, lon, how far round in metres]. The map has their
+ * houses as it has any others, and Pompeii was a suburb with balconies and
+ * Machu Picchu a street of shops. Each is its walls, open to the sky.
+ */
+const RUINS = [
+  [-13.1635, -72.545, 450], [40.7505, 14.487, 760], [40.8059, 14.348, 170], [37.94, 27.341, 900], [41.7555, 12.2915, 750], [41.8905, 12.4862, 330],
+  [29.9352, 52.891, 320], [32.28, 35.891, 600], [34.5515, 38.269, 800], [38.4824, 22.501, 260], [37.6383, 21.63, 260], [35.298, 25.1631, 130],
+  [19.692, -98.844, 1100], [20.683, -88.5686, 500], [17.222, -89.6237, 600], [27.329, 68.1386, 600], [34.0725, -5.555, 500], [32.638, 14.29, 700],
+  [30.329, 35.444, 800], [37.927, 29.128, 450], [-13.5095, -71.9817, 300], [20.3587, -87.4527, 300],
+];
+export const ruined = ([lat, lon]) => RUINS.some(([a, b, r]) => Math.hypot((lat - a) * 111200, (lon - b) * 111200 * Math.cos(a / 57.2958)) < r);
+
+function ruin(b, r) {
+  const wall = pick(['ewStone', 'ewStone', 'ewBuff', 'ewSandWall', 'ewCliff'], r(2));
+  return { asis: true, work: true, ruin: true, wall, trim: wall, frame: 'ewDark', roof: 'flat', deck: pick(['ewPath', 'ewMeadow', 'ewTurf'], r(3)), floors: [{ h: 0.35, rep: [blank(4)], course: 0 }], cornice: false, parapet: { h: 1 + r(4) ** 2 * 3, face: wall, m: wall } };
+}
+
 /* The recipe for one building of a live place. */
 export function bookFor(place) {
   const isle = isles(place.at);
+  const dead = ruined(place.at);
   /* flat roofs and small windows, as over the water */
   const region = isle ? 'desert' : regionOf(place.at);
   const book = (full, area) => {
     /* a part that begins above the ground is as tall as itself */
     const b = { ...full, h: full.h - (full.low || 0), top: isle ? '' : full.top };
     const r = (k) => seeded(b.id, k);
+    if (dead && !b.low && !['church', 'shop', 'food', 'fuel'].includes(full.use) && area < 6000 && b.h < 14) {
+      return ruin(b, r);
+    }
     const tall = b.h > (region === 'japan' || region === 'china' ? 34 : 26);
     let R = full.work ? works(b, area, r) : tall ? (!['japan', 'china', 'america', 'south'].includes(region) && slim(b, area, WALLS[region]?.old) ? belfry(b, r, WALLS[region] || DIM, area) : tower(b, r, WALLS[region] || DIM)) : BOOKS[region](b, full.home ? Math.min(area, SMALL[region] ?? 215) : area, r, place.at);
     if (full.use && !full.work && (!tall || !['shop', 'food'].includes(full.use))) {

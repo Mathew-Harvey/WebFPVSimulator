@@ -37,7 +37,7 @@ import { seatDocument } from '../src/maps/built/place.js';
 import { normalize } from '../src/trackbuilder/model.js';
 import { settle } from '../src/maps/earth/yards.js';
 import { World, LEAF } from '../src/maps/earth/world.js';
-import { make, pieces } from '../src/maps/earth/make.js';
+import { crowns, make, pieces } from '../src/maps/earth/make.js';
 import { ACRE, CROPS, cropsOf, fieldsOf, fill } from '../src/maps/earth/fields.js';
 import { earsOf, lieOf, roundOf, topside, within, wings } from '../src/maps/earth/plan.js';
 import { plain } from '../src/maps/earth/styles.js';
@@ -52,6 +52,7 @@ import { bookFor, regionOf, reach } from '../src/maps/earth/books.js';
 import { directory, entry, number, opened, traced } from '../src/maps/earth/traced.js';
 import { SIDE, canopy, crownsOf, layoutOf } from '../src/maps/earth/canopy.js';
 import { bale, bank, farm } from '../src/maps/earth/farm.js';
+import { treesOf } from '../src/maps/earth/trees.js';
 import { deflateSync, gzipSync } from 'node:zlib';
 import { CELL, Relief, fetched } from '../src/maps/earth/land.js';
 
@@ -847,6 +848,24 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(field('ewCropDeep', [43.06, 11.62], 0.5).length < vines.length * 0.8, 'and fewer on a slow computer');
   const bales = field('ewStubble', [51, -1]).filter(([n]) => n === 'bale').length;
   say(bales > 3 && !field('ewStubble', [10, 105]).length && !field('ewSoil', [48, 5]).length, 'a cut field has bales, and there is nothing on a paddy or on bare soil', `${bales} bales`);
+}
+
+/* UP A MOUNTAIN, and in a city nobody has lived in for a thousand years. */
+{
+  const kinds = (at, high) => treesOf(at, high).map(([k]) => k);
+  const rim = kinds([36.06, -112.11], 2100);
+  say(rim[0] === 'fir' && !rim.includes('palm') && kinds([33.4, -112], 330).includes('palm'), 'the rim of the Grand Canyon has firs, and Phoenix its palms');
+  say(!kinds([-13.16, -72.54], 2400).some((k) => /palm|fir/.test(k)) && kinds([-33.9, 151.2], 900)[0] === 'gum', 'the high tropics have neither, and Australia keeps its gums');
+  const slope = 1.2;
+  const pos = [];
+  const world = { where: () => [46, 8], ground: (x) => x * slope, sea: 0, woods: () => [[0, 0, 0.5, 12]] };
+  crowns(world, { of: () => ({ pos, nor: [] }) }, [-100, -100, 100, 100], 2);
+  const lowest = Math.min(...pos.filter((_, i) => i % 3 === 0).map((x, i) => Math.abs(pos[i * 3 + 1] - x * slope + 1.5)));
+  const foot = pos.filter((_, i) => i % 9 === 1).length;
+  say(foot > 10 && lowest < 0.1 && pos.every((v, i) => i % 3 !== 1 || v > pos[i - 1] * slope - 1.6), 'a wood on a hillside has its foot on the hill all round');
+  const house = { id: 'o1', p: [[0, 0], [12, 0], [12, 9], [0, 9]], area: 108, h: 0, holes: [], box: [0, 0, 12, 9] };
+  const [dead, near] = [[40.7505, 14.487], [40.76, 14.46]].map((at) => bookFor({ at })(house, 108));
+  say(dead.ruin && dead.floors.length === 1 && dead.floors[0].h < 1 && dead.parapet.h >= 1 && dead.roof === 'flat' && !near.ruin, 'a house in Pompeii is its walls, and one down the road has a roof');
 }
 
 /* AN OLD TOWN: its square, its bell tower part by part, and the palace that

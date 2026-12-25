@@ -162,7 +162,30 @@ const GROW = {
   tundra: [['smallfir', 10]],
   ice: [],
 };
-export function treesOf([lat, lon]) {
+/* Up a mountain it is another country: `high` metres over the sea there are
+ * no palms and then only what stands the snow. The rim of the Grand Canyon
+ * was a grove of dates. */
+export function treesOf([lat, lon], high = 0) {
+  const mix = lowland([lat, lon]);
+  const far = Math.abs(lat);
+  const c = climateOf([lat, lon]);
+  if (high < 700 || !mix.length || ['boreal', 'tundra', 'red'].includes(c) || mix[0][0] === 'gum') {
+    return mix;
+  }
+  const cold = far < 30 ? 2900 : far < 40 ? 1800 : 1500;
+  const south = lat < 0 && lon > 10 && lon < 50;
+  if (high > cold && !south) {
+    return [['fir', 8], ['green', 2]];
+  }
+  const cool = far >= 30 && high > cold - 700 && !south;
+  if (cool) {
+    return [['fir', 4], ['green', 4], ['street', 2]];
+  }
+  const kept = high > 1200 || far > 23 ? mix.filter(([kind]) => kind !== 'palm') : mix;
+  return kept.some(([kind]) => kind !== 'acacia') ? kept : [...kept, ['green', 3]];
+}
+
+function lowland([lat, lon]) {
   const c = climateOf([lat, lon]);
   if (lat < -10 && lat > -44 && lon > 112 && lon < 154.5 && c !== 'rain') {
     return c === 'savanna' ? [['gum', 6], ['palm', 4]] : [['gum', 7], ['street', 3]];

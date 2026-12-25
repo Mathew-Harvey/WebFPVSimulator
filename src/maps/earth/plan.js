@@ -179,7 +179,7 @@ export const deckOf = (R, b) => R.deck ?? (b.area > 320 ? ['ewGrey', 'ewGrey', '
  * and runs of duct, in rows along the building and clear of its edge. `I`
  * null is the view from further off, which has their bodies alone. */
 export function topside(S, I, b, R, L, lid) {
-  if (!L || b.area < 320 || L.b < 6 || R.faith || b.work === 'tank') {
+  if (!L || b.area < 320 || L.b < 6 || R.faith || R.ruin || b.work === 'tank') {
     return;
   }
   const step = Math.max(9, Math.sqrt(b.area / 26));
@@ -767,7 +767,7 @@ export function layout(place, looks, only = null) {
   const nearName = place.fine ?? nearBy;
   const solids = solidsOf(I, place.live ? 0.8 * rough : 0.42);
   const book = place.live ? bookFor(place) : westEnd;
-  const mix = place.live ? treesOf(place.at) : null;
+  const mix = place.live ? treesOf(place.at, place.high) : null;
   const snowy = place.live && place.snow != null;
   const all = place.buildings.map((b) => {
     const area = Math.abs(areaOf(b.p));

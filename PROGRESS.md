@@ -80367,3 +80367,19 @@ rainforest, the primids the red sea , hawaii".
 - check:live (four new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
 - Then a field in Kansas was an orchard on High: a dark green crop is taken for leaves in a sharp picture. A tree that only
   the picture shows is not planted on a field now. One the map of heights measured still is.
+
+### 26 December, 6 AM (Perth): mountains, coasts and dead cities
+
+- Thirty more places looked at: mountains, cliffs, islands, ruins. Lofoten, Yosemite, Milford Sound, Ha Long and Santorini
+  were right. What was not:
+- `treesOf` takes the height over the sea. The rim of the Grand Canyon was a grove of dates; it has firs. No palms high in the
+  tropics, and no firs there either under 2900 m. Australia, the far north and the southern half of Africa are as they were.
+- `crowns`: a far wood's lumps had level feet and hung off steep valley sides like plates. Each foot is on the ground all
+  the way round now, and there are none on a cliff.
+- `RUINS` (books.js): twenty dead cities, from Pompeii to Machu Picchu, are walls open to the sky. The map draws their houses
+  as it does any others, and Pompeii was a suburb with balconies. Churches and what is sold there now keep their roofs.
+- A footpath is not painted on a slope over 45 degrees: on the Cliffs of Moher it was a white scrawl down the face.
+- Seen and left: Thailand's small rock islands are low and flat (the heights are too coarse for them), Etretat has a house
+  in the sea.
+- Flights on Low over Yosemite and Machu Picchu: no holes, nothing starved, 99th tick 0.8 and 0.7 ms.
+- check:live (four new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

@@ -444,7 +444,9 @@ function groundOf(world, level, x0, y0) {
       return q.map((p) => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k]);
     };
     layers.push(['ewPath', pools.map((q) => rim(q, 1.35))], ['ewWater', pools]);
-    layers.push(['ewPath', ribbons(world.find('paths', wide))]);
+    /* a path up a cliff is steps in it, and drawn as a path it was a white
+     * scrawl down the face */
+    layers.push(['ewPath', ribbons(world.find('paths', wide)).filter((q) => patch.up((q[0][0] + q[q.length - 1][0]) / 2, (q[0][1] + q[q.length - 1][1]) / 2)[1] > 0.7)]);
     layers.push(['ewPave', world.blocksOf(wide).flatMap((b) => b.lots.drives).filter((q) => q.some(([x, y]) => x > wide[0] && x < wide[2] && y > wide[1] && y < wide[3])).flatMap(whole)]);
   }
   if (level < 3) {
@@ -736,9 +738,10 @@ const dealt = (mix, k) => {
 const TALL = { rain: 1.9, boreal: 1.5, temperate: 1.35 };
 
 /* A wood from far off: crowns run together, six sides each. */
-function crowns(world, bins, box, level) {
+export function crowns(world, bins, box, level) {
   const step = [0, 24, 42, 80][level];
-  const mix = treesOf(world.where((box[0] + box[2]) / 2, (box[1] + box[3]) / 2));
+  const mid = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+  const mix = treesOf(world.where(...mid), world.ground(...mid) + world.sea);
   if (!mix.length) {
     return;
   }
@@ -751,7 +754,17 @@ function crowns(world, bins, box, level) {
     const r = step * (0.62 + (k * 7 % 1) * 0.2) * (pointed ? 0.8 : 1);
     const h = high ? Math.max(6, high * 1.1) : ((pointed ? 13 : 10) + (k * 13 % 1) * 5) * tall;
     const g = world.ground(x, y) - 1.5;
-    const P = (a, o, up) => [x + Math.cos(a) * r * o, g + h * up, -(y + Math.sin(a) * r * o)];
+    /* its foot is on the ground all the way round: on the side of a valley a
+     * level one hung in the air like a plate */
+    const foot = Array.from({ length: 6 }, (_, i) => world.ground(x + Math.cos((i / 6) * 6.28319 + k * 9) * r, y + Math.sin((i / 6) * 6.28319 + k * 9) * r) - 1.5 - g);
+    if (Math.max(...foot) - Math.min(...foot) > r * 2.8) {
+      /* a cliff */
+      continue;
+    }
+    const P = (i, o, up) => {
+      const a = (i / 6) * 6.28319 + k * 9;
+      return [x + Math.cos(a) * r * o, g + foot[i % 6] * o + h * up, -(y + Math.sin(a) * r * o)];
+    };
     const N = (a, up) => {
       const l = Math.hypot(1, up);
       return [Math.cos(a) / l, up / l, -Math.sin(a) / l];
@@ -764,9 +777,9 @@ function crowns(world, bins, box, level) {
       const [a, c] = [(i / 6) * 6.28319 + k * 9, ((i + 1) / 6) * 6.28319 + k * 9];
       const [o, u] = pointed ? [0.5, 0.45] : [0.72, 0.8];
       const top = [[x, g + h, -y], [0, 1, 0]];
-      put([P(a, 1, 0), N(a, 0.2)], [P(c, 1, 0), N(c, 0.2)], [P(c, o, u), N(c, 1)]);
-      put([P(a, 1, 0), N(a, 0.2)], [P(c, o, u), N(c, 1)], [P(a, o, u), N(a, 1)]);
-      put([P(a, o, u), N(a, 1)], [P(c, o, u), N(c, 1)], top);
+      put([P(i, 1, 0), N(a, 0.2)], [P(i + 1, 1, 0), N(c, 0.2)], [P(i + 1, o, u), N(c, 1)]);
+      put([P(i, 1, 0), N(a, 0.2)], [P(i + 1, o, u), N(c, 1)], [P(i, o, u), N(a, 1)]);
+      put([P(i, o, u), N(a, 1)], [P(i + 1, o, u), N(c, 1)], top);
     }
   }
 }
@@ -849,7 +862,7 @@ function part(world, box, gfx, flat = Infinity) {
   const cars = [...kerbs.cars, ...blocksHere.flatMap((b) => b.cars)];
   const drives = real ? blocksHere.flatMap((b) => b.lots.drives) : [];
   const place = {
-    live: true, at, thick: woods.length > gfx.thick, tall: woods.length > gfx.thick ? TALL[climateOf(at)] || 1.2 : 1, buildings: all.map((b) => ({ ...b, far: b.h > flat, wide: b.h > flat ? 1.8 : 0 })), spawn: world.spawn, sea: world.sea, snow: world.snow(...mid),
+    live: true, at, high: world.ground(...mid) + world.sea, thick: woods.length > gfx.thick, tall: woods.length > gfx.thick ? TALL[climateOf(at)] || 1.2 : 1, buildings: all.map((b) => ({ ...b, far: b.h > flat, wide: b.h > flat ? 1.8 : 0 })), spawn: world.spawn, sea: world.sea, snow: world.snow(...mid),
     land: { at: (x, y) => world.ground(x, y) },
     road: world.find('ways', wide).filter((w) => w.w >= 5).flatMap((w) => ribbon(w.line, w.w).map((q) => [q])),
     trees: real ? clear(real).filter(([x, y]) => !cars.some((c) => Math.hypot(c.x - x, c.y - y) < 2.6) && !drives.some((q) => inRing(q, x, y))) : [...woods, ...clear(kerbs.trees), ...clear(blocksHere.flatMap((b) => b.trees))],

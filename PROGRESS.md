@@ -87270,3 +87270,11 @@ which failed on the old code (cursor on GT) and passes now.
 
 Checks: minigames-check --only=menu all passed; check:rooms 238 passed, 0 failed after the Rooms shelf change. Latency:
 none, one localStorage read on turning to the page.
+
+## 2026-12-25, a friend's code that does not work, from a game's page
+
+A wrong code typed on a game's track page ended on NO SUCH ROOM with "Back to rooms" and "Fly solo", neither of which
+was the page it was typed on (Escape was). The card offers Back to that page now, for any reason the join fails, and the
+tracks scene checks the card and both ways off it.
+
+Checks: minigames-check --only=tracks all passed. Latency: none.

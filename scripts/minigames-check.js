@@ -6750,10 +6750,19 @@ async function sceneTracks() {
       await join();
       await sleep(450);
       await ev("document.querySelector('#tg [data-k=\"keep\"]')?.click(); return 1;");
-      check('met, the code is tried and the board is not there', await until(`const m = ${sheet}; return Boolean(m && m.querySelector('[data-k="solo"]'));`, 30000), await ev(`const m = ${sheet}; return m ? m.textContent.slice(0, 80) : 'no sheet';`));
+      check('met, the code is tried and the board is not there', await until(`const m = ${sheet}; return Boolean(m && m.querySelector('[data-k="door"]'));`, 30000), await ev(`const m = ${sheet}; return m ? m.textContent.slice(0, 80) : 'no sheet';`));
+      /* A game's page asked for the code, so the card offers Back to it
+       * and not the Rooms shelf or a solo flight. */
+      check('and the card offers Back, not the Rooms shelf or a solo flight', await ev(`const m = ${sheet}; return !m.querySelector('[data-k="lobby"]') && !m.querySelector('[data-k="solo"]');`));
       await sleep(450);
       await page.tap('Escape');
       check('and Back from that card is the track page too', await until(`return Boolean(${P}) && !${sheet};`, 8000) && await ev(card) === was, await ev(card));
+      await sleep(450);
+      await join();
+      await until(`const m = ${sheet}; return Boolean(m && m.querySelector('[data-k="door"]'));`, 30000);
+      await sleep(450);
+      await ev(`${sheet}.querySelector('[data-k="door"]').click(); return 1;`);
+      check('and so does its Back button', await until(`return Boolean(${P}) && !${sheet};`, 8000) && await ev(card) === was, await ev(card));
       await sleep(450);
       await page.tap('Escape');
       check('and Back from there is Mini games, once', await until(`return !${P} && window.__ui.gatePageNow() === 'games';`, 8000));

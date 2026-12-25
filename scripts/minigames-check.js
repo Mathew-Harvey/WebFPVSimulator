@@ -4808,7 +4808,7 @@ async function sceneGt() {
     await ev(`${GR} const at = r.sheet.at; document.querySelector('.gs.is-setup .is-more button').click(); r.sheet.at = at; r.sheet.draw(); return 1;`);
     const said = await ev(labels);
     check('the wheel and the pedals are set up from here, in words', /Wheel, pad, joystick or keys/.test(await ev("return document.querySelector('.gs.is-setup').textContent;")));
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Starting grid, Light, Assists, Gears, Controls, Driver\u2019s view, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Starting grid, Start, Light, Assists, Gears, Controls, Driver\u2019s view, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', said);
     /* a lap of your own is a place on the grid, and none is the back of it */
     const grids = await ev(`${GR} const p = r.prefs; const at = 'webfpv.gt.best.v1.' + p.car + (p.help >= 3 ? '.raw' : ''); const own = localStorage.getItem(at); const was = p.grid; const said = [];
       const at0 = r.sheet.at; const look = () => { r.sheet.draw(); const L = [...document.querySelectorAll('.gs.is-setup .gs-row')]; r.sheet.at = L.findIndex((e) => e.firstElementChild.textContent === 'Starting grid'); r.sheet.draw(); said.push([r.gridAt(11), document.querySelector('.gs.is-setup').textContent]); };

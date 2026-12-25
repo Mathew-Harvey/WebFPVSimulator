@@ -165,13 +165,15 @@ export class TrackFx {
     let t = (this.mist.get(slot) || 0) - dt;
     for (let i = 0; t <= 0 && i < 3; i += 1) {
       this.turn = (this.turn + 1) % 6;
-      const side = (this.turn % 2 ? 1 : -1) * body.track[1];
       const a = Math.sin(this.clock * 577 + i * 3.7 + slot);
       const c = Math.sin(this.clock * 811 + i * 1.9 + slot * 5);
-      const back = body.axleR - 0.45;
-      const k = 0.3 + 0.12 * a;
+      /* anywhere across the back of it, most of it by the tyres, and wide and
+       * low: in two rows, each as tall as it was wide, it was cotton balls */
+      const side = (this.turn % 2 ? 1 : -1) * body.track[1] * (1.12 - 0.75 * c * c);
+      const back = body.axleR - 0.45 + 0.5 * a;
+      const k = 0.36 + 0.12 * a;
       this.fx.add(p[P.x] + p[P.hx] * back - p[P.hz] * side + p[P.vx] * t, p[P.y] + 0.02, p[P.z] + p[P.hz] * back + p[P.hx] * side + p[P.vz] * t,
-        p[P.vx] * k, 0.1 + 0.16 * much * Math.abs(c), p[P.vz] * k, 0.45 + 0.35 * much, 0.13 + 0.07 * much, 1.7 + 1.5 * much * Math.abs(a), a * 3, -1, this.drops.r, this.drops.g, this.drops.b);
+        p[P.vx] * k, 0.09 + 0.05 * Math.abs(a), p[P.vz] * k, 0.36 + 0.3 * much, 0.15 + 0.08 * much, 2.5 + 1.1 * much * Math.abs(a), a * 3, -1, this.drops.r, this.drops.g, this.drops.b);
       t += (this.wet > 50 ? 1.2 : 2) / v;
     }
     this.mist.set(slot, Math.max(t, 0));

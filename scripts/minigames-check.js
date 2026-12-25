@@ -4492,6 +4492,31 @@ async function sceneGt() {
     const pen = await ev(`${GR} r.start(false); r.player.place = 1; r.player.penalty = 5; r.over({ car: r.player, time: 100 }); const t = [document.querySelector('.gt-call').textContent, document.querySelector('.gt-note').textContent]; r.player.penalty = 0; r.over({ car: r.player, time: 100 }); t.push(document.querySelector('.gt-call').textContent); r.garage(); return t;`);
     check('nobody has won with a penalty still to add', pen[0] === 'Finish!' && /^5 seconds to add/.test(pen[1]) && pen[2] === 'You win!', pen.join(' / '));
     check('which says the best lap in this car', await ev(`${GR} const b = JSON.parse(localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car)); return document.querySelector('.gs.is-setup').textContent.includes(b.t.toFixed(3).slice(-3));`));
+    /* A race called before it was over, as a room's is when everybody else is
+     * home: with the car stood still, which once stopped the game on every
+     * frame of the film, and with next to nothing driven. The film goes, the
+     * page is drawn and put away, and the game is there after it. */
+    for (const [how, secs] of [['with the car stood still', 9], ['a second after the lights', 1]]) {
+      await ev(`${GR} r.start(false); r.lesson = null; const I = { steer: 0, throttle: 0, brake: 1, hand: 0 }; for (let i = 0; i < 1800 && !(r.race.phase === 'race' && r.race.clock > ${secs}); i += 1) { r.race.step(1 / 60, I); r.heed(); r.log.put((r.race.clock + 2.5) * 1000, null); } return 1;`);
+      await sleep(900);
+      const stood = await ev(`${GR} const s = r.still; r.finish(); return { s: Boolean(s), v: r.player.speed };`);
+      const goes = async () => {
+        const at = () => ev(`${GR} return r && r.reel ? r.reel.t : -1;`);
+        const was = await at();
+        await sleep(700);
+        const is = await at();
+        return was >= 0 && is >= 0 && is !== was;
+      };
+      const film = await goes();
+      await ev("document.querySelector('.gt-res .gt-page').click(); return 1;");
+      const drawn = await until(`${GR} return Boolean(r && r.paged && r.paged.ready);`, 20000);
+      const saved = await ev("const go = HTMLAnchorElement.prototype.click; let n = 0; HTMLAnchorElement.prototype.click = function click() { n += this.download ? 1 : 0; }; const b = document.querySelector('.rp button'); b.click(); await new Promise((d) => setTimeout(d, 1500)); HTMLAnchorElement.prototype.click = go; return [b.textContent, n].join(' ');");
+      await ev("[...document.querySelectorAll('.rp button')].at(-1).click(); return 1;");
+      const back = await until(`${GR} return !r.paged && !document.querySelector('.rp') && Boolean(document.querySelector('.gt-res'));`, 5000) && await goes();
+      check(`a race called ${how} has its film, its page and the game after them`, (secs < 5 || stood.s) && film && drawn && back && pageErrors(page).length === 0, JSON.stringify({ ...stood, film, drawn, saved, back, errs: pageErrors(page).slice(0, 1) }));
+    }
+    await press(page, 'KeyG', 'g', 71);
+    await until(`${GR} return r.state === 'garage';`, 5000);
     await row('ride-stop');
     check('Film it is out of the car', await until('return window.__ride() === null && !document.body.classList.contains("is-riding") && !document.body.classList.contains("is-gt")', 5000));
     /* twenty friends and twelve bodies, the far ones there first */

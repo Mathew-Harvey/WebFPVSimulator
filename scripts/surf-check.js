@@ -1859,6 +1859,7 @@ console.log('how it is drawn');
     let far = 0;
     let wet = '';
     let odd = '';
+    let nowhere = '';
     let jumps = 0;
     for (const id of ['surf', ...Object.keys(SPOTS)]) {
       for (const size of ['clean', 'heavy', 'giant']) {
@@ -1908,11 +1909,21 @@ console.log('how it is drawn');
           G.t = from;
           G.show();
           far = Math.max(far, Math.hypot(S.x - x, S.z - z));
+          if (!shared) {
+            /* straight from their own eyes to somebody coming off */
+            G.off = null;
+            m.state = 'down';
+            S.state = DOING.down;
+            G.chase(1 / 60, S);
+            G.chase(1 / 60, S);
+            nowhere = G.cam.every(Number.isFinite) ? nowhere : `${id} ${size}`;
+          }
           people.dispose();
         }
       }
     }
     check('whoever waits for a wave is sat on the water where its rope will be', !odd && worst < 0.01 && far < 0.5, `${odd}${worst.toFixed(3)} m off it, ${far.toFixed(2)} m from the rope's place`);
+    check('and a fall that is the first thing there is to see is seen from somewhere', !nowhere, nowhere);
     check('and alone their eyes are on the sea, out of the water and on no spring', !wet && jumps < 0.4, `${wet} ${jumps.toFixed(2)} m in one picture at the most`);
     /* and the friends of whoever waits in a room see them sat there too, beside
      * them and not in them: they were stood on their next wave, far out */

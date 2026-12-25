@@ -274,6 +274,7 @@
     'src/game/proven.js',
     'src/game/quadball.js',
     'src/game/race.js',
+    'src/game/raceday.js',
     'src/game/raceline.js',
     'src/game/reel.js',
     'src/game/ribbons.js',

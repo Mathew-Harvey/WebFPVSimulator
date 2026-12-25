@@ -3193,6 +3193,8 @@
       @media (pointer: coarse), (max-width: 480px), (max-height: 480px) { .ride-b-tabs button { min-height: 44px; } }
       .ride-p-splits .is-find { background: #ffd34f; box-shadow: 0 0 0 2px #ffd34f; } .ride-p-splits .is-find i { margin-left: auto; font-style: normal; color: #b3301c; }
       .ride-b-tabs + .ride-p-splits { border-top: 0; }
+      .ride-hud .ride-done .gs-line.is-day { min-height: 3.75em; line-height: 1.55; }
+      .ride-done .gs-line i { display: inline-block; padding: 0 5px; margin-left: 3px; font-style: normal; font-variant-numeric: tabular-nums; border: 2px solid var(--ri); } .ride-done .gs-line .is-under { background: #ff8a6b; } .ride-done .gs-line .is-over { background: var(--mint); }
       .ride-b-rows { padding-top: 8px; font: 800 14px/1.7 var(--ui-font); }
       .ride-b-rows i { font-style: normal; min-width: 26px; } .ride-b-rows span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ride-b-rows em { font-style: normal; font-size: 11px; opacity: .75; }
       .ride-b-rows .is-me { background: var(--amber); margin: 0 -8px; padding: 0 8px; }
@@ -3406,7 +3408,7 @@
       }
       /* ten splits down a short window push the buttons off it: two columns */
       @media (max-height: 760px) { .ride-done .ride-p-splits { columns: 2; column-gap: 24px; font-size: 12px; } .ride-p-splits div { break-inside: avoid; } }
-      @media (max-height: 560px) { .ride-p-splits { display: none; } .ride-p-time { font-size: 48px; } }
+      @media (max-height: 560px) { .ride-p-splits:not(.is-race) { display: none; } .ride-p-time { font-size: 48px; } }
       /* the smallest phones. On its side the tip lies between the clock and
          the strip, over the pads; the splits have the empty half of the results.
          Upright, everything on the results is a size smaller and the buttons

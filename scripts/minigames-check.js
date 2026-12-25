@@ -5794,12 +5794,12 @@ async function sceneGtShots() {
     /* and on keys in a window half a screen wide nothing that is said lies on
      * anything: the lamps were on the clock, and the first tip one word a line */
     await ev(`${GR} r.lesson = null; r.start(false); r.lesson = null; r.frame(16, null, false); r.__hold = r.frame; r.frame = () => {}; return 1;`);
-    for (const [w, h] of [[500, 850], [683, 650], [800, 600], [1000, 620], [1280, 720], [1920, 1080], [960, 540], [853, 480], [1093, 614], [1536, 730]]) {
+    for (const [w, h] of [[500, 850], [683, 650], [800, 600], [1000, 620], [1280, 720], [1920, 1080], [960, 540], [853, 480], [1093, 614], [1536, 730], [3440, 1440], [3840, 2160]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
       await until(`return innerWidth === ${w};`, 5000);
       await sleep(250);
       const lies = await ev(GT_LIES);
-      const tall = await ev(`${GR} const t = r.hud.tip; const was = t.hidden; t.hidden = false; t.textContent = 'W to go, S to brake, A and D to steer.'; const n = t.getBoundingClientRect().height; t.hidden = was; return n;`);
+      const tall = await ev(`${GR} const t = r.hud.tip; const was = t.hidden; t.hidden = false; t.textContent = 'W to go, S to brake, A and D to steer.'; const n = t.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-k')) || 1); t.hidden = was; return n;`);
       check(`nothing said on the road lies on anything on keys at ${w} by ${h}`, lies === '' && tall < 90, `${lies} ${Math.round(tall)}`);
     }
     await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);

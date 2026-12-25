@@ -86702,3 +86702,13 @@ Latency: none (two menu style rules).
 gttouch failed once in a crowd: the results hung 5 px off an 844 by 390 glass, 33 37 603 395, which is the sheet on its
 way in. Alone it lies at 15 5 621 385, on the glass. The check waits for the pop in to end before it measures. Latency:
 none, a check.
+
+## 2026-12-25: GT results say how far off your best you were; two flags to a row
+
+Menus thread. A GT finish that did not beat your best lap now says by how
+much it missed, "To your best +1.63", as Downhill's results do. Seen in
+German at 1280x720, 844x390 and 390x844, all on the screen. The flag
+picker on an upright phone shows two countries to a row (it was one, about
+12000 px of thumbing).
+Checked: minigames-check gt all passed; lists-check all passed (flags).
+Latency: none (results page and a style rule).

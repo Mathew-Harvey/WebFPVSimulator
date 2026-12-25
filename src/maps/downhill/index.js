@@ -816,7 +816,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       }
     },
     sweep: riders.guestSweep,
-    id, course, ground, riders: R, bikes: riders, time, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(heads), heads, runner, banners: (I.barriers || []).map((q) => q.pts), people: crowd ? crowd.list : [], clear,
+    id, course, ground, parts: C.parts, riders: R, bikes: riders, time, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(heads), heads, runner, banners: (I.barriers || []).map((q) => q.pts), people: crowd ? crowd.list : [], clear,
   };
   map.downhill.past = new RidePast(map.downhill);
   map.attract = {

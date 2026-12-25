@@ -122,7 +122,7 @@ export function sightOf(parts, ground) {
   const d = [0, 0, 0];
   /* a and b are [x, y, z]; `leaves` for a lens that is stood somewhere and
    * can be stood somewhere else, which has no leaf before it either */
-  const through = (map, a, b, leaves) => {
+  const through = (map, a, b, leaves, thin = THIN) => {
     for (let k = 0; k < 3; k += 1) {
       d[k] = b[k] - a[k];
     }
@@ -137,7 +137,7 @@ export function sightOf(parts, ground) {
           for (let k = 0; k < c.length; k += 1) {
             const w = leaves && c[k].leaves ? c[k].leaves : c[k];
             /* nothing is hidden by a rail */
-            if (!(w.rod && w.rod.r < THIN) && hits(w, a, d) && (!w.rod || meets(w.rod, a, d))) {
+            if (!(w.rod && w.rod.r < thin) && hits(w, a, d) && (!w.rod || meets(w.rod, a, d))) {
               return false;
             }
           }
@@ -159,6 +159,9 @@ export function sightOf(parts, ground) {
     return true;
   };
   clear.small = (a, b) => through(small, a, b, false);
+  /* nothing at all, down to a wire: for the hand's breadth in front of a lens,
+   * where a pole is the whole picture */
+  clear.nose = (a, b) => through(cells, a, b, false, 0) && through(small, a, b, false, 0);
   /*
    * The height that is clear of everything standing over the square from a to
    * b, `air` metres round and starting from y: a house is gone over, and a

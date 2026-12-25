@@ -61,6 +61,11 @@ const SEEN = {
  * time each swap (4,400 at 90 m in a Perth suburb) and nobody could hit one. */
 const SOLID_R = 60;
 const SOLIDS_A_FRAME = 600;
+/* A start is ready when the largest squares this near are there, with all
+ * that is cut out of them: one fine square missing would leave the whole of
+ * its largest one coarse. They are made first, and the rest comes as it does
+ * in flight, half a kilometre off and more. */
+const START_R = 220;
 /* What is wanted is worked out again every so many metres. */
 const WISH_STEP = 6;
 const SOLID_STEP = 14;
@@ -230,10 +235,11 @@ export class Stream {
     }
   }
 
-  /* All of it round the start, behind the loading screen. */
+  /* The streets round the start, behind the loading screen. */
   async ready(eye, onPart = () => {}) {
     const from = performance.now();
     let most = 1;
+    this.heard = () => {};
     for (;;) {
       this.wish(eye);
       while (this.queue.length) {
@@ -243,10 +249,10 @@ export class Stream {
       while (this.solids(eye)) {
         /* every step of it now */
       }
-      const left = this.owed;
+      const left = this.near;
       most = Math.max(most, left);
       onPart(1 - left / most);
-      /* the far squares may still be on their way after a slow while */
+      /* some of it may still be on its way after a slow while */
       if ((!left && !this.queue.length) || performance.now() - from > 25000) {
         break;
       }
@@ -322,6 +328,8 @@ export class Stream {
     this.at = [eye.x, eye.z];
     this.round = (this.round || 0) + 1;
     this.owed = 0;
+    /* and how much of that is near */
+    this.near = 0;
     const { reach } = this.seen;
     const split = this.seen.split.map((d) => d * this.fit);
     /* in a crowded city at speed the walls going by are drawn flat: the
@@ -350,8 +358,12 @@ export class Stream {
     };
     const wanted = (q) => {
       q.want = this.round;
+      const owe = (n) => {
+        this.owed += n;
+        this.near += q.core ? n : 0;
+      };
       if (!q.data) {
-        this.owed += 1;
+        owe(1);
         if (!q.asked && !(q.after > now)) {
           todo.push(q);
         }
@@ -363,7 +375,7 @@ export class Stream {
       swaps += q.was || (q.stale && q.asked) ? 1 : 0;
       this.want(q, 'g', true);
       if (q.level) {
-        this.owed += isUp(q) ? 0 : 1;
+        owe(isUp(q) ? 0 : 1);
         return;
       }
       const half = q.s / PARTS;
@@ -381,7 +393,7 @@ export class Stream {
         /* the flat one stays until the whole one is all there */
         this.want(q, FF[k], !(all && full && full.done));
       }
-      this.owed += isUp(q) ? 0 : 1;
+      owe(isUp(q) ? 0 : 1);
     };
     /* each puts what to show for a square on the pile, and answers whether
      * that covers it */
@@ -402,9 +414,10 @@ export class Stream {
       }
       return ok;
     };
-    const visit = (level, i, j) => {
+    const visit = (level, i, j, core) => {
       const q = this.node(level, i, j);
       q.d = away(q);
+      q.core = core ?? q.d < START_R;
       q.seen = this.round;
       q.split = level > 0 && q.d < split[level - 1] * (q.split ? 1.12 : 1);
       if (!q.split) {
@@ -418,7 +431,7 @@ export class Stream {
       const from = shown.length;
       let ok = true;
       for (let k = 0; k < 4; k += 1) {
-        ok = visit(level - 1, i * 2 + (k & 1), j * 2 + (k >> 1)) && ok;
+        ok = visit(level - 1, i * 2 + (k & 1), j * 2 + (k >> 1), q.core) && ok;
       }
       if (ok) {
         return true;
@@ -496,7 +509,7 @@ export class Stream {
       const [cx, cz] = [q.x + q.s / 2 - eye.x, q.z + q.s / 2 - eye.z];
       const l = Math.hypot(cx, cz) || 1;
       const toward = (cx * this.going[0] + cz * this.going[1]) / l;
-      return (q.d * (1.35 - 0.35 * toward)) / q.s - q.level * 0.2;
+      return (q.d * (1.35 - 0.35 * toward)) / q.s - q.level * 0.2 + (this.heard && !q.core ? 100 : 0);
     };
     if (!todo.length && stale.length && !swaps) {
       todo.push(stale.reduce((a, b) => (need(b) < need(a) ? b : a)));

@@ -80203,3 +80203,20 @@ rainforest, the primids the red sea , hawaii".
 - While a square is held twice the detail is not cut for want of room. Holding it up for as long as any square was still
   to be mended was tried: on High the pieces ran out and 75% of the street 100 m ahead was fine where it had been 97.
 - check:live and lint:boot pass. Not run: verify.
+
+### 25 December, near midnight: off once the neighbourhood stands, and paving between towers
+
+- A start waited for every square out to the horizon. It waits now for the largest squares that reach within 220 m
+  (`START_R`, stream.js), whole, and those are made first; the rest fill in behind. Here, headless: Lyon on Low 9.7 s
+  from 12.3, on High 11.6 from 18.6, Perth on Low 7.0 from 8.4, Manhattan on High 9.8 from 14.9.
+- What went wrong: cutting by each square's own distance showed bare blocks at the start, because one missing fine
+  square keeps its whole neighbourhood coarse. The cut is by neighbourhood, never by square.
+- Flown at 25 m/s over Lyon from the first second, against the version before, twice each on High: no holes, nothing
+  late, ticks 1.2 and 1.2 ms at the 99th against 1.1 and 1.1. Of the street 100 m ahead 83 and 85% was fine; before, 73
+  and 97, so that number is too noisy to say which is better.
+- Manhattan had lawns along its avenues. From the air the glass and the shade of towers lean green: Chicago's Loop reads
+  as 45% green, more than the gardens of Lyon. A higher bar for green was tried and cannot part them: at the bar that
+  paved Manhattan, Lyon's courtyards were paved too, and they are full of trees. So it goes by the towers: a block whose
+  buildings spread over it would stand 14 m high is paved between them, but for the parks the map draws (`bulk`,
+  world.js). Fourteen places measured: Lyon 3, Barcelona and the West Village 6 to 12, Manhattan and the Loop 30 to 56.
+- check:live, check:earth, lint:boot and lint:preload pass. Not run: verify. Not yet timed on the owner's PC.

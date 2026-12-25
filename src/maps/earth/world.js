@@ -46,6 +46,9 @@ export const LEAF = 120;
 export const LEVELS = 4;
 /* Houses nobody has mapped are settled a block at a time. */
 export const BLOCK = 480;
+/* A block of towers, by its bulk: measured, Lyon's houses are 3, Barcelona
+ * and the West Village 6 to 12, Manhattan and Chicago's Loop 30 to 56. */
+const TOWERS = 14;
 const CHUNK = 64;
 /* The start stands on a level pad this wide. */
 const PAD = CELL * 1.7;
@@ -875,7 +878,10 @@ export class World {
         h.area = Math.abs(area2(h.p)) / 2;
       }
       /* how much of the block is house: a town centre is paved */
-      b.built = [...buildings.filter((h) => holds(box, h.box[0], h.box[1]) && !h.low), ...b.houses].reduce((t, h) => t + h.area, 0) / (BLOCK * BLOCK);
+      const stand = [...buildings.filter((h) => holds(box, h.box[0], h.box[1]) && !h.low), ...b.houses];
+      b.built = stand.reduce((t, h) => t + h.area, 0) / (BLOCK * BLOCK);
+      /* and how high it would stand spread over the whole of it, in metres */
+      b.bulk = stand.reduce((t, h) => t + h.area * (h.h || 6), 0) / (BLOCK * BLOCK);
       const lane = this.find('ways', wide);
       const taken = new Taken();
       const streets = new Taken();
@@ -932,6 +938,11 @@ export class World {
     const lush = this.lush(x, y);
     if (lush === null) {
       return b.built > 0.24 && !b.green ? 'paved' : '';
+    }
+    if (b.bulk > TOWERS && b.built > 0.3 && !b.green) {
+      /* from the air their glass and their shade are green: no lawns, then,
+       * but the parks the map draws. Towers in a park cover less than this. */
+      return 'paved';
     }
     /* of what is neither roof nor road, how much is green */
     const share = lush / Math.max(0.25, 0.8 - b.built);

@@ -176,6 +176,7 @@ const CSS = `
    window, and off a phone */
 .gs .gs-foot.is-results .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .gs .gs-foot.is-results .gs-more button { font-size: 13.5px; padding-inline: 3px; }
+.gs:lang(ru) .gs-foot.is-results .gs-more:has(> button:nth-child(5)) button { font-size: 12.5px; letter-spacing: -.03em; padding-inline: 1px; }
 @media (max-width: 480px) { .gs .gs-foot.is-results .gs-more:has(> button:nth-child(4)) { gap: 6px; } .gs .gs-foot.is-results .gs-more button { font-size: 12px; padding-inline: 1px; } }
 @media (max-height: 480px) { .gs .gs-foot.is-results .gs-more button { font-size: 12px; } }
 /* another go and Film it, side by side: two thirds and a third */
@@ -247,6 +248,13 @@ const CSS = `
   .gs .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(4)) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .gs .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(4)) .gs-first { grid-template-columns: minmax(0, 2fr) minmax(max-content, 1fr); }
   .gs .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(4)) .gs-more button { font-size: 12px; padding-inline: 2px; letter-spacing: 0; }
+}
+/* and a smaller one as well when there are five and the words are not English:
+ * each had 46 to stand in and Einrichten was Einrich. The rows above scroll. */
+@media (max-height: 380px) {
+  .gs:not(:lang(en)) .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(5)) { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .gs:not(:lang(en)) .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(5)) .gs-first { grid-template-columns: minmax(0, 2fr) minmax(max-content, 1fr); }
+  .gs:not(:lang(en)) .gs-foot.is-results:not(:has(.gs-next)):has(.gs-more > :nth-child(5)) .gs-acts button { min-height: 38px; }
 }
 /* and where that is still too much, a phone smaller again or one held
    upright, the rows scroll and the buttons do not */

@@ -61,6 +61,7 @@ const CSS = `
 .fs-foot { position: absolute; left: max(3.4vw, env(safe-area-inset-left)); right: max(3.4vw, env(safe-area-inset-right)); bottom: 0; height: var(--low); display: flex; align-items: center; gap: 14px; transition: opacity .25s; }
 .fs-foot .fs-play { min-width: 84px; }
 .fs-time { font: 800 14px/1 var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fs-cam { margin-right: -6px; font: 900 11px/1 var(--ui-font); letter-spacing: .12em; text-transform: uppercase; color: #fff6e0; opacity: .7; white-space: nowrap; }
 .fs-strip { position: relative; flex: 1; height: 34px; cursor: pointer; touch-action: none; }
 .fs-strip::before { content: ''; position: absolute; left: 0; right: 0; top: 13px; height: 8px; background: #fff6e044; }
 .fs-strip i { position: absolute; left: 0; top: 13px; height: 8px; width: 100%; background: var(--amber); transform-origin: 0 50%; transform: scaleX(0); }
@@ -83,6 +84,11 @@ const CSS = `
 .fs-title span { display: inline-block; margin-top: 14px; padding: 8px 14px; background: var(--i); font: 900 italic 18px/1.1 var(--ui-font); }
 .fs-end { box-sizing: border-box; position: absolute; left: 50%; top: 50%; width: min(620px, calc(100vw - 36px)); max-height: 86vh; overflow: auto; transform: translate(-50%, -50%) rotate(-1deg); padding: 24px 28px; color: var(--i); background: var(--cream); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); }
 .fs-end[hidden], .fs [hidden] { display: none; }
+/* the card lands, as the results sheet does (its own transform is the start
+ * point: a scale of its own would slide it in from a corner) */
+.fs-end { animation: fs-in .2s cubic-bezier(.2,1.4,.4,1); }
+@keyframes fs-in { from { transform: translate(-50%, -50%) rotate(-1deg) scale(.92); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fs-end { animation: none; } }
 .fs-end h2 { margin: 0 0 4px; font: 900 italic 42px/1 var(--ui-font); }
 .fs-end p { margin: 8px 0 0; font: 800 16px/1.45 var(--ui-font); }
 .fs-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
@@ -95,7 +101,7 @@ const CSS = `
 @media (max-width: 1180px) { .fs-keys { white-space: normal; max-width: 350px; text-align: right; } }
 @media (max-width: 760px), (max-height: 480px), (pointer: coarse) { .fs-keys { display: none; } .fs-x { margin-left: auto !important; } }
 @media (max-width: 760px), (max-height: 480px) {
-  .fs { --bar: 58px; } .fs-name, .fs-time { display: none; } .fs button { padding: 6px 10px; font-size: 13px; } .fs-foot { gap: 9px; } .fs-foot .fs-play { min-width: 68px; }
+  .fs { --bar: 58px; } .fs-name, .fs-time, .fs-cam { display: none; } .fs button { padding: 6px 10px; font-size: 13px; } .fs-foot { gap: 9px; } .fs-foot .fs-play { min-width: 68px; }
   .fs-by { font-size: 16px; } .fs-mark { font-size: 15px; } .fs-title b { -webkit-text-stroke-width: 10px; }
   .fs-end h2 { font-size: 30px; } .fs-end { padding: 14px 18px; } .fs-end p { font-size: 14px; } .fs-row { margin-top: 12px; }
   .fs-steam { margin-top: 14px; padding: 10px 12px 12px; } .fs-steam b { font-size: 19px; } .fs-steam p { margin-top: 4px; }
@@ -186,8 +192,10 @@ export class FilmScreen {
     this.time = el('span', 'fs-time', '');
     foot.append(this.play, this.strip, this.time);
     if (film.views && film.views.length > 1) {
+      /* named for what pressing it changes: the camera's own name on a
+       * button by the clock did not say it was one */
       this.viewBtn = this.button(film.views[this.view], () => this.nextView());
-      foot.append(this.viewBtn);
+      foot.append(el('span', 'fs-cam', 'Camera'), this.viewBtn);
     }
     if (STEAM_EDITION && film.canvas) {
       this.saveBtn = this.button('Save film', () => this.save());

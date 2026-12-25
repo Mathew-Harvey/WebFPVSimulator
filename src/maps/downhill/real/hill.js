@@ -43,6 +43,8 @@ export class Hill extends Pole {
     this.people = [];
     /* the hundreds behind them, a place each: [{ far, at: [{ x, y, z, face, up }] }] */
     this.throng = [];
+    /* cows, sheep or deer (../herd.js draws them) */
+    this.beasts = [];
     this.trees = [];
     this.rocks = [];
     this.panes = [];
@@ -73,6 +75,30 @@ export class Hill extends Pole {
       }
     }
     return false;
+  }
+
+  /*
+   * An animal, one kind of them to a hill: `way` is where its nose points,
+   * `up` whether its head is, or in the grass. What a quad can fly into is
+   * here and what is seen of it in ../herd.js.
+   */
+  beast(kind, x, y, z, way, up, coat) {
+    const P = (u, h) => [x + way[0] * u, y + h, z + way[1] * u];
+    const [body, poll, nose, r] = {
+      cow: [[-0.56, 1.02, 0.42, 1.04, 0.38], up ? [1.24, 1.42] : [0.96, 0.46], up ? [1.54, 1.21] : [1.2, 0.18], [0.2, 0.13]],
+      sheep: [[-0.24, 0.68, 0.2, 0.69, 0.3], up ? [0.58, 0.94] : [0.55, 0.4], up ? [0.78, 0.84] : [0.68, 0.18], [0.14, 0.09]],
+      deer: [[-0.38, 0.98, 0.28, 0.98, 0.21], up ? [0.72, 1.5] : [0.72, 0.5], up ? [0.98, 1.4] : [0.88, 0.2], [0.11, 0.08]],
+    }[kind];
+    const own = { kind: 'wall', name: kind, draw: false };
+    this.cap('dhCedar', P(body[0], body[1]), P(body[2], body[3]), body[4], own);
+    this.cap('dhCedar', P(body[2], body[3]), P(...poll), r[0], own);
+    this.cap('dhCedar', P(...poll), P(...nose), r[1], own);
+    this.beasts.push({ kind, x, y, z, way, up: Boolean(up), coat });
+  }
+
+  /* And one that goes across the track now and then (../herd.js crossingsOf). */
+  stag() {
+    this.beasts.push({ kind: 'deer', wild: true, up: true, coat: 'stag', x: 0, y: 0, z: 0, way: [1, 0] });
   }
 
   /* Triangles in the world, [x, y, z, ...], the outside the side they run

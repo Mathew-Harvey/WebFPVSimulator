@@ -627,7 +627,7 @@ void main() {
  * What trees are painted with: { near, far, depth, time, wear, dispose }.
  * `eye` is where the lens was when the lists were written and how far out
  * they go. `wear(light, scene)` is told the light when there is one, and
- * nothing is drawn before it.
+ * nothing is drawn before it; `relight(light, scene)` when it has changed.
  */
 export function foliagePaint({ low, eye }) {
   shared = shared || drawings();
@@ -725,6 +725,33 @@ void main() {
     };
     depth.customProgramCacheKey = () => 'dhBoughDepth';
   }
+  /* the lights as they stand, for sums done here and not by the renderer */
+  const lamps = (sun, scene) => {
+    const colour = (l) => l.color.clone().multiplyScalar(l.intensity);
+    const fills = [];
+    const sky = new THREE.Color(0, 0, 0);
+    const earth = new THREE.Color(0, 0, 0);
+    scene.traverse((o) => {
+      if (o.isHemisphereLight) {
+        sky.add(colour(o));
+        earth.add(o.groundColor.clone().multiplyScalar(o.intensity));
+      } else if (o.isAmbientLight) {
+        sky.add(colour(o));
+        earth.add(colour(o));
+      } else if (o.isDirectionalLight && o !== sun) {
+        o.updateMatrixWorld();
+        o.target.updateMatrixWorld();
+        fills.push({ c: colour(o), d: o.getWorldPosition(new THREE.Vector3()).sub(o.target.getWorldPosition(new THREE.Vector3())).normalize() });
+      }
+    });
+    while (fills.length < 2) {
+      fills.push({ c: new THREE.Color(0, 0, 0), d: new THREE.Vector3(0, 1, 0) });
+    }
+    return {
+      uDhSunC: colour(sun), uDhFillC: fills.slice(0, 2).map((q) => q.c), uDhFillD: fills.slice(0, 2).map((q) => q.d), uDhSky: sky, uDhEarth: earth,
+    };
+  };
+  let lit = null;
   return {
     near,
     far,
@@ -733,39 +760,17 @@ void main() {
     /* `light` is ./light.js's lightOf. The lamps are the scene's own. */
     wear(light, scene) {
       const { uniforms: u, sun } = light;
-      const colour = (l) => l.color.clone().multiplyScalar(l.intensity);
-      const fills = [];
-      const sky = new THREE.Color(0, 0, 0);
-      const earth = new THREE.Color(0, 0, 0);
-      scene.traverse((o) => {
-        if (o.isHemisphereLight) {
-          sky.add(colour(o));
-          earth.add(o.groundColor.clone().multiplyScalar(o.intensity));
-        } else if (o.isAmbientLight) {
-          sky.add(colour(o));
-          earth.add(colour(o));
-        } else if (o.isDirectionalLight && o !== sun) {
-          o.updateMatrixWorld();
-          o.target.updateMatrixWorld();
-          fills.push({ c: colour(o), d: o.getWorldPosition(new THREE.Vector3()).sub(o.target.getWorldPosition(new THREE.Vector3())).normalize() });
-        }
-      });
-      while (fills.length < 2) {
-        fills.push({ c: new THREE.Color(0, 0, 0), d: new THREE.Vector3(0, 1, 0) });
-      }
       const fog = scene.fog || { color: new THREE.Color(1, 1, 1), near: 1e6, far: 2e6 };
-      const lit = {
+      lit = {
         ...u,
-        uDhSunC: { value: colour(sun) },
-        uDhFillC: { value: fills.slice(0, 2).map((q) => q.c) },
-        uDhFillD: { value: fills.slice(0, 2).map((q) => q.d) },
-        uDhSky: { value: sky },
-        uDhEarth: { value: earth },
         uDhNearM: { value: sun.shadow.matrix },
         fogColor: { value: fog.color },
         fogNear: { value: fog.near },
         fogFar: { value: fog.far },
       };
+      for (const [k, value] of Object.entries(lamps(sun, scene))) {
+        lit[k] = { value };
+      }
       for (const m of [near, far]) {
         Object.assign(m.uniforms, lit);
         m.defines = {};
@@ -779,6 +784,12 @@ void main() {
           m.defines.DH_PLAIN = '';
         }
         m.needsUpdate = true;
+      }
+    },
+    /* another hour (./hours.js): the same lights, turned */
+    relight(light, scene) {
+      for (const [k, value] of Object.entries(lamps(light.sun, scene))) {
+        lit[k].value = value;
       }
     },
     dispose() {

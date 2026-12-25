@@ -136,6 +136,16 @@ export class Wear {
     return this.fuel / LITRE;
   }
 
+  /* The car as its driver has set it, `spec` its own numbers (winged in
+   * ./help.js). */
+  built(spec) {
+    if (spec !== this.own) {
+      this.own = spec;
+      this.heavy = null;
+      this.lay();
+    }
+  }
+
   /* All of it on the car, or none of it. */
   lay() {
     const { model } = this;

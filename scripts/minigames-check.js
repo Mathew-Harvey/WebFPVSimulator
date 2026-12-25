@@ -2415,6 +2415,24 @@ async function sceneGtSound() {
     check('rolling straight its tyres have nothing to say', roll.tyres < roll.engine - 18, JSON.stringify(roll));
     check('asked for too much of a bend they are as much to hear as the engine', wide.tyres > wide.engine - 5 && wide.tyres > wide.air + 5, JSON.stringify(wide));
     check('and locked under the brakes they are over it', lock.tyres > lock.engine && lock.tyres > roll.tyres + 18, JSON.stringify(lock));
+    /* what it comes back off: a wall on one side is heard on that side, both
+     * of them and a roof make it no more than a little louder, and under a
+     * roof it goes on after it has stopped */
+    const back = JSON.parse(await ev(`
+      const { CarSound } = await import('/src/car/carsound.js');
+      const run = async (o) => {
+        const oc = new OfflineAudioContext(2, 44100 * 1.6, 44100);
+        const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+        const snd = new CarSound({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0.5 } }, { voice: 'gt10', redline: 8500, level: 0.36, echo: true });
+        const h = { rpm: 7000, load: 1, boost: 0, blow: 0, cut: 0, gear: 4, v: 45, loose: 0, scrape: 0, crowd: 0, kerb: 0, inside: 0, pushF: 0, skidF: 0, pushL: 0, skidL: 0, pushR: 0, skidR: 0, spin: 0, abs: 0, ...o };
+        for (let i = 0; i < 90; i += 1) oc.suspend(Math.max(0.001, i / 60)).then(() => { snd.frame(1000 / 60, h, false); if (i === 66) { snd.engine.disconnect(); snd.wash.g.disconnect(); snd.wind.g.disconnect(); snd.whineG.disconnect(); } oc.resume(); });
+        const b = await oc.startRendering(); const db = (d, x, y) => { let q = 0; for (let i = Math.round(44100 * x); i < 44100 * y; i += 1) q += d[i] * d[i]; return +(10 * Math.log10(q / ((y - x) * 44100) + 1e-12)).toFixed(1); };
+        const [l, r] = [b.getChannelData(0), b.getChannelData(1)]; let top = 0; for (const v of l) top = Math.max(top, Math.abs(v)); return { l: db(l, 0.6, 1.05), r: db(r, 0.6, 1.05), tail: db(l, 1.16, 1.24), top: +top.toFixed(2) };
+      };
+      return JSON.stringify({ open: await run({ wallL: 14, wallR: 14 }), left: await run({ wallL: 2.2, wallR: 14 }), between: await run({ wallL: 2.2, wallR: 2.6 }), roof: await run({ wallL: 14, wallR: 14, roof: 1 }) });`));
+    check('beside a wall the car comes back from that side of it', back.left.l > back.left.r + 0.4 && Math.abs(back.open.l - back.open.r) < 0.2, JSON.stringify([back.open, back.left]));
+    check('between two, and under a roof, it is fuller and not much louder', back.between.l < back.open.l + 4 && back.roof.l > back.open.l && back.roof.l < back.open.l + 4 && back.roof.top < 0.95, JSON.stringify([back.between, back.roof]));
+    check('and under a roof it goes on for a moment', back.roof.tail > back.open.tail + 15, `${back.roof.tail} and ${back.open.tail} dB`);
     /* A hard stop the way it is driven, with the brakes' own help: three
      * seconds of it changed what came out of the speakers by one decibel on
      * the owner's machine, and that is where a race car's tyres are heard. It

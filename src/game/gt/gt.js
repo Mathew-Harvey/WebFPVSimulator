@@ -261,7 +261,8 @@ export function bestOf(car, help = 0, id = ring().id) {
   if (!(b && b.t > (PLANS[id] ? 20 : 5) && b.t < 1800 && Array.isArray(b.splits))) {
     return null;
   }
-  if (b.t < FLOOR * idealOf(car, id)) {
+  const ideal = idealOf(car, id);
+  if (b.t < FLOOR * ideal) {
     /* no lap of it: it goes, and so does its ghost */
     try {
       localStorage.removeItem(BEST_KEY + key);
@@ -270,6 +271,13 @@ export function bestOf(car, help = 0, id = ring().id) {
       /* it is not shown, whatever is kept */
     }
     return null;
+  }
+  /* The medal it is good for, kept with it, so that the page a track is
+   * picked on can show it with the road not up (src/ui/trackpage.js). */
+  const m = ideal ? reached(b.t, ideal) : 0;
+  if (ideal && m !== (b.m || 0)) {
+    b.m = m;
+    write(BEST_KEY + key, b);
   }
   return b;
 }
@@ -2146,7 +2154,7 @@ export class GtGame {
     const medal = better && ideal ? reached(e.time, ideal) : 0;
     const fresh = medal > (was && ideal ? reached(was.t, ideal) : 0);
     if (better) {
-      this.best = { t: e.time, splits: e.splits, by: this.marks };
+      this.best = { t: e.time, splits: e.splits, by: this.marks, m: medal };
       /* the best there was before this race, for how much was taken off it */
       this.bestWas = this.newBest ? this.bestWas : (was ? was.t : 0);
       write(BEST_KEY + listOf(p.car, p.help), this.best);
@@ -2657,7 +2665,7 @@ export class GtGame {
     fact('Top speed', `${Math.round(this.top * 3.6)} km/h`);
     const up = c.slot + 1 - place;
     fact(up < 0 ? 'Places lost' : 'Places made', String(Math.abs(up)));
-    fact('Contacts', String(c.hits));
+    fact('Contacts', String(c.bumps));
     const ideal = this.here ? 0 : idealOf(this.prefs.car);
     left.append(facts);
     /* the three laps to beat, the ones there have been filled in, drawn as
@@ -4060,7 +4068,7 @@ export class GtGame {
     }
     A.music.setUnder(UNDER);
     const spec = this.player.spec;
-    this.sounds.set('me', new CarSound(A, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: LOUD }));
+    this.sounds.set('me', new CarSound(A, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: LOUD, echo: true }));
     if (this.race.cars.length > 1) {
       /* two others, the nearest: anybody further is under these */
       for (let i = 0; i < 2; i += 1) {
@@ -4094,8 +4102,39 @@ export class GtGame {
     h.crowd = this.crowdAt(this.player.x, this.player.z);
     h.pop = m.throttleAt < 0.05 && m.rpm > m.spec.redline * 0.62 && Math.sin(this.t * 9.7) > 0.72;
     h.kerb = this.kerb ? clamp(m.speed / 40, 0.2, 1) : 0;
+    this.around(h);
     S.frame(dtMs, h, paused);
     this.hearOthers(dtMs, paused, this.player.x, this.player.z, m.vx, m.vz, -this.player.hz, this.player.hx);
+  }
+
+  /* What stands by the road to be heard in: the wall on either side, and
+   * whether there is a roof. That is asked once for each four metres of a lap
+   * and kept, a little in front of the car, and never twice in a frame. */
+  around(h) {
+    const R = this.R;
+    const c = this.player;
+    if (this.here || !R.edge) {
+      return;
+    }
+    const { i } = c.at;
+    h.wallL = R.edge[0][i] + c.d;
+    h.wallR = R.edge[1][i] - c.d;
+    const n = Math.max(1, Math.round(4 / R.step));
+    const roofs = this.roofs || (this.roofs = new Int8Array(Math.ceil(R.n / n)));
+    const a = Math.floor(((i + Math.round((c.speed * 0.25) / R.step)) % R.n) / n);
+    if (!roofs[a]) {
+      const p = this.roofAt || (this.roofAt = [0, 0, 0]);
+      const q = this.roofTo || (this.roofTo = [0, 0, 0]);
+      const j = a * n;
+      p[0] = R.x[j];
+      p[1] = R.y[j] + 2;
+      p[2] = R.z[j];
+      q[0] = p[0];
+      q[1] = p[1] + 11;
+      q[2] = p[2];
+      roofs[a] = this.dh.clear(p, q) ? 1 : 2;
+    }
+    h.roof = roofs[Math.floor(i / n)] === 2 ? 1 : 0;
   }
 
   hearOthers(dtMs, paused, x, z, vx, vz, rx, rz) {
@@ -4536,6 +4575,12 @@ export class GtGame {
       return true;
     }
     return false;
+  }
+
+  /* Whether the set up page is what is up: the pause over it has no run to
+   * start again and no set up to go to. */
+  onSetUp() {
+    return this.state === 'garage';
   }
 
   restart() {

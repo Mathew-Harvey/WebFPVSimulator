@@ -435,7 +435,7 @@ export class Race {
       /* where it is on the lap, for everybody's eyes */
       s: 0, d: 0, speed: 0, on: true, lap: 0, dist: 0, place: 0, pace: c.bot ? c.bot.pace : 1,
       lapStart: 0, sector: 0, splits: [0, 0, 0], best: Infinity, last: 0, lapOk: true, warns: 0, penalty: 0, done: false, time: 0,
-      off: 0, hits: 0, wall: 0, walls: circuit().touch ? null : wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, struck: -99, wrong: 0, free: 0, freeT: 0, backs: 0, told: false, slowAt: null,
+      off: 0, hits: 0, bumps: 0, wall: 0, walls: circuit().touch ? null : wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, struck: -99, wrong: 0, free: 0, freeT: 0, backs: 0, told: false, slowAt: null,
       ...c,
     };
     /* when it went by each fifty metres of the race, the last 256 of them */
@@ -845,6 +845,8 @@ export class Race {
     if (this.t - last < 0.12 && hard < 4) {
       return;
     }
+    /* (a long lean on somebody is one, however often it is heard) */
+    a.bumps += this.t - last > 1.2 ? 1 : 0;
     a.knockT = this.t;
     a.hits += 1;
     this.say('hit', a, {

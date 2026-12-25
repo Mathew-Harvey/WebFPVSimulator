@@ -26,6 +26,11 @@
  * AND THE ROAD UNDER ALL THAT stays under it, with the wind: they are how
  * fast, and the engine and the tyres are what is happening.
  *
+ * WHAT IT COMES BACK OFF, with `echo`: a wall beside the road gives the engine,
+ * the tyres and the bangs back from its own side, as much later as it is far,
+ * so a car against a pit wall and one going away from it are two sounds; and
+ * under a roof all of it goes on a moment after it has stopped.
+ *
  * `lite` is another car: its engine and its tyres, at a distance, on one
  * side, with the pitch its coming and going gives it.
  *
@@ -460,10 +465,11 @@ export function heardOf(m, h) {
 }
 
 export class CarSound {
-  constructor(audio, { voice = 'six', lite = false, redline = 7800, level = 1, slick = voice.startsWith('gt') } = {}) {
+  constructor(audio, { voice = 'six', lite = false, echo = false, redline = 7800, level = 1, slick = voice.startsWith('gt') } = {}) {
     this.audio = audio;
     this.voiceName = voice;
     this.lite = lite;
+    this.echo = echo && !lite;
     this.slick = slick;
     this.redline = redline;
     this.level = level;
@@ -526,6 +532,50 @@ export class CarSound {
     } else {
       this.out.connect(A.preMaster);
     }
+    /* what a wall hears of the car: the engine, the tyres and the bangs, and
+     * not the wind in the driver's ears */
+    this.loud = this.out;
+    if (this.echo) {
+      this.loud = keep(ctx.createGain());
+      this.loud.connect(this.out);
+      const side = (x) => {
+        const late = keep(ctx.createDelay(0.2));
+        late.delayTime.value = 0.03;
+        const dull = filter('lowpass', 3400);
+        const g = keep(ctx.createGain());
+        g.gain.value = 0;
+        this.loud.connect(late);
+        late.connect(dull);
+        dull.connect(g);
+        if (ctx.createStereoPanner) {
+          const pan = keep(ctx.createStereoPanner());
+          pan.pan.value = x;
+          g.connect(pan);
+          pan.connect(this.out);
+        } else {
+          g.connect(this.out);
+        }
+        return { late, g };
+      };
+      this.walls = [side(-0.85), side(0.85)];
+      /* the roof: two ways round, no multiple of one another, each into
+       * itself again */
+      this.roof = keep(ctx.createGain());
+      this.roof.gain.value = 0;
+      const low = filter('lowpass', 1900);
+      this.loud.connect(this.roof);
+      this.roof.connect(low);
+      for (const s of [0.041, 0.067]) {
+        const late = keep(ctx.createDelay(0.2));
+        late.delayTime.value = s;
+        const again = keep(ctx.createGain());
+        again.gain.value = 0.58;
+        low.connect(late);
+        late.connect(again);
+        again.connect(late);
+        late.connect(this.out);
+      }
+    }
     /* the engine: three loops into one filter and one soft clip */
     this.tone = filter('lowpass', 900);
     this.tone.Q.value = 0.8;
@@ -540,7 +590,7 @@ export class CarSound {
     this.engine.gain.value = 0;
     this.tone.connect(clip);
     clip.connect(this.engine);
-    this.engine.connect(this.out);
+    this.engine.connect(this.loud);
     this.loops = (this.lite ? LAYERS.slice(1) : LAYERS).map((rpm) => {
       const src = keep(ctx.createBufferSource());
       src.buffer = loopOf(ctx, this.voiceName, rpm);
@@ -579,7 +629,7 @@ export class CarSound {
      * one filter, or all four as one for a car that is only heard going by;
      * the grit; and the road */
     this.dull = filter('lowpass', 5200);
-    this.dull.connect(this.out);
+    this.dull.connect(this.loud);
     let into = this.dull;
     if (this.slick && !this.lite) {
       const [k, most] = EDGE.press;
@@ -647,7 +697,7 @@ export class CarSound {
     g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
     n.connect(f);
     f.connect(g);
-    g.connect(this.out);
+    g.connect(this.loud);
     this.seedAt = ((this.seedAt || 0) + 0.137) % 1.7;
     n.start(t, this.seedAt, ms / 1000 + 0.02);
     n.onended = () => {
@@ -683,7 +733,8 @@ export class CarSound {
   /*
    * Once a frame. `h`, what is heard: { rpm, load 0 to 1, boost, blow, cut,
    * gear, v m/s, loose 0 to 1, scrape 0 to 1, crowd 0 to 1, kerb 0 to 1,
-   * inside 0 to 1: heard from the seat }, the tyres: { pushF, skidF, pushL, skidL,
+   * inside 0 to 1: heard from the seat, with `echo` wallL, wallR how far off
+   * the wall on each side is, m, and roof 0 to 1 }, the tyres: { pushF, skidF, pushL, skidL,
    * pushR, skidR, the `push` and the `slide` of the wheels, m/s, spin how much
    * faster than the road one turns, m/s }, and for a lite one { near 0 to 1, side
    * -1 to 1, closing m/s, d how far off it is, m }. Whoever has no wheels to read gives howl, m/s of
@@ -847,6 +898,22 @@ export class CarSound {
     to(this.whineG.gain, (0.012 + 0.026 * inside) * clamp(h.v / 12, 0, 1) * (0.4 + 0.6 * h.load), 0.05);
     this.swell = Math.max(0, this.swell - dtMs / 2600);
     to(this.crowd.g.gain, 0.5 * clamp((h.crowd || 0) * 0.5 + this.swell * 0.8, 0, 1) * (1 + 0.2 * Math.sin(t * 5.3)), 0.15);
+
+    if (this.echo) {
+      /* there and back at the speed of sound; one a car's width off is
+       * nearly half of what the car is, and one over ten metres off is nothing */
+      for (let i = 0; i < 2; i += 1) {
+        const far = i ? h.wallR : h.wallL;
+        const much = far > 0 ? clamp(1.08 - far / 10, 0, 1) : 0;
+        if (much === 0 && last[k + 1] === 0) {
+          k += 2;
+        } else {
+          to(this.walls[i].late.delayTime, 0.004 + (2 * clamp(far || 10, 1, 12)) / 343, 0.05);
+          to(this.walls[i].g.gain, 0.55 * much * Math.sqrt(much) * (1 - 0.2 * inside), 0.05);
+        }
+      }
+      to(this.roof.gain, 0.34 * (h.roof || 0), 0.05);
+    }
 
     /* the throttle shut on a full turbo: a flutter that dies away */
     if (h.blow > 0.4 && this.wasBlow <= 0.4) {

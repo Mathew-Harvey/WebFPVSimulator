@@ -86540,6 +86540,38 @@ ABI or the build.
 What went wrong: a method called `changed` took the place of the garage's own of that name, and the arrows no longer
 stood the picked car there. The check of the keys caught it.
 
+## 2026-12-25, GT: Christmas Day, the eleventh and twelfth lists
+
+- **Keys tapped to and fro off the start held the car at 22 km/h.** A key is all the lock there is, and at full lock to
+  one side and then the other every bit of what the engine gave went into the front tyres: with the throttle flat the
+  speed at which the steering help begins never came. Below 7 m/s and pointing down the road, a key or a thumb is eased
+  to less than half of the lock (`Wheel.hold` in help.js). Somebody new on four keys goes from 9.7th to 1.8th on Ryusei
+  Ring and from 10.1st to 4.3rd on Golden Ridge, 14 to 19 s quicker over three laps.
+- **Full help holds off the car in front** (`mind()`): with help on every pedal it still let a beginner drive into the back
+  of a queue. Hard hits into somebody's back went from 25 to 14 over four set ups, and no place was lost by it.
+- "Contacts" in the results counts one long lean once, where it counted each time the two shapes met.
+- **The car is heard off what stands round it.** A wall gives the engine and the tyres back from its own side, as much
+  later as it is far off (over ten metres is nothing), and under a roof or a bridge they go on a moment after they stop
+  (`echo` in src/car/carsound.js, the player's own race car only: drift's cars and the rivals are as they were). The roofs
+  are asked for once per four metres of a lap and kept.
+- Somebody new on a pad was driven too: with Full help 1st and 2nd, never off the road. With less help they run wide,
+  because a trigger held flat is taken as meant, which is what those settings are. Left as it is.
+
+Latency: the input path has one multiplication more below 7 m/s and a loop over the cars in front with Full help. The
+echo is seven sound nodes on the browser's own sound thread and three values a frame, and a sight line up to the roof
+once per four metres, 2 to 17 ms for a whole lap of asking, in node. No draw more. Proxies: there is no GPU here.
+
+What went wrong: the new check, "somebody a little late on two keys gets away from the start", asked for 75 km/h after
+eight seconds at every help setting, and missed on Mount Banksia with no help at all (56 and 67). Looked at second by
+second the car slid once by 22 degrees, touched two cars and was past 125 km/h at 14 s: not the trap. So there it is asked
+whether it gets over 100 at all within 14 s, and the other three settings are asked what they were. It fails on the
+code before this on all three tracks tried, with the car held at 22, 23 and 33 km/h.
+
+Checked: check:gt on all nine tracks on the eleventh list's code (one miss, the one above), then its first race part again
+on all nine with the check as it now stands and the echo in; minigames-check gt, gtshots, gttouch, gtwheel, gtload, gtcup,
+gtsound and drift; together-shots gt; check:loud (before the merge of the release branch); ride-monkey 69 and 70;
+lint:preload; lint:i18n; a seeded race is the same as before, so the filmed ones stand. `npm run verify` not run: no change
+to the plant, the ABI or the build. Nobody has listened to the echo: it is measured, not heard.
 ## 2026-12-25: a new best is stamped onto its Mini games card
 
 - Beat your time, leave, and the card stamps it down as you watch. Only one that changed; nothing on the first look; off for reduced motion.

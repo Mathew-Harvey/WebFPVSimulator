@@ -80368,7 +80368,7 @@ rainforest, the primids the red sea , hawaii".
 - Then a field in Kansas was an orchard on High: a dark green crop is taken for leaves in a sharp picture. A tree that only
   the picture shows is not planted on a field now. One the map of heights measured still is.
 
-### 26 December, 5 AM (Perth): mountains, coasts and dead cities
+### 26 December, 4:40 AM (Perth): mountains, coasts and dead cities
 
 - Thirty more places looked at: mountains, cliffs, islands, ruins. Lofoten, Yosemite, Milford Sound, Ha Long and Santorini
   were right. What was not:
@@ -80384,7 +80384,7 @@ rainforest, the primids the red sea , hawaii".
 - Flights on Low over Yosemite and Machu Picchu: no holes, nothing starved, 99th tick 0.8 and 0.7 ms.
 - check:live (four new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
 
-### 26 December, 5:30 AM (Perth): building the land costs less, and the far half of a city comes sooner
+### 26 December, 5 AM (Perth): building the land costs less, and the far half of a city comes sooner
 
 - Where a square's time goes, by profile: a third of it was lists of numbers grown one at a time, and clearing up after them.
   Crowns are written into room made once, walls into runs that grow three times over, `bin` remembers the last paint, and a
@@ -80396,7 +80396,7 @@ rainforest, the primids the red sea , hawaii".
 - Went wrong: sending for the outer tiles while the start loads also did it, and made Tokyo's start 7 s longer. Thrown out.
 - check:live, check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
 
-### 26 December, 6 AM (Perth): cities stand as high as they do
+### 26 December, 5:15 AM (Perth): cities stand as high as they do
 
 - `rises.js`: the European Commission's survey of building heights (GHS-BUILT-H R2023A, CC BY 4.0, NOTICE), the mean of every
   ninety metres of the Earth, read from its one 6 GB file by the piece: three small requests a flight, 80 to 730 kB. It holds up
@@ -80413,7 +80413,7 @@ rainforest, the primids the red sea , hawaii".
   its room and brings the detail in by 15% as crowded cities do. Ticks at the 99th unchanged, 0.7 to 1.0 ms. No holes.
 - check:live (five new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
 
-### 26 December, 6:40 AM (Perth): the tiled squares
+### 26 December, 5:30 AM (Perth): the tiled squares
 
 - Samarkand's three gates were glass offices, being slabs over 26 m. `TILED` (books.js) is sixteen such places, from Bukhara to
   Isfahan: a gate is brick with one great pointed door and bands of tile, a dome is turquoise (one new paint), and the long

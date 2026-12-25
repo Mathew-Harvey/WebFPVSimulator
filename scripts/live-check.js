@@ -1019,6 +1019,20 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(a.tower.length === 2 && tower.h === 60 && tower.box[0] - hall.box[0] > 0.15 && hall.box[3] - tower.box[3] > 0.15, 'a tower stands just inside the wall it shares with its hall, and what is all in the hall is not drawn', `${a.tower.length}`);
 }
 
+/* a drive that ends at a church's door is taken the other way */
+{
+  const w = new World(30.25, -97.75);
+  w.tall = () => 2;
+  w.face(0);
+  const [i, j] = w.tileAt(0, 0);
+  const u = (list) => list.map(([x, y]) => { const [e, n] = w.east(x, y); return [w.X + e / w.m - i, w.Y - n / w.m - j]; });
+  const drive = { type: 2, tags: { class: 'minor' }, lines: [u([[-120, 0], [18, 0]])] };
+  const church = { type: 3, tags: { render_height: 20 }, lines: [u([[24, 20], [60, 20], [60, -20], [24, -20]])] };
+  w.tilesOf([-500, -500, 500, 500]).forEach(([a, b]) => w.give(a, b, a === i && b === j ? { transportation: [drive], building: [church] } : {}));
+  const s = w.begin();
+  say(Math.cos((s.deg * Math.PI) / 180) < -0.9, 'nobody starts with his nose to a wall when the other way is open', `${Math.round(s.x)}, ${Math.round(s.y)}, ${Math.round(s.deg)}`);
+}
+
 /* the mountains of fire, and what a machine takes for a roof on one */
 {
   const at = (lat, lon, tall, seen) => {

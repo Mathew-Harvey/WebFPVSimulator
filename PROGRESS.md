@@ -80493,3 +80493,13 @@ rainforest, the primids the red sea , hawaii".
   raised as before in Rocinha, Medellin, Kyoto and Lagos.
 - Went wrong: the test for a volcano was given metres where it wanted degrees, and nothing changed for two rounds of pictures.
 - check:live (three new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6:50 AM (Perth): eleven streets from the take off, and which way it faces
+
+- Seen from where a pilot takes off, on High: Hanoi, Tbilisi, Austin, Leeds, Dakar, Dhaka, Jaipur, Oslo, Lima, Bergen. Each reads
+  as its own town. Take off no longer faces a wall when the other way along the street is open (`begin`, world.js), and a street
+  open for less than 40 m costs a start more than one that is not. No crossing is painted under the pads.
+- Left as they are: tiled roofs that run into each other in Hanoi's old quarter, where the outlines overlap, and grass that ends in
+  a straight line where a town's paving does. The second would need the next block's houses, which are not there yet when a
+  square is drawn; a jagged edge was judged worse than a straight one.
+- check:live (one new line), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

@@ -1773,9 +1773,19 @@ export class World {
           }
           const cost = Math.hypot(x, y) + (w.w < 5 ? 40 : 0) + (l < 30 ? 15 : 0) + (1 - this.slope(x, y)) * 4000 + (to && !seen(x, y) ? 70 : 0);
           if (cost < least && free(x, y)) {
-            least = cost;
-            const back = (b[0] - a[0]) * x + (b[1] - a[1]) * y > 0 ? 180 : 0;
-            spawn = { x, y, deg: Math.atan2(b[1] - a[1], b[0] - a[0]) / RAD + back };
+            /* the way that goes past what was asked for, and nobody starts
+             * with his nose to a wall if the other way is open */
+            const [u, v] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+            const past = u * x + v * y;
+            const open = (s) => { let d = 4; while (d < 40 && !walled(x + u * s * d, y + v * s * d)) { d += 4; } return d; };
+            const to1 = past > 0 ? -1 : 1;
+            const [on, off] = [open(to1), open(-to1)];
+            const turn = on < 40 && off > on && Math.abs(past) < 60 ? -to1 : to1;
+            const shut = (40 - (turn === to1 ? on : off)) * 2;
+            if (cost + shut < least) {
+              least = cost + shut;
+              spawn = { x, y, deg: Math.atan2(v, u) / RAD + (turn < 0 ? 180 : 0) };
+            }
           }
         }
       }

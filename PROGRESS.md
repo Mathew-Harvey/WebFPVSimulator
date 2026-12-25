@@ -85187,3 +85187,12 @@ by code, the host changes track. All held. Mended: the card asking a guest to
 follow said "you keep flying here", in a car room; it says "you carry on here"
 now, in nine languages. Looked at and left: a car that left stays at the foot of
 GT's tower, as a car that stopped does. Latency: none (words).
+
+## 2026-12-25: two small faults in the manga pages, found after joining
+
+After the release branch was joined in (drift and surf rounds), walking the pages again:
+
+- GT's manga page set `c.mark` while the shared page now reads `marks` (changed with drift's balloon), so the rival's balloon fell back to its default place and its tail pointed at nobody in particular. GT now hands over the speaker's place and the player's.
+- Drift's page printed the rival's skill name ("Rookie") in English beside their score in every language.
+
+Checked: GT's page after a driven race against three, in German (the tail goes to the rival); drift's battle page in Russian before the second fix. lint:i18n and lint:preload passed after the join. Not flown. Latency: no change.

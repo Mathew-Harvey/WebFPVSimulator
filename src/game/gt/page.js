@@ -210,7 +210,8 @@ export function racePage(G, back) {
       c.height = Math.round(h * u);
       c.getContext('2d').drawImage(from, (from.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
       if (k === 2 && q) {
-        c.mark = placeOf(eye, at, fov, q, w, h);
+        /* who says it, then the player: the balloon keeps off both */
+        c.marks = [placeOf(eye, at, fov, q, w, h), placeOf(eye, at, fov, p, w, h)];
       }
       done(c);
     });

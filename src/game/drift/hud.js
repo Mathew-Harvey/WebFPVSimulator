@@ -132,6 +132,12 @@ const CSS = `${MIRROR_CSS}
 @media (pointer: coarse) { .dr-map { bottom: auto; top: 130px; } .dr-dial { left: 50%; right: auto; margin-left: -104px; bottom: 12px; transform: scale(.62); transform-origin: 50% 100%; } .dr-tip { bottom: auto; top: 86px; } .dr-vs { top: 14px; } }
 /* a phone on its side: the verdict is two columns, and what is over the road is smaller */
 @media (max-height: 480px), (max-width: 560px) { .dr-score { --news: 1.3; } }
+/* in a low window the dial comes up to the card, and what was said lay over the
+ * top of it, and over the mirror of whoever sits: there it is said on the card
+ * itself, over how far off they are */
+@media (min-height: 481px) and (max-height: 640px) and (min-width: 701px) { .dr-quip { left: 5px; right: 5px; top: auto; bottom: 5px; width: auto; max-width: none; min-height: 36px; box-sizing: border-box; padding: 5px 8px 6px; display: grid; place-items: center; font-size: 16px; border-width: 3px; border-radius: 16px; } .dr-quip::before, .dr-quip::after { display: none; } }
+/* and under the card with the mirror in it, a dial with its top showing */
+@media (min-height: 481px) and (max-height: 590px) and (min-width: 701px) { .dr.is-led .dr-dial { transform: scale(.78); transform-origin: 100% 100%; } }
 /* the card is on the left of a small screen, and so is what it says */
 @media (max-height: 480px), (pointer: coarse) and (orientation: portrait) and (max-width: 560px) { .dr-quip { right: auto; left: -4px; top: calc(100% + 11px); max-width: none; white-space: nowrap; padding: 4px 10px 5px; border-width: 3px; font-size: 14px; } .dr-quip::before { right: auto; left: 34px; height: 13px; } .dr-quip::after { display: none; } }
 @media (max-height: 480px) {

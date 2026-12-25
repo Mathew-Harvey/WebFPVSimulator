@@ -86974,6 +86974,42 @@ it is the uneven sizes and the patches of light that make it a wood. A hill seen
 Latency: none in the flight loop. By proxy, the far hills read the paint two times fewer a pixel and do some thirty plain
 sums more, and the trail reads it once less a corner. No graphics card here to time it.
 
+## 2026-12-25, GT: Christmas Day, the fourteenth and fifteenth lists
+
+The fourteenth, how rivals read a car that is not racing. Bad drivers were put in front of them over nine tracks, six races each:
+
+- **A car standing across the road was hit as if it were a point.** A slow car is as wide as it lies now (`lying()` in
+  src/game/gt/driver.js), and is judged by where the racing line goes past it. Hard knocks on one: 50 before, 1 after.
+- **Somebody coming the wrong way** was seen as a car in front that was slow. They ease off, take one side as a place on
+  the road and keep to it. 138 hard knocks before, 41 after: there is not always a side left.
+- **A queue at a stopped car was a row of stopped cars**, each gone round by the next. A car waiting is not stopped.
+- src/maps/gtring/film/gtardennes.js is filmed again (seed 13 as before); the other eight films come out byte for byte.
+
+The fifteenth:
+
+- **A lap to qualify**, the fourth choice of Starting grid (src/game/gt/quali.js). One flying lap against the times the rivals
+  will race with (`gridLap` in race.js), your place counted live; one that does not count gets one more go; then the race
+  from there. Begin again keeps the lap, a new race asks for a new one.
+- **Every lap on the results**, with the place over the line each time.
+- **A rival minds being driven into** (`cross()` in race.js, `sore` in driver.js), for a minute, when it was the player's
+  doing. The bold want the place back and shut every door; the others leave the inside open; and the car says which, once.
+  A player who does nothing but ram, five races on two tracks: 6.4 knocks a race, 6.8 before.
+
+What went wrong. The first rule for a car lying across the road took a crooked slow one just off the lights for one too, and a
+beginner on two keys was put against a wall by the car that braked beside them: only the full check on Mount Banksia saw
+it. `cross()` stopped a race with nobody driving at its first knock, which is every filmed race: running the films again
+found it, and a check has it now. And ride-monkey found an older one: Beside you, pressed on the pause over the garage before
+there was a race, stopped on the race there was not (list nine's). Every row of the pause was then pressed in the garage, at
+the lights, in a race, in qualifying and on the results.
+
+Checked: gt-check on all nine tracks (new parts `astray` and `sore`; the old driver fails `astray` on every one);
+minigames-check gt, gtshots, gtcup, gtquali (new), gttouch, gtload, gtwheel; together-shots gt; ride-monkey seeds 71 and
+72; the nine films run again and the same; lint:i18n, lint:preload. lint:shell has the same seven problems as before.
+`npm run verify` not run: no change to the plant, the ABI or the build. Not driven.
+
+Latency: in the drive, a rival near a car under walking pace asks which way it points, a few sums; nothing drawn more, and
+nothing in the input path. By reading and by the seeded race's own clock, not on a GPU.
+
 ## 2026-12-25, the random tester's find: the pause over the GT garage
 
 A tester that presses random things went round all 36 tracks to the end of a run (`scripts/ride-monkey.js`, seed 41, 30 s each). 35 came through. On `gtreiho` the pause was opened over the garage, where there is no lap and no race, and changing "Beside you" there threw (`goal()` read `this.race.practice` of nothing). With the next medal's car picked already, opening that page threw by itself. `goal()` answers nothing when there is no race. The gt scene of `scripts/minigames-check.js` asks for the pause's words from the garage with that picked, and turns the row. Latency: none, one comparison on a lap, nothing in a quad's flight.
@@ -87003,6 +87039,24 @@ glass at 844 x 390, 740 x 360, 390 x 844 and 360 x 640: `ridetouch` said so. On 
 columns, so all six show where the last was cut. Held up, the time and its badge share a line, and on the shortest
 phones the track's name goes, which is on the gate behind it. Latency: none, the results' styles only.
 
+## 2026-12-25, the set up pages on a phone held sideways, in long words
+
+GT's set up there had "Leave" off the edge of the sheet in Russian (five buttons beside "Race", each as wide as its word),
+and every game's "Assists" label was half under its minus button. Race now gives the five the room it can, they are
+smaller, and the label column is wider with a face that also holds in French, Russian and Portuguese, which had their own
+larger size. Held by a check in the gt scene with Russian words, which failed on the old style (Leave off, labels
+clipped) and passes now.
+
+Checks: minigames-check --only=gt all passed; the other three set up pages measured at 844x390 in Russian. Latency: none.
+
+## 2026-12-25, GT's qualifying and rival words in nine languages
+
+Ahead of the GT thread's merge: the lap to qualify (set up, on the road, pole, the start position with its time) and the
+two lines about a rival you have driven into. "On pole" added for the ghost's name, because "Pole" already means a gate
+pole in the catalogue (German "Stange"); the GT thread was asked to use it.
+
+Checks: lint:i18n ok (7668 strings), the lines translated in German and Japanese by the game's translator. Latency: none.
+
 ## 2026-12-25, bikes: Christmas Day round 18, ridden as somebody new
 
 **The words under the clock lay on it for everybody still being taught.** While the lesson is up its own style moved them
@@ -87020,6 +87074,47 @@ What went wrong: round 17's pictures of the words were taken with the lesson put
 sees them. The new check first measured the box round a line that leans, and called its high far end an overlap.
 
 Latency: none. A word stands in another place, and the road's sums are the hill's own shader, proxy only.
+
+## 2026-12-25 Surf, round ten: in the barrel with them
+
+A heat at Devil's Stair and one on a phone at Foghorn Ledge, looked at a picture at a time.
+
+- **The best wave of a heat could not be seen.** Between two of the player's waves a rival's best is shown, from outside
+  and ahead of them. In the deepest barrels that is the wrong side of the curtain: a 6.1 at Foghorn Ledge was two seconds
+  of white water. While there is water in the way the lens goes in under the lip in front of them, to whichever of
+  twenty six places has room and nothing between (`within` in src/game/surf.js), and comes out with them.
+- **In there they were stood through the roof.** A wall that goes on round over somebody has their head in it if they
+  stand upright on the side of it: 281 pictures of 303 in the two deepest rides. Where their head was drawn is asked for,
+  and while that is water they lie out from the wall, where the hole is, and get up as there is room (`room` in
+  src/maps/surf/surfers.js and moves.js). 123 of 303, and those are the wave shutting on them.
+- **Foghorn Ledge let a surfer sit under its lip.** Its barrel is the one whose wall leans out, and a board stayed high on
+  that for up to 2.2 s. It comes down the wall, the harder the more it leans (`sheds` in src/maps/surf/spots.js), at that
+  spot alone and not on its small waves.
+- **The board's track up a steep face was a ruled white beam.** Its water is going up past it, so it is ragged there,
+  thinner, and comes apart sooner (src/maps/surf/spray.js).
+
+What went wrong: the first `sheds` was for every spot, and it made the big waves easier than the small ones on keys in
+Manual (7.1 ridden of 10 against 6.8). The check was right and the sum was at fault: only one spot has such a wall. The
+first check of a rival's barrel passed with the fault still in, since none of its rides went deep; it has two that do now
+(298 pictures of 308 behind water without the mend, 97 with it). And the ragged track was a herringbone at first: metres
+from the rope times how steep it is there, so a hair's more steepness moved the pattern by its whole length. It is one
+scale or the other now. Only a heat at two spots, looked at up close, showed it.
+
+Checked: check:surf 171 passed (four new), minigames surf, ride-monkey surffog, the four lints. Not flown.
+
+Latency: nothing in the input path. A surfer in a barrel asks for one or two heights of the sea a picture, about two
+thousandths of a millisecond in node, and only in there. The lens in a barrel costs fourteen thousandths of a millisecond a
+picture, only while a rival's wave is played back, when nobody is riding. A few sums more to a dot of a board's track. No
+draw added. Not timed on a GPU.
+
+## 2026-12-25, a quad flown to one of the games: who there is to chase
+
+Flown from a link or the list of maps, a GT circuit, a drift track and a hill promised "No clock and no gates", as an empty
+field does; only the surf said there was somebody to film and how to get in yourself. All four say it now, in the words the
+pause has (no new strings). A first flight there is told how to move on the games' own card where it was amber letters a
+third of the picture wide, over the rider (seen by the bikes' thread), and "Fly where you like" is not said while a take
+waits for its rider. The check on the see through car puts it at full strength before it asks how strong it is: where the
+last frame left it was by chance. Latency: none in the air; a lookup by name a frame while parked on one of these maps.
 
 ## 2026-12-25, bikes: Christmas Day round 19, shadows of trees and Steinbock's finish
 

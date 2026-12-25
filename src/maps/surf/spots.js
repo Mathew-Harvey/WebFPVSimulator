@@ -229,6 +229,9 @@ const FOG = {
   },
   panel: { drop: 1.12, turn: 1.4, most: 0.72, tube: 2.3, run: 2, air: 0.6, clean: { tube: 2.1 }, giant: { tube: 2.5, drop: 0.98, turn: 1.9, most: 0.95 } },
   lift: 6,
+  /* how hard the wall of its barrel lets go of a board for as much as it leans
+   * out over it, m/s2 (../../game/surfmodel.js); a small one has no such wall */
+  sheds: { heavy: 130, giant: 130 },
   bots: { look: 26, end: 34, jump: 0.05, last: 0, late: 1.2, slow: 0.68, drop: 3, deep: 0.15, lead: 0.72, clear: -0.35, run: 0.4 },
   waves: [
     ['The opener', [[0, 1.1, 0.92, 0.9], [0.22, 0.96, 0.92, 0.1], [0.4, 0.84, 0.9, 0.05], [0.58, 1.04, 0.96, 0.9], [0.8, 1, 0.92, 0.9], [0.92, 0.94, 0.8, 0.2], [1, 1.1, 0.55, 0.1]]],

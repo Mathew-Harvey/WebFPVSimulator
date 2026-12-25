@@ -63,7 +63,7 @@ function rolesOf(livery) {
   /* the bike's name in cream on a dark frame and in ink on a pale one */
   const name = lit(F) > 0.4 ? new THREE.Color(0x24232b) : new THREE.Color(0xf6f0e2);
   const own = {
-    frame: F, kit: K, pants, name, trim: Math.abs(lit(F) - lit(K)) > 0.08 ? F : new THREE.Color(0xf6f0e2), glove: K.clone().lerp(new THREE.Color(0x24232b), 0.35),
+    frame: F, kit: K, pants, name, trim: Math.abs(lit(F) - lit(K)) > 0.08 ? F : new THREE.Color(0xf6f0e2), glove: K.clone().lerp(new THREE.Color(0x24232b), 0.72),
   };
   return (role) => own[role] || FIXED[role];
 }
@@ -262,14 +262,14 @@ function cockpit(M, low) {
   M.brick(0.085, 0.032, 0.062, 0.007, { bone: 'steer', one: 'black', shine: T.metal }, [0.488, 1.012, 0], [0, 0, 0.18]);
   M.brick(0.04, 0.034, 0.052, 0.006, { bone: 'steer', one: 'trim', shine: T.metal }, [0.512, 1.034, 0], [0, 0, 0.2]);
   for (const s of [-1, 1]) {
-    M.rod([bar(s * 0.29), bar(s * 0.345), bar(s * 0.394)], 0.0165, { bone: 'steer', one: 'trim', shine: T.rubber, round: 12, along: 4 });
+    M.rod([bar(s * 0.29), bar(s * 0.345), bar(s * 0.394)], 0.0165, { bone: 'steer', one: 'soot', shine: T.rubber, round: 12, along: 4 });
     M.rod([bar(s * 0.282), bar(s * 0.29)], 0.0205, { bone: 'steer', one: 'gold', shine: T.metal, round: 12 });
     M.rod([bar(s * 0.392), bar(s * 0.402)], 0.0185, { bone: 'steer', one: 'gold', shine: T.metal, round: 12 });
     const m = bar(s * 0.24);
     /* the brake: clamp, master cylinder, blade, hose */
     M.rod([bar(s * 0.232), bar(s * 0.252)], 0.0205, { bone: 'steer', one: 'black', shine: T.metal, round: 10 });
     M.rod([[m[0] + 0.03, m[1] + 0.006, s * 0.175], [m[0] + 0.032, m[1] + 0.004, s * 0.255]], 0.0115, { bone: 'steer', one: 'black', shine: T.metal, round: 10 });
-    M.skin([[0.036, 0.0, 0.25], [0.062, -0.01, 0.285], [0.06, -0.017, 0.34], [0.068, -0.018, 0.365]].map(([x, y, z]) => ({ p: [m[0] + x, m[1] + y, s * z], a: 0.0075, b: 0.0045 })), { bone: 'steer', one: 'metal', shine: T.metal, up: [0, 1, 0], round: 7, along: 7 });
+    M.skin([[0.036, 0.0, 0.25], [0.053, -0.01, 0.285], [0.049, -0.017, 0.34], [0.057, -0.018, 0.365]].map(([x, y, z]) => ({ p: [m[0] + x, m[1] + y, s * z], a: 0.0075, b: 0.0045 })), { bone: 'steer', one: 'metal', shine: T.metal, up: [0, 1, 0], round: 7, along: 7 });
     if (!low) {
       M.rod([[m[0] + 0.03, m[1] + 0.006, s * 0.175], [m[0] + 0.09, m[1] + 0.02, s * 0.12], [m[0] + 0.115, m[1] - 0.03, s * 0.07], [m[0] + 0.07, m[1] - 0.13, s * 0.05], leg(0.5, s * 0.05)], 0.0033, { bone: 'steer', one: 'soot', shine: T.plastic, round: 4, along: 12 });
     }
@@ -499,7 +499,7 @@ function arms(M, low) {
     M.skin([
       { p: U1(-0.075, -0.012), a: 0.078, b: 0.082, w: 0 }, { p: U1(-0.02, 0.002), a: 0.083, b: 0.086, w: 0.45 }, { p: U1(0.05, 0.002), a: 0.076, b: 0.078, w: 1 }, { p: U1(0.14, 0.0), a: 0.067, b: 0.068, w: 1 }, { p: U1(0.235, 0.002), a: 0.061, b: 0.062, w: 1.08 }, { p: mix3(U1(UPPER, 0.008), F1(0, 0.008), 0.5), a: 0.059, b: 0.06, w: 1.5 }, { p: F1(0.055, 0.004), a: 0.058, b: 0.058, w: 1.92 }, { p: F1(0.12, 0), a: 0.053, b: 0.053, w: 2 }, { p: F1(0.18, 0), a: 0.044, b: 0.046, w: 2 }, { p: F1(0.222, 0), a: 0.037, b: 0.041, w: 2 },
     ], {
-      chain: ['chest', up, fo], one: 'kit', two: 'trim', shine: T.cloth, mud: (t) => 0.06 + 0.4 * t, up: [y1, y1, y1, y1, y1, mix3(y1, y2, 0.5), y2, y2, y2, y2], seam: Math.PI, uv: ART.sleeve, round: 16, along: 20, least: 10, sides: 8,
+      chain: ['chest', up, fo], one: 'kit', two: 'trim', shine: T.cloth, mud: (t) => 0.06 + 0.4 * t, up: [y1, y1, y1, y1, y1, mix3(y1, y2, 0.5), y2, y2, y2, y2], seam: Math.PI, uv: ART.sleeve, ends: ['round', 'flat'], round: 16, along: 20, least: 10, sides: 8,
       tone: (t, w) => 1 - 0.18 * Math.max(0, -Math.cos(w)),
       bump: low ? null : (t, w) => f1(t, w) + f2(t, w),
     });
@@ -517,7 +517,8 @@ function glove(M, s, S, ha, fo, F1, low) {
     one: 'glove', two: 'trim', shine: T.soft, mud: 0.25, up: [0.3, 0.95, 0],
   };
   /* the cuff over the wrist */
-  M.skin([{ p: F1(FORE - 0.055), a: 0.032, b: 0.037, w: 0 }, { p: F1(FORE - 0.02), a: 0.0315, b: 0.0375, w: 0.35 }, { p: wr, a: 0.027, b: 0.035, w: 1 }], { ...o, bones: [fo, ha], one: 'trim', two: 'trim', round: 12, along: 4, ends: ['flat', 'open'] });
+  const y2 = [4, 5, 6].map((k) => REST_AT[BONES.indexOf(fo) * 16 + k] * (REST_AT[BONES.indexOf(fo) * 16 + 5] < 0 ? -1 : 1));
+  M.skin([{ p: F1(FORE - 0.055), a: 0.029, b: 0.033, w: 0 }, { p: F1(FORE - 0.03), a: 0.031, b: 0.035, w: 0.2 }, { p: wr, a: 0.0325, b: 0.0405, n: 2.3, w: 1 }], { ...o, up: [y2, y2, o.up], bones: [fo, ha], two: 'glove', round: 12, along: 4, ends: ['flat', 'flat'] });
   M.skin([
     { p: wr, a: 0.026, b: 0.034, n: 2.4 }, { p: at(-0.04, 0.034, 0.002), a: 0.0255, b: 0.041, n: 2.5 }, { p: at(-0.008, 0.03, 0.004), a: 0.02, b: 0.043, n: 2.6 }, { p: at(0.012, 0.022, 0.004), a: 0.015, b: 0.041, n: 2.6 },
   ], {
@@ -530,8 +531,8 @@ function glove(M, s, S, ha, fo, F1, low) {
   for (const [z, r] of [[0.03, 0.0104], [0.008, 0.0112], [-0.0145, 0.0114]]) {
     M.skin([[0.004, 0.031], [0.025, 0.022], [0.0325, 0.0], [0.02, -0.021], [-0.004, -0.024]].map(([x, y], k) => ({ p: at(x, y, z), a: r * [1.08, 1.12, 1.04, 0.98, 0.85][k] })), { ...o, bone: ha, two: 'glove', up: [0, 0, 1], round: 7, along: 7, dome: 0.9, capRings: 2 });
   }
-  M.skin([[0.0, 0.03, -0.037], [0.028, 0.026, -0.042], [0.054, 0.012, -0.046], [0.066, -0.01, -0.044], [0.056, -0.024, -0.041]].map(([x, y, z], k) => ({ p: at(x, y, z), a: [0.0118, 0.0118, 0.0108, 0.0102, 0.009][k] })), { ...o, bone: ha, two: 'glove', up: [0, 0, 1], round: 7, along: 8, capRings: 2 });
-  M.skin([[-0.048, 0.016, -0.03], [-0.028, -0.008, -0.045], [-0.002, -0.024, -0.047], [0.02, -0.02, -0.04]].map(([x, y, z], k) => ({ p: at(x, y, z), a: [0.0165, 0.0142, 0.0125, 0.0105][k] })), { ...o, bone: ha, two: 'glove', up: [0, 0, 1], round: 7, along: 6, capRings: 2 });
+  M.skin([[-0.006, 0.032, -0.034], [0.03, 0.032, -0.039], [0.058, 0.017, -0.043], [0.077, 0.0, -0.044], [0.083, -0.018, -0.043]].map(([x, y, z], k) => ({ p: at(x, y, z), a: [0.0128, 0.0126, 0.0118, 0.0106, 0.0094][k] })), { ...o, bone: ha, two: 'glove', up: [0, 0, 1], round: 7, along: 8, capRings: 2 });
+  M.skin([[-0.05, 0.026, -0.018], [-0.03, 0.006, -0.04], [-0.006, -0.018, -0.05], [0.02, -0.023, -0.049]].map(([x, y, z], k) => ({ p: at(x, y, z), a: [0.02, 0.0172, 0.0135, 0.0112][k] })), { ...o, bone: ha, two: 'glove', up: [0, 0, 1], round: 7, along: 6, capRings: 2 });
   /* the knuckles' guard */
   M.skin([[0.0, 0.0475, 0.034], [0.002, 0.0505, 0.01], [0.002, 0.0505, -0.014], [0.0, 0.0475, -0.034]].map((p) => ({ p: at(...p), a: 0.0055, b: 0.0095, n: 2.6 })), { ...o, bone: ha, one: 'trim', two: 'trim', shine: T.plastic, round: 8, along: 9 });
 }

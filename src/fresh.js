@@ -297,6 +297,7 @@
     'src/game/surfheat.js',
     'src/game/surfjudge.js',
     'src/game/surflesson.js',
+    'src/game/surfmine.js',
     'src/game/surfmodel.js',
     'src/game/surfpage.js',
     'src/game/surfsound.js',

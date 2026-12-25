@@ -87663,3 +87663,17 @@ And from GT's note of the same day: a pad, joystick or radio that goes away in t
 a battery run down) stops it, as Esc does, and once it goes on the page says "Controller unplugged. The keys surf now"
 and the lesson asks for keys. A room waits for nobody and is only told. Half a second away counts, a blink does not.
 Played on the page with a pad taken away and put back; two new checks. Latency: a comparison of two strings a frame.
+
+Later in the same round:
+
+- YOUR OWN BEST WAVE. The Set up page has always had somebody surfing behind it in the player's colours. Once there is
+  a wave of theirs of 3 or better at that spot, it is that one, first, with "Your best wave here" and its mark in the
+  corner. The heat's own tape is made into a ride like the lineup's as the page is turned (`src/game/surfmine.js`):
+  thirty moments a second in whole numbers, 52 KB at the most, one a spot, on this machine only, and not shown on a
+  wave whose shape has been changed since.
+- The lesson went on asking for a turn up to the lip after an air off it, on a long low shoulder. A jump counts.
+- What went wrong: the lead of a pad and the line that says who leads the heat had one name, `this.lead`. For an hour of
+  this branch (da52a10ba to here) every second wave stopped half a second in, for nothing. My own pictures of the
+  unplugged pad were all of a first wave. A clip of a whole heat for the other thing found it; the check has the line in it now.
+
+Three new checks. Latency: nothing while anybody surfs; the wave is packed once, as the page is turned.

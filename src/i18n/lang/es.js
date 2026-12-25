@@ -2591,6 +2591,7 @@ export default {
 "1v23ls": "OCUPADO",
 "1q2sgw6": "Lo he visto. ¿Me retas?",
 "1opm4gj": "Mando desconectado. Ahora conducen las teclas",
+"1vgl04x": "Tu mejor ola aquí",
 "sge6ip": "Mando desconectado. Ahora surfeas con el teclado",
 "avm18j": "Limpio. Ahora conmigo pegado a tu puerta.",
 "1xvqu9o": "Ganaste a los otros dos. Yo sigo aquí.",

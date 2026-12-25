@@ -2591,6 +2591,7 @@ export default {
 "1v23ls": "OCCUPÉ",
 "1q2sgw6": "J'ai vu ça. Tu me défies ?",
 "1opm4gj": "Manette débranchée. Le clavier prend le relais",
+"1vgl04x": "Ta meilleure vague ici",
 "sge6ip": "Manette débranchée. Tu surfes au clavier maintenant",
 "avm18j": "Propre. Maintenant avec moi à ta portière.",
 "1xvqu9o": "Les deux autres sont battus. Moi, je suis là.",

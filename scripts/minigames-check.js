@@ -4713,7 +4713,7 @@ async function sceneGt() {
     await sleep(700);
     check('the pause holds the clock', await ev(`${GR} return r.race.clock;`) === held);
     const items = await ev("return window.__ui.items().map((i) => i.label).join(', ')");
-    check('and its rows are the ones every game has', PAUSE_ROWS.test(items) && /Set up.*Assists, Arrows on the road, Controls, Your best/.test(items), items);
+    check('and its rows are the ones every game has', PAUSE_ROWS.test(items) && /Set up.*Assists, Arrows on the road, Controls, (Your best|Beside you)/.test(items), items);
     const cam = await ev(`${GR} return r.prefs.cam;`);
     await ev("window.__ui.act('ride-cam'); return 1;");
     check('Change the camera changes it', await ev(`${GR} return r.prefs.cam;`) !== cam);

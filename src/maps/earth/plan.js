@@ -274,7 +274,7 @@ export function earsOf(ring, holes = []) {
 
 /* The smallest box round a footprint, on the lay of one of its own walls:
  * { c: middle, u: its long way, a, b: half sizes, fill: how much is house }. */
-function lieOf(p, area) {
+export function lieOf(p, area) {
   let best = null;
   for (let i = 0; i < p.length; i += 1) {
     const q = p[(i + 1) % p.length];
@@ -615,9 +615,11 @@ export function layout(place, looks, only = null) {
     loops.forEach((loop) => loop.forEach((p, i) => {
       const q = loop[(i + 1) % loop.length];
       const f = facing(b, loop, i, near, roads, steps);
-      if (b.home && f.kind !== 'party' && f.len > 0.4) {
-        const out = ((p[1] - q[1]) * b.home[0] + (q[0] - p[0]) * b.home[1]) / f.len;
-        f.kind = out > 0.85 && f.len > 2.5 ? 'street' : 'side';
+      const from = b.home || b.front;
+      if (from && f.kind !== 'party' && f.len > 0.4) {
+        const out = ((p[1] - q[1]) * from[0] + (q[0] - p[0]) * from[1]) / f.len;
+        /* a shop on a corner has a window on both its streets */
+        f.kind = f.len > 2.5 && (out > 0.85 || (b.front && f.kind === 'street')) ? 'street' : 'side';
       }
       if (f.len < 0.4) {
         return;
@@ -675,7 +677,7 @@ export function layout(place, looks, only = null) {
         solids.box(W, 0, f.len, H - 0.32, H + 0.3, -0.3, 0);
         return;
       }
-      let r = f.kind === 'street' ? { ...R, ...(R.faces?.[f.dir] ?? {}) } : plain(R, place.live);
+      let r = f.kind === 'street' ? { ...R, ...(R.faces?.[f.dir] ?? {}) } : R.round ? { ...R, ...R.round } : plain(R, place.live);
       if (f.kind === 'street' && R.porch) {
         r = { ...r, verandah: f.len > 4.5 ? { ...R.porch } : null };
       }

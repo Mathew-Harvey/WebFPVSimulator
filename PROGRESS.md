@@ -79980,3 +79980,16 @@ rainforest, the primids the red sea , hawaii".
   them asked for the pictures' outlines. A square with next to nothing drawn on it asks now too, unless it is all sea.
 - A house with no street near it had no door, since its front is the wall that faces its street. Its front is now its
   longest open side, with a swept yard along it.
+
+### 25 December, evening: what a building is for
+
+- The map holds a point for each shop, school, place of worship and petrol station. Each is given to the building round
+  it (`World.told`) and the building is dressed for it (new `src/maps/earth/uses.js`): shop fronts with awnings and
+  signs, supermarkets with a coloured band, schools with long windows on every side, churches with a tower and a spire,
+  mosques with a dome and a minaret, Hindu temples with a stepped tower, and petrol stations as a roof on posts with
+  pumps to fly between. No name of any shop is read. A shop on a corner has its window on both streets.
+- What went wrong: the recipe's new field was first called `sides`, which `plain` in styles.js already read as a colour.
+  A wall over a lower neighbour then had no colour, the builder threw, and Istanbul stopped half built. The field is
+  `round` now, a check holds it, and a square that cannot be drawn no longer stops the others (builder.js).
+- Cost on Low, same views: York 263 to 273 and 291 to 304 thousand triangles, 40 to 42 calls; Istanbul 236 to 226 before
+  the mend. Flying York at 25 m/s, ticks 0.9 ms at the 99th and nothing late. Proxies: this container has no card.

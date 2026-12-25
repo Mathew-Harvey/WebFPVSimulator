@@ -381,6 +381,7 @@
     'src/maps/earth/sun.js',
     'src/maps/earth/traced.js',
     'src/maps/earth/trees.js',
+    'src/maps/earth/uses.js',
     'src/maps/earth/wilds.js',
     'src/maps/earth/world.js',
     'src/maps/earth/yards.js',

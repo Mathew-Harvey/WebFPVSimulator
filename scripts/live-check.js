@@ -37,8 +37,11 @@ import { seatDocument } from '../src/maps/built/place.js';
 import { normalize } from '../src/trackbuilder/model.js';
 import { World, LEAF } from '../src/maps/earth/world.js';
 import { make } from '../src/maps/earth/make.js';
-import { earsOf } from '../src/maps/earth/plan.js';
-import { regionOf } from '../src/maps/earth/books.js';
+import { earsOf, lieOf } from '../src/maps/earth/plan.js';
+import { plain } from '../src/maps/earth/styles.js';
+import { Mason } from '../src/maps/earth/landmarks.js';
+import { crown, forecourt } from '../src/maps/earth/uses.js';
+import { bookFor, regionOf } from '../src/maps/earth/books.js';
 import { directory, entry, number, opened, traced } from '../src/maps/earth/traced.js';
 import { gzipSync } from 'node:zlib';
 import { CELL, Relief, fetched } from '../src/maps/earth/land.js';
@@ -428,6 +431,56 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   const bad = all.filter(({ p }) => p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]).length;
   const cars = w.kerbs([-300, -300, 300, 300]).cars.length;
   say(all.length > 30 && !bad && halves.length === all.length && cars > all.length * 0.15 && cars < all.length * 0.5, 'a car park has its bays, none in the shop, and each in one square alone', `${all.length} bays, ${cars} cars`);
+}
+
+/* WHAT A BUILDING IS FOR: a church, a shop, a school with a cafe in it, a
+ * petrol station drawn as a roof, one that is only a point, and a letter box. */
+{
+  const n = 2 ** 14;
+  const [X, Y] = [3860.5, 6766.5];
+  const w = new World((Math.atan(Math.sinh(Math.PI * (1 - (2 * Y) / n))) * 180) / Math.PI, (X / n) * 360 - 180);
+  const box = (x, y, a, b, h = 14) => ({ type: 3, tags: { render_height: h }, lines: [[[x, y], [x + a, y], [x + a, y + b], [x, y + b]]] });
+  const at = (x, y, c, s) => ({ type: 1, tags: { class: c, subclass: s, name: 'Nobody & Sons' }, lines: [[[x, y]]] });
+  const L = {
+    building: [box(2060, 2060, 60, 26), box(2140, 2060, 20, 20), box(2060, 2110, 50, 30), box(2140, 2110, 30, 16), box(2200, 2060, 16, 16), /* and a low one built against the church, the shop and the school */ box(2120, 2060, 20, 26, 4), box(2110, 2110, 20, 30, 4)],
+    transportation: [{ type: 2, tags: { class: 'minor' }, lines: [[[2000, 2098], [2300, 2098]]] }],
+    poi: [at(2080, 2070, 'place_of_worship', 'christian'), at(2150, 2070, 'clothing_store', 'clothes'), at(2080, 2120, 'cafe', 'cafe'), at(2085, 2125, 'school', 'school'), at(2150, 2116, 'fuel', 'fuel'), at(2260, 2130, 'fuel', 'fuel'), at(2208, 2066, 'post', 'post_box')],
+  };
+  for (const f of [...L.building, ...L.transportation, ...L.poi]) {
+    f.lines = f.lines.map((l) => l.map((p) => p.map((v) => v / 4096)));
+  }
+  w.tilesOf([-300, -300, 300, 300]).forEach(([i, j]) => w.give(i, j, i === Math.floor(X) && j === Math.floor(Y) ? L : {}));
+  const all = w.buildings([-300, -300, 300, 300]).filter((b) => b.id[0] === 'o');
+  const uses = all.map((b) => b.use || '-').sort().join(' ');
+  say(uses === '- - - church school shop', 'a building is what the map says is in it, and a letter box makes no shop', uses);
+  const pumps = w.forecourts([-300, -300, 300, 300]);
+  const halves = [...w.forecourts([-300, -300, 20, 300]), ...w.forecourts([20, -300, 300, 300])];
+  say(pumps.length === 2 && halves.length === 2 && all.length === 6, 'a petrol station is its roof on posts, mapped or only a point, and in one square alone', `${pumps.length}`);
+  w.begin();
+  const drawn = [0, 1, 2].map((level) => make(w, level, 0, 0, 'low'));
+  const every = ['shop', 'food', 'store', 'school', 'temple', 'mandir', 'mosque', 'church'].every((use) => {
+    all.filter((b) => b.use).forEach((b) => Object.assign(b, { use, area: use === 'store' ? 900 : b.area }));
+    return [[-1, -1], [0, -1], [-1, 0], [0, 0]].every(([i, j]) => make(w, 2, i, j, 'low'));
+  });
+  say(drawn.every(Boolean) && every, 'every use is drawn, with a neighbour against its wall and without');
+  /* the wall over a lower neighbour is the plain one: it once came out as no
+   * colour at all, and stopped every square of Istanbul after it */
+  const book = bookFor({ at: w.at });
+  say(['shop', 'store', 'school', 'temple', 'mandir', 'mosque', 'church'].every((use) => typeof plain(book({ ...all[0], use }, 900), true).wall === 'string'), 'and its wall over a lower neighbour has a colour');
+  Object.assign(all[0], { use: 'church' });
+  const church = all.find((b) => b.use === 'church');
+  const boxes = [];
+  const S = { chunk: '', quad() {}, tri() {}, beam() {} };
+  const M = new Mason(S, { hidden: (...v) => boxes.push(v), P: { cap() {} } }, () => true, 0);
+  crown(M, bookFor({ at: w.at })(church, church.area), lieOf(church.p, church.area), 0);
+  const top = Math.max(...boxes.map((b) => b[4]));
+  say(boxes.length === 5 && top > 14, 'a church has a tower above its roof, solid, and four steps of spire that narrow', `${boxes.length} boxes, ${top.toFixed(1)} m`);
+  const from = boxes.length;
+  const f = { c: [0, 0], u: [1, 0], a: 8, b: 4, name: 'one' };
+  forecourt(M, f, 0);
+  const low = boxes.slice(from).filter((b) => b[1] < 4.6);
+  const across = (x) => low.some((b) => b[0] < x + 0.4 && b[3] > x - 0.4);
+  say(low.length >= 4 && across(-4) && across(4) && !across(0), 'and under a petrol station are its pumps, with a way through between them', `${low.length} boxes`);
 }
 
 console.log(failed ? `${failed} failed` : 'all pass');

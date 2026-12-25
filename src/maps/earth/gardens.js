@@ -80,7 +80,7 @@ export function lotsOf({ region, houses, made, ways, lived, inRing, taken, stree
   const walls = new Taken();
   for (const b of houses) {
     const c = [(b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2];
-    if (b.low || b.work || b.area < 45 || b.area > 600 || b.h > 11 || (!made.has(b) && (lived.length ? !lived.some((r) => inRing(r, ...c)) : b.area > 300))) {
+    if (!b.use && (b.low || b.work || b.area < 45 || b.area > 600 || b.h > 11 || (!made.has(b) && (lived.length ? !lived.some((r) => inRing(r, ...c)) : b.area > 300)))) {
       continue;
     }
     let near = null;
@@ -92,6 +92,14 @@ export function lotsOf({ region, houses, made, ways, lived, inRing, taken, stree
       if (f && (!near || f.d - w.w / 2 < near.d)) {
         near = { ...f, d: f.d - w.w / 2, w };
       }
+    }
+    if (b.use) {
+      /* its front looks at its street from however far back */
+      if (near && near.d < 45) {
+        const s = near.u[0] * (c[1] - near.o[1]) - near.u[1] * (c[0] - near.o[0]) > 0 ? 1 : -1;
+        b.front = [-near.u[1] * s, near.u[0] * s];
+      }
+      continue;
     }
     if (!near || near.d > 42) {
       /* a house with no street has its front on its longest open side */

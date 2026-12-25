@@ -31,6 +31,7 @@
 import { sash, arch, shop, door, blank } from './facade.js';
 import { seeded, westEnd } from './styles.js';
 import { climateOf } from './climate.js';
+import { dress } from './uses.js';
 
 const pick = (list, r) => list[Math.floor(r * list.length) % list.length];
 
@@ -345,8 +346,10 @@ export function bookFor(place) {
     const b = full.low ? { ...full, h: full.h - full.low } : full;
     const r = (k) => seeded(b.id, k);
     const tall = b.h > (region === 'japan' || region === 'china' ? 34 : 26);
-    const R = full.work ? works(b, area, r) : tall ? tower(b, r, WALLS[region] || DIM) : BOOKS[region](b, full.home ? Math.min(area, SMALL[region] ?? 215) : area, r, place.at);
-    if (full.home && !tall && !full.work) {
+    let R = full.work ? works(b, area, r) : tall ? tower(b, r, WALLS[region] || DIM) : BOOKS[region](b, full.home ? Math.min(area, SMALL[region] ?? 215) : area, r, place.at);
+    if (full.use && !full.work && (!tall || !['shop', 'food'].includes(full.use))) {
+      R = dress(R, b, area, region);
+    } else if (full.home && !tall && !full.work) {
       Object.assign(R, { sign: null, boards: null }, region === 'europe' ? { awning: null } : null);
       if (region === 'america' && climateOf(place.at) === 'desert') {
         /* stucco under tile, where it hardly rains */
@@ -363,7 +366,7 @@ export function bookFor(place) {
     }
     /* as tall as it is said to be */
     const sum = R.floors.reduce((t, f) => t + f.h, 0);
-    if (b.h > 2 && !tall && !R.work) {
+    if (b.h > 2 && !tall && !R.work && !R.asis) {
       const k = Math.max(0.72, Math.min(1.5, b.h / sum));
       R.floors = R.floors.map((f) => ({ ...f, h: f.h * k }));
     }

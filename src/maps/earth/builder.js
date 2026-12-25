@@ -34,7 +34,7 @@ import { landOf } from './climate.js';
 import { opened, traced } from './traced.js';
 
 const SOURCE = 'https://tiles.openfreemap.org/planet';
-const LAYERS = ['building', 'transportation', 'water', 'waterway', 'landcover', 'landuse', 'park', 'aeroway'];
+const LAYERS = ['building', 'transportation', 'water', 'waterway', 'landcover', 'landuse', 'park', 'aeroway', 'poi'];
 /* What is this far behind is forgotten. */
 const KEEP = 6000;
 
@@ -130,7 +130,16 @@ self.onmessage = async ({ data }) => {
     return;
   }
   const t0 = performance.now();
-  const m = make(world, level, i, j, gfx);
+  let m = null;
+  try {
+    m = make(world, level, i, j, gfx);
+  } catch (e) {
+    /* one square with something in it this cannot draw is one square, and
+     * not the end of the building of all the others */
+    console.error(`square ${level},${i},${j}: ${e && e.stack}`);
+    self.postMessage({ missed: [level, i, j] });
+    return;
+  }
   const move = [m.nodes.buffer, ...m.solids.map((s) => s.buffer), ...Object.values(m.tiers).flatMap((t) => [t.pos.buffer, t.normal.buffer, t.color.buffer, t.tint.buffer])];
   self.postMessage({ made: { at: [level, i, j], ...m, ms: performance.now() - t0 } }, move);
   made += 1;

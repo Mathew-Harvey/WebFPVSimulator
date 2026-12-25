@@ -27,7 +27,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { layout, earsOf, SOLID_KINDS } from './plan.js';
+import { layout, earsOf, lieOf, SOLID_KINDS } from './plan.js';
 import { Sheet, Wall } from './facade.js';
 import { bookFor, regionOf } from './books.js';
 import { climateOf, landOf } from './climate.js';
@@ -40,6 +40,7 @@ import { BAY, LEAF, clipTo } from './world.js';
 import { gardens } from './gardens.js';
 import { Mason, buildLandmark, landmarksNear } from './landmarks.js';
 import { spans } from './spans.js';
+import { crown, forecourt } from './uses.js';
 import { indexTops } from '../built/tops.js';
 import { MATERIALS } from '../../props/earth.js';
 
@@ -674,7 +675,20 @@ function stand(world, S, I, inside, level, box) {
   for (const m of landmarksNear(world, box)) {
     buildLandmark(whole, world, m);
   }
-  spans(new Mason(S, I, inside, level), world, box);
+  const M = new Mason(S, I, inside, level);
+  spans(M, world, box);
+  if (level < 3) {
+    /* the spires a town is known by, and where it fills up */
+    const books = bookFor({ at: world.where((box[0] + box[2]) / 2, (box[1] + box[3]) / 2) });
+    for (const b of world.buildings(box, 40)) {
+      if (['church', 'mosque', 'mandir'].includes(b.use)) {
+        crown(M, books(b, b.area), lieOf(b.p, b.area), world.ground((b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2));
+      }
+    }
+    for (const f of world.forecourts([box[0] - 20, box[1] - 20, box[2] + 20, box[3] + 20])) {
+      forecourt(M, f, world.ground(...f.c));
+    }
+  }
 }
 
 /* A part of a leaf: [whole, flat, fine, solid]. */

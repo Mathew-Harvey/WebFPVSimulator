@@ -35,6 +35,8 @@ import { lotsOf, polesOf } from './gardens.js';
 import { regionOf } from './books.js';
 import { climateOf } from './climate.js';
 import { seeded } from './styles.js';
+import { lieOf } from './plan.js';
+import { RANK, useOf } from './uses.js';
 import { marksOf, offSpan, onSpan } from './landmarks.js';
 
 const RAD = Math.PI / 180;
@@ -285,11 +287,76 @@ export class World {
     T.traced = true;
   }
 
+  /* What the map says the buildings are for (./uses.js). A point belongs to
+   * the least building round it, and one that is mapped part by part, a
+   * cathedral, is left as it is drawn. */
+  told(T, list) {
+    for (const f of list) {
+      const use = f.type === 1 && f.lines[0] ? useOf(f.tags) : '';
+      if (!use) {
+        continue;
+      }
+      const [x, y] = this.site(...this.flat(T.i, T.j, f.lines[0].slice(0, 1))[0]);
+      if (!this.mine(T, x, y)) {
+        continue;
+      }
+      const round = T.buildings.filter((b) => holds(b.box, x, y) && inRing(b.p, x, y));
+      if (use === 'fuel') {
+        const b = round.length === 1 && round[0].area < 700 ? round[0] : null;
+        if (b) {
+          T.buildings.splice(T.buildings.indexOf(b), 1);
+        }
+        if (b || !round.length) {
+          T.pumps.push({ x, y, p: b ? b.p : null, area: b ? b.area : 0, box: b ? b.box : [x - 9, y - 9, x + 9, y + 9], name: `f${Math.round(x)}.${Math.round(y)}` });
+        }
+        continue;
+      }
+      const b = round.length === 1 && round[0].work !== 'tank' ? round[0] : null;
+      if (b && RANK.indexOf(use) > RANK.indexOf(b.use || '') && (RANK.indexOf(use) > 3 ? b.area > 50 && b.h < 40 : use !== 'store' || b.area > 350)) {
+        b.use = use;
+        /* a shop on a trading estate is a shop, and not a shed */
+        b.work = undefined;
+      }
+    }
+  }
+
+  /* The forecourts whose middle is in the box, each with its lie: its own
+   * roof's, or along the nearest street where only a point is mapped. */
+  forecourts(box) {
+    return this.find('pumps', box).filter((f) => holds(box, f.x, f.y)).map((f) => {
+      if (!f.lie) {
+        if (f.p) {
+          f.lie = { ...lieOf(f.p, f.area), name: f.name };
+        } else {
+          const near8 = [f.x - 40, f.y - 40, f.x + 40, f.y + 40];
+          let [d, u] = [Infinity, [1, 0]];
+          for (const w of this.find('ways', near8)) {
+            for (let k = 0; k + 1 < w.line.length; k += 1) {
+              const [a, b] = [w.line[k], w.line[k + 1]];
+              const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+              const t = Math.max(0, Math.min(1, ((f.x - a[0]) * (b[0] - a[0]) + (f.y - a[1]) * (b[1] - a[1])) / (l * l)));
+              const e = Math.hypot(a[0] + (b[0] - a[0]) * t - f.x, a[1] + (b[1] - a[1]) * t - f.y);
+              if (e < d) {
+                [d, u] = [e, [(b[0] - a[0]) / l, (b[1] - a[1]) / l]];
+              }
+            }
+          }
+          const lie = { c: [f.x, f.y], u, a: 7, b: 3.6, name: f.name };
+          const at = (a, b) => [lie.c[0] + u[0] * a - u[1] * b, lie.c[1] + u[1] * a + u[0] * b];
+          /* nothing where a wall or a road already is */
+          const free = this.buildings(near8).every((h) => ![[0, 0], [-7, -3.6], [7, -3.6], [7, 3.6], [-7, 3.6]].some((q) => holds(grown(h.box, 0.5), ...at(...q))));
+          f.lie = free && d > 6 ? lie : { none: true };
+        }
+      }
+      return f.lie;
+    }).filter((l) => !l.none && this.off(...l.c, 14));
+  }
+
   /* A tile's layers, read into the frame once. */
   give(i, j, layers) {
     const site = (p) => p.map(([e, n]) => this.site(e, n));
     const cm = (p) => p.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
-    const T = { i, j, buildings: [], ways: [], paths: [], rails: [], streams: [], water: [], green: [], lived: [], works: [], bridges: [], jetties: [], strips: [], aprons: [], shores: [] };
+    const T = { i, j, buildings: [], ways: [], paths: [], rails: [], streams: [], water: [], green: [], lived: [], works: [], bridges: [], jetties: [], strips: [], aprons: [], shores: [], pumps: [] };
     const marks = marksOf(this);
     (layers.building || []).forEach((f, k) => {
       if (f.tags.hide_3d || f.type !== 3) {
@@ -366,6 +433,7 @@ export class World {
     if (layers.traced) {
       this.trace(T, layers.traced, marks);
     }
+    this.told(T, layers.poi || []);
     for (const f of layers.aeroway || []) {
       const w = { runway: 45, taxiway: 16 }[f.tags.class];
       for (const l of w && f.type === 2 ? f.lines : []) {
@@ -417,7 +485,7 @@ export class World {
       /* a circle: a tank, a silo or a gasholder, if a works is round it */
       const round = b.p.length > 7 && Math.abs(w - d) < 0.12 * w && Math.abs(b.area / (w * d) - 0.77) < 0.05;
       if (T.works.some((f) => holds(f.box, x, y) && inRing(f.rings[0], x, y))) {
-        b.work = round ? 'tank' : 'shed';
+        b.work = round ? 'tank' : b.use ? undefined : 'shed';
       }
     }
     this.tiles.set(`${i},${j}`, T);

@@ -2931,7 +2931,6 @@ export class GtGame {
       D.place = !c || this.race.practice ? '' : `P${c.place}`;
       D.lap = !c || this.race.practice ? '' : `${clamp(c.lap, 1, this.laps)}/${this.laps}`;
       D.said = '';
-      D.fuel = c && this.race.wears ? Math.round(c.wear.litres) : 0;
       this.cockpit.set(m.steerAt, D, performance.now());
       this.cockpit.behind(b, this.cars.bikes);
     }

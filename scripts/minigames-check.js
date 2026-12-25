@@ -2343,6 +2343,32 @@ async function sceneGtSound() {
     const each = Object.values(by);
     check('another car two seconds off has lost far more of its hiss than of its rumble', each.every((q) => q.high - q.low > 8), each.map((q) => `${q.low} and ${q.high} dB`).join('; '));
     check('one more gear on the power is a crack, off it the pipe bangs, and flat out in one gear it does neither', each.every((q) => q.quiet === 0 && q.gears === 6 && q.lift > 12 && q.lift < 90), each.map((q) => `${q.gears}, ${q.lift}, ${q.quiet}`).join('; '));
+    /* A pack goes by a quad: the two nearest engines are heard at once, for
+     * no more asking than one was, and when they change places neither of
+     * them is cut off to start again. */
+    const pack = JSON.parse(await ev(`
+      const { Flypast, PassingCar } = await import('/src/car/passing.js');
+      const { P } = await import('/src/car/drawncar.js');
+      const oc = new OfflineAudioContext(1, 44100, 44100);
+      const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+      const audio = { ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0 } };
+      const VOICE = ['gt10', 'gt8', 'gt10', 'gtflat'];
+      const bikes = VOICE.map((v, k) => { const pose = new Float32Array(64); pose[P.x] = -60 - 9 * k; pose[P.speed] = 40; pose[P.revs] = 0.8; pose[P.throttle] = 1; pose[P.hx] = 1; return { on: true, pose }; });
+      const fly = new Flypast({ bikes: { bikes }, passing: (a, level) => new PassingCar(a, (k) => ({ voice: VOICE[k], redline: 8000 }), level) });
+      const cam = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 6, 1] } };
+      for (let i = 0; i < 400 && !fly.made; i += 1) fly.hear(audio, 34, cam, false);
+      const log = []; for (const s of fly.car.sounds.values()) { s.frame = (dt, h, quiet) => { log.push([s.voiceName, quiet, h.near]); }; }
+      let ticks = 0; const both = []; let cut = 0; const told = {};
+      for (let t = 0; t < 4; t += 0.12) {
+        for (const b of bikes) b.pose[P.x] += 40 * 0.12;
+        log.length = 0; fly.hear(audio, 120, cam, false); ticks += log.length;
+        for (const [v, quiet] of log) { if (quiet && t > 0.5 && t < 2) cut += v === 'gt10' || v === 'gt8' ? 1 : 0; told[v] = (told[v] || 0) + 1; }
+        both.push(fly.ears.filter((e) => e.sound).length);
+      }
+      const ears = both.slice(5).every((n) => n === 2); fly.hear(audio, 120, cam, true); const after = fly.ears.filter((e) => e.sound).length; fly.dispose();
+      return JSON.stringify({ made: fly.made, asked: ticks, of: both.length, ears, cut, told, after });`));
+    check('in a pack two engines are heard, for no more asking than one', pack.ears && pack.asked <= pack.of + 4 && pack.after === 0, JSON.stringify(pack));
+    check('and neither is cut off as they change places', pack.cut === 0, `${pack.cut}`);
     const say = (k) => Object.values(stop).map((q) => q[k].toFixed(2)).join(', ');
     check('hard on the brakes its tyres come up over the engine, by four decibels and more where they are heard', Object.values(stop).every((q) => q.tyres > 4), say('tyres'));
     check('in bites, as the brakes let go and take again', Object.values(stop).every((q) => q.bites > 0.12), say('bites'));

@@ -84703,3 +84703,27 @@ WHAT IT MEANS FOR THE CHECKS, which ride with the same bot. `push` is how much t
 LATENCY: none while anybody is surfing. The rides are worked out before they are wanted: 5 ms a frame behind the set up page as it was, and 2 ms a frame (the longest of 2,200 was 4.1) once a wave is well over and while the next one is waited for on the rope, about 24 frames of it a wave here. First it was all that was left at once when somebody pressed on early, which was up to 90 ms here and more on a slow machine: the release thread read that and asked, and it is not wanted till the player's own wave is over, so it goes on on the rope. Thinking costs what it did, 0.67 us a step before and after (node, no GPU here). The lineup of six is 530 to 600 ms of work where it was 400 to 460, all of it behind the set up page or a little at a time.
 
 WHAT WENT WRONG. A jump that turned round always landed sideways, because nothing brought the board round to where it was going; it is steered now. The first cut fell so often that 13 surf checks failed, which is what `push` is for. Slowing down for a barrel from the very top of the wall put the board over the back of the wave with the barrel still to come: seen on film, not in the numbers. Rivals picked from six waves where the player is given the first three were too good for anybody, so what somebody is good for is measured over whole heats now. And `scripts/track-plans.js` had stopped working (the shared toon file reads a part of three.js its stand in had not got); the nine small surf maps are drawn again.
+
+## 2026-12-25 01:20Z: the mini games' words read through, five of the nine languages (menus)
+
+Mat, 2026-12-25 00:35Z: "do 1 to 6". Six is every word the four mini games added, read through in the nine Steam languages. 2,149 strings in release b8138718 that are not on main, read in the order a player meets them, not one by one. This piece: German (53 lines changed), Spanish (about 20), Portuguese (39), French (35), Russian (100). Hindi, Japanese, Korean and Chinese are next.
+
+What was wrong, in kind: a sentence naming a button by another word than the button has; "heat" (surfing) given the word for a drift run; "you" formal in one line and informal everywhere else; drag on the left read as drift; the bike's Hop button given the word for a small hill (Russian); "Cut!" and "Controller" read in the wrong sense. All machine drafts still: no native reader.
+
+The catalogue has 136 ids written twice in every language; the second wins. Each change is on the one that wins.
+
+lint:i18n passes. Not looked at on screen yet. Steam only, so nothing on the web and nothing for latency.
+
+## 2026-12-25 02:30Z: Back from a track page's Join is the track page again (menus)
+
+The one thing left on the menus list from the night. A friend's code typed on a game's track page opened the rooms' own pages, and backing out of them landed on Mini games, not the track page it was typed on. joinCode now takes the way back with it: a Back (Escape or a pad's B, or Cancel on the spinner) that leaves no sheet puts the track page up again, on the same card. Fly solo, Back to rooms and getting into a room are as before.
+
+Checked: minigames-check --only=tracks, new block, passes; on the code as it was, its first Back check fails. lint:i18n and lint:preload pass; lint:shell has the same 7 lines as the release head. A menu path only: no latency effect.
+
+## 2026-12-25 02:30Z: the mini games' words, all nine read through and looked at on screen (menus)
+
+Hindi (101 lines), Japanese (69), Korean (106) and Chinese (37) after the first five. A drift battle's score line was wrong in German, Russian and Hindi. In Korean the drift and controls lines were in very casual speech; polite now.
+
+Then set up, play, pause and results of all four games pictured in every language at 1920x1080 and 960x600 (the desktop window's smallest). Found and mended: the surf's "Surf" button stayed English in Spanish and French, and French "Bonnet" (the camera on the car's bonnet) read as the beanie, because another line's translation is that very word and tr() takes it as already said; "Race" read as "races" in Spanish and Russian; in Portuguese "Assistências" ran into its minus button. Drift's four new battle lines (wits.js, on its way from the drift thread) are in the nine catalogues.
+
+Still machine drafts with no native reader, least sure of Korean, Hindi and Japanese. lint:i18n passes. Steam only but the one CSS line: no latency effect.

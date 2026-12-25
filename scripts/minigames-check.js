@@ -5861,6 +5861,46 @@ async function sceneTracks() {
     }
   }
 
+  console.log('tracks: back out of a friend\'s code, to the page it was typed on');
+  {
+    /* a board that is not there: no room is ever reached, only its pages */
+    const at = await open('/index.html?unlock=1&board=http://127.0.0.1:9');
+    const { page, ev, until } = at;
+    const sheet = "document.querySelector('#tg.has-modal .tg-modal')";
+    const join = async () => {
+      await ev("const c = document.querySelector('.tp-code'); c.value = 'ABC234'; c.focus(); return 1;");
+      await page.tap('Enter');
+      return until(`return !${P} && Boolean(${sheet});`, 30000);
+    };
+    try {
+      await press(ev, 'mg-drive');
+      await up(at);
+      await page.tap('ArrowRight');
+      const was = await ev(card);
+      check('a code from the track page opens the rooms\' own pages', await join());
+      await sleep(450);
+      await page.tap('Escape');
+      check('Back from the first of them is the track page, on the same card', await until(`return Boolean(${P}) && !${sheet};`, 8000) && await ev(card) === was, `${was}: ${await ev(card)}`);
+      await sleep(450);
+      await join();
+      await sleep(450);
+      await ev("document.querySelector('#tg [data-k=\"keep\"]')?.click(); return 1;");
+      check('met, the code is tried and the board is not there', await until(`const m = ${sheet}; return Boolean(m && m.querySelector('[data-k="solo"]'));`, 30000), await ev(`const m = ${sheet}; return m ? m.textContent.slice(0, 80) : 'no sheet';`));
+      await sleep(450);
+      await page.tap('Escape');
+      check('and Back from that card is the track page too', await until(`return Boolean(${P}) && !${sheet};`, 8000) && await ev(card) === was, await ev(card));
+      await sleep(450);
+      await page.tap('Escape');
+      check('and Back from there is Mini games, once', await until(`return !${P} && window.__ui.gatePageNow() === 'games';`, 8000));
+      await sleep(800);
+      check('with no second page behind it', await ev(`return !${P} && !${sheet};`));
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+
   console.log('tracks: with a pad and nothing else');
   {
     const at = await open('/index.html?unlock=1');

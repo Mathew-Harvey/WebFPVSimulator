@@ -851,6 +851,7 @@
     'src/maps/surf/build.js',
     'src/maps/surf/cloth.js',
     'src/maps/surf/coast.js',
+    'src/maps/surf/dolphins.js',
     'src/maps/surf/fleet.js',
     'src/maps/surf/folk.js',
     'src/maps/surf/ground.js',

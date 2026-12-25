@@ -85167,3 +85167,30 @@ not run here. Not run: verify, surftouch, hands-surf.
 What went wrong: the lenses first looked a metre out along the water's own way up, and a surfer low on a steep wave stands
 nowhere near that, so one was behind their own balloon. They look between the board and the eyes as drawn. And the new
 check looked for a red suit in a heat that had drawn the purple one.
+
+## 2026-12-25, the surf: dolphins, and why a turn was worth nothing
+
+- **Three dolphins** come once a heat, on the second wave (or the third, if the second was not ridden for long enough): for
+  eight seconds they are in the face of the wave a few metres ahead and leap out of it by turns. `src/maps/surf/dolphins.js`.
+  They have the turn of whoever sits out on the shoulder: `comes()` in `surfers.js` sends for nobody else till they have
+  gone, and they are not sent for till the last of the others is over the back.
+- **A carve out on the shoulder says why it was worth so little.** Somebody who has never surfed, by hands that look and are
+  a third of a second late, carves nine times in a wave for a mark and a half, and the page said "Carve!" or nothing. It
+  says "Worth more in the pocket" now, with the pocket lit on the meter, or "Something new is worth more" for the same
+  turn again; once in eight seconds. What a turn is worth has not changed.
+- The others' next rides get a share of the time gone by, 1 ms of a frame at sixty and 3 of one at twenty, and not 1 ms
+  whatever the frame: a slow computer had a third of it done when it was wanted, and stopped once for the rest.
+
+Latency: no rise. The same ride with the dolphins and without, picture by picture, 62 pairs a tier: never more draw calls
+in any pair (30 at the most on Low and 46 on High, both ways), 23.0 a picture for 23.3 on Low and 37.6 for 38.2 on High,
+because they are one drawn thing where a watcher is a figure and a board; in the ski's paint, so no program is made. One
+geometry of a few hundred triangles more to load. The share of a long frame is only taken on the rope and between waves.
+
+`npm run check:surf` has two more (148 of 148): they are seen at all nine spots, never with anybody else out there and
+never within 5.7 m of the surfer; minigames-check surf has one for what a carve says.
+
+First timers, 12 waves each at nine spots, in node: with Assisted on, hands that look finish every wave, hands that hit keys
+at random finish 104 of 108, and nobody who presses nothing falls. In Manual everybody new falls, five to ten seconds in.
+
+What went wrong: in their own blue, at the foot of the wave, the dolphins were there and could not be seen. And end on:
+whoever is surfing goes down the line as fast as they do, so all of a leap that shows is what goes across the picture.

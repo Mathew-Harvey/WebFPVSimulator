@@ -329,6 +329,9 @@ const MEANT_S = 1.5;
  * what one on the rope or after a wave gives to the next of the other three. */
 const DEMO_MS = 5;
 const HEAT_MS = 1;
+/* and more of a longer frame: by the frame alone, a computer at twenty a second
+ * had done a third of it by the time it was wanted, and the rest was one stop. */
+const HEAT_SHARE = 0.06;
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -922,7 +925,10 @@ export class Surf {
       this.t = this.startAt;
     }
     this.people.keep(this.k);
-    this.people.with(this.shared || !this.field ? null : this.field.all.map((R) => R.kit));
+    /* the dolphins are on the second wave of a heat, or the third if nobody was
+     * up long enough on that one for them to have come */
+    this.podDue = this.wave === 0 || (this.podDue && !this.people.met);
+    this.people.with(this.shared || !this.field ? null : this.field.all.map((R) => R.kit), this.wave > 0 && this.podDue);
     if (this.rival) {
       this.rival = null;
       this.wear(this.prefs.kit);
@@ -2303,7 +2309,7 @@ export class Surf {
     /* THE OTHERS' NEXT WAVE, a little of it a frame while nobody is surfing:
      * once a wave is well over, and till this player lets go of the rope. */
     if (!this.shared && (this.state === 'tow' || this.state === 'rival' || (this.state === 'over' && this.overMs > 900))) {
-      this.field.learn(Math.min(WAVES, this.marks.length + 1), this.marks, HEAT_MS);
+      this.field.learn(Math.min(WAVES, this.marks.length + 1), this.marks, clamp(dtMs * HEAT_SHARE, HEAT_MS, 4));
     }
     if (this.state === 'rival') {
       if (!paused) {

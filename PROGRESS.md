@@ -87794,3 +87794,22 @@ through the trees before there is a bike to see, as bright as it is looked into 
 rides sees none of it. It is drawn with the flares, in the same draw: up to eight more points, and the few numbers of
 where they are sent each frame at dusk and at night. By day nothing. Two tries went wrong first: behind the number
 plate, and then half a metre ahead of the bike, a spot in the air from the side. It is brought towards the lens instead.
+
+## 2026-12-25 15:18Z, drift, round 41: nine other languages, and a phone at the lights
+
+The Steam game is in ten languages and the drift screens had been looked at in one. Set up, a track's card, a rival's card,
+a battle and the results in German, French, Russian, Japanese and Hindi, on a desk and on phones both ways up:
+
+* At a battle's lights on a phone the advice lay on what the rival says and on the 3, 2, 1. In English too. It has a
+  place of its own now: beside the rival's card on a phone on its side, over the score and the map on one held upright.
+  On the smallest, which has no free place, the rival's words wait.
+* Restart is a longer word nearly everywhere and the first lesson's card lay on it, most of all in French.
+* On a phone 375 high five buttons of the results had 46 px each and cut their words in four languages. Two rows there
+  when the language is not English (`src/ui/gamesheet.js`, shared). Russian on a desk lost the end of one word.
+* "Best slide" stuck out from behind the results on a phone. Gone there.
+
+Checked: drivetouch measures the lights at three sizes (fails on the old styles at all three), and the hands scene
+measures the results' buttons of all four games in nine languages at four sizes (drift failed at one, passes now; bikes
+and surf pass; GT fails two of its own, told). Not looked at: whether the translations read well.
+
+Latency: styles only.

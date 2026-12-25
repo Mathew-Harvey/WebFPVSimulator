@@ -6607,6 +6607,28 @@ async function sceneHands(map, card, verb) {
         await until('return innerWidth === 800;', 5000);
         await sleep(300);
       }
+      if (H === PAD) {
+        /* the same words in the nine other languages, longer than English more
+         * often than not: a button that cuts one is one nobody can read */
+        for (const [width, height] of [[1280, 720], [844, 390], [667, 375], [390, 844]]) {
+          await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+          await until(`return innerWidth === ${width} && innerHeight === ${height};`, 5000);
+          await sleep(250);
+          const cut = await ev(`const { keyOf } = await import('/src/i18n/i18n.js'); const out = [];
+            const all = [...document.querySelectorAll('.gs:not(.is-setup) .gs-foot button')].filter((q) => q.offsetParent && !q.querySelector('*')); const was = all.map((q) => q.textContent); const lang = document.documentElement.lang;
+            for (const l of ['de', 'es', 'fr', 'hi', 'ja', 'ko', 'pt-BR', 'ru', 'zh-Hans']) {
+              const words = (await import('/src/i18n/lang/' + l + '.js')).default; document.documentElement.lang = l;
+              all.forEach((q, i) => { q.textContent = words[keyOf(was[i])] || was[i]; });
+              await new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q)));
+              for (const q of all) { const r = document.createRange(); r.selectNodeContents(q); const t = r.getBoundingClientRect(); const b = q.getBoundingClientRect(); if (t.width > b.width - 6 || t.height > b.height - 4) out.push(l + ' ' + q.textContent); }
+            }
+            all.forEach((q, i) => { q.textContent = was[i]; }); document.documentElement.lang = lang; return out.join(', ');`);
+          check(`the results' buttons hold their words in every language at ${width} by ${height}`, cut === '', cut);
+        }
+        await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 450, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+        await until('return innerWidth === 800;', 5000);
+        await sleep(300);
+      }
       check(`with the yellow one lit, ${by}`, await lit() === go, await lit());
       check(`the film is one walk away, ${by}`, await walk(H, 'Watch your film'), await lit());
       await H.go();

@@ -92,7 +92,7 @@ function gtBest(t) {
       least = Math.min(least, v && v.t > 20 && v.t < 900 ? v.t : Infinity);
     }
   }
-  return least < Infinity ? { text: trf('Best lap {0}', clock(least)) } : null;
+  return least < Infinity ? { text: trf('Best lap {0}', clock(least)), short: clock(least) } : null;
 }
 
 /* The better of a road's two, with the help and without it, and the hardest
@@ -114,6 +114,7 @@ function driftBest(...lists) {
   }
   return {
     medal: (top && top.grade) || '',
+    short: top ? String(top.total) : '',
     text: [top ? trf('Best run {0}', top.total) : '', beat >= 0 ? trf('{0} beaten', tr(RIVALS[beat])) : ''].filter(Boolean).join(', '),
   };
 }
@@ -136,7 +137,7 @@ function bikeBest(t) {
       medals = Math.max(medals, medalsOf(t.id, mode, v.ms));
     }
   }
-  return least ? { medal: medals ? tr(MEDALS[medals - 1]) : '', text: trf('Best run {0}', clock(least / 1000)) } : null;
+  return least ? { medal: medals ? tr(MEDALS[medals - 1]) : '', short: clock(least / 1000), text: trf('Best run {0}', clock(least / 1000)) } : null;
 }
 
 /* A wave's heats, by its size and its help. The first wave's have no name of
@@ -145,7 +146,7 @@ const SURF_BEST = 'webfpv.surf.best.v1';
 function surfBest(t) {
   const all = Object.entries(read(SURF_BEST, {})).filter(([k]) => k.startsWith(`${t.id === 'surf' ? '' : `${t.id}:`}heavy.`)).map(([, v]) => Number(v) || 0);
   const top = Math.max(0, ...all);
-  return top > 0 ? { text: trf('Best heat {0}', top.toFixed(1)) } : null;
+  return top > 0 ? { text: trf('Best heat {0}', top.toFixed(1)), short: top.toFixed(1) } : null;
 }
 
 /*
@@ -159,7 +160,8 @@ function surfBest(t) {
  *   last()    the track last played, if the game keeps that itself
  *   plan(t)   its outline: { d, w, h, km or m, turns, drop, from }, a wave's
  *             { d, w, h, wave, land, reef, boats }, or null
- *   best(t, i) { text, medal } of this player's, or null; `i` the stretch
+ *   best(t, i) { text, medal, short } of this player's, or null; `i` the
+ *             stretch, `short` the figure for a small card
  *   stretches(t)  a promise of [{ id, name, from, to }], `id` what its best is
  *             kept by and the rest metres round the lap, or
  *             null where a road is driven whole
@@ -266,6 +268,7 @@ const CSS = `
 .tp-card .tp-level { position: absolute; z-index: 1; left: -7px; top: -8px; padding: 3px 7px; font-size: 12px; transform: rotate(-3deg); }
 .tp-card .sl-slip { position: absolute; z-index: 1; right: -7px; top: -8px; padding: 4px 7px; font-size: 11px; border-width: 3px; }
 .tp-card .tp-medal { right: -7px; top: -8px; bottom: auto; min-width: 16px; padding: 4px 7px; font-size: 13px; border-width: 3px; box-shadow: none; }
+.tp-card .tp-medal.is-time { background: var(--mint, #7fd3b4); }
 .tp-card.is-at { border-color: var(--amber, #ffb03a); box-shadow: 0 0 0 4px var(--i), 6px 6px 0 4px var(--i); }
 .tp-page :is(.tp-card, .tp-row, .qp-btn, .tp-row button, .tp-code):focus { outline: 5px solid var(--sakura, #f39ab8); outline-offset: 2px; }
 .tp-card.is-at:focus { outline-offset: 4px; }
@@ -571,8 +574,10 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         c.append(slip());
       } else if (kind === 'track') {
         const b = G.best(t);
-        if (b && b.medal) {
-          c.append(el('span', 'tp-medal', b.medal));
+        /* the medal where there is one, else the figure to beat: which
+         * tracks have been done is read off the cards at a glance */
+        if (b && (b.medal || b.short)) {
+          c.append(el('span', b.medal ? 'tp-medal' : 'tp-medal is-time', b.medal || b.short));
         }
       }
       c.addEventListener('focus', () => pick(i));

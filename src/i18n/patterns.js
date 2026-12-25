@@ -683,4 +683,12 @@ export default [
 "Best take {0}",
 "Catching {0}: {1} s to go",
 "{0} is catching you: {1} s behind",
+"{0} knows your move here: go round, or cut back under",
+"{0} shuts the inside: go round, or cut back under",
+"{0} leaves the inside open: go for it",
+"{0} slips up when hurried: stay close",
+"{0} brakes late: cover the inside",
+"{0} cuts back under out of slow bends: early on the power",
+"{0} is bold: leave them room beside you",
+"Lap {0} did not count: {1}",
 ];

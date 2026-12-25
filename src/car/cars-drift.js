@@ -460,7 +460,7 @@ const SIX_BODY = {
   open: { z: 0.45, y: 0.605 },
   fat: FAT,
   pipe: [-2.466, 0.33],
-  wheel: { r: 0.318, width: 0.255, rim: 0.235, spokes: 6, dish: 0.075, spokeW: 0.036, seg: 24, groove: 0.02 },
+  wheel: { r: 0.318, width: 0.255, rim: 0.235, spokes: 6, dish: 0.075, spokeW: 0.036, seg: 24, blur: true, pale: true, groove: 0.02 },
   liveries: SIX,
   art: {
     side(P, B, L, f, dir, o) {
@@ -618,7 +618,7 @@ const COUPE_BODY = {
   open: { z: 0.45, y: 0.63 },
   fat: FAT,
   pipe: [-2.363, -0.27],
-  wheel: { r: 0.318, width: 0.26, rim: 0.24, spokes: 5, dish: 0.055, spokeW: 0.05, seg: 24, groove: 0.02 },
+  wheel: { r: 0.318, width: 0.26, rim: 0.24, spokes: 5, dish: 0.055, spokeW: 0.05, seg: 24, blur: true, pale: true, groove: 0.02 },
   liveries: COUPE,
   art: {
     side(P, B, L, f, dir, o) {
@@ -777,7 +777,7 @@ const EIGHT_BODY = {
   mirror: [0.06, 0.955, 0.83],
   open: { z: 0.46, y: 0.565 },
   fat: FAT,
-  wheel: { r: 0.323, width: 0.275, rim: 0.232, spokes: 5, dish: 0.095, spokeW: 0.062, seg: 24, groove: 0.02 },
+  wheel: { r: 0.323, width: 0.275, rim: 0.232, spokes: 5, dish: 0.095, spokeW: 0.062, seg: 24, blur: true, pale: true, groove: 0.02 },
   /* where its fire comes out: pipes along the sills */
   pipe: [-0.98, 0.98],
   liveries: EIGHT,

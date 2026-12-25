@@ -640,7 +640,9 @@ export function buildFar(B) {
  * `quick` is the same wheel going round faster than an eye can follow: what the
  * spokes and what is behind them come to, in rings with a streak in each. Drawn as they are at two hundred and eighty,
  * the spokes stood still, or went backwards, in the side of the car alongside.
- * It is no more to draw than the spokes are.
+ * It is no more to draw than the spokes are. A wheel that is `pale` keeps the
+ * colour of its spokes in the rings: a drift car's are light and seen from near,
+ * and it is at the speed where the one gives way to the other all the time.
  */
 export function buildWheel(W, quick = false) {
   const S = new Skin();
@@ -683,8 +685,8 @@ export function buildWheel(W, quick = false) {
     /* [how far out, how deep, what it is, what its streaks are, from and to
      * where round it those go, 0 to 1, how many straights make it a circle] */
     const at = [
-      [rim - 0.03, w - dish, 'spin', 'spun', 0.05, 0.5, seg],
-      [rim * 0.79, w - dish + 0.014, 'spun', 'spin', 0.55, 0.8, seg],
+      [rim - 0.03, w - dish, 'spin', W.pale ? face : 'spun', 0.05, 0.5, seg],
+      [rim * 0.79, w - dish + 0.014, W.pale ? face : 'spun', 'spin', 0.55, 0.8, seg],
       [rim * 0.73, w - dish + 0.018, 'brake', 'spin', 0.15, 0.4, seg >> 1],
       [rim * 0.46, w - dish + 0.022, 'spun', face, 0.6, 0.95, seg >> 1],
       [rim * 0.36, w - dish + 0.024, 'spin', 'spun', 0.2, 0.7, seg >> 1],

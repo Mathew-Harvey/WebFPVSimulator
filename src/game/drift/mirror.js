@@ -185,13 +185,13 @@ function sheetOf(car) {
 }
 
 /* What its tyres throw up, behind it: one heap, ink first and light last. */
-function heap(dark) {
+function heap(dark, dye) {
   const cv = document.createElement('canvas');
   cv.width = 220;
   cv.height = 96;
   const c = cv.getContext('2d');
   const B = [[34, 66, 24], [62, 48, 30], [100, 38, 34], [140, 44, 32], [172, 56, 28], [194, 70, 20], [112, 66, 30], [76, 72, 24], [150, 74, 22]];
-  const tone = (l) => { const q = Math.round(l * (1 - 0.45 * dark)); return `rgb(${q},${q},${Math.min(255, q + 8)})`; };
+  const tone = (l) => { const q = Math.round(l * (1 - 0.45 * dark)); return dye ? `rgb(${[dye.r, dye.g, dye.b].map((k) => Math.round(q * (0.18 + 0.82 * k))).join()})` : `rgb(${q},${q},${Math.min(255, q + 8)})`; };
   for (const [grow, up, fill] of [[2.5, 0, '#4b4660'], [0, 0, tone(206)], [-5, 5, tone(243)]]) {
     c.fillStyle = fill;
     for (const [x, y, r] of B) {
@@ -268,7 +268,7 @@ export function putInGlass(U, mirror, me, them, road, haze) {
 export class Mirror {
   /* `box` is where it goes, `car` the rival's DrawnCar, `land` the place's own
    * leaves and turf, as the seat has them */
-  constructor(box, car, land) {
+  constructor(box, car, land, dye = null) {
     const el = (name, into) => {
       const d = document.createElement('div');
       d.className = name;
@@ -288,7 +288,7 @@ export class Mirror {
     this.road = road;
     this.pane.append(road);
     this.them = el('dr-mir-car', this.pane);
-    this.puff = heap(Math.min(1, car.material.userData.car.uNight.value));
+    this.puff = heap(Math.min(1, car.material.userData.car.uNight.value), dye);
     this.them.append(this.puff);
     const cut = el('dr-mir-cut', this.them);
     this.sheet = sheetOf(car);

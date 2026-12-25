@@ -152,7 +152,7 @@ export class Win {
     const { D, mine } = this;
     const [me, them] = mine ? [this.car, this.other] : [this.other, this.car];
     D.fx.from(0, me.pose, D.drawn.me.body, s, D.dye);
-    D.fx.from(1, them.pose, D.drawn.them.body, s);
+    D.fx.from(1, them.pose, D.drawn.them.body, s, D.theirs);
     D.clock += s * 1000;
     D.fx.frame(D.clock);
   }

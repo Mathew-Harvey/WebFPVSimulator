@@ -1884,6 +1884,70 @@ console.log('how it is drawn');
     check('whoever goes over the falls is seen to, for most of it', fall > 1000 && has > 0.7 * fall, `${Math.round((100 * has) / fall)}% of ${(fall / 60).toFixed(0)} s, ${from} of them from in front, ${least.toFixed(2)} s at the least`);
   }
   /*
+   * AND IN THE FILM OF IT, with their board. Nobody had written down where that
+   * went, so whoever fell in the film had none, or was tied to the one the heat
+   * ended with, half a bay away; and the lip was over them, with a second and a
+   * half of nothing but foam after it.
+   */
+  {
+    let fall = 0;
+    let has = 0;
+    let far = 0;
+    let bare = 0;
+    let films = 0;
+    let live = 0;
+    for (const id of ['surf', ...Object.keys(SPOTS)]) {
+      const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+      for (let n = 0; n < 2; n += 1) {
+        const bot = new SurfBot(0.8, n + 3, STYLES[n % STYLES.length], 0.7);
+        const hands = (m, t) => {
+          const o = bot.think(m, SURF_STEP, t);
+          return m.state === 'ride' && m.ride > 5 + n ? { steer: n ? 1 : -1, drive: 1, stall: 0, pop: !n || m.high < 0.8 } : o;
+        };
+        let downS = 0;
+        drawn(B, n, hands, (e, s, cam, m, t, G) => {
+          if (!G.take) {
+            Object.assign(G, {
+              take: [], lastTake: -9, wave: 0, filmers: new Map(), marks: [0], result: null, fl: new Quaternion(),
+            });
+          }
+          G.record(t);
+          if (m.state === 'down') {
+            const L = m.fall.board;
+            live = Math.max(live, Math.hypot(L.x - m.x, L.y - m.y, L.z - m.z));
+          }
+          downS += m.state === 'down' ? 1 / 60 : 0;
+          if (downS < 2.4) return false;
+          G.startEdit();
+          films += 1;
+          const P = G.people;
+          const f = P.all[P.SELF];
+          for (let i = 0; i < 60 * 60 && G.edit.t < G.edit.end - 0.05; i += 1) {
+            G.playEdit(1 / 60);
+            P.frame(G.t);
+            if (P.self.state !== 3) continue;
+            const Q = P.middle([0, 0, 0]);
+            const b = f.loose.matrix.elements;
+            bare += f.loose.visible ? 0 : 1;
+            far = Math.max(far, Math.hypot(b[12] - Q[0], b[13] - Q[1], b[14] - Q[2]));
+            const way = Q.map((v, j) => v - G.cam[j]);
+            const to = [0, 1, 2].map((j) => G.cam[3 + j] - G.cam[j]);
+            let clear = way.reduce((q, v, j) => q + v * to[j], 0) / (Math.hypot(...way) * Math.hypot(...to)) > 0.88;
+            let water = 0;
+            for (let j = 1; j < 20; j += 1) {
+              water += B.depth(G.cam[0] + (way[0] * j) / 20, G.cam[1] + (way[1] * j) / 20, G.cam[2] + (way[2] * j) / 20, G.t).wet ? 1 : 0;
+            }
+            clear = clear && water < 3;
+            fall += 1;
+            has += clear ? 1 : 0;
+          }
+          return true;
+        });
+      }
+    }
+    check('and in the film of it, with their board on its leash', films > 12 && fall > 600 && bare === 0 && far < live + 2 && has > 0.7 * fall, `${films} films, ${(fall / 60).toFixed(0)} s of falling, in sight for ${Math.round((100 * has) / fall)}%, the board ${far.toFixed(1)} m off at the most (${live.toFixed(1)} m on the day)${bare ? `, none in ${bare} pictures` : ''}`);
+  }
+  /*
    * AND A RIDE THAT IS OVER ENDS ON TOP OF THE WATER. The wave goes by under
    * whoever has ridden it out, arms up, while the judges are holding up their
    * cards: it went through them, three metres of it over their heads, and the

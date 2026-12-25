@@ -1263,7 +1263,7 @@ export class Surf {
       return trf('Needed {0} and went for it', mark(Math.min(10, R.needs[on])));
     }
     const n = R.let[on];
-    return n > 1 ? trf('Let {0} waves go by to wait for this one', n) : (n ? tr('Let one go by to wait for this one') : '');
+    return n > 1 ? trf('They let {0} waves go by to wait for this one', n) : (n ? tr('They let one go by to wait for this one') : '');
   }
 
   /* The moves that made a mark, the best of them first and each with what it
@@ -2729,8 +2729,9 @@ export class Surf {
     this.lastTake = at;
     const m = this.model;
     const q = this.seen(m);
+    const crest = this.at.brk.crestX(m.k, at);
     T.push({
-      ...q, t: at, w: this.wave, k: m.k, x: m.x - this.at.brk.crestX(m.k, at), ph: m.ph, h: m.h, state: DOING[m.state], tube: m.tube > 0, grab: m.state === 'air' && m.gripped ? 1 : 0, claim: m.state === 'out' && this.card.score > 5.5, proud: proud(at - (this.proudAt || -9)), since: this.goAt ? at - this.goAt : -1, z0: this.goZ, f: this.filmers.size ? this.shotOf(q) : null,
+      ...q, board: q.board ? q.board.map((v, i) => (i ? v : v - crest)) : null, t: at, w: this.wave, k: m.k, x: m.x - crest, ph: m.ph, h: m.h, state: DOING[m.state], in: m.state === 'down' && m.wet ? m.wetS : 0, tube: m.tube > 0, grab: m.state === 'air' && m.gripped ? 1 : 0, claim: m.state === 'out' && this.card.score > 5.5, proud: proud(at - (this.proudAt || -9)), since: this.goAt ? at - this.goAt : -1, z0: this.goZ, f: this.filmers.size ? this.shotOf(q) : null,
     });
   }
 
@@ -3715,7 +3716,7 @@ export class Surf {
       if (won) {
         q.claim = true;
       }
-      if (q.over > (q.state === DOING.down ? 1.7 : (won ? 2.6 : 0.7))) {
+      if (q.in > 0.25 || q.over > (q.state === DOING.down ? 2.4 : (won ? 2.6 : 0.7))) {
         continue;
       }
       clock += was && was.w === q.w ? q.t - was.t : (was ? 0.001 : 0);
@@ -3774,6 +3775,18 @@ export class Surf {
     S.proud = a.proud || 0;
     S.since = a.since;
     S.z0 = a.z0;
+    /* and their board where it was then: it was left wherever the heat ended,
+     * and whoever fell in the film was tied to it from half a bay away */
+    S.board = a.board ? (this.filmed = this.filmed || new Float64Array(9)) : null;
+    if (a.board) {
+      const c = b.board || a.board;
+      for (let i = 0; i < 9; i += 1) {
+        S.board[i] = a.board[i] + (c[i] - a.board[i]) * u;
+      }
+      S.board[0] += this.at.brk.crestX(a.k, this.t);
+    } else {
+      this.people.outside(true, this.t);
+    }
     this.people.steady(S, this.t);
     Object.assign(e.q, {
       rel: S.rel, h: a.h, ph: a.ph, lean: S.lean,
@@ -3895,9 +3908,12 @@ export class Surf {
       cam[1] = my + W.at[1] * o;
       cam[2] = S.z + W.at[2] * o * B.dir;
     }
+    /* whoever falls is drawn on the outside of what has them */
+    const out = S.board ? this.people.out : 0;
+    cam[0] += out;
     this.dry(cam, S, W === SHOTS.tube, cut ? -1 : dt);
     /* the lens is most of the way with them, and never quite */
-    cam[3] = S.x + mx * 0.35 + W.look[0];
+    cam[3] = S.x + out + mx * 0.35 + W.look[0];
     /* and off the ski not so far over their head that a small wave leaves them
      * under the bottom of it */
     cam[4] = S.y + (my - S.y) * 0.35 + W.look[1] * (W.at ? 1 : Math.min(1, B.size.h / 14));

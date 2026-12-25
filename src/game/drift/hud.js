@@ -94,6 +94,9 @@ const CSS = `
 .dr-bars div { display: grid; grid-template-columns: 88px 1fr 72px; align-items: center; gap: 8px; font: 900 13px/1.9 var(--ui-font); }
 .dr-bars u { height: 14px; border: 3px solid var(--i); background: #fff; position: relative; overflow: hidden; } .dr-bars u i { position: absolute; inset: 0; background: var(--amber); transform-origin: 0 50%; }
 .dr-bars s { position: absolute; top: -1px; bottom: -1px; width: 4px; margin-left: -2px; background: var(--i); }
+.dr-said { display: flex; align-items: center; gap: 16px; margin: 8px 0 4px; } .dr-said svg { flex: none; width: 58px; height: 54px; overflow: visible; transform: rotate(-5deg); }
+.dr-said q { quotes: none; position: relative; flex: 1; padding: 9px 13px 10px; background: #fff; border: 4px solid var(--i); border-radius: 16px 14px 18px 13px; font: 900 italic 15px/1.3 var(--ui-font); }
+.dr-said q::before, .dr-said q::after { content: ''; position: absolute; left: 100%; top: 50%; border: solid transparent; border-width: 9px 0 9px 15px; margin-top: -10px; border-left-color: var(--i); } .dr-said q::after { border-width: 5px 0 5px 9px; margin: -6px 0 0 -2px; border-left-color: #fff; }
 .dr-wins { display: flex; gap: 8px; margin: 8px 0 2px; } .dr-wins span { padding: 4px 10px; border: 3px solid var(--i); background: #fff; font: 900 13px/1.3 var(--ui-font); opacity: .55; } .dr-wins .is-beat { background: var(--mint); opacity: 1; }
 .dr-bars em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
 .dr-duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px 12px; align-items: center; font: 900 15px/1.5 var(--ui-font); margin: 6px 0 4px; } .dr-duel > :nth-child(3n) { text-align: right; } .dr-duel b { font: 900 italic 40px/1 var(--ui-font); } .dr-duel em { font-style: normal; font-size: 12px; opacity: .75; }

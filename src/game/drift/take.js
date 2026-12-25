@@ -42,6 +42,12 @@ const FRIEND_MIN = 1200;
 const FRIEND_MAX = 6000;
 const CORNER = ['stand', 'nose', 'stand', 'door', 'stand', 'high'];
 const ROAD = ['low', 'high', 'nose', 'chase'];
+/* WHAT THE RESULTS OPEN ON: the finest slide of the run, this long, this much
+ * slowed, and this much of what came before it driven unseen, so that its
+ * smoke is there when it is. */
+const FINE_MS = 2500;
+const FINE_RATE = 0.4;
+const FINE_LEAD = 1500;
 const VIEWS = ['The edit', 'Chase cam', 'In car'];
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
@@ -137,9 +143,92 @@ export class Take {
       t: 0, t0, end: this.t[this.n - 1] - t0, i: 0, shot: null, view: 0, rate: 1,
     };
     this.plan();
-    this.cut();
     this.D.crashes.mend();
+    this.edit.fine = this.finest();
+    this.top();
+  }
+
+  /* From the beginning: of the finest slide, behind the results, and then of
+   * all of it. */
+  top() {
+    const e = this.edit;
+    e.fined = !e.fine;
+    this.seek(e.fine ? e.fine.t0 : 0);
+    if (!e.fine) {
+      return;
+    }
+    /* the smoke of the second and a half before, made and not looked at */
+    const { D } = this;
+    for (let i = e.fine.lead; i < e.i; i += 1) {
+      const s = Math.min(0.05, (this.t[i + 1] - this.t[i]) / 1000);
+      D.fx.from(0, this.me[i], D.drawn.me.body, s, D.dye);
+      if (this.them.length) {
+        D.fx.from(1, this.them[i], D.drawn.them.body, s);
+      }
+      D.clock += s * 1000;
+      D.fx.frame(D.clock);
+    }
+  }
+
+  seek(t) {
+    const e = this.edit;
+    e.t = t;
+    e.i = 0;
+    while (e.i + 1 < this.n && this.t[e.i + 1] <= e.t0 + t) {
+      e.i += 1;
+    }
+    e.shot = null;
+    this.cut();
     this.D.fx.clear();
+  }
+
+  /* The slide to look at again: how far round, how fast, and in a battle how
+   * near to the other, over as long as it is shown. Null where there was
+   * nothing to call one. */
+  finest() {
+    const worth = this.me.map((p, i) => {
+      const slip = Math.abs(p[P.slip]);
+      if (slip < 0.25 || slip > 1.25 || p[P.speed] < 6) {
+        return 0;
+      }
+      const q = this.them[i];
+      const near = q ? clamp(1.6 - Math.hypot(q[0] - p[0], q[2] - p[2]) / 16, 0.6, 1.4) : 1;
+      return Math.min(0.9, slip) * (0.5 + Math.min(1, p[P.speed] / 24)) * near;
+    });
+    const T = this.t;
+    let most = 0;
+    let at0 = -1;
+    let at1 = -1;
+    let sum = 0;
+    let j = 0;
+    for (let i = 0; i < this.n; i += 1) {
+      while (j < this.n && T[j] - T[i] < FINE_MS) {
+        sum += worth[j];
+        j += 1;
+      }
+      if (j >= this.n) {
+        break;
+      }
+      if (sum / (j - i) > most) {
+        most = sum / (j - i);
+        at0 = i;
+        at1 = j;
+      }
+      sum -= worth[i];
+    }
+    if (most < 0.2) {
+      return null;
+    }
+    let lead = at0;
+    while (lead > 0 && T[at0] - T[lead] < FINE_LEAD) {
+      lead -= 1;
+    }
+    const S = { kind: 'round', i0: at0, i1: at1 };
+    if (this.crowded(S)) {
+      S.kind = 'high';
+      S.ahead = true;
+    }
+    return { t0: T[at0] - T[0], t1: T[at1] - T[0], lead, shot: S };
   }
 
   cut() {
@@ -272,8 +361,8 @@ export class Take {
       if (S.at) {
         [x, , z] = S.at;
       } else {
-        const a = go + (S.kind === 'nose' ? 0 : (S.kind === 'door' ? (p[P.slip] < 0 ? 1.15 : -1.15) : Math.PI));
-        const r = S.kind === 'nose' ? 6.2 : 5.4;
+        const a = go + (S.kind === 'nose' ? 0 : (S.kind === 'door' || S.kind === 'round' ? (p[P.slip] < 0 ? 1.15 : -1.15) : Math.PI));
+        const r = S.kind === 'nose' || S.kind === 'round' ? 6.2 : 5.4;
         x += Math.cos(a) * r;
         z += Math.sin(a) * r;
       }
@@ -365,7 +454,8 @@ export class Take {
       D.show(dtMs / 1000, true);
       return;
     }
-    const dt = dtMs * e.rate;
+    const fine = !this.screen && !e.fined;
+    const dt = dtMs * e.rate * (fine ? FINE_RATE : 1);
     e.t = Math.min(e.end + (this.screen ? 0 : 900), e.t + dt);
     const now = e.t0 + e.t;
     while (e.i + 1 < this.n && this.t[e.i + 1] <= now) {
@@ -380,7 +470,7 @@ export class Take {
     D.drawn.me.put(p, D.sway);
     const s = dt / 1000;
     if (s > 0) {
-      D.fx.from(0, p, D.drawn.me.body, s);
+      D.fx.from(0, p, D.drawn.me.body, s, D.dye);
     }
     if (this.them.length) {
       const a = this.them[i];
@@ -409,14 +499,13 @@ export class Take {
       }
     } else {
       if (D.hud) {
-        D.hud.text('credit', D.hud.credit, by.startsWith('Filmed by') ? by : '');
+        D.hud.text('credit', D.hud.credit, fine ? 'Best slide' : (by.startsWith('Filmed by') ? by : ''));
       }
-      if (e.t >= e.end + 900) {
-        e.t = 0;
-        e.i = 0;
-        e.shot = null;
-        this.cut();
-        D.fx.clear();
+      if (fine && e.t >= e.fine.t1) {
+        e.fined = true;
+        this.seek(0);
+      } else if (e.t >= e.end + 900) {
+        this.top();
       }
     }
   }
@@ -435,7 +524,7 @@ export class Take {
       cams.drive('seat', p, dt);
       return VIEWS[2];
     }
-    const S = this.shots.find((q) => i >= q.i0 && i < q.i1) || this.shots[this.shots.length - 1];
+    const S = !this.screen && !e.fined ? e.fine.shot : this.shots.find((q) => i >= q.i0 && i < q.i1) || this.shots[this.shots.length - 1];
     if (e.shot !== S) {
       e.shot = S;
       this.cut();
@@ -489,6 +578,13 @@ export class Take {
       r = 5.2;
       y = 1.15;
       fov = 52;
+    } else if (kind === 'round') {
+      /* from in front of it to beside its door, near the road */
+      const w = clamp((this.edit.t - this.edit.fine.t0) / FINE_MS, 0, 1);
+      a = go + out * (0.3 + 1.15 * w);
+      r = 7 - 1.2 * w;
+      y = 0.6 + 0.35 * w;
+      fov = 46;
     } else if (kind === 'high') {
       a = go + Math.PI + out * 0.5;
       r = 7.5;
@@ -549,9 +645,11 @@ export class Take {
     H.loose = 0;
     H.scrape = 0;
     H.pop = false;
-    H.crowd = 0.25;
+    const still = !this.screen || this.edit.rate === 0;
+    this.D.stands.frame(dtMs, this.D.cam, null, this.D.dh.self.show, false, still);
+    H.crowd = this.D.stands.ready ? 0 : 0.25;
     H.inside = this.edit && this.edit.view === 2 ? 1 : 0;
-    sound.frame(dtMs, H, !this.screen || this.edit.rate === 0);
+    sound.frame(dtMs, H, still);
   }
 
   /* On its own screen, from the top. */
@@ -567,13 +665,7 @@ export class Take {
     if (!e) {
       return;
     }
-    const seek = (t) => {
-      e.t = t;
-      e.i = 0;
-      e.shot = null;
-      this.cut();
-      D.fx.clear();
-    };
+    const seek = (t) => this.seek(t);
     seek(0);
     e.view = 0;
     e.rate = 1;

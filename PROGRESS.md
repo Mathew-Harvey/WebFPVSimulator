@@ -79743,7 +79743,7 @@ Latency: no change. Page layout only, on a menu page; nothing in flight reads th
 
 ### The board, by the standing rule of 2026-11-07
 
-- Read again before closing (00:38Z): 32 open, the 32 above, none filed since the triage began; 0 in progress. Every ticket is closed `wontfix`, because nothing is fixed on main: bug-90442843 says it was reproduced, what the cause was, that the fix is on a branch for the owner and not live, and that X sets the craft down nearby until then; bug-239ea992 says the rudder channel never reached the browser and to use Stick help's Calibrate; bug-54712d7b passes the arming request on; the 3D ones say 3D mode was on and where to turn it off; the feel notes and tunes say kept, no code defect.
+- Read again before closing (00:38Z): 32 open, the 32 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:39:28Z to 00:39:41Z: 32 updates, 32 answered 200, all `wontfix`, because nothing is fixed on main: bug-90442843 says it was reproduced, what the cause was, that the fix is on a branch for the owner and not live, and that X sets the craft down nearby until then; bug-239ea992 says the rudder channel never reached the browser and to use Stick help's Calibrate; bug-54712d7b passes the arming request on; the 3D ones say 3D mode was on and where to turn it off; the feel notes and tunes say kept, no code defect. Afterwards (00:39:41Z) the board lists 0 open and 0 in progress.
 
 ### For the owner
 

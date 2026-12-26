@@ -27,6 +27,7 @@
  *   node scripts/leave-check.js --finish=1           a game is played to its results
  *   node scripts/leave-check.js --art=new            with New art style on
  *   node scripts/leave-check.js --graphics=medium
+ *   node scripts/leave-check.js --map=place          a real place on Earth, its streets stood in for: asked for by name only
  *
  * This file is part of WebFPVSimulator.
  *
@@ -49,6 +50,7 @@ import { fileURLToPath } from 'node:url';
 import { openPage } from '../tests/lib/page.js';
 import { SETTINGS_KEY } from '../src/ui/ui.js';
 import { ALL_MAPS } from '../src/maps/registry.js';
+import { earthStandIn, layer } from '../tests/lib/earthstand.js';
 import { RUN_OUT } from './lib/runout.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -71,8 +73,16 @@ function check(name, ok, detail = '') {
 const settings = JSON.stringify({
   graphics: arg('graphics', 'low'), graphicsAuto: false, map: BASE, airframeAsked: true, newArt: arg('art', '') === 'new',
 });
+/* a real place is only there on a page that was opened at one */
+const PLACE = list.includes('place');
+const box = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+const TILE = () => new Uint8Array([
+  ...layer('building', Array.from({ length: 400 }, (_, i) => ({ type: 3, tags: { render_height: 5 + (i % 5) * 3 }, lines: [box(60 + (i % 20) * 200, 60 + Math.floor(i / 20) * 200, 40, 30)] }))),
+  ...layer('transportation', Array.from({ length: 20 }, (_, i) => ({ type: 2, tags: { class: 'minor' }, lines: [[[0, 20 + i * 200], [4096, 20 + i * 200]]] }))),
+  ...layer('water', [{ type: 3, tags: { class: 'lake' }, lines: [box(1500, 1500, 900, 700)] }]),
+]);
 const page = await openPage({
-  root: ROOT, width: 480, height: 270, url: '/index.html?unlock=1', seed: [`try{localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, ${JSON.stringify(settings)});}catch(e){}`],
+  root: ROOT, width: 480, height: 270, url: `/index.html?unlock=1${PLACE ? '&map=place&at=48.2,16.37&place=Wien' : ''}`, seed: [...(PLACE ? [earthStandIn(TILE())] : []), `try{localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, ${JSON.stringify(settings)});}catch(e){}`],
 });
 const ev = (body) => page.evaluate(`(async()=>{const wait=(ms)=>new Promise((r)=>{setTimeout(r,ms);});
   const frames=async(n)=>{const f=__boot().frames;for(let i=0;i<4000&&__boot().frames<f+n;i+=1){await wait(4);}};${body}})()`);
@@ -88,6 +98,9 @@ await ev(`const T = await import('three'); const up = window.__up = new Map(); w
     C.prototype.dispatchEvent = function d(e) { tell.call(this, e); if (e.type === 'dispose') { up.delete(this); } };
   }
   const warn = console.warn; console.warn = (...a) => { if (/^world: not all/.test(a[0])) { window.__threw.push(window.__in + ': ' + String(a[1] && a[1].stack).slice(0, 300)); } warn(...a); };
+  /* and a real place keeps its shapes in buffers of its own, which three is never told of (src/maps/earth/pages.js) */
+  const G = WebGL2RenderingContext.prototype; const { createBuffer, deleteBuffer } = G; const bufs = window.__bufs = new Set();
+  G.createBuffer = function c() { const b = createBuffer.call(this); bufs.add(b); return b; }; G.deleteBuffer = function x(b) { bufs.delete(b); deleteBuffer.call(this, b); };
   const u = __ui; u.firstRun = false; u.craftGate = false; return 1;`);
 
 async function go(id, tag) {
@@ -122,10 +135,13 @@ async function visit(id, n) {
     for (const [g, [w, what]] of window.__up) { const [id, n] = w.split('#'); if (id !== '${id}') { continue; }
       const k = what + ' ' + (window.__whose.get(g) || g.name || g.type || '') + ' ' + (what === 'shape' ? (g.attributes && g.attributes.position && g.attributes.position.count) : (g.image && (g.image.width + 'x' + g.image.height)));
       o[n][k] = (o[n][k] || 0) + 1; }
-    return { of: o, threw: window.__threw.splice(0) };`);
+    return { of: o, threw: window.__threw.splice(0), bufs: window.__bufs.size };`);
   return { there: true, back, played, ...left };
 }
 
+if (PLACE) {
+  await go(BASE, 'page');
+}
 console.log(`leave: ${list.length} maps${FINISH ? ', each game to its results' : ''}`);
 for (const id of list) {
   const first = await visit(id, 1);
@@ -134,11 +150,14 @@ for (const id of list) {
     continue;
   }
   let last = first;
-  if (Object.keys(first.of[1]).length) {
+  if (id === 'place' || Object.keys(first.of[1]).length) {
     last = await visit(id, 2);
   }
   /* the same thing, from both */
   const both = Object.entries(last.of[2]).filter(([k]) => last.of[1][k]).map(([k, n]) => `${n} ${k}`);
+  if (id === 'place' && last.bufs > first.bufs) {
+    both.push(`${last.bufs - first.bufs} buffers`);
+  }
   const threw = [...first.threw, ...(last === first ? [] : last.threw)];
   check(`${id}${first.played ? ', and its game' : ''}`, first.back && last.back && !threw.length && !both.length, both.length || threw.length ? `left each time: ${both.slice(0, 12).join(', ')} ${threw.join(' ')}` : '');
 }

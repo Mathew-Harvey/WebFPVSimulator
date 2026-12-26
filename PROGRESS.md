@@ -89909,3 +89909,8 @@ fail; now in 2, and in a carve they are never nearer than 0.24 m. Seen close up 
 stances. The figures are only seen in headless pictures here, by nobody in play.
 
 Latency: some thirty multiplications a figure a picture, no draw, no triangle, nothing in the flight loop.
+### 26 December, 7:18 PM (Perth): a real place is let go of too
+
+- `check:leave` can be asked for `--map=place`: a real place with its streets stood in for, visited twice. It leaves nothing, on Low and on High, and nor does High Street. No change to the game.
+- **What went wrong.** It passed at first with the clean up taken out, because Earth keeps its shapes in buffers three is never told of. The buffers are counted now, and with the clean up out it fails by eight.
+- **Latency:** no change, a check only. Pass: check:leave for place, earth and built.

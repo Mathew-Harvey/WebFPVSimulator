@@ -389,6 +389,7 @@
     'src/maps/earth/styles.js',
     'src/maps/earth/sun.js',
     'src/maps/earth/terrace.js',
+    'src/maps/earth/top.js',
     'src/maps/earth/traced.js',
     'src/maps/earth/trees.js',
     'src/maps/earth/uses.js',

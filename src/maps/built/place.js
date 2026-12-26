@@ -596,7 +596,9 @@ function supportsOf(doc, placed) {
   return {
     under,
     seatFor(el, z) {
-      return under(el.position.x, el.position.y, z, el.id);
+      const on = under(el.position.x, el.position.y, z, el.id);
+      /* a real roof, on a map that stands on Earth */
+      return doc.place && el.roof > 0 && el.roof <= z + SEAT_SLACK && !(on && on.top > el.roof) ? { top: el.roof, on: null } : on;
     },
   };
 }

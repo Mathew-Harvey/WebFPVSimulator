@@ -273,7 +273,7 @@ export async function buildPlaced(shell, onProgress, options, { doc, source }) {
   const byId = new Map(own.elements.map((e) => [e.id, e]));
   const foot = (e) => {
     let at = e;
-    for (let k = 0; at.position.z > 0.05 && k < own.elements.length; k += 1) {
+    for (let k = 0; at.position.z > 0.05 && !at.roof && k < own.elements.length; k += 1) {
       const on = under.under(at.position.x, at.position.y, at.position.z, at.id);
       if (!on || on.on === at.id || !byId.has(on.on)) {
         break;
@@ -297,7 +297,7 @@ export async function buildPlaced(shell, onProgress, options, { doc, source }) {
     turn: place.turn,
     seat: pads ? { x: pads.position.x - w, y: pads.position.y - d, deg: ((pads.yaw || 0) * 180) / Math.PI } : null,
     kept,
-    spots: own.elements.map((e) => { const f = foot(e); return [f.position.x - w, f.position.y - d]; }),
+    spots: own.elements.map((e) => { const f = foot(e); return [f.position.x - w, f.position.y - d, f.roof || 0]; }),
   });
   map.id = 'built';
   map.source = source;
@@ -336,6 +336,7 @@ export async function buildAnywhere(shell, onProgress, options, asked, own = nul
       }
     },
     floor: () => 0,
+    ownPads: Boolean(own && own.seat),
     view: VIEW[level] || VIEW.high,
     chunkOf: () => 'start',
   };

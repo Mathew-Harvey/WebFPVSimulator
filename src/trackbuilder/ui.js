@@ -2628,7 +2628,7 @@ export class Panels {
         this.renderAll();
       }));
     } else {
-      host.append(el('p', 'tb-help', 'The streets and houses are already there, so build round them. Your pieces stand on the hills when you fly. Roads and moving cars are left out on Earth, where there are streets already.'));
+      host.append(el('p', 'tb-help', 'The streets and houses are already there, so build round them and on their roofs. Your pieces stand on the hills when you fly. Roads and moving cars are left out on Earth, where there are streets already.'));
     }
     host.append(button('Take it off Earth', 'tb-btn', () => {
       this.host.edit('place', (d) => { delete d.place; });

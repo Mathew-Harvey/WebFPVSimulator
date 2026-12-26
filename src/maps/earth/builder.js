@@ -31,6 +31,7 @@ import { World, BLOCK, LEAF } from './world.js';
 import { CELL, Relief, fan, fetched } from './land.js';
 import { make } from './make.js';
 import { landOf } from './climate.js';
+import { topAt } from './top.js';
 import { opened, traced } from './traced.js';
 import { above } from './above.js';
 import { canopy } from './canopy.js';
@@ -197,7 +198,29 @@ async function start({ lat, lon, look, gfx: g, own = null }) {
   }
   const spawn = world.begin(look, own && own.seat);
   const high = world.buildings([-80, -80, 80, 80]).reduce((t, b) => Math.max(t, b.h), 0);
-  return { spawn, turn: world.turn, sea: world.sea, high, snow: world.snow(0, 0), grounds: own ? own.spots.map((p) => world.ground(...p)) : [], far: landOf(world.at).far, scale: 1 / (world.m * world.n) };
+  return { spawn, turn: world.turn, sea: world.sea, high, snow: world.snow(0, 0), grounds: own ? own.spots.map(liftOf) : [], far: landOf(world.at).far, scale: 1 / (world.m * world.n) };
+}
+
+/*
+ * How far a piece of a pilot's map goes up from where it stood on the
+ * builder's flat ground: the height of the ground there, or, for one that
+ * stood on a real roof, of the roof. The roof is looked for in the square as
+ * it is drawn, so the piece is on what the pilot sees.
+ */
+function liftOf([x, y, roof]) {
+  const ground = world.ground(x, y);
+  if (!roof) {
+    return ground;
+  }
+  const [i, j] = [Math.floor(x / LEAF), Math.floor(y / LEAF)];
+  const { tiers } = make(world, 0, i, j, gfx);
+  let best = null;
+  for (const [name, t] of Object.entries(tiers)) {
+    if (name.startsWith('mm')) {
+      best = topAt(t.pos, x - i * LEAF, j * LEAF - y, Infinity, (h) => Math.abs(h - ground - roof), best);
+    }
+  }
+  return (best === null ? ground + roof : best) - roof;
 }
 
 /*

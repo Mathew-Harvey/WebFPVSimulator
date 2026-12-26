@@ -1534,11 +1534,22 @@ export class View3D {
         break;
       }
     }
+    /* A real house in front of that, on a map that stands on Earth: its roof
+     * or its wall, and never a tree that hangs over it. */
+    const real = this.host.earth?.got && this.fs?.ground?.getObjectByName('earthGround');
+    if (real) {
+      const hit = ray.intersectObjects(real.children, false).find((h) => h.distance < t && this.host.earth.within(doc, h.point.x, -h.point.z, 0.6));
+      t = hit ? hit.distance : t;
+    }
     /* The scene's Y is the document's Z, and its Z is the document's minus Y: the one conversion, read back. */
     const x = o.x + d.x * t;
     const y = -(o.z + d.z * t);
     const look = Math.max(0, o.y + d.y * t);
     const top = this.landings().under(x, y, look, ignore);
+    const roof = real ? this.host.earth.roofAt(doc, x, y, look + 0.3) : 0;
+    if (roof > (top ? top.top : 0)) {
+      return { x, y, z: roof, look, on: null };
+    }
     return { x, y, z: top ? top.top : 0, look, on: top ? top.on : null };
   }
 
@@ -1563,7 +1574,8 @@ export class View3D {
   /* The height of what a piece would stand on at (x, y), no higher than `look`, with `ignore` left out. */
   standAt(x, y, look, ignore = null) {
     const top = this.isFreestyle() ? this.landings().under(x, y, look, ignore) : null;
-    return top ? top.top : 0;
+    const roof = this.isFreestyle() && this.host.earth?.got ? this.host.earth.roofAt(this.host.doc, x, y, look + 0.3) : 0;
+    return Math.max(top ? top.top : 0, roof);
   }
 
   /* Held within half a field of the field's edge, so a ray skimming the

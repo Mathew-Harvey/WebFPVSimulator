@@ -80639,7 +80639,17 @@ permanent on our earth and allow other pilots to discover and fly it in addition
   and opened with Fly here as far as the quad picker. The share card drew the real street by itself. Lombard Street was flown past by camera, pieces on the hill.
 - **What went wrong:** the builder's worker had no start and every square failed for it; a pilot's card asked for a picture that was never there;
   a parked car stood in front of the first gate, so the clear ground round a piece went from one metre to three.
-- **Not done:** a piece cannot stand on a real roof (the builder does not know the roofs, so it goes to the ground). Nothing says so when a piece
-  is put inside a real house. A map's own roads and cars are left out on Earth. The hills do not show in the builder.
+- **Not done:** nothing says so when a piece is put inside a real house. A map's own roads and cars are left out on Earth. The hills do not show in the builder.
 - Latency: nothing on any other map. A pilot's map on Earth is the Earth map and the pieces on it.
 - Pass: builder selftest 2706, check:live, check:earth, check:world-globe, lint:boot 10 of 10, lint:preload, lint:i18n. Not run: verify. Not flown.
+
+### 26 December, 12:50 PM (Perth): pieces on real roofs
+
+- Click a real roof in the builder and the piece stands on it; a wall in the way sends it to the wall's foot. The piece keeps `roof`, and `seatFor`
+  (place.js) lets that hold it up, on Earth only. In flight the worker finds the same roof in the square it draws (`liftOf`, builder.js) and
+  lifts the piece to it, so a roof on a hill is right too. Start pads can go on one, and the quad starts there.
+- Looked at on Lombard Street: a container, a gate and the pads put on roofs by real clicks and seen on them in flight.
+- **What went wrong:** the quad started at the ground under the house, because the start was looked for among the map's own pieces after I had
+  set it; it is set where that is done now (`addExtra`).
+- Latency: nothing in flight. A pointer move in the builder's 3D view on Earth costs about 10 ms in this container, and only there. The start of a map with
+  pieces on roofs makes each of those squares once more behind the loading screen, not timed.

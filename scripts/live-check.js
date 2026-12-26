@@ -1194,5 +1194,24 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(!w.off(0, 0) && !w.off(19, 19) && w.off(25, 0) && town([]).off(0, 0), 'and nothing is made up where something was built');
 }
 
+/* a piece on a real roof is held up by it, and by nothing off Earth */
+{
+  const { topAt } = await import('../src/maps/earth/top.js');
+  const quad = (y, up) => (up ? [0, y, 0, 0, y, 10, 10, y, 0, 10, y, 0, 0, y, 10, 10, y, 10] : [0, y, 0, 10, y, 0, 0, y, 10, 10, y, 0, 10, y, 10, 0, y, 10]);
+  const pos = new Float32Array([...quad(9, true), ...quad(8.8, false), ...quad(3, true)]);
+  say(topAt(pos, 5, 4, 20, (h) => -h) === 9 && topAt(pos, 5, 4, 8.9, (h) => -h) === 3 && topAt(pos, 12, 4, 20, (h) => -h) === null, 'the roof under a point is the highest that looks up, and not a ceiling');
+  const { createTrack, createElement, normalize, toPlain } = await import('../src/trackbuilder/model.js');
+  const { seatDocument } = await import('../src/maps/built/place.js');
+  const d = createTrack('Roof', 'full', 'freestyle');
+  d.place = { lat: 1, lon: 1, name: '' };
+  const e = createElement(d, 'containers', { x: 50, y: 50, z: 9 }, 0);
+  d.elements.push(Object.assign(e, { roof: 9 }));
+  const back = normalize(toPlain(d)).doc;
+  seatDocument(back);
+  const off = normalize({ ...toPlain(d), place: undefined }).doc;
+  seatDocument(off);
+  say(back.elements[0].position.z === 9 && off.elements[0].position.z === 0, 'a piece on a real roof stays on it, and comes down when the map is taken off Earth');
+}
+
 console.log(failed ? `${failed} failed` : 'all pass');
 process.exit(failed ? 1 : 0);

@@ -1421,6 +1421,11 @@ export function normalize(raw) {
     if (def.kind === KIND.ANNOTATION) {
       el.text = str(rawEl.text, 'Label');
     }
+    /* On Earth, the height of the real roof it stands on (seatOnEarth in
+     * ./earthground.js), which is what holds it up. */
+    if (doc.place && Number.isFinite(rawEl.roof) && rawEl.roof > 0 && rawEl.roof < 1000) {
+      el.roof = num(rawEl.roof);
+    }
     if (letter) {
       /* Upright: the pipe of a letter is a plane that stands on the ground. */
       if (el.pitch !== 0) {
@@ -1811,6 +1816,9 @@ export function toPlain(doc) {
         yawOverridden: road || vehicle ? false : Boolean(el.yawOverridden),
         dims: {},
       };
+      if (el.roof > 0 && placeOf(doc)) {
+        out.roof = num(el.roof);
+      }
       /* Dimension keys in the order elements.js declares them, so two
        * elements of the same type always print the same shape. */
       const isProp = def.kind === KIND.STRUCTURE || def.kind === KIND.ZONE;

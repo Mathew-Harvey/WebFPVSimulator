@@ -30,9 +30,13 @@
  */
 
 import { placeOf } from './model.js';
+import { needsSeat, SEAT_SLACK } from './seat.js';
+import { topAt } from '../maps/earth/top.js';
 
 /* How far from the middle the ground is drawn, at least and at most: metres. */
 const REACH = [240, 480];
+/* A square of it, builder.js's own. */
+const LEAF = 120;
 const PAINT = { road: '#3b4b5f', path: '#2c3a4a', house: '#4a4254', home: '#54465a', edge: 'rgba(247, 232, 205, 0.38)', water: '#24506b' };
 
 export class EarthGround {
@@ -97,6 +101,59 @@ export class EarthGround {
     if (this.worker) {
       this.worker.terminate();
       this.worker = null;
+    }
+  }
+
+  /* Is a point of the plan in a real house, or within `by` of its walls? */
+  within(doc, x, y, by = 0) {
+    const [px, py] = [x - doc.field.width / 2, y - doc.field.depth / 2];
+    return Boolean(this.got) && this.got.houses.some(({ p }) => {
+      let inside = false;
+      for (let i = 0, j = p.length - 1; i < p.length; j = i, i += 1) {
+        const [[ax, ay], [bx, by2]] = [p[i], p[j]];
+        if ((ay > py) !== (by2 > py) && px < ((bx - ax) * (py - ay)) / (by2 - ay) + ax) {
+          inside = !inside;
+        }
+        if (by) {
+          const [dx, dy] = [bx - ax, by2 - ay];
+          const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
+          if (Math.hypot(ax + dx * t - px, ay + dy * t - py) < by) {
+            return true;
+          }
+        }
+      }
+      return inside;
+    });
+  }
+
+  /* The highest part of a real house at a point that is no higher than
+   * `most`, or 0. A tree is not something to stand on. */
+  roofAt(doc, x, y, most = Infinity) {
+    if (!this.within(doc, x, y)) {
+      return 0;
+    }
+    const [px, py] = [x - doc.field.width / 2, y - doc.field.depth / 2];
+    const s = this.got.squares.find((q) => px >= q.x && px < q.x + LEAF && py >= q.y && py < q.y + LEAF);
+    const top = s ? topAt(s.pos, px - s.x, s.y - py, most, (h) => -h) : null;
+    return top > SEAT_SLACK ? top : 0;
+  }
+
+  /* Every raised piece is told which real roof is under it, before the
+   * builder sets down what floats. One that a snap to the grid moved up a
+   * slope is brought up to it. Not while the houses are still coming:
+   * what the document says stands until they are here. */
+  seatOnEarth(doc) {
+    if (!this.got || !placeOf(doc)) {
+      return;
+    }
+    for (const el of doc.elements) {
+      const roof = needsSeat(el) && el.position.z > SEAT_SLACK ? this.roofAt(doc, el.position.x, el.position.y, el.position.z + 0.6) : 0;
+      if (roof) {
+        el.roof = Math.round(roof * 1e3) / 1e3;
+        el.position.z = Math.max(el.position.z, el.roof);
+      } else {
+        delete el.roof;
+      }
     }
   }
 

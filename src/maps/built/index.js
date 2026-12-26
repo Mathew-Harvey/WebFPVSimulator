@@ -1386,7 +1386,12 @@ function addExtra(placed, extra) {
   });
   placed.tops = indexTops(placed.solids);
   const sp = placed.spawn;
-  if (sp && sp.from === 'pads') {
+  if (sp && sp.from === 'pads' && extra.ownPads) {
+    /* a pilot's map on Earth: what is under its pads is the real street or
+     * roof, which is not among these solids, and the shell looks for it from
+     * a little over where the pads are */
+    sp.y = sp.base + 0.3;
+  } else if (sp && sp.from === 'pads') {
     sp.y = topUnder(placed.tops, sp.x, sp.z, extra.padBase ?? sp.base);
     const pads = placed.items.find((it) => it.el && it.el.type === 'startPads');
     if (pads) {

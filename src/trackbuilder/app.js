@@ -1506,6 +1506,8 @@ export class App {
    * import and a board link cannot leave one hanging.
    */
   seat() {
+    /* not yet made when the first canvas is restored, and nothing is asked */
+    this.earth?.seatOnEarth(this.doc);
     if (!hasRaised(this.doc)) {
       return '';
     }

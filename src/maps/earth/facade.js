@@ -41,6 +41,8 @@ export class Sheet {
     /* where fine work is filed: small cells, drawn only near the camera */
     this.near = 'nn';
     this.fine = false;
+    /* Low never draws it, so there it is never made */
+    this.coarse = false;
     /* '' for what is always drawn; a front is drawn twice, 'mm' the whole
      * of it and 'ff' what is left of it from streets away. One of the two
      * shows, by how far the camera is from the cell (lodSwap, index.js) */
@@ -97,7 +99,7 @@ export class Sheet {
   }
 
   detail(fn) {
-    if (this.lod === 'ff') {
+    if (this.lod === 'ff' || this.coarse) {
       return;
     }
     const was = this.fine;
@@ -111,6 +113,15 @@ export class Sheet {
     this.shy = this.apart;
     fn();
     this.shy = was;
+  }
+
+  /* What is drawn of it from beside it, fine work left out, in triangles. */
+  laid() {
+    let n = 0;
+    for (const b of this.bins.values()) {
+      n += b.fine || b.far ? 0 : b.n;
+    }
+    return n / 9;
   }
 
   /* The triangles, the far fronts left out: they stand in, never with. */

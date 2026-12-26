@@ -62,7 +62,7 @@ export const PARTS = 2;
  * `wood` where it is known which trees are there (./canopy.js). `spare`
  * is how much of the small wild things there is. */
 const GFX = {
-  low: { spare: 0.5, wood: 15, tree: 11, small: 90, flat: 16, crowd: 4000, thick: 7, most: [0, 4000, 5000, 4000] },
+  low: { coarse: true, spare: 0.5, wood: 15, tree: 11, small: 90, flat: 16, crowd: 4000, thick: 7, most: [0, 4000, 5000, 4000] },
   medium: { spare: 0.8, wood: 12, tree: 9, small: 50, flat: 24, crowd: 11000, thick: 10, most: [0, 6500, 9000, 7000] },
   high: { spare: 1, wood: 10, tree: 7.5, small: 30, flat: 30, crowd: 22000, thick: 14, most: [0, 10000, 14000, 11000] },
 };
@@ -926,7 +926,14 @@ function part(world, box, gfx, flat = Infinity) {
   const woods = real || world.woods(box, gfx.wood);
   const cars = [...kerbs.cars, ...blocksHere.flatMap((b) => b.cars)];
   const drives = real ? blocksHere.flatMap((b) => b.lots.drives) : [];
+  /* Too much in it, and it is made again with the tall houses flat, and then
+   * the less tall. Where none is taller that would be the same again. */
+  const tops = Math.max(0, ...all.map((b) => b.h || 0));
+  const first = tops > gfx.flat && flat === Infinity;
+  const next = first ? gfx.flat : gfx.flat * 0.6;
+  const most = (first || flat >= gfx.flat) && tops > next ? gfx.crowd * (first ? 1 : 2.5) : 0;
   const place = {
+    coarse: gfx.coarse, most,
     live: true, at, high: world.ground(...mid) + world.sea, thick: woods.length > gfx.thick, tall: woods.length > gfx.thick ? TALL[climateOf(at)] || 1.2 : 1, buildings: all.map((b) => ({ ...b, far: b.h > flat, wide: b.h > flat ? 1.8 : 0 })), spawn: world.spawn, sea: world.sea, snow: world.snow(...mid),
     land: { at: (x, y) => world.ground(x, y) },
     /* what a house has its front to: a street, a square, and in an old town
@@ -943,7 +950,11 @@ function part(world, box, gfx, flat = Infinity) {
     chunk: () => 'ew',
     fine: () => 'nn',
   };
-  const { S, I } = layout(place, {}, (x, z) => inside(x, -z));
+  const made = layout(place, {}, (x, z) => inside(x, -z));
+  if (!made) {
+    return part(world, box, gfx, next);
+  }
+  const { S, I } = made;
   S.chunk = 'ew';
   S.lod = '';
   S.keep = false;
@@ -961,13 +972,9 @@ function part(world, box, gfx, flat = Infinity) {
   wilds(world, S, I, box, gfx.spare);
   farm(world, S, I, box, gfx.spare);
   const bins = [...S.bins.values()];
-  const laid = bins.reduce((t, b) => t + (b.fine || b.far ? 0 : b.pos.length), 0) / 9;
-  if (flat === Infinity && laid > gfx.crowd) {
-    return part(world, box, gfx, gfx.flat);
-  }
-  if (flat === gfx.flat && laid > gfx.crowd * 2.5) {
-    /* Cairo: no house is tall, and there are forty to a part */
-    return part(world, box, gfx, gfx.flat * 0.6);
+  /* Cairo: no house is tall, and there are forty to a part */
+  if (most && S.laid() > most) {
+    return part(world, box, gfx, next);
   }
   const base = bins.filter((b) => !b.fine && !b.far && b.chunk.startsWith('ew'));
   /* nine numbers a solid: its kind, box or not, two corners or ends, r */

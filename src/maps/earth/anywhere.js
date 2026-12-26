@@ -166,6 +166,26 @@ function farLook(map, sunAt, dome, sea) {
 const LAND = '0.2';
 /* the jump in depth that is a crest and not a fold */
 const JUMP = '0.25';
+/*
+ * Seventeen reads of the shadow map a pixel, and most pixels are nowhere near
+ * the edge of a shadow. The middle and the four corners of the same patch are
+ * read first, and where all five say one thing that is the answer. Only an
+ * edge is read in full, so it is as soft as it was.
+ */
+const FEWER = `#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+float earthShadow( sampler2D map, vec2 size, float bias, float radius, vec4 coord ) {
+  vec3 at = coord.xyz / coord.w;
+  at.z += bias;
+  if ( at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0 || at.z > 1.0 ) return 1.0;
+  vec2 d = vec2( radius ) / size;
+  float lit = texture2DCompare( map, at.xy, at.z )
+    + texture2DCompare( map, at.xy - d, at.z ) + texture2DCompare( map, at.xy + d, at.z )
+    + texture2DCompare( map, at.xy + vec2( d.x, - d.y ), at.z ) + texture2DCompare( map, at.xy + vec2( - d.x, d.y ), at.z );
+  if ( lit < 0.5 ) return 0.0;
+  if ( lit > 4.5 ) return 1.0;
+  return getShadow( map, size, bias, radius, coord );
+}
+#endif`;
 function groundUninked(look, post) {
   const was = look.onBeforeCompile;
   const own = was && 'comicUser' in was ? was.comicUser : was;
@@ -173,11 +193,17 @@ function groundUninked(look, post) {
     own.call(this, shader, renderer);
     /* Along a wall the sun only grazes, one step of the shadow map is a metre
      * long, and the shadow of the eaves was a row of teeth down it: hatching,
-     * which this game has none of. Such a wall is in the sun, and that is all. */
-    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(
-      /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (getShadow\( directionalShadowMap[^;]*\)) : 1\.0;/,
-      'directLight.color *= ( directLight.visible && receiveShadow ) ? mix( 1.0, $1, smoothstep( 0.32, 0.36, dot( geometryNormal, directLight.direction ) ) ) : 1.0;',
-    ));
+     * which this game has none of. Such a wall is in the sun, and that is all,
+     * so the map is not read for it, nor for one with its back to the sun. */
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${FEWER}`)
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(
+        /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow(\( directionalShadowMap[^;]*\)) : 1\.0;/,
+        `float facing = dot( geometryNormal, directLight.direction );
+    if ( facing > 0.32 && directLight.visible && receiveShadow ) {
+      directLight.color *= mix( 1.0, earthShadow$1, smoothstep( 0.32, 0.36, facing ) );
+    }`,
+      ));
     shader.vertexShader = shader.vertexShader
       .replace('attribute vec3 sfTint;', 'attribute vec4 sfTint;\nvarying float vLand;')
       .replace('sfLinear(sfTint)', 'sfLinear(sfTint.xyz);\n  vLand = sfTint.w');

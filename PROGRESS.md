@@ -80585,3 +80585,21 @@ rainforest, the primids the red sea , hawaii".
 - High on a built in card: Auto already takes such a card off High (quality.js, `integrated`), and a pilot who picks it is offered
   one down. So nothing was cut from High for it.
 - check:live, check:earth, lint:boot, lint:preload pass. Not run: verify.
+
+### 26 December, 9:05 AM (Perth): made in half the time, cheaper shadows, houses of brick
+
+- The owner's PC timed c0d75f05 at 1920x1080 while nobody was at it. Middle of the card's time a frame: RTX 5080 Low 0.9 to 1.4 ms, High
+  2.5 to 4.2; built in AMD Low 3.4 to 4.2, High 21 to 23. Venice on Low 0.92 to 1.18 on the RTX since 14fbc837 and no slower on the AMD.
+  One thing off at a time on AMD High in Midtown (23.3): shadows 7.5 ms, ink 4.9, scale 70 in 100 4.4. Medium is 9.8.
+- **What went wrong:** Low started 2 to 4 s later than at 14fbc837 on the RTX, and nobody had looked at how long a square takes to make since the fronts of old towns went in.
+  Two causes. Low made all the glazing bars and shutter edges it never draws (`coarse` now: 670k of Venice's 1,865k triangles), and a square with too much in it was made whole
+  and then again. It is given up on as soon as it is known (`most`, layout), and not tried where no house is tall enough to change.
+  Sixteen squares on Low: Venice 4141 to 2268 ms, New Orleans 4341 to 2359, Warsaw 2159 to 1591, Perth 1645 to 1073, Cairo 1759 to 1200.
+  All that is drawn, and every solid, is the same to the byte in six cities on Low and High (hashed before and after).
+- Shadows: each pixel read the shadow map 17 times. A wall with its back to the sun, or grazed by it, is not looked up now, and the rest reads
+  five and only the edge of a shadow all 17 (`FEWER`, anywhere.js). An edge is as soft as it was. Not timed on a card yet.
+- Houses are clad by where they are (`CLAD`, books.js): brick in Texas, Toronto, Perth and Melbourne, render in Florida and California, boards in Brisbane and New Zealand.
+  They were a shuffle of every colour. By hand, from what is commonly known of those places; no one house is claimed.
+- A house of many corners had a flat lid: one in five in a Dallas suburb. It has a ridge to each wing (`wings`): ridged 79.6 to 98.1 in 100
+  there, Los Angeles 91.7 to 99.0, Auckland 94.8 to 99.7. My first go put wings on a round house, and check:live said so; three walls in four must be square.
+- check:live (five lines new), check:earth, lint:boot, lint:preload pass. Not run: verify. Not flown.

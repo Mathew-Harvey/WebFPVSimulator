@@ -457,6 +457,36 @@ function famed([lat, lon]) {
   return FAMED.find(([a, b, up, side]) => Math.abs(lat - a) < up && Math.abs(lon - b) < side);
 }
 
+/* What houses are clad in, where one book has half a continent to cover: a
+ * box of latitude and longitude, the walls, and what is on top where that is
+ * known. Brick in Texas and round Toronto, render in Florida and California,
+ * brick under tile in Perth and Melbourne, boards under iron in Brisbane and
+ * Auckland. The first that fits; painted boards everywhere else over there. */
+const BRICKS = ['ewRed', 'ewBrown', 'ewClay', 'ewRed', 'ewBuff', 'ewStone'];
+const RENDER = ['ewCream', 'ewIvory', 'ewBuff', 'ewWhite', 'ewBlush', 'ewSandWall'];
+const BOARDS = ['ewWhite', 'ewCream', 'ewIvory', 'ewWhite', 'ewMint', 'ewGrey', 'ewBlue'];
+const CLAD = {
+  america: [
+    [24, 30.6, -83.2, -79.5, RENDER], [32.4, 38.9, -123.5, -114, RENDER, ['ewTile', 'ewBrown', 'ewTile', 'ewDark']],
+    [25.7, 37, -101.5, -93.8, BRICKS],
+    /* Chicago, St Louis, Detroit, Philadelphia, Baltimore */
+    [41.6, 42.1, -87.95, -87.5, BRICKS], [38.5, 38.8, -90.4, -90.17, BRICKS], [42.25, 42.5, -83.35, -82.9, BRICKS], [39.85, 40.1, -75.28, -75.03, BRICKS], [39.2, 39.4, -76.75, -76.5, BRICKS],
+    /* Toronto and Montreal */
+    [43.2, 44.5, -81, -78.9, BRICKS], [45.35, 45.72, -74, -73.4, BRICKS],
+    /* half and half from the Carolinas to the Mississippi */
+    [31, 37.5, -91, -77.5, ['ewRed', 'ewClay', 'ewWhite', 'ewBrown', 'ewIvory', 'ewRed', 'ewGrey', 'ewCream']],
+  ],
+  south: [
+    [-36, -20, 112, 129, ['ewRed', 'ewClay', 'ewCream', 'ewBuff', 'ewIvory', 'ewBrown', 'ewRed'], ['ewTile', 'ewRedRoof', 'ewIronRoof', 'ewTile', 'ewBrown', 'ewIronRoof']],
+    [-29, -10, 129, 154.5, BOARDS, ['ewIronRoof', 'ewIronRoof', 'ewRedRoof', 'ewGreenRoof', 'ewTile']],
+    [-39.3, -29, 129, 154.5, ['ewRed', 'ewBrown', 'ewClay', 'ewCream', 'ewBuff', 'ewStone'], ['ewTile', 'ewRedRoof', 'ewBrown', 'ewTile', 'ewDark', 'ewIronRoof']],
+    [-48, -33, 160, 180, BOARDS, ['ewIronRoof', 'ewRedRoof', 'ewGreenRoof', 'ewDark', 'ewIronRoof']],
+  ],
+};
+function cladOf([lat, lon], region) {
+  return CLAD[region]?.find(([a, b, c, d]) => lat >= a && lat <= b && lon >= c && lon <= d);
+}
+
 /* The high valleys of the Alps, between the plains on either side: a house
  * there is timber over a white ground floor, under a wide low roof. */
 function alpine([lat, lon]) {
@@ -608,6 +638,7 @@ export function bookFor(place) {
   const fame = famed(place.at);
   /* flat roofs and small windows, as over the water */
   const region = isle ? 'desert' : regionOf(place.at);
+  const clad = cladOf(place.at, region);
   const book = (full, area) => {
     /* a part that begins above the ground is as tall as itself */
     const b = { ...full, h: full.h - (full.low || 0), top: isle ? '' : full.top };
@@ -624,6 +655,9 @@ export function bookFor(place) {
       R = dress(R, b, area, region, region === 'britain' ? quarried(place.at) : null);
     } else if (full.home && !tall && !full.work) {
       Object.assign(R, { sign: null, boards: null }, region === 'europe' ? { awning: null } : null);
+      if (clad && b.h < 12) {
+        Object.assign(R, { wall: pick(clad[4], r(2)) }, clad[5] && R.roof !== 'flat' ? { cover: pick(clad[5], r(3)) } : null);
+      }
       if (region === 'america' && climateOf(place.at) === 'desert') {
         /* stucco under tile, where it hardly rains */
         Object.assign(R, { wall: pick(['ewBuff', 'ewStone', 'ewIvory', 'ewSandWall', 'ewCream', 'ewBlush'], r(2)), cover: pick(['ewTile', 'ewClay', 'ewBrown', 'ewTile'], r(3)), pitch: 0.42 });

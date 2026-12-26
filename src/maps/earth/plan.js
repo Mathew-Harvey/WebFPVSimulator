@@ -376,10 +376,21 @@ export function wings(b, gabled) {
   if (!L || L.fill > 0.86) {
     return L && [L];
   }
-  if (b.p.length > 20 || b.area > 1600) {
+  if (b.p.length > 40 || b.area > 1600) {
     return null;
   }
   const q = b.p.map(([x, y]) => [(x - L.c[0]) * L.u[0] + (y - L.c[1]) * L.u[1], (y - L.c[1]) * L.u[0] - (x - L.c[0]) * L.u[1]]);
+  /* a round one and a crooked one have no wings: three walls in four are square */
+  let [square, round] = [0, 0];
+  q.forEach(([x, y], i) => {
+    const [x1, y1] = q[(i + 1) % q.length];
+    const l = Math.hypot(x1 - x, y1 - y);
+    round += l;
+    square += Math.min(Math.abs(x1 - x), Math.abs(y1 - y)) < l * 0.2 ? l : 0;
+  });
+  if (square < round * 0.75) {
+    return null;
+  }
   /* where its walls stand, each way, and those that nearly line up as one */
   const [xs, ys] = [0, 1].map((k) => {
     const out = [];
@@ -394,13 +405,13 @@ export function wings(b, gabled) {
     return out.map((l) => (l[0] + l[l.length - 1]) / 2);
   });
   const [n, m] = [xs.length - 1, ys.length - 1];
-  if (n > 8 || m > 8) {
+  if (n > 14 || m > 14) {
     return null;
   }
   const cells = xs.slice(1).map((x, i) => ys.slice(1).map((y, j) => ({ on: within(q, (x + xs[i]) / 2, (y + ys[j]) / 2), of: -1, size: (x - xs[i]) * (y - ys[j]) })));
   const out = [];
   let had = 0;
-  while (out.length < 4) {
+  while (out.length < 6) {
     let best = null;
     for (let i = 0; i < n; i += 1) {
       for (let j = 0; j < m; j += 1) {
@@ -418,7 +429,7 @@ export function wings(b, gabled) {
         }
       }
     }
-    if (!best || best.size < b.area * 0.06) {
+    if (!best || best.size < b.area * 0.04) {
       break;
     }
     const { i, j, i1, j1 } = best;
@@ -460,7 +471,9 @@ export function wings(b, gabled) {
     const half = (box[(1 - way) + 2] - box[1 - way]) / 2;
     out.push({ c: [L.c[0] + x * L.u[0] - y * L.u[1], L.c[1] + x * L.u[1] + y * L.u[0]], u, a: (box[way + 2] - box[way]) / 2, b: half, way, half, joined });
   }
-  return had > b.area * 0.9 && had < b.area * 1.08 ? out : null;
+  /* a porch or a bay that no ridge covers has a lid at the eaves (anyRoof) */
+  out.gaps = had < b.area * 0.97;
+  return had > b.area * 0.8 && had < b.area * 1.08 ? out : null;
 }
 
 /* The middle and the reach of an outline that is a circle, or no reach. The
@@ -558,6 +571,9 @@ function anyRoof(S, I, b, R, H, step) {
   const V = (o, x, y, z) => [o.c[0] + o.u[0] * x - o.u[1] * z, y, -(o.c[1] + o.u[1] * x + o.u[0] * z)];
   const gabled = R.gabled ?? seeded(b.id, 43) < 0.45;
   const all = wings(b, gabled);
+  if (all?.gaps) {
+    ring(b.p, lid, cover);
+  }
   for (const W of all || []) {
     const [A, B] = [W.a + e, W.b + e];
     /* a wing let in under another's slope has no eaves at that end */
@@ -794,12 +810,14 @@ function partOf({ part = 1, left }, len) {
  * The place. `looks` is the district's recipes by building id. Returns the
  * drawing (sheet S), the builder's list (I) and what a check wants to know.
  * `only(x, z)` keeps the buildings, trees and lamps whose middle it says yes
- * to; the rest are still there to be looked at (facing).
+ * to; the rest are still there to be looked at (facing). Null where it has
+ * more than `place.most` triangles in it.
  */
 export function layout(place, looks, only = null) {
   const I = new Pole();
   const S = new Sheet();
   S.apart = Boolean(place.live);
+  S.coarse = Boolean(place.coarse);
   const rough = place.rough ?? 1;
   /* a square of the streamed world files all it has under one name */
   const chunkName = place.chunk ?? chunkBy;
@@ -839,6 +857,11 @@ export function layout(place, looks, only = null) {
   }
   for (const b of all) {
     lifted(S, I, b.y, () => build(b));
+    /* more than there is room for already: it is to be made again, so the
+     * rest of it is not made now */
+    if (place.most && S.laid() > place.most) {
+      return null;
+    }
   }
   function build(b) {
     const { R, H } = b;

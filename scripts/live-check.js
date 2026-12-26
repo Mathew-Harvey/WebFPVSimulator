@@ -1140,5 +1140,23 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(lie(0.7) && !lie(0.1), 'a great roof seen on a scree is not built, and one on a gentle hill is');
 }
 
+/* what a house is clad in, the roof of one with many corners, and what Low
+ * is not made to make */
+{
+  const { layout } = await import('../src/maps/earth/plan.js');
+  const walls = (at) => new Set(Array.from({ length: 60 }, (_, i) => bookFor({ at })({ id: `h${i}`, home: true, h: 0, p: [[0, 0], [14, 0], [14, 10], [0, 10]] }, 140).wall));
+  const [dallas, tampa, brisbane] = [[32.99, -96.79], [27.92, -82.5], [-27.46, 153]].map(walls);
+  say(dallas.has('ewRed') && !dallas.has('ewMint') && !tampa.has('ewRed') && tampa.has('ewCream') && !brisbane.has('ewRed') && brisbane.has('ewWhite'), 'brick in Dallas, render in Tampa, boards in Brisbane');
+  /* a real sort of outline in Dallas: 22 corners, none of them needed */
+  const p = [[-17, 41], [-18, 29], [-16, 29], [-16, 28], [-14, 28], [-14, 25], [-16, 25], [-17, 17], [-9, 17], [-9, 22], [-3, 21], [-3, 16], [3, 16], [4, 21], [6, 21], [6, 30], [-2, 31], [-2, 28], [-8, 29], [-7, 37], [-11, 38], [-11, 41]];
+  const w = wings({ p, area: 350 }, false);
+  say(w && w.length > 1 && w.length < 7, 'a house of many corners has a ridge to each wing', w && w.length);
+  const place = { live: true, at: [45.438, 12.33], high: 0, buildings: [{ id: 'v', h: 12, p: [[0, 1], [30, 1], [30, 13], [0, 13]] }], spawn: { x: 0, y: 0 }, sea: 0, land: { at: () => 0 }, road: [[[[-60, -8], [60, -8], [60, 0.5], [-60, 0.5]]]], trees: [], lamps: [], fences: [], sheds: [], yards: Infinity, chunk: () => 'ew', fine: () => 'nn' };
+  const [all, few] = [layout(place, {}), layout({ ...place, coarse: true }, {})];
+  const fine = (r) => [...r.S.bins.values()].filter((b) => b.fine).reduce((t, b) => t + b.n, 0);
+  say(fine(all) > 0 && fine(few) === 0 && all.S.laid() === few.S.laid() && JSON.stringify(all.I.P.list) === JSON.stringify(few.I.P.list), 'Low is not given the fine work it never draws, and is the same in all else', [fine(all), fine(few)].join());
+  say(layout({ ...place, most: 20 }, {}) === null, 'a square with too much in it is given up on as soon as it is known');
+}
+
 console.log(failed ? `${failed} failed` : 'all pass');
 process.exit(failed ? 1 : 0);

@@ -1212,7 +1212,7 @@ export class GtGame {
     this.paging = true;
     try {
       const m = await import('../../ui/controlspage.js');
-      if (this.gone || garage !== (this.state === 'garage')) {
+      if (this.gone || garage !== (this.state === 'garage') || (then && !this.env.onPause())) {
         this.paging = null;
         if (then) {
           then();

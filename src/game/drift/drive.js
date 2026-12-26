@@ -1536,7 +1536,7 @@ export class Drive {
     this.paging = true;
     try {
       const m = await import('../../ui/controlspage.js');
-      if (this.over || garage !== (this.state === 'garage')) {
+      if (this.over || garage !== (this.state === 'garage') || (then && !this.env.onPause())) {
         this.paging = null;
         if (then) {
           then();

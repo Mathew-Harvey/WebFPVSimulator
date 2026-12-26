@@ -88682,3 +88682,20 @@ player was still there when it came. Now each of the places that ask do: the set
 (trackpage.js), the results and the flag (rides.js). New scene `minigames-check --only=listlate` presses Leaderboard and
 Leave in one breath on both pages, and `check:lists` does it on the results: 4 and 1 failed before, none now.
 Latency: none, a page's own buttons.
+
+## 2026-12-26, a page that arrives late no longer opens over whatever came next
+
+Mat, 01:31Z: "keep fault finding and fixing". The Leaderboard of yesterday was one of a kind: pages here are modules fetched
+when they are asked for, and on a slow line there is time to press something else first. `scripts/late-check.js`
+(`npm run check:late`, new) presses every button of the four games' cards, track page, set up page, pause and results with
+1.5 seconds on every request, then a way out in the same breath, and holds what is up in the end to the way out pressed alone
+and to the same pair on a quick line. It found, and these are mended:
+
+- Achievements, then Back: the page opened over the menu (src/ui/trackpage.js).
+- Dogfight, Ribbon, Quad Ball, Goats, Infected and the goat racer's cards, then Escape: the game's page opened over the
+  front page, six of six (`gameDoor`, src/ui/ui.js). `trackDoor` and the pause's Change track had the same hole.
+- The worst: Controls pressed in the pause, then Resume. The page came up over the race with the clock running, in all four
+  games (`controls()` in gt.js, drive.js, surf.js, ride.js, and bodyhands.js; the ride asks the shell `onPause`).
+
+`ride-monkey --film=1` presses at random while a quad films, and `together-shots --only=roommonkey` does it with two players
+and two bots in one room. Latency: none, nothing here runs in a frame; the pages are fetched as before.

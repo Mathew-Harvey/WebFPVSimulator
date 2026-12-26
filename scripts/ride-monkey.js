@@ -26,6 +26,10 @@
  * and then the phone is turned. A thumb that a screen going out from under it
  * leaves down is a press no key can make (2026-12-25).
  *
+ * WITH --film=1 IT IS BEHIND THE CAMERA: the quad is in the air over the same
+ * track with the same keys and pad, and may get in and out of whatever is
+ * ridden there, or let the round run to its end (2026-12-26).
+ *
  * WHAT IT HOLDS THEM TO, after every press: no error on the page, no frame
  * that faulted, no number of the game's own that stopped being one. And at the
  * end that whatever is up can be got out of by a player who only knows Escape
@@ -59,6 +63,7 @@ const SECONDS = Number(arg('s', 45));
 const SEED = Number(arg('seed', 1));
 const END = arg('end', '0') === '1';
 const TOUCH = arg('touch', '0') === '1';
+const FILM = arg('film', '0') === '1';
 
 const sleep = (ms) => new Promise((r) => {
   setTimeout(r, ms);
@@ -108,7 +113,7 @@ async function monkey(map) {
   const say = [];
   const note = (name, ok, detail) => say.push([name, ok, detail]);
   const page = await openPage({
-    root: ROOT, width: 844, height: TOUCH ? 390 : 420, touch: TOUCH, url: `/index.html?map=${map}&fly=1&ride=1&craft=5inch&unlock=1`, seed: TOUCH ? [LOW] : [LOW, PAD],
+    root: ROOT, width: 844, height: TOUCH ? 390 : 420, touch: TOUCH, url: `/index.html?map=${map}&fly=1${FILM ? '' : '&ride=1'}&craft=5inch&unlock=1`, seed: TOUCH ? [LOW] : [LOW, PAD],
   });
   let [wide, high] = [844, 390];
   const fingers = (type, touchPoints) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints }, page.sessionId);
@@ -146,7 +151,15 @@ async function monkey(map) {
   /* in the game, with the loading page gone; and what sends it to the menu
    * from here is written down, for a run that ends there by itself */
   const arrive = async () => {
-    await page.until("window.__ride && window.__ride() && getComputedStyle(document.getElementById('loading')).display === 'none'", 170000);
+    if (FILM) {
+      /* the quad's own card, and A on it */
+      await page.until("window.__shellReady && (window.__ui.screen === 'flight' || !document.querySelector('.name-dialog').hidden)", 170000);
+      for (let i = 0; i < 5 && await page.evaluate("window.__ui.screen !== 'flight'"); i += 1) {
+        await sleep(900);
+        await key('Enter', 40);
+      }
+    }
+    await page.until(`window.__ride && (${FILM ? "window.__shellReady && window.__ui.screen === 'flight'" : 'window.__ride()'}) && getComputedStyle(document.getElementById('loading')).display === 'none'`, 170000);
     await ev("const u = window.__ui; if (u.told) { return 1; } u.told = true; const was = u.act; u.act = function act(a, ...r) { if (a === 'title') { window.__sent = `${this.screen}: ${new Error('sent').stack.split('\\n').slice(2, 7).map((l) => l.trim().replace(/https?:\\S*\\/src/, 'src')).join(' < ')}`; } return was.call(this, a, ...r); }; return 1;");
   };
   /* to the results, off whatever page is up, and then a while of nobody
@@ -222,7 +235,7 @@ async function monkey(map) {
         const pick = roll();
         const what = await ev(`const u = window.__ui;
           if (u.screen === 'paused' && ${pick} < 0.6) {
-            const L = u.items().filter((i) => i.action && /^(ride-|resume)/.test(i.action));
+            const L = u.items().filter((i) => i.action && ${FILM ? '!/^(title|leave)|steam|bug|gate|menu/i' : '/^(ride-|resume)/'}.test(i.action));
             const it = L[Math.floor(${roll()} * L.length)];
             if (it) { u.act(it.action); return 'row ' + it.action; }
           }
@@ -235,7 +248,7 @@ async function monkey(map) {
         await sleep(120);
       }
       await there();
-      const s = await ev(`const r = window.__ride(); const odd = r ? Object.keys(r).filter((k) => { const v = r[k]; return v !== v || (v && typeof v === 'object' && (v.isVector3 || v.isQuaternion) && !Number.isFinite(v.x + v.y + v.z)); }).join(' ') : ''; const f = window.__frameFault;
+      const s = await ev(`const r = window.__ride(); const odd = !r && ![...window.__stateRef()].every(Number.isFinite) ? 'the quad' : r ? Object.keys(r).filter((k) => { const v = r[k]; return v !== v || (v && typeof v === 'object' && (v.isVector3 || v.isQuaternion) && !Number.isFinite(v.x + v.y + v.z)); }).join(' ') : ''; const f = window.__frameFault;
         return { screen: window.__ui.screen, ride: Boolean(r), odd, fault: f ? f.message + ' ' + (f.stack || '').split('\\n').slice(0, 4).join(' ') : ''};`);
       if (s.fault || s.odd || errors().length) {
         bad = s.fault || (s.odd ? `not a number any more: ${s.odd}` : errors().slice(0, 2).join(' | '));
@@ -255,7 +268,7 @@ async function monkey(map) {
           bad = `it was put out on the menu (${await ev('return window.__sent || "";')})`;
         }
         break;
-      } else if (!s.ride) {
+      } else if (!s.ride && !FILM) {
         /* off the bike or out of the car: back on, or back in */
         lost += 1;
         did.push('(back in)');
@@ -281,7 +294,7 @@ async function monkey(map) {
           await sleep(500);
         }
       }
-      note('Escape comes to a way out', out, out ? '' : await ev("return `${window.__ui.screen} ${[...document.body.classList].join(' ')} ${window.__sent || ''}`;"));
+      note('Escape comes to a way out', out, out ? '' : `${await ev("const a = document.activeElement; const d = document.querySelector('.name-dialog'); return `${window.__ui.screen} ${[...document.body.classList].join(' ')} ${window.__sent || ''}, loading ${getComputedStyle(document.getElementById('loading')).display}, back to ${window.__ui.returnTo}, ${a.tagName}.${a.className}${d && !d.hidden ? `, asked ${d.textContent.trim().slice(0, 60)}` : ''}`;")} AFTER ${did.slice(-24).join(', ')}`);
       if (out) {
         await sleep(1500);
         const s = await ev("const u = window.__ui; return { screen: u.screen, ride: Boolean(window.__ride()), body: [...document.body.classList].filter((c) => /^is-(riding|gt|driving|film|lists)$/.test(c)).join(' '), over: Boolean(u.overPage), left: document.querySelectorAll('.ct, .gl, .fs, .gs').length };");
@@ -294,7 +307,7 @@ async function monkey(map) {
   } finally {
     await page.close();
   }
-  console.log(`monkey: ${map}, seed ${SEED}, ${SECONDS} s${TOUCH ? ', by touch' : ''}`);
+  console.log(`monkey: ${map}, seed ${SEED}, ${SECONDS} s${TOUCH ? ', by touch' : ''}${FILM ? ', filming' : ''}`);
   for (const [name, ok, detail] of say) {
     check(name, ok, detail);
   }

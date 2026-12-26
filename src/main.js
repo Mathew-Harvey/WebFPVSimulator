@@ -13143,6 +13143,9 @@ export async function boot({ loading, bootStart, mapId }) {
             ui.show('paused');
           }
         },
+        /* a page asked for on the pause that is late is not wanted once the
+         * pause has gone */
+        onPause: () => ui.screen === 'paused',
         /* a rim's or a joystick's own buttons on the pause */
         menu: (code) => {
           if (ui.screen !== 'flight' && !ui.overPage) {
@@ -13318,7 +13321,9 @@ export async function boot({ loading, bootStart, mapId }) {
       ui.overPage = true;
       rideGame.controls(() => {
         ui.overPage = false;
-        ui.renderMenu();
+        if (ui.screen === 'paused') {
+          ui.renderMenu();
+        }
       });
     } else if (rideGame && what === 'laps' && rideGame.bestLaps) {
       ui.overPage = true;

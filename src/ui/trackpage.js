@@ -850,7 +850,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     goBtn.addEventListener('click', () => go('self'));
     friends.addEventListener('click', () => go('friends'));
     film.addEventListener('click', () => go('film'));
-    prizes.addEventListener('click', () => import('./minipage.js').then((m) => m.openMiniPage({ group: game, onClose: () => prizes.focus({ preventScroll: true }) })).catch(() => {}));
+    prizes.addEventListener('click', () => import('./minipage.js').then((m) => prizes.isConnected && m.openMiniPage({ group: game, onClose: () => prizes.focus({ preventScroll: true }) })).catch(() => {}));
     back.addEventListener('click', () => done(null));
     /* The track whose times were looked at last is the one picked when the
      * lists close, with the go button lit, so going at them is one press. */

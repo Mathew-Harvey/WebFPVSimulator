@@ -1895,7 +1895,7 @@ export class Surf {
       } else if (setup && setup === this.setup) {
         setup.draw();
       }
-    });
+    }, then && this.env.onPause);
   }
 
   /* The controls, for the hands this player has. */

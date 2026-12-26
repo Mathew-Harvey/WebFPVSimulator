@@ -15797,9 +15797,13 @@ export class Ui {
       return;
     }
     this.gameDooring = true;
+    const from = this.gatePage;
     let how = null;
     try {
       const pages = await this.fightPages();
+      if (!this.onGate() || this.gatePage !== from) {
+        return;
+      }
       if (this.onUiSound) {
         this.onUiSound('select');
       }
@@ -15846,9 +15850,14 @@ export class Ui {
       return;
     }
     this.gameDooring = true;
+    const from = this.gatePage;
     let to = null;
     try {
       const pages = trackPagesLib || (trackPagesLib = await import('./trackpage.js'));
+      /* on a slow line there is time to go somewhere else before it is here */
+      if (!this.onGate() || this.gatePage !== from) {
+        return;
+      }
       if (this.onUiSound) {
         this.onUiSound('select');
       }
@@ -15898,7 +15907,12 @@ export class Ui {
     }
     this.gameDooring = true;
     try {
+      const { screen } = this;
       const pages = trackPagesLib || (trackPagesLib = await import('./trackpage.js'));
+      /* gone on, or left, before the page was here */
+      if (this.screen !== screen || (sheet && sheet.el === null)) {
+        return null;
+      }
       return await pages.askTrack(this, { letterHeading }, game, { at, riding: sheet, only });
     } catch (e) {
       console.warn('garage: the track page did not load', e);

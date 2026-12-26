@@ -6142,6 +6142,127 @@ async function sceneQuickBall() {
   }
 }
 
+/*
+ * TWO PLAYERS WHO PRESS EVERYTHING, IN ONE ROOM (scripts/ride-monkey.js, with
+ * company). One has the room and two bots in it, and starts a round now and
+ * then; both press keys, buttons and pause rows out of a seed. Nothing may
+ * throw or put a frame out, both have to be in the same round when it is
+ * over, and each has to be able to walk out to a clean menu (2026-12-26).
+ */
+async function sceneRoomMonkey(map, mapName) {
+  const seed = Number(opts.seed || 1);
+  console.log(`\nroommonkey: ${mapName}, seed ${seed}`);
+  let a = (seed * 7919 + map.length * 31 + map.charCodeAt(2)) >>> 0;
+  const roll = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const any = (list) => list[Math.floor(roll() * list.length)];
+  const kite = bot('Kite Runner', 371);
+  const room = await hostRoom(kite, {
+    name: 'Everything', way: 'freestyle', map, mapName, scale: 50, game: 'drift',
+  });
+  const near = hoverNear(kite);
+  const low = "localStorage.setItem('webfpv.settings.v3', JSON.stringify({ ...JSON.parse(localStorage.getItem('webfpv.settings.v3') || '{}'), graphics: 'low', graphicsAuto: false })); window.open = () => null;";
+  const pages = [];
+  for (const name of ['Page One', 'Page Two']) {
+    pages.push(await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=${map}&unlock=1`, `${seedFor({ met: true, name, map })}; ${low}`));
+  }
+  const did = pages.map(() => []);
+  const press = async (i) => {
+    const page = pages[i];
+    const at = roll();
+    if (at < 0.35) {
+      const k = any(['KeyW', 'KeyA', 'KeyD', 'KeyS', 'Space', 'KeyQ', 'KeyE']);
+      did[i].push(`${k}~`);
+      await holdKey(page, k, 120 + Math.floor(roll() * 900));
+    } else if (at < 0.62) {
+      const k = any(['KeyV', 'KeyM', 'KeyN', 'KeyL', 'KeyC', 'KeyG', 'KeyR', 'KeyT', 'KeyB', 'KeyB', 'KeyH', 'Enter', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Escape', 'Escape']);
+      did[i].push(k);
+      await page.tap(k);
+    } else {
+      const [p, q] = [roll(), roll()];
+      const what = await page.evaluate(`(() => { const u = window.__ui; const no = /leave|title|steam|bug|report|kick|ban|close|menu|quit|builder|feedback|change|map/i;
+        if (u.screen === 'paused' && ${p} < 0.7) { const L = u.items().filter((x) => x && x.action && !no.test(x.action + ' ' + (x.label || ''))); const it = L[Math.floor(${q} * L.length)]; if (it) { u.act(it.action); return 'row ' + it.action; } }
+        const B = [...document.querySelectorAll('button')].filter((b) => { if (b.disabled || no.test(b.textContent)) return false; const r = b.getBoundingClientRect(); if (r.width < 8 || r.height < 8) return false; const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return Boolean(t && (t === b || b.contains(t))); });
+        const b = B[Math.floor(${q} * B.length)]; if (!b) return ''; const says = b.textContent.trim().slice(0, 24); b.click(); return 'button ' + says; })()`);
+      if (what) did[i].push(what);
+      await wait(120);
+    }
+  };
+  const wrong = (page) => page.evaluate("(() => { const f = window.__frameFault; const r = window.__ride && window.__ride(); const odd = r ? Object.keys(r).filter((k) => r[k] !== r[k]) : []; return f ? f.message + ' ' + (f.stack || '').split('\\n').slice(0, 5).join(' ') : odd.length ? 'not a number any more: ' + odd.join(' ') : !window.__together().inRoom && !window.__walked ? 'out of the room' : ''; })()");
+  const faults = (page) => page.errors.filter((e) => !/api\/|thumbs\/|ERR_|Failed to load resource/.test(e));
+  const round = (page) => page.evaluate("(() => { const g = window.__dogfight && window.__dogfight(); return g && g.state ? `${g.state.phase} ${g.state.n}` : 'none'; })()");
+  try {
+    for (const page of pages) {
+      await joinByCode(page, room.code);
+      await page.until(`${T} && window.__together().inRoom`, 20000);
+      await page.until("window.__mode === 'flight' && window.__ui.screen === 'flight'", 90000);
+    }
+    /* Leave room can be come upon by Down and Enter, as a player can: that
+     * one is let back in by its code. */
+    for (const page of pages) {
+      await page.evaluate("(() => { const u = window.__ui; const was = u.roomLeft; u.roomLeft = function roomLeft(...a) { window.__walked = true; return was.apply(this, a); }; return 1; })()");
+    }
+    kite.s.link.sendJson({ t: 'makeHost', id: await pages[0].evaluate('window.__together().you') });
+    await pages[0].until('window.__roomBots().mine()', 10000);
+    for (let i = 0; i < 2; i += 1) {
+      await pages[0].evaluate("window.__roomBots().add('pilot').then((x) => x)");
+    }
+    let bad = '';
+    let rounds = 0;
+    const end = Date.now() + Number(opts.secs || 90) * 1000;
+    let next = Date.now() + 8000;
+    while (Date.now() < end && !bad) {
+      if (Date.now() > next) {
+        next = Date.now() + 24000;
+        did[0].push('(round)');
+        rounds += await pages[0].evaluate("(() => { const u = window.__ui; if (u.screen === 'flight') { u.act('pause'); u.show('paused'); } if (u.screen !== 'paused' || !u.items().some((r) => r.action === 'room-dr-start')) return 0; u.act('room-dr-start'); const yes = document.querySelector('#tg [data-k=\"yes\"]'); if (yes) yes.click(); return 1; })()");
+      }
+      await Promise.all([press(0), press(1)]);
+      for (const [i, page] of pages.entries()) {
+        if (await page.evaluate('Boolean(window.__walked)')) {
+          did[i].push('(left, and back in)');
+          await page.until("window.__ui.screen === 'title'", 8000);
+          await joinByCode(page, room.code);
+          await page.until(`window.__together().inRoom && window.__mode === 'flight' && window.__ui.screen === 'flight'`, 60000);
+          await page.evaluate('window.__walked = false');
+        }
+      }
+      for (let i = 0; i < 2 && !bad; i += 1) {
+        const w = await wrong(pages[i]);
+        const e = faults(pages[i]);
+        if (w || e.length) bad = `page ${i + 1}: ${w || e.slice(0, 2).join(' | ')} AFTER ${did[i].slice(-20).join(', ')}`;
+      }
+    }
+    check(`${did[0].length} and ${did[1].length} presses and nothing broke`, !bad, bad || `${rounds} rounds started`);
+    if (!bad) {
+      check('both are in the same round', await until(async () => await round(pages[0]) === await round(pages[1]), 15000), `${await round(pages[0])} / ${await round(pages[1])}`);
+      for (const [i, page] of pages.entries()) {
+        for (let k = 0; k < 8 && await page.evaluate("window.__ui.screen !== 'paused' || Boolean(document.querySelector('.ct, .gl, .fs, .tp-page, .mp-wrap'))"); k += 1) {
+          await page.tap('Escape');
+          await wait(500);
+        }
+        check(`page ${i + 1}: Escape comes to the pause`, await page.evaluate("window.__ui.screen === 'paused'"), await page.evaluate("window.__ui.screen + ' ' + document.body.className"));
+        await leaveRoom(page).catch(async (e) => check(`page ${i + 1} leaves the room`, false, `${e.message}: ${await page.evaluate("JSON.stringify([window.__ui.screen, window.__mode, window.__walked, window.__together().inRoom, window.__together().sheet, Boolean(window.__ride()), (document.querySelector('#tg') || {}).textContent.slice(0, 80)])")} AFTER ${did[i].slice(-20).join(', ')}`));
+        await wait(1500);
+        const left = await page.evaluate("JSON.stringify([window.__ui.screen, Boolean(window.__ride()), document.body.className.split(' ').filter((c) => /^is-(riding|gt|driving|film|lists)$/.test(c)).join(' '), document.querySelectorAll('.ct, .gl, .fs, .gs').length])");
+        check(`page ${i + 1}: and out to a clean menu`, left === '["title",false,"",0]', left);
+        check(`page ${i + 1}: and still no error`, !faults(page).length, faults(page).slice(0, 2).join(' | '));
+      }
+    }
+  } catch (e) {
+    failures += 1;
+    console.log(`  FAIL  ${e.message} AFTER ${did[0].slice(-12).join(', ')} / ${did[1].slice(-12).join(', ')}`);
+  } finally {
+    clearInterval(near);
+    await Promise.all(pages.map((page) => page.close()));
+  }
+}
+
 try {
   if (wanted('host')) { await freshBoard(); await sceneHost(); }
   if (wanted('lobby')) { await freshBoard(); await sceneLobby(); }
@@ -6190,6 +6311,9 @@ try {
   if (wanted('gamehostmaps')) { await freshBoard(); await sceneMapGameHost('goats'); await freshBoard(); await sceneMapGameHost('drift'); await freshBoard(); await sceneMapGameHost('infected'); }
   if (wanted('gamehostdrift')) { await freshBoard(); await sceneMapGameHost('drift'); await freshBoard(); await sceneMapGameHost('infected'); }
   if (wanted('gamehostinfected')) { await freshBoard(); await sceneMapGameHost('infected'); }
+  for (const [map, name] of [['dhsteps', 'Sakamichi Steps'], ['surf', 'Ryujin Point'], ['drhoshi', 'Hoshizaka'], ['gtring', 'Ryusei Ring']]) {
+    if (only.has('roommonkey') || only.has(`roommonkey-${map}`)) { await freshBoard(); await sceneRoomMonkey(map, name); }
+  }
   if (wanted('gamehostball')) { await freshBoard(); await sceneMapGameHost('ball'); }
   if (wanted('quickball')) { await freshBoard(); await sceneQuickBall(); }
 } finally {

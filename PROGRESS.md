@@ -88831,8 +88831,9 @@ shoul dbe able to crash into them rather than clip through them".
 
 - **Assists**: one switch, X, the pad's down, a press on the box on the road,
   the first row of what is set in the pause, and a row of the set up page. It
-  comes back on as much as it was. How much is its own row, there while it is
-  on. With it off a GT car's pause has ABS and traction control. On the way:
+  comes back on as much as it was. How much is its own row in the
+  pause while it is on, and under More settings on GT's set up page. On the
+  drift's it pushed How to play off a phone, so there it is on the road and in the pause only. With it off a GT car's pause has ABS and traction control. On the way:
   1 to 4 changed traction control and the balance in the settings and not on the
   car being driven, which had them from the next race. The check had put them on
   the car itself, by hand, and passed; it no longer does.
@@ -88845,3 +88846,29 @@ shoul dbe able to crash into them rather than clip through them".
 Latency: none by default. A resolution over Auto is more to draw and the row
 says so, one under it is less. The assists switch is a press. The map clean up
 and the light are at the change of a map.
+
+## 2026-12-26 Surf: every surfer's arms and legs were on the wrong side of them
+
+Mat, playing `test`: "in surfing the surfers arms are crossed up when carving". They were crossed all the
+time. `solve` in `src/maps/surf/body.js` put the front arm at the back shoulder and the back arm at the
+front one, and the two legs at each other's hips. The way across a body in there is out to its right, and
+the front arm of somebody with the left foot forward is the left. The thumbs were right, so it was a sign
+and not a plan. Between turns, with both arms down, it passed for a pose; in a carve it is what he saw.
+
+- Each limb is on at its own side, for the player, the rivals, the filmed surfers and friends in a room:
+  they are all the one figure.
+- The drop, the tuck, the lean for speed, the landing and the air were posed to look right on the wrong
+  shoulders, so their hands are placed again.
+- The shoulders take the arms round with them (`carry` in `src/maps/surf/moves.js`). A back hand that was
+  left where it was went through the ribs from one rail to the other.
+- A hand stays on its own side of the chest, and goes round the back there is and not the way the chest leans.
+
+What went wrong: this was here since the figure was jointed on 2026-12-24, through some twenty rounds of
+looking at it, by me. Every check asked where the hands were and none which shoulder they were on.
+
+Checked: three new checks in `scripts/surf-check.js`, whole rides at nine spots, by a bot and thrown from
+rail to rail. On the code before it the arms were on each other in 6607 of 24211 pictures, and all three
+fail; now in 2, and in a carve they are never nearer than 0.24 m. Seen close up from four sides, both
+stances. The figures are only seen in headless pictures here, by nobody in play.
+
+Latency: some thirty multiplications a figure a picture, no draw, no triangle, nothing in the flight loop.

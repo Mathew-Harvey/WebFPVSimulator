@@ -3073,6 +3073,81 @@ console.log('how it is drawn');
   check('and a stick is seen in it at once: in the shoulders in a twentieth of a second, and in the board in a tenth', n > 20 && went[0] / n > 4 && went[1] / n > 8.5, `${(went[0] / n).toFixed(0)} degrees of shoulder, and ${(went[1] / n).toFixed(0)} of deck`);
   const ms = half.map((l) => l.reduce((a, v) => a + v, 0) / l.length / 0.06);
   check('the shoulders lead a turn, with the hips after them and the board last', turns > 20 && first > 0.9 * turns && led > 0.8 * turns && ms[0] < ms[1] && ms[1] < ms[2] && ms[2] < ms[3], `${first} of ${turns} led by them, ${led} in order, at ${ms.map((v) => v.toFixed(0)).join(', ')} ms: eyes, shoulders, hips, board`);
+
+  /*
+   * NOR ARE THEIR ARMS CROSSED (Mat, 2026-12-26: "in surfing the surfers arms
+   * are crossed up when carving"). Each arm and each leg was joined on at the
+   * other one's shoulder and hip. So: the front of each is the one nearer the
+   * way they lead with, in every picture of whole rides at every spot, each way
+   * and from one rail to the other; no hand is over the middle of the chest,
+   * and no forearm near the other arm or in the body.
+   */
+  {
+    const { FORES, FW, HANDS, PELVIS, RIBS, THIGHS, UPPERS } = await import('../src/maps/surf/body.js');
+    const apart = (a, b, c, d) => {
+      let most = 9;
+      for (let i = 0; i <= 8; i += 1) {
+        for (let j = 0; j <= 8; j += 1) {
+          most = Math.min(most, Math.hypot(...[0, 1, 2].map((k) => a[k] + ((b[k] - a[k]) * i) / 8 - c[k] - ((d[k] - c[k]) * j) / 8)));
+        }
+      }
+      return most;
+    };
+    let seen = 0;
+    let carved = 0;
+    let swapped = 0;
+    let across = 9;
+    let touch = 0;
+    let wide = 9;
+    let body = 9;
+    let worst = '';
+    const ways = [0, 0];
+    for (const id of ['surf', ...Object.keys(SPOTS)]) {
+      const B = makeBreak('heavy', id === 'surf' ? RYUJIN : SPOTS[id]);
+      for (const [how, rate] of [['a bot', 0], ['rail to rail', 0.9], ['rail to rail', 2.2]]) {
+        const bot = new SurfBot(0.9, 5, STYLES[1], 0.7);
+        drawn(B, 1, (m, t) => {
+          const own = bot.think(m, SURF_STEP, t);
+          return rate && m.state === 'ride' && m.ride > 2 ? { ...own, steer: Math.floor(m.ride / rate) % 2 ? 1 : -1, pop: false } : own;
+        }, (e, s, cam, m) => {
+          if (m.state !== 'ride' && m.state !== 'air') return m.state === 'down' || m.state === 'out';
+          const F = s.F;
+          const at = (i) => [F[i * FW], F[i * FW + 1], F[i * FW + 2]];
+          /* how far out to its own side of the chest a thing is: the front one's
+           * is the left */
+          const out = (p, i, r) => (i ? 1 : -1) * [0, 1, 2].reduce((n, k) => n + (p[k] - F[r * FW + k]) * F[r * FW + 3 + k], 0);
+          const [w, el, sh, th] = [HANDS, FORES, UPPERS, THIGHS].map((b) => [at(b), at(b + 1)]);
+          seen += 1;
+          swapped += [0, 1].some((i) => out(sh[i], i, RIBS) < 0.1 || out(th[i], i, PELVIS) < 0.05) ? 1 : 0;
+          const hand = Math.min(out(w[0], 0, RIBS), out(w[1], 1, RIBS));
+          const arms = Math.min(apart(el[0], w[0], el[1], w[1]), apart(sh[0], el[0], el[1], w[1]), apart(el[0], w[0], sh[1], el[1]));
+          across = Math.min(across, hand);
+          /* (an arm is a hand's breadth through) */
+          touch += arms < 0.1 ? 1 : 0;
+          const hips = at(PELVIS);
+          const chest = at(RIBS);
+          for (const i of [0, 1]) {
+            const half = [0, 1, 2].map((k) => (el[i][k] + w[i][k]) / 2);
+            body = Math.min(body, apart(half, w[i], hips, chest));
+          }
+          if (Math.abs(m.lean) > 0.5 && !(m.tube > 0)) {
+            carved += 1;
+            ways[m.lean > 0 ? 1 : 0] += 1;
+            if (arms < wide) {
+              wide = arms;
+              worst = `${id}, ${how}`;
+            }
+          }
+          return false;
+        }, 'chase', 0.1);
+      }
+    }
+    check('each arm and leg of a surfer is on its own side of them', seen > 10000 && !swapped, `${swapped} of ${seen} pictures`);
+    /* (they may pass by each other for a blink, as the shoulders are thrown right
+     * round from one rail to the other) */
+    check('no hand is past the middle of the chest, and no arm on the other or in the body', across > -0.03 && touch < 0.001 * seen && body > 0.08, `${across.toFixed(2)} m to its own side and ${body.toFixed(2)} m from the back at the least, the arms on each other in ${touch} of ${seen} pictures`);
+    check('and in a carve, either way and from rail to rail, they are held open', Math.min(ways[0], ways[1]) > 1000 && wide > 0.2, `${wide.toFixed(2)} m from arm to arm at the least (${worst}), in ${ways[0]} and ${ways[1]} pictures`);
+  }
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

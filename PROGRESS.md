@@ -89882,3 +89882,9 @@ shoul dbe able to crash into them rather than clip through them".
 Latency: none by default. A resolution over Auto is more to draw and the row
 says so, one under it is less. The assists switch is a press. The map clean up
 and the light are at the change of a map.
+
+### 26 December, 7:18 PM (Perth): a real place is let go of too
+
+- `check:leave` can be asked for `--map=place`: a real place with its streets stood in for, visited twice. It leaves nothing, on Low and on High, and nor does High Street. No change to the game.
+- **What went wrong.** It passed at first with the clean up taken out, because Earth keeps its shapes in buffers three is never told of. The buffers are counted now, and with the clean up out it fails by eight.
+- **Latency:** no change, a check only. Pass: check:leave for place, earth and built.

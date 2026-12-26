@@ -88893,6 +88893,15 @@ shoul dbe able to crash into them rather than clip through them".
   that many lines on every preset and in every pipeline, down as well as up.
   Auto is what shipped, to the pixel.
 
+- **The other four** are the surf, GT and drift threads' and have their own
+  entries: the surfer's arms, the stick and the crash wheel, the tyres, and
+  road cars that are solid to whoever drives.
+- src/trackbuilder/selftest.js had failed four lines since 24 December: the way
+  back out of the builder says where it came from now (from=builder) and the
+  test was not told. Told.
+- check:leave over all 75 maps found one thing more, a sign's light ramp left
+  by the dome at every visit: it goes with its paint (src/art/stf.js).
+
 Latency: none by default. A resolution over Auto is more to draw and the row
 says so, one under it is less. The assists switch is a press. The map clean up
 and the light are at the change of a map.

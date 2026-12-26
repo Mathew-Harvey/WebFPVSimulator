@@ -1780,6 +1780,7 @@ export default {
 "14c2zrc": "Poner mi mapa aquí",
 "pn96vs": "Sí, ponlo aquí",
 "1bild0f": "Elige un lugar para tu mapa",
+"pr38uc": "El globo no se cargó. Comprueba tu conexión.",
 "1f6wmqi": "No se pudieron obtener las calles que rodean este mapa. Se cargó la pista en su lugar.",
 "lqom9p": "Volver al globo",
 "18dxvmq": "Elige otro lugar para volar.",

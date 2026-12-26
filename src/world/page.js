@@ -590,6 +590,85 @@ async function start() {
     }
   });
 
+  /* A GAMEPAD turns the globe too, or a pilot who came here with one from the
+   * game's menus had no way on and no way back. Left stick turns, right stick
+   * goes nearer and further, A picks what is under the cross and then flies
+   * it, X builds there, B goes back a step. A radio says no mapping, and its
+   * throttle rests at the bottom, so it is left alone. */
+  const aim = $('#aim');
+  let padHeld = true;
+  let padAt = 0;
+  function padFrame(now) {
+    const pad = navigator.getGamepads && [...navigator.getGamepads()].find((g) => g && g.connected && g.mapping === 'standard');
+    if (!pad) {
+      if (padAt) {
+        aim.hidden = true;
+        padAt = 0;
+      }
+      return;
+    }
+    const dt = padAt ? Math.min(0.1, (now - padAt) / 1000) : 0;
+    padAt = now;
+    const down = (k) => Boolean(pad.buttons[k] && pad.buttons[k].pressed);
+    const any = [0, 1, 2].some(down);
+    const press = any && !padHeld;
+    /* the press that opened this page is not one of ours */
+    padHeld = any;
+    const stick = (k, less, more) => {
+      const v = Math.abs(pad.axes[k] || 0) > 0.18 ? pad.axes[k] : 0;
+      return v || (down(more) ? 1 : 0) - (down(less) ? 1 : 0);
+    };
+    const [x, y, z] = [stick(0, 14, 15), stick(1, 12, 13), stick(3, 7, 6)];
+    if (diving) {
+      if (press && down(1) && !diving.gone) {
+        surface();
+      }
+      return;
+    }
+    if (x || y || z) {
+      const step = 55 * (globe.want.far - 1) * dt;
+      if (x || y) {
+        globe.go(globe.want.lat - y * step, globe.want.lon + (x * step) / Math.max(0.25, Math.cos((globe.want.lat * Math.PI) / 180)));
+      }
+      globe.want.far = reach(1 + (globe.want.far - 1) * Math.exp(z * dt * 1.6));
+      aim.hidden = false;
+      touched = performance.now();
+      dirty = true;
+    }
+    if (!press) {
+      return;
+    }
+    if (down(1)) {
+      if (found.children.length) {
+        found.replaceChildren();
+      } else if (chosen) {
+        pick(null);
+      } else {
+        $('.back').click();
+      }
+    } else if (down(2)) {
+      if (chosen && !$('.build', card).hidden) {
+        $('.build', card).click();
+      }
+    } else if (chosen) {
+      const go = ['.fly', '.build'].map((q) => $(q, card)).find((b) => !b.hidden);
+      if (go) {
+        go.click();
+      }
+    } else {
+      aim.hidden = false;
+      /* the map under the cross, or the ground there */
+      const mid = [globe.w / 2, globe.h / 2];
+      const [p] = pins.filter((q) => !q.b.hidden && Math.hypot(q.at.x - mid[0], q.at.y - mid[1]) < 26)
+        .sort((a, b) => Math.hypot(a.at.x - mid[0], a.at.y - mid[1]) - Math.hypot(b.at.x - mid[0], b.at.y - mid[1]));
+      if (p) {
+        pick(p);
+      } else {
+        drop(...mid);
+      }
+    }
+  }
+
   /* FINDING. Our own maps as it is typed; anywhere else when asked. */
   const ask = $('#ask');
   const found = $('#found');
@@ -763,6 +842,7 @@ async function start() {
   let drawn = 0;
   function frame(now) {
     requestAnimationFrame(frame);
+    padFrame(now);
     if (diving) {
       diveFrame(now);
     } else if (!calm && !chosen && now - touched > 6000 && globe.want.far > 2.2) {
@@ -810,4 +890,16 @@ async function start() {
   window.__world = { globe, pins, towns, signs, askPilots, pick, dive, stick };
 }
 
-start();
+/* No line, or a computer that cannot draw it: said, with a way on. */
+start().catch((e) => {
+  console.error(e);
+  const li = document.createElement('li');
+  const p = document.createElement('p');
+  p.textContent = tr('The globe did not load. Check your connection.');
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = tr('Try again');
+  b.addEventListener('click', () => window.location.reload());
+  li.append(p, b);
+  $('#found').replaceChildren(li);
+});

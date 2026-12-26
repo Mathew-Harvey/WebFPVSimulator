@@ -52,6 +52,7 @@ const STAND_IN = `(() => {
       if (window.__dead) throw new TypeError('no line');
       return json([{ lat: q === 'pole' ? '-90' : '48.2', lon: '16.37', display_name: q + ' place, Old Town, Austria' }]);
     }
+    if (url.includes('land.json') && sessionStorage.getItem('noland')) throw new TypeError('no line');
     if (/\\/api\\/(maps|tracks)\\?plans=0/.test(url)) {
       window.__asked.board += 1;
       if (window.__deadBoard) return new Response('', { status: 503 });
@@ -157,6 +158,47 @@ try {
   await page.until("!document.querySelector('#card').hidden", 6000).catch(() => {});
   say(await card() === 'Prater bandstand', "and coming back opens on a pilot's map as well", await card());
 
+  /* A GAMEPAD: from the game's menus and all the way to a flight */
+  await ev(`(() => {
+    const b = () => Array.from({ length: 17 }, () => ({ pressed: false }));
+    window.__pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: b() };
+    navigator.getGamepads = () => [window.__pad];
+    window.__press = (k, on) => { window.__pad.buttons[k].pressed = on; return 1; };
+    return 1;
+  })()`);
+  const tap = async (k) => { await ev(`window.__press(${k}, true)`); await page.sleep(150); await ev(`window.__press(${k}, false)`); await page.sleep(250); };
+  await tap(1);
+  say(await card() === '' && await ev("location.pathname.endsWith('world.html')"), "a gamepad's B shuts the card and stays on the globe", await card());
+  const from = await ev('window.__world.globe.want.lon');
+  await ev('window.__pad.axes[0] = 1; 1');
+  await page.sleep(500);
+  await ev('window.__pad.axes[0] = 0; 1');
+  say(await ev('window.__world.globe.want.lon') > from + 1 && !await ev("document.querySelector('#aim').hidden"), 'its stick turns the globe, with a cross where A will land');
+  await ev('window.__world.globe.go(47.5, 12.4, 1.8); 1');
+  await page.sleep(1600);
+  await tap(0);
+  await page.until("!document.querySelector('#card').hidden", 5000).catch(() => {});
+  say(await card() !== '', 'A picks what is under the cross', await card());
+  await ev(`window.__pad = { connected: true, mapping: '', axes: [0, 0, 1, -1], buttons: window.__pad.buttons }; 1`);
+  const still = await ev('window.__world.globe.want.far');
+  await page.sleep(500);
+  say(await ev('window.__world.globe.want.far') === still, "a radio's resting throttle does not move it");
+
+  /* THE LINE GONE before the globe is there, and what a tab kept spoilt */
+  await ev("sessionStorage.setItem('webfpv.globe.v1', JSON.stringify({ lat: 48.2, lon: 16.37, name: 'Wien', look: 7 })); 1");
+  await go('/world.html?board=http://127.0.0.1:9&n=5');
+  await globe();
+  await page.sleep(300);
+  await ev("document.querySelector('.fly').click(); 1");
+  await page.until("location.pathname.endsWith('index.html')", 15000).then(() => say(true, 'a spoilt memory of the last place still flies'), () => say(false, 'a spoilt memory of the last place still flies'));
+  await ev("sessionStorage.setItem('webfpv.globe.v1', '{oops'); sessionStorage.setItem('noland', '1'); 1");
+  await go('/world.html?board=http://127.0.0.1:9&n=6');
+  await page.until("document.querySelector('#found') && document.querySelector('#found').textContent.includes('did not load')", 15000).then(() => say(true, 'a globe that cannot come says so, with a way to try again'), () => say(false, 'a globe that cannot come says so, with a way to try again'));
+  await ev("sessionStorage.removeItem('noland'); document.querySelector('#found button').click(); 1");
+  await page.sleep(500);
+  await globe();
+  say(true, 'and it comes');
+
   /* THE GAME, at a place */
   await go('/index.html?map=place&at=91,0&place=Nowhere');
   await page.until("location.pathname.endsWith('world.html')", 15000).then(() => say(true, 'an address that is nowhere goes to the globe'), () => say(false, 'an address that is nowhere goes to the globe'));
@@ -194,7 +236,7 @@ try {
 } catch (e) {
   say(false, `the walk stopped: ${String(e.message).slice(0, 300)}`);
 }
-const faults = page.errors.filter((e) => !/127\.0\.0\.1:9|ERR_|Failed to load resource|did not load/.test(String(e)));
+const faults = page.errors.filter((e) => !/127\.0\.0\.1:9|ERR_|Failed to load resource|did not load|no line|Invalid InterceptionId/.test(String(e)));
 say(faults.length === 0, 'no page threw', faults.slice(0, 3));
 await page.close();
 console.log(failed ? `${failed} FAILED` : 'all pass');

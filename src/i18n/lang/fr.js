@@ -1780,6 +1780,7 @@ export default {
 "14c2zrc": "Placer ma carte ici",
 "pn96vs": "Oui, la placer ici",
 "1bild0f": "Choisis un lieu pour ta carte",
+"pr38uc": "Le globe ne s’est pas chargé. Vérifie ta connexion.",
 "1f6wmqi": "Impossible de récupérer les rues autour de cette carte. Le circuit a été chargé à la place.",
 "lqom9p": "Retour au globe",
 "18dxvmq": "Choisis un autre lieu où voler.",

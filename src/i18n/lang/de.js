@@ -1780,6 +1780,7 @@ export default {
 "14c2zrc": "Meine Karte hierher setzen",
 "pn96vs": "Ja, hierher setzen",
 "1bild0f": "Wähle einen Ort für deine Karte",
+"pr38uc": "Der Globus wurde nicht geladen. Prüfe deine Verbindung.",
 "1f6wmqi": "Die Straßen rund um diese Karte konnten nicht geladen werden. Stattdessen wurde die Strecke geladen.",
 "lqom9p": "Zurück zum Globus",
 "18dxvmq": "Wähle einen anderen Ort zum Fliegen.",

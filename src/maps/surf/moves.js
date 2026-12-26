@@ -78,11 +78,11 @@ const P = {
     up: [0.52, 0.84, 0.08],
     arch: 0.06,
     knee: [[0.7, 0.35, 0.7], [-0.45, 0.25, 0.9]],
-    hand: [[0.62, 0.92, 0.4], [-0.42, 1.18, -0.36]],
-    point: [[0.85, 0.4, 0.35], [-0.6, 0.7, -0.4]],
-    back: [[0, 1, 0], [-0.3, 0.6, -0.5]],
+    hand: [[0.62, 0.92, -0.04], [-0.42, 1.14, 0.16]],
+    point: [[0.85, 0.4, -0.2], [-0.7, 0.6, 0.3]],
+    back: [[0, 1, 0], [0.3, 0.8, 0.2]],
     shut: [0.08, 0.1],
-    elbow: [[0.1, -1, 0.2], [-0.6, -0.4, -0.5]],
+    elbow: [[0.1, -1, -0.3], [-0.4, -0.7, 0.3]],
     look: [1, -0.16, 0.22],
     heel: [0, 10],
   }),
@@ -187,9 +187,9 @@ const P = {
     up: [0.62, 0.78, 0.05],
     arch: 0.05,
     knee: [[0.85, 0.35, 0.55], [0.05, 0.2, 1]],
-    hand: [[0.52, 0.5, 0.42], [-0.34, 0.86, -0.32]],
-    point: [[0.75, -0.2, 0.5], [-0.8, 0.3, -0.4]],
-    elbow: [[-0.4, -0.6, 0.7], [-0.4, 0.3, -0.8]],
+    hand: [[0.56, 0.5, -0.12], [-0.34, 0.86, 0.12]],
+    point: [[0.8, -0.2, -0.2], [-0.8, 0.3, 0.2]],
+    elbow: [[-0.3, -0.7, -0.7], [-0.3, 0.2, 0.8]],
     look: [1, 0.02, 0.2],
     heel: [0, 16],
   }),
@@ -202,10 +202,10 @@ const P = {
     up: [0.5, 0.85, 0.12],
     arch: 0.08,
     knee: [[0.7, 0.35, 0.8], [-0.55, 0.3, 0.9]],
-    hand: [[0.62, 0.62, 0.52], [-0.56, 0.74, -0.32]],
-    point: [[0.75, 0.1, 0.65], [-0.8, 0.25, -0.5]],
+    hand: [[0.62, 0.62, -0.02], [-0.5, 0.74, 0.2]],
+    point: [[0.85, 0.1, -0.3], [-0.8, 0.25, 0.4]],
     shut: [0, 0],
-    elbow: [[0.2, 0.2, 0.9], [-0.4, 0.4, -0.7]],
+    elbow: [[-0.1, 0.1, -0.9], [-0.4, 0.3, 0.7]],
     look: [1, -0.25, 0.3],
     heel: [0, 12],
   }),
@@ -218,11 +218,11 @@ const P = {
     up: [0.3, 1, 0.1],
     arch: 0.04,
     knee: [[0.8, 0.5, 0.5], [-0.35, 0.4, 0.8]],
-    hand: [[0.58, 1.1, 0.42], [-0.48, 1.2, -0.42]],
-    point: [[0.75, 0.45, 0.45], [-0.7, 0.6, -0.4]],
+    hand: [[0.56, 1.1, -0.14], [-0.42, 1.2, 0.14]],
+    point: [[0.8, 0.45, -0.3], [-0.75, 0.55, 0.3]],
     back: [[-0.3, 0.9, 0], [0.4, 0.8, 0]],
     shut: [0, 0],
-    elbow: [[0.3, -0.7, 0.4], [-0.4, -0.7, -0.4]],
+    elbow: [[0.2, -0.8, -0.4], [-0.3, -0.8, 0.4]],
     look: [0.9, -0.42, 0.3],
   }),
   /* A HAND ON THE BOARD: folded up tight round it, the back hand on the
@@ -287,11 +287,11 @@ const P = {
     up: [0.72, 0.68, 0.08],
     arch: 0.07,
     knee: [[0.8, 0.45, 0.5], [-0.4, 0.4, 0.85]],
-    hand: [[0.56, 0.5, 0.2], [0.28, 0.42, -0.26]],
-    point: [[0.95, -0.15, 0.1], [0.8, -0.5, 0.2]],
-    back: [[0, 0.9, 0.3], [-0.2, 0.7, -0.6]],
+    hand: [[0.56, 0.5, 0.2], [0.32, 0.42, 0.3]],
+    point: [[0.95, -0.15, 0.1], [0.8, -0.45, 0.25]],
+    back: [[0, 0.9, 0.3], [0.2, 0.8, 0.4]],
     shut: [0.2, 0.4],
-    elbow: [[0.1, -0.8, 0.6], [-0.7, -0.1, -0.7]],
+    elbow: [[0.1, -0.7, -0.7], [-0.7, -0.3, 0.7]],
     look: [1, 0.06, 0.16],
     heel: [0, 12],
   }),
@@ -535,6 +535,20 @@ const T = new Float64Array(WIDE);
 const PULL = Float64Array.from(PART, (p) => PARTS[p].w ** 2);
 const DRAG = Float64Array.from(PART, (p) => 2 * PARTS[p].z * PARTS[p].w);
 
+/* How much of a turn of the chest the hands are taken along in. */
+const TAKEN = 0.6;
+
+/* ARMS HANG OFF THE SHOULDERS, so the hand at `h` goes round with them: by as
+ * much as the chest is turned, about the middle of it. */
+function carry(v, by, h) {
+  const c = Math.cos(by);
+  const s = Math.sin(by);
+  const x = v[h] - v[CHEST];
+  const z = v[h + 2] - v[CHEST + 2];
+  v[h] = v[CHEST] + x * c + z * s;
+  v[h + 2] = v[CHEST + 2] + z * c - x * s;
+}
+
 export class Moves {
   constructor() {
     this.v = Float64Array.from(TRIM);
@@ -591,10 +605,19 @@ export class Moves {
       const n = Math.ceil(dt / STEP);
       const h = dt / n;
       for (let s = 0; s < n; s += 1) {
+        const was = v[TURN];
         for (let i = 0; i < WIDE; i += 1) {
           const g = d[i] + (PULL[i] * (T[i] - v[i]) - DRAG[i] * d[i]) * h;
           d[i] = g;
           v[i] += g * h;
+        }
+        if (!down) {
+          /* the shoulders take the arms round with them, and what is left of the
+           * way they go in their own time: a hand that was not taken was still
+           * by the back hip when the chest had gone by it, and in the ribs */
+          const by = (v[TURN] - was) * TAKEN;
+          carry(v, by, HAND);
+          carry(v, by, HAND + 3);
         }
       }
     }
@@ -795,6 +818,7 @@ export class Moves {
         T[TURN] += 0.12 * f;
         T[LOOK + 1] += 0.09 * Math.sin(t * 1.35 + n + 1);
       }
+      const was = T[TURN];
       const s1 = Math.sin(t * 1.9 + n);
       const s2 = Math.sin(t * 2.7 + 1.3 * n + 1);
       const s3 = Math.sin(t * 1.15 + n + 2);
@@ -844,19 +868,17 @@ export class Moves {
         T[LOOK + 2] += 0.9 * g;
         T[TURN] += 0.35 * g;
       }
+      carry(T, T[TURN] - was, HAND);
+      carry(T, T[TURN] - was, HAND + 3);
     }
     if (state === 'air') {
       /* a spin is started by the shoulders, and the board comes round to them */
       const s = clamp(q.want * 0.6 + q.yaw * 0.12, -1, 1);
       T[TURN] -= 0.75 * s;
       T[HIPS] -= 0.25 * s;
-      const c = Math.cos(0.75 * s);
-      const n = Math.sin(0.75 * s);
-      for (const h of q.grab ? [HAND] : [HAND, HAND + 3]) {
-        const x = T[h] - T[CHEST];
-        const z = T[h + 2] - T[CHEST + 2];
-        T[h] = T[CHEST] + x * c - z * n;
-        T[h + 2] = T[CHEST + 2] + z * c + x * n;
+      carry(T, -0.75 * s, HAND);
+      if (!q.grab) {
+        carry(T, -0.75 * s, HAND + 3);
       }
     }
     if (q.hail > 0.01) {
@@ -878,7 +900,9 @@ export class Moves {
     const { sky, to } = q;
     const about = Math.atan2(to[2], to[0]);
     const turn = Math.atan2(Math.sin(about - T[HIPS]), Math.cos(about - T[HIPS]));
-    T[TURN] += (T[HIPS] + clamp(turn, -1.1, 1.1) - T[TURN]) * 0.55 * k;
+    const round = (T[HIPS] + clamp(turn, -1.1, 1.1) - T[TURN]) * 0.55 * k;
+    T[TURN] += round;
+    carry(T, round, HAND + 3 - 3 * this.hand);
     for (let i = 0; i < 3; i += 1) {
       T[LOOK + i] += (to[i] - T[LOOK + i]) * k;
     }

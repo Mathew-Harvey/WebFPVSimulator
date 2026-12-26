@@ -177,6 +177,8 @@ const WRIST = 0.45;
 const NECKS = 0.12;
 /* and nothing goes nearer the middle of a chest than this, m */
 const ROUND = 0.22;
+/* how soon one is kept from going past the middle of it, m */
+const OWN = 0.06;
 
 const { sqrt, sin, cos, atan2 } = Math;
 
@@ -296,7 +298,7 @@ export function solve(v, F) {
     face(F, PELVIS, hx, hy, hz, sx, sy, sz, hs, 0, hc);
     const p = PELVIS * FW;
     for (let i = 0; i < 2; i += 1) {
-      const s = i === 0 ? 0.088 : -0.088;
+      const s = i === 0 ? -0.088 : 0.088;
       const x = hx + F[p + 3] * s - sx * 0.05;
       const y = hy + F[p + 4] * s - sy * 0.05;
       const z = hz + F[p + 5] * s - sz * 0.05;
@@ -418,22 +420,36 @@ export function solve(v, F) {
 
   /* THE ARMS */
   for (let i = 0; i < 2; i += 1) {
-    const s = i === 0 ? 0.178 : -0.178;
+    /* across a body is out to its right, and the front one is the left */
+    const s = i === 0 ? -0.178 : 0.178;
     const h = HAND + 3 * i;
     let x = cx + ux * 0.062 + ax * s;
     let y = cy + uy * 0.062 + ay * s;
     let z = cz + uz * 0.062 + az * s;
-    /* a hand goes round a chest and not through it */
     let ox1 = v[h];
     let oy1 = v[h + 1];
     let oz1 = v[h + 2];
+    /* a hand stays on its own side of the chest: from one turn into the other the
+     * shoulders are there before the hands are */
+    const side = i === 0 ? -1 : 1;
+    const past = -side * ((ox1 - cx) * ax + (oy1 - cy) * ay + (oz1 - cz) * az);
+    const keep = (side * (past + sqrt(past * past + OWN * OWN))) / 2;
+    ox1 += ax * keep;
+    oy1 += ay * keep;
+    oz1 += az * keep;
+    /* and goes round it and not through it */
     let dx = ox1 - cx;
     let dy = oy1 - cy;
     let dz = oz1 - cz;
-    const high = dx * ux + dy * uy + dz * uz;
-    dx -= ux * high;
-    dy -= uy * high;
-    dz -= uz * high;
+    /* (below it, round the back there is and not the way the chest leans) */
+    const low = dx * lx + dy * ly + dz * lz < 0;
+    const kx1 = low ? lx : ux;
+    const ky1 = low ? ly : uy;
+    const kz1 = low ? lz : uz;
+    const high = dx * kx1 + dy * ky1 + dz * kz1;
+    dx -= kx1 * high;
+    dy -= ky1 * high;
+    dz -= kz1 * high;
     const out = sqrt(dx * dx + dy * dy + dz * dz) || 1e-5;
     if (out < ROUND && high > -0.4 && high < 0.3) {
       const k = (ROUND - out) / out;

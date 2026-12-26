@@ -16,6 +16,15 @@
  *   h.pull(up)      a paddle, up or down, and h.tap[i] is 1 as it is pressed
  *   h.still         true while both are where they began and doing nothing
  *
+ * AND HOW FAST THEY CAN BE. In a crash the front wheels of a car are where its
+ * axle is going, and swap from one lock to the other in a tenth of a second,
+ * eight times over: that is the sums, which no pair of arms and no rack does.
+ *
+ *   const a = new Arms();
+ *   a.turn(x, dt, wild)  the wheel as it is drawn, for one that is at `x`:
+ *                        there, while `wild` is 0, and as fast as arms go in a
+ *                        crash at 1. a.at is the same again.
+ *
  * This file is part of WebFPVSimulator.
  *
  * WebFPVSimulator is free software: you can redistribute it and/or modify
@@ -115,5 +124,44 @@ export class Hold {
         this.still = false;
       }
     }
+  }
+}
+
+/* the most a driver turns a wheel that is being torn about, rad/s, what it is
+ * let go round from one way to the other at, rad/s each second, how eagerly it
+ * is after where it should be, and how long after a crash that lasts, s */
+const TOP = 8;
+const TURN = 90;
+const AFTER = 11;
+const CALMS = 0.7;
+
+export class Arms {
+  constructor() {
+    this.at = 0;
+    this.v = 0;
+    this.wild = 0;
+  }
+
+  turn(x, dt, wild) {
+    if (!(dt > 0)) {
+      return this.at;
+    }
+    this.wild = max(wild, this.wild - dt / CALMS);
+    const w = this.wild;
+    if (w <= 0) {
+      /* the car's own, and not a frame behind it */
+      this.v = (x - this.at) / dt;
+      this.at = x;
+      return x;
+    }
+    const top = TOP / w;
+    const gap = x - this.at;
+    const want = max(-top, min(top, gap * min(1 / dt, AFTER / w)));
+    const most = (TURN * dt) / (w * w);
+    /* (what it was doing before is what an arm could not have been) */
+    this.v = max(-top, min(top, this.v));
+    this.v += max(-most, min(most, want - this.v));
+    this.at += this.v * dt;
+    return this.at;
   }
 }

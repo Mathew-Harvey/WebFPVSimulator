@@ -244,6 +244,18 @@ function slipAt(q) {
 const SHOW = 5;
 const SHOW_MOST = 2.6;
 
+/* How much of a crash the player's car is in, 0 to 1, for the arms that hold
+ * its wheel (src/car/wheelhands.js): struck a moment ago, on its side, or so
+ * far round that it is not being driven any more. */
+export function wildOf(c, clock) {
+  const m = c.model;
+  const since = clock - Math.max(c.struck, c.wall > 0 ? c.wall : -99);
+  if ((since >= 0 && since < 1.2) || (m.tumble && m.tumble.on)) {
+    return 1;
+  }
+  return m.speed > 3 ? clamp((Math.abs(m.slip) - 0.5) / 0.3, 0, 1) : 0;
+}
+
 /*
  * THE WHEEL FOR A KEYBOARD. A key is all or nothing and a race car at its
  * limit wants a third of a turn, so a key held down asks here for a bend and
@@ -285,6 +297,7 @@ export class Wheel {
     const room = R.half[c.at.i] - 1.05;
     this.show = 0;
     this.pull = 1;
+    m.aids.even = 0;
     if (who === 'wheel') {
       if (h < MANUAL) {
         this.touch(true);
@@ -300,6 +313,8 @@ export class Wheel {
     const lead = (LEAD[who] || LEAD.stick)[h];
     const on = (keys || h < MANUAL) && m.gear > 0 && this.steer(I, m, c, R, I.steer, lead, room, keys || who === 'touch' || who === 'mouse' || h === 0 ? FEET[h] : 0, dt);
     m.aids.steer = on ? 0 : AIDS[h].steer;
+    /* and whoever has a stick has all of it for what the tyres can use */
+    m.aids.even = keys || h < MANUAL ? 0 : 1;
     if (!on && (keys || h < MANUAL) && m.gear > 0 && m.speed < 7 && Math.abs(m.slip) < 0.5 && m.hx * R.hx[c.at.i] + m.hz * R.hz[c.at.i] > 0.3) {
       /* Too slow for that, a key or a thumb is all the lock there is, and tapped to
        * and fro off the grid held the car at 22 km/h with the throttle flat:

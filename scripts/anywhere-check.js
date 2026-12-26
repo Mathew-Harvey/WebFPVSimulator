@@ -692,7 +692,7 @@ if (on('traffic')) {
     most = Math.max(most, me.car.speed);
     near = Math.min(near, Math.hypot(van.x - me.car.x, van.z - me.car.z) - (van.spec.length + me.car.spec.length) / 2);
   });
-  check('somebody stood in the lane is stopped for and not touched', most < 0.3 && near > 0.8 && near < 4, `${near.toFixed(1)} m short, moved at ${most.toFixed(2)}`);
+  check('somebody stood in the lane is stopped for and not touched', most < 0.3 && near > 0.8 && near < 4 && van.speed < 0.1, `${near.toFixed(1)} m short, moved at ${most.toFixed(2)}`);
   check('and told about it, not for ever', toots.length >= 2 && toots.length <= 6, String(toots.length));
   const close = R.list.filter((t, k) => R.list.some((q, j) => j > k && Math.hypot(q.x - t.x, q.z - t.z) < 2));
   check('with the ones behind stopped behind it', !close.length, close.map((t) => t.c.style).join(', '));

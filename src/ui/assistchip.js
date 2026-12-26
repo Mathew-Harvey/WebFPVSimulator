@@ -55,8 +55,9 @@ const CSS = `
  * switch stands between the two buttons, with how much of it there is along
  * its foot. It lay over the start lights, the tips and the gap to the best. */
 @media (pointer: coarse) and (max-height: 480px), (pointer: coarse) and (orientation: portrait) {
-  .ac { padding: 3px 6px 4px; }
-  .ac .ac-all { grid-area: 1 / 2; align-items: flex-start; min-width: 104px; padding: 6px 7px 0; font-size: 13px; }
+  .ac { padding: 3px 5px 4px; gap: 4px; }
+  .ac .ac-all { grid-area: 1 / 2; align-items: flex-start; gap: 4px; min-width: 80px; padding: 7px 4px 0; font-size: 11px; letter-spacing: 0; }
+  .ac .ac-all em { font-size: 12px; padding: 1px 4px; }
   .ac .ac-all + button { grid-area: 1 / 1; }
   .ac .ac-all ~ div { grid-area: 1 / 2; align-self: end; padding-bottom: 6px; }
   .ac .ac-all ~ div + button { grid-area: 1 / 3; }
@@ -66,7 +67,7 @@ const CSS = `
 .has-roomchip .ac { top: 152px; }
 /* a narrow window beside something else: over the dial, clear of the score */
 @media (max-width: 700px) and (orientation: portrait) { .ac, .has-roomchip .ac { top: auto; bottom: 262px; } }
-@media (max-width: 700px) and (orientation: portrait) and (pointer: coarse) { /* over the thumb that steers: at the top there is no room left */ .ac { top: auto; right: auto; left: 12px; bottom: 196px; padding: 3px 6px 4px; } .ac b { min-width: 74px; font-size: 13px; } }
+@media (max-width: 700px) and (orientation: portrait) and (pointer: coarse) { /* over the thumb that steers: at the top there is no room left */ .ac { top: auto; right: auto; left: 12px; bottom: 190px; padding: 3px 6px 4px; } .ac b { min-width: 74px; font-size: 13px; } }
 `;
 
 const el = (tag, cls = '', text = '') => {

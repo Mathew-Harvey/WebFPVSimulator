@@ -88922,3 +88922,6 @@ fail; now in 2, and in a carve they are never nearer than 0.24 m. Seen close up 
 stances. The figures are only seen in headless pictures here, by nobody in play.
 
 Latency: some thirty multiplications a figure a picture, no draw, no triangle, nothing in the flight loop.
+- Joined with the release branch's assists switch (24f6c234, then 9ae761e2) the scene gttouch failed at five sizes: the switch's own row lay over the start lights, the tips and the gap to the best on phones and on tablets held upright. src/ui/assistchip.js: there the switch stands between less and more, with how much of it there is along its foot. A desk and a tablet on its side keep both rows.
+- Run green on the joined build: minigames-check gt, gtshots, gttouch, gtsound, drivesound, gtwheel, gtquali, gthours, drive, drivetouch; check:loud (the drift car 9.8 dB over a hover, the race car 9.0); gt-check whole on gtring, gtparco and gtmount (1,133, 0 failed) before the join, and stick, pad, hands, grip and cars again after it; lint:preload, lint:i18n, lint:boot. gt, gtshots and check:loud were run before the last change, which is the switch's style on glass only. `npm run verify` not run: no plant, ABI or build change.
+- NOT known: how it feels in a hand and sounds in a room. Nobody has driven it here.

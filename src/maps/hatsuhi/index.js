@@ -61,6 +61,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { partnerAllowed } from '../../steam/edition.js';
 import { shrineLayout, tourPoints, shrineMarkSpots, roofLift, ROOF_RINGS } from './plan.js';
 import { hatsuhiDocument } from './yard.js';
+import { SUN_SNOW } from '../../render/sunlooks.js';
 
 const NEAR_R = { medium: 50, high: 70 };
 
@@ -290,7 +291,8 @@ export async function buildMap(shell, onProgress, options) {
     chunkOf: (x, z, p) => cellOf(p, x, z),
   };
   const map = await buildBuilt(shell, onProgress, {
-    ...(options || {}), document: hatsuhiDocument(), extra, sponsorMarks: false, markSpots: shrineMarkSpots(partnerAllowed),
+    /* the snow's light under the new art style, as the North Pole's */
+    ...(options || {}), sunLook: SUN_SNOW, document: hatsuhiDocument(), extra, sponsorMarks: false, markSpots: shrineMarkSpots(partnerAllowed),
   });
   houseInk(map.post);
   map.id = 'hatsuhi';

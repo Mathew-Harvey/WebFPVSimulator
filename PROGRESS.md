@@ -79789,3 +79789,11 @@ What went wrong: the first cliff pass drew nothing where it meant to, because th
 Found, not changed: the layout places some solids with Math.sin and Math.cos (the dondo's rope, the sacred tree's fence), as the North Pole's and the Bando's plans do. CLAUDE.md keeps those out of the physics path; whether a collider's layout counts is the owner's call.
 
 Latency: none in the flight loop; the map loads only when picked. Headless proxies over 18 views: High 36 to 67 calls, 0.50M to 0.82M triangles (was 0.22M to 0.34M); Medium 14 to 58, 0.24M to 0.79M (was 0.16M to 0.34M); Low unchanged, 14 to 49, 0.12M to 0.23M. The town measured the same way: High 421 to 666 calls, 1.0M to 1.37M; Medium about 600 to 640 calls, 1.03M to 1.16M. Draw calls flat; triangles rise but stay under the town on every preset.
+
+## 2026-12-26: Hatsuhi Shrine under the new art style
+
+The new art style (PR 330) reached main on 23 December before the shrine, so the shrine takes the snow light as the North Pole does: `sunLook: SUN_SNOW` in its options to the built map. Its snow is drawn through the kit into the props, so no ground of its own needs `userData.still`. Main merged into the branch (only PROGRESS.md conflicted, both sides kept). Mat, 2026-12-22 05:19Z: "we will push the map after xmas"; still draft.
+
+Checks: `check:newart --only=hatsuhi,northpole` 16 of 16 on Low, Medium and High (drawn share of what is there, views averaged: hatsuhi 0.68, 0.64, 0.64), `check:hatsuhi` all pass, `lint:preload` 2 of 2, `lint:boot` 10 of 10. Looked at once with the switch on (High, six views): boots with no page error, the paving and the street take the drawn surfaces, the snow keeps its light. Not flown.
+
+Latency: no flight loop change. With the switch on, High measured 32 to 59 calls and 0.25M to 0.49M triangles over six views (headless proxies).

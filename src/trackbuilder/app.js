@@ -2458,6 +2458,10 @@ export class App {
       return;
     }
     const def = ELEMENTS[type];
+    if (!def) {
+      /* A tool and not a piece: there is nothing to put down. */
+      return;
+    }
     /* Refused here as well as at arm(), so a tool armed before the admin signed out places nothing. */
     if (def.kind === KIND.DECAL && !this.canBrand()) {
       this.disarm();

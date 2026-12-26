@@ -485,6 +485,57 @@ kase('labels', async () => {
 });
 
 /*
+ * THE FLY ORDER ON THE PLAN. The tool that says which gate comes next, and a
+ * map's gate race with it, answered in the room only: a press on the plan was
+ * taken for a piece to put down, there is no such piece, and the page threw.
+ */
+kase('planorder', async () => {
+  const page = await openBuilder();
+  try {
+    for (const mode of ['race', 'freestyle']) {
+      await page.evaluate(`(async () => {
+        const m = await import('/src/trackbuilder/model.js');
+        const app = window.trackBuilder;
+        const doc = m.createTrack('Order', 'full', ${JSON.stringify(mode)});
+        app.loadDocument(doc, '');
+        app.arm('gate');
+        app.placeAt({ x: 20, y: 20, z: 0 });
+        app.placeAt({ x: 40, y: 30, z: 0 });
+        app.disarm();
+        app.edit('start again', (d) => { d.sequence.length = 0; });
+        app.arm('route');
+        return 1;
+      })()`);
+      /* a map opens in the room, a moment after it is loaded */
+      await page.sleep(600);
+      await page.evaluate("window.trackBuilder.setMode('2d'), window.trackBuilder.frameAll(), 1");
+      await page.sleep(300);
+      const was = page.errors.length;
+      const spots = JSON.parse(await page.evaluate(`(() => {
+        const app = window.trackBuilder;
+        const r = app.view2d.canvas.getBoundingClientRect();
+        const at = (p) => { const s = app.view2d.toScreen(p); return [r.left + s.x, r.top + s.y]; };
+        const g = app.doc.elements.filter((e) => e.type === 'gate').map((e) => at(e.position));
+        return JSON.stringify([...g.reverse(), at({ x: 30, y: 25 })]);
+      })()`));
+      for (const [x, y] of spots) {
+        for (const type of ['mousePressed', 'mouseReleased']) {
+          await page.cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }, page.sessionId);
+        }
+        await page.sleep(120);
+      }
+      const got = JSON.parse(await page.evaluate(`(() => { const d = window.trackBuilder.doc; const g = d.elements.filter((e) => e.type === 'gate');
+        return JSON.stringify([d.sequence.map((q) => g.findIndex((e) => e.id === (q.elementId ?? q.id))), d.elements.length]); })()`));
+      check(`${mode}: the gates pressed on the plan are flown in that order`, JSON.stringify(got[0]) === '[1,0]', JSON.stringify(got));
+      check(`${mode}: and nothing was thrown`, page.errors.length === was, page.errors.slice(was).join(' ').slice(0, 200));
+      await page.evaluate("window.trackBuilder.disarm(), 1");
+    }
+  } finally {
+    await page.close();
+  }
+});
+
+/*
  * IMPORT AND A ?track= LINK KEEP WHAT THEY DISPLACE, and a link whose name
  * holds a percent sign opens. Both replaced the canvas with nothing said, and
  * the link threw on the percent sign.

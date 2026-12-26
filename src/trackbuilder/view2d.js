@@ -858,6 +858,17 @@ export class View2D {
       this.host.dropVehicle(world, SNAP_PX / this.cam.scale);
       return;
     }
+    if (this.host.armed === 'route') {
+      /* The fly order, and a map's gate race: the piece that was pressed is
+       * the next one flown, as in the room (edit3d.js). It is no piece to
+       * put down, and putting it down stopped the page's own code. */
+      const at = this.toScreen(world);
+      const hit = this.pickAt(at.x, at.y);
+      if (hit) {
+        this.host.routeTo(hit.id, null);
+      }
+      return;
+    }
     this.host.placeAt(this.host.snap(world, alt, { type: this.host.armed }));
   }
 

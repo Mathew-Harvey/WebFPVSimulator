@@ -12,7 +12,8 @@
  * where there is less the pilot is told so in one plain line.
  *
  *   node scripts/anywhere-check.js              all of it
- *   node scripts/anywhere-check.js --only=town  one map, or a part: edges
+ *   node scripts/anywhere-check.js --only=town  one map, or a part: edges,
+ *                                               pieces, traffic
  *
  * This file is part of WebFPVSimulator.
  *
@@ -33,7 +34,12 @@
 import { playerMaps } from './player-maps.js';
 import { seatDocument } from '../src/maps/built/place.js';
 import { addSolids } from '../src/props/solids.js';
-import { normalize } from '../src/trackbuilder/model.js';
+import { isRoomType, roomSolids } from '../src/props/room.js';
+import { styleDims } from '../src/props/types.js';
+import { ELEMENTS, FREESTYLE_PALETTE_ORDER, PALETTE_ORDER } from '../src/trackbuilder/elements.js';
+import { createElement, createTrack, normalize } from '../src/trackbuilder/model.js';
+import { trafficOf } from '../src/maps/built/traffic.js';
+import { RoadCars } from '../src/car/roadcars.js';
 import { Colliders } from '../src/game/collide.js';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
@@ -59,6 +65,7 @@ function check(name, ok, detail = '') {
   }
   console.log(`  ${ok ? 'pass' : 'FAIL'}  ${name}${detail ? `: ${detail}` : ''}`);
 }
+const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const hands = () => ({
   throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
@@ -413,6 +420,324 @@ if (on('edges')) {
   check('off a roof ten floors up, it comes down and to rest', (r.car.tumble.down || !r.car.tumble.on) && r.car.speed < 1 + 40 * !r.car.tumble.on && r.car.y < 1.5 && r.low > -0.8 && !r.bad, `lowest ${r.low.toFixed(2)}`);
   r = run(box([[20, 0, -30, 20.3, 3, 30]]), { x: 0, z: 0, hx: 1, hz: 0 }, 55, 3);
   check('never through a thin wall at 200 km/h', r.car.x < 20, `at ${r.car.x.toFixed(1)}`);
+}
+
+/* ---- every piece there is to place, driven into ---- */
+/* How deep any of a car's outline is in a solid that stands in its way, m. */
+function outline(solids, car) {
+  let deep = 0;
+  const hl = car.spec.length / 2 - 0.02;
+  const hw = car.spec.width / 2 - 0.02;
+  for (let i = -4; i <= 4; i += 1) {
+    for (let j = -2; j <= 2; j += 1) {
+      const x = car.x + (car.hx * hl * i) / 4 - (car.hz * hw * j) / 2;
+      const z = car.z + (car.hz * hl * i) / 4 + (car.hx * hw * j) / 2;
+      for (const o of solids) {
+        if (o.box) {
+          const b = o.box;
+          if (b[1] < car.y + 1 && b[4] > car.y + 0.45 && x > b[0] && x < b[3] && z > b[2] && z < b[5]) {
+            deep = Math.max(deep, Math.min(x - b[0], b[3] - x, z - b[2], b[5] - z));
+          }
+        } else {
+          const a = o.cap;
+          const e = [a[3] - a[0], a[4] - a[1], a[5] - a[2]];
+          const l = e[0] * e[0] + e[1] * e[1] + e[2] * e[2];
+          for (const up of [0.45, 0.7, 1]) {
+            const d = [x - a[0], car.y + up - a[1], z - a[2]];
+            const t = l ? clamp((d[0] * e[0] + d[1] * e[1] + d[2] * e[2]) / l, 0, 1) : 0;
+            deep = Math.max(deep, a[6] - Math.hypot(d[0] - e[0] * t, d[1] - e[1] * t, d[2] - e[2] * t));
+          }
+        }
+      }
+    }
+  }
+  return deep;
+}
+
+if (on('pieces')) {
+  console.log('pieces');
+  /* what is air, paint, or alive and out of the way before anybody is there;
+   * and a pipe that lies on the floor is driven over */
+  const AIR = new Set(['gap', 'balloonChase', 'cat', 'waypoint']);
+  const LOW = new Set(['horizontalPole']);
+  const through = [];
+  const never = [];
+  const nothing = [];
+  let kinds = 0;
+  for (const mode of ['freestyle', 'race']) {
+    for (const type of mode === 'race' ? PALETTE_ORDER : FREESTYLE_PALETTE_ORDER) {
+      if (AIR.has(type)) {
+        continue;
+      }
+      for (const style of ELEMENTS[type].styles || ['']) {
+        const doc = createTrack('Piece', 'full', mode);
+        doc.field.width = 160;
+        doc.field.depth = 160;
+        const el = createElement(doc, type, { x: 80, y: 80, z: 0 }, 0.6);
+        if (style) {
+          el.style = style;
+          Object.assign(el.dims, styleDims(type, style) || {});
+        }
+        doc.elements.push(el);
+        /* a letter's pipe and a track's own parked car are put up by the
+         * world a track is flown in (src/render/scene.js) */
+        const { placed } = seatDocument(normalize(doc).doc);
+        const solids = isRoomType(type) ? roomSolids(type, el.dims, 0, 0, 0, 0.6) : placed.solids;
+        if (type === 'letter') {
+          continue;
+        }
+        kinds += 1;
+        const name = `${mode} ${type} ${style}`.trim();
+        if (!solids.length) {
+          nothing.push(name);
+          continue;
+        }
+        const K = new Colliders();
+        addSolids(K, solids);
+        K.build();
+        const G = new Ground(K);
+        const S = {
+          ground: G, sides: new Sides(G, K), K, tyres: () => ({ ground: G.tyres() }),
+        };
+        let [x0, x1, z0, z1] = [1e9, -1e9, 1e9, -1e9];
+        for (const o of solids) {
+          const a = o.box || o.cap;
+          x0 = Math.min(x0, a[0], a[3]);
+          x1 = Math.max(x1, a[0], a[3]);
+          z0 = Math.min(z0, a[2], a[5]);
+          z1 = Math.max(z1, a[2], a[5]);
+        }
+        const wide = Math.hypot(x1 - x0, z1 - z0) / 2;
+        let deep = 0;
+        let hit = 0;
+        for (let k = 0; k < 4; k += 1) {
+          for (const off of [-0.7, -0.2, 0, 0.45]) {
+            const a = (k * TAU) / 4;
+            const [hx, hz] = [Math.cos(a), Math.sin(a)];
+            const R = new Rig(S);
+            const aside = off * Math.min(wide, 14);
+            const from = wide + 4;
+            R.seat({
+              x: (x0 + x1) / 2 - hx * from - hz * aside, z: (z0 + z1) / 2 - hz * from + hx * aside, hx, hz,
+            }, 14);
+            const I = { ...hands(), throttle: 0.5 };
+            for (let n = 0; n < (480 * 2 * from) / 14; n += 1) {
+              R.step(I);
+              if (n % 24 === 0 && !R.car.tumble.on) {
+                deep = Math.max(deep, outline(solids, R.car));
+              }
+            }
+            hit += R.hard > 0.5 ? 1 : 0;
+          }
+        }
+        if (deep > 0.3) {
+          through.push(`${name} ${deep.toFixed(2)} m`);
+        }
+        if (!hit && !LOW.has(type)) {
+          never.push(name);
+        }
+      }
+    }
+  }
+  check('every piece of both builders is there to be hit', kinds > 60 && !nothing.length, nothing.join(', ') || `${kinds} of them`);
+  check('and stops a car that is driven at it', !never.length, never.join(', '));
+  check('with none of it inside', !through.length, through.join(', '));
+}
+
+/* ---- the cars that drive on a map's roads ---- */
+if (on('traffic')) {
+  console.log('traffic');
+  const m = all.find((q) => q.id === 'traffic');
+  const S = site(m);
+  const T = trafficOf(normalize(m.doc).doc);
+  /* the map's own drawing of them, without the drawing: each round its lane as
+   * the module drives it, near enough */
+  const lanes = T.roads.map((r) => {
+    const s = [0];
+    r.points.forEach((p, i) => {
+      const q = r.points[(i + 1) % r.points.length];
+      s.push(s[i] + Math.hypot(q.x - p.x, q.z - p.z));
+    });
+    return { P: r.points, s, length: s[s.length - 1] };
+  });
+  const set = {
+    cars: T.vehicles.map((v) => ({
+      slot: v.slot, style: v.style, length: v.length, width: v.width, height: v.height, wheelbase: v.length * 0.6, track: 1.4, on: true, x: 0, y: 0, z: 0, hx: 1, hz: 0, speed: 0, dist: v.offset,
+    })),
+    lead(ask) {
+      this.ask = ask;
+    },
+    go(dt) {
+      this.cars.forEach((c, k) => {
+        const v = T.vehicles[k];
+        const L = lanes[v.road];
+        c.speed = v.topSpeed;
+        c.dist += dt * c.speed;
+        const s = c.dist % L.length;
+        let i = L.s.findIndex((q) => q > s) - 1;
+        i = i < 0 ? 0 : i;
+        const a = L.P[i];
+        const b = L.P[(i + 1) % L.P.length];
+        const d = L.s[i + 1] - L.s[i];
+        c.x = a.x + ((b.x - a.x) * (s - L.s[i])) / d;
+        c.z = a.z + ((b.z - a.z) * (s - L.s[i])) / d;
+        c.hx = (b.x - a.x) / d;
+        c.hz = (b.z - a.z) / d;
+      });
+    },
+  };
+  set.go(0);
+  const toots = [];
+  const R = RoadCars.of(set, T, {
+    tyres: () => S.tyres(), walls: S.sides, floor: (x, z, y) => S.ground.under(x, z, y + 0.4), toot: (k, far) => toots.push([k, far]),
+  });
+  check('all eleven of them are known', Boolean(R) && R.list.length === 11);
+  const me = new Rig(S);
+  const F = 1 / 60;
+  const play = (secs, I, look = null) => {
+    for (let n = 0; n < secs * 60; n += 1) {
+      R.begin(F, [me.car]);
+      for (let q = 0; q < 4; q += 1) {
+        me.step(I);
+        me.step(I);
+        R.step(CAR_STEP * 2);
+        R.meet(me.car, me.hit);
+      }
+      set.go(F);
+      if (look) {
+        look();
+      }
+    }
+  };
+  const over = (t) => {
+    /* how far the two are into one another, by the way they are least so */
+    let least = 99;
+    const c = me.car;
+    for (const [ux, uz] of [[c.hx, c.hz], [-c.hz, c.hx], [t.hx, t.hz], [-t.hz, t.hx]]) {
+      const r = (q) => (q.spec.length / 2) * Math.abs(q.hx * ux + q.hz * uz) + (q.spec.width / 2) * Math.abs(-q.hz * ux + q.hx * uz);
+      least = Math.min(least, r(c) + r(t) - Math.abs((c.x - t.x) * ux + (c.z - t.z) * uz));
+    }
+    return least;
+  };
+  const stop = { ...hands(), brake: 1 };
+  const bad = [];
+  const light = {};
+  for (const t of R.list) {
+    for (const [way, side, v] of [[1, 0, 30], [-1, 0, 16], [0, 1, 18], [0, -1, 18], [1, 0.45, 26]]) {
+      R.back();
+      play(0.1, stop);
+      const hx = t.hx * way - t.hz * (way ? 0 : side);
+      const hz = t.hz * way + t.hx * (way ? 0 : side);
+      /* where the two will be together */
+      const far = way ? (way > 0 ? 12 : 18) : 14;
+      const on1 = way ? 0 : (t.speed * (far - 2)) / v;
+      const off = way ? side * 2 : 0;
+      me.seat({
+        x: t.x + t.hx * on1 - hx * far - hz * off, z: t.z + t.hz * on1 - hz * far + hx * off, hx, hz,
+      }, v);
+      let deep = 0;
+      const was = { x: t.x, z: t.z };
+      play(1.6, stop, () => {
+        deep = Math.max(deep, over(t));
+      });
+      if (deep > 0.4 || (side !== 0.45 && !t.car) || !Number.isFinite(t.x + t.y + t.yawRate + me.car.x)) {
+        bad.push(`${t.c.style} ${way}/${side} ${deep.toFixed(2)}`);
+      }
+      if (way === 1 && !side) {
+        light[t.c.style] = Math.hypot(t.x - was.x, t.z - was.z);
+      }
+    }
+  }
+  check('driven into from every side at speed, no car ends up in another', !bad.length, bad.join(', '));
+  check('a small one is thrown further than a big one', light.kei - 1.6 * 7 > light.minibus - 1.6 * 9, `kei ${light.kei.toFixed(1)} m, minibus ${light.minibus.toFixed(1)} m`);
+
+  /* hit and left to it: it drives on, down its own lane, on its wheels */
+  R.back();
+  play(0.1, stop);
+  const kei = R.list[0];
+  me.seat({
+    x: kei.x - kei.hx * 9 - kei.hz * 1.1, z: kei.z - kei.hz * 9 + kei.hx * 1.1, hx: kei.hx, hz: kei.hz,
+  }, 27);
+  play(3, stop);
+  const thrown = Boolean(kei.car);
+  me.seat({ x: 0, z: 0, hx: 1, hz: 0 }, 0);
+  let back = -1;
+  const lane = lanes[T.vehicles[0].road];
+  const off = () => Math.min(...lane.P.map((p) => Math.hypot(p.x - kei.x, p.z - kei.z)));
+  let spent = 0;
+  for (; spent < 40 && back < 0; spent += 0.5) {
+    play(0.5, stop);
+    if (off() < 0.9 && kei.speed > 5 && !(kei.car && kei.car.tumble.on)) {
+      back = spent;
+    }
+  }
+  check('one that was hit drives on down its own lane', thrown && back >= 0, `after ${back.toFixed(1)} s, ${off().toFixed(1)} m off it at ${kei.speed.toFixed(1)} m/s`);
+
+  /* somebody stood in the lane */
+  R.back();
+  play(0.1, stop);
+  const van = R.list[6];
+  const L = lanes[T.vehicles[6].road];
+  let i = L.P.reduce((k, p, q) => (Math.hypot(p.x - van.x, p.z - van.z) < Math.hypot(L.P[k].x - van.x, L.P[k].z - van.z) ? q : k), 0);
+  for (let d = 0; d < 32; i = (i + 1) % L.P.length) {
+    d += L.s[i + 1] - L.s[i];
+  }
+  const [a, b] = [L.P[i], L.P[(i + 1) % L.P.length]];
+  const l = Math.hypot(b.x - a.x, b.z - a.z);
+  me.seat({ x: a.x, z: a.z, hx: (b.x - a.x) / l, hz: (b.z - a.z) / l }, 0);
+  me.hard = 0;
+  let most = 0;
+  let near = 99;
+  play(30, stop, () => {
+    most = Math.max(most, me.car.speed);
+    near = Math.min(near, Math.hypot(van.x - me.car.x, van.z - me.car.z) - (van.spec.length + me.car.spec.length) / 2);
+  });
+  check('somebody stood in the lane is stopped for and not touched', most < 0.3 && near > 0.8 && near < 4 && van.speed < 0.1, `${near.toFixed(1)} m short, moved at ${most.toFixed(2)}`);
+  check('and told about it, not for ever', toots.length >= 2 && toots.length <= 6, String(toots.length));
+  const close = R.list.filter((t, k) => R.list.some((q, j) => j > k && Math.hypot(q.x - t.x, q.z - t.z) < 2));
+  check('with the ones behind stopped behind it', !close.length, close.map((t) => t.c.style).join(', '));
+
+  /* a friend, who is only ever seen here, drives into one */
+  R.back();
+  play(0.1, stop);
+  me.seat({
+    x: van.x + van.hz * 14, z: van.z - van.hx * 14, hx: van.hx, hz: van.hz,
+  }, 0);
+  const g = {
+    x: van.x - van.hx * 8, y: 0, z: van.z - van.hz * 8, hx: van.hx, hz: van.hz, vx: van.hx * 22, vz: van.hz * 22, yawRate: 0, spec: { length: 4.45, width: 1.8 },
+  };
+  R.putDown();
+  const mode = van.mode;
+  for (let n = 0; n < 60; n += 1) {
+    R.begin(F, [me.car, g]);
+    for (let q = 0; q < 4; q += 1) {
+      R.step(CAR_STEP * 2);
+      g.x += g.vx * CAR_STEP * 2;
+      g.z += g.vz * CAR_STEP * 2;
+      R.friend(g);
+    }
+    set.go(F);
+  }
+  check('one that a friend drives into is thrown here as well', van.mode !== mode && van.speed > 14, `${van.speed.toFixed(1)} m/s`);
+
+  /* a battle has the road to itself, and after it they are where they were */
+  R.back(true);
+  check('a road that is raced on is shut to them', R.list.every((t) => set.ask(t.c) === false));
+  R.back();
+  R.show(R.save(), null, 0);
+  R.show(null);
+  check('and with nothing done to them they are the map\'s own', R.list.every((t) => set.ask(t.c) === null));
+  const t0 = performance.now();
+  me.seat({ x: 0, z: 0, hx: 1, hz: 0 }, 0);
+  for (let n = 0; n < 6000; n += 1) {
+    R.begin(F, [me.car]);
+    for (let q = 0; q < 4; q += 1) {
+      R.step(CAR_STEP * 2);
+      R.meet(me.car, me.hit);
+    }
+    set.go(F);
+  }
+  console.log(`        eleven of them cost ${(((performance.now() - t0) * 1000) / 6000).toFixed(1)} us a frame, their own driving on the map's lanes with it`);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -137,6 +137,7 @@
     'src/car/paintshop.js',
     'src/car/passing.js',
     'src/car/pose.js',
+    'src/car/roadcars.js',
     'src/car/seatview.js',
     'src/car/specs-drift.js',
     'src/car/specs-gt3.js',

@@ -352,6 +352,8 @@ export class Race {
     this.acc = 0;
     this.thinkT = 0;
     this.events = [];
+    /* who else is on the road, on a map with traffic of its own */
+    this.road = null;
     this.fastest = null;
     this.winner = null;
     this.cars = [];
@@ -697,6 +699,10 @@ export class Race {
           this.knock(a, b, hard);
         }
       }
+    }
+    if (this.road) {
+      /* a player's map has traffic of its own (../anywhere/race.js) */
+      this.road(h);
     }
     for (let i = 0; i < this.cars.length; i += 1) {
       const c = this.cars[i];

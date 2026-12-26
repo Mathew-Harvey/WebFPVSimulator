@@ -90053,3 +90053,28 @@ waited for off the main thread. Nothing here runs on another map.
 Pass: check:earth-fly (with `spare` and `silent` new), earth-build, live, earth, world-walk, world-globe,
 minigames-check menu, lint boot, preload, i18n, quality; the board's `npm test`. Grindelwald on the real
 services, and with the first two blocked: both start, on the same street.
+
+## 2026-12-26 | release | the mini games and The World to main
+
+The owner, 12:13Z: "push everything on test to web main and steam main, will release now, mark The World - as
+early access hoping that poeople will be forgiving for now". 12:15Z: "ensure the map service will work and we have
+uptime". 12:21Z: "ok can we release the world now ? and i'll sett up the cloudflare hosting etc later". That is the
+word for main, and it covers everything on `test`: the four mini games (PR 325, with the art style and the switches
+on the way) and The World (PR 336). It also ends the hold of 2026-12-23 ("We will hold off going to main till all the
+mini games are complete"). Latency costs were put to him before it: the drift, filming and water ones in PR 325, solid
+road cars on 26 December, The World's own on the same day.
+
+Order: the board first (The World's address search and the mini games' lists are its), then the Steam repository, then
+this. Main is fast forwarded, never forced.
+
+Checks on the tree this entry was added to (27e033b1): `npm run verify` 18 of 18, with the WASM rebuild skipped for
+want of a compiler here, as before; check:earth-fly all pass, but its `silent service in flight` line was too slow
+(29.8 s against 14 s) with five browsers on four cores and passed when run alone; check:world-globe; lint:boot,
+lint:preload, lint:i18n, the builder's self test. `scripts/minify.js` was run on it as the live build runs it, and the
+squeezed copy booted with no page error and played a GT lap's start, a drift, a hill, a wave, the globe and a street
+in Vienna.
+
+Not run: a real phone, a real graphics card on this exact tree, Firefox, Safari.
+
+Left for later, by his word: our own copy of the map services on his Cloudflare account. Until then The World leans on
+free ones with no promise of uptime, two each for streets and hills.

@@ -266,7 +266,9 @@ export function frameOutline(shape, halfW, halfH, tube, n = CIRCLE_SEGMENTS) {
  *   tubes   the ones that are built, each a pair of corners
  *   joints  the corners a joint is put on
  *   posts   what stands a frame that hangs in the air on the floor, one under each lowest corner
- *   caps    the solids: a capsule for every tube and post, and the stub each post stands on
+ *   caps    the solids: a capsule for every tube and post, and the stub each post stands on, and
+ *           under a frame on the floor the undrawn posts that close the slot under its lowest tubes
+ *   fill    where each of those undrawn posts meets its tube (NO SLOT UNDER A FRAME ON THE FLOOR)
  *   foot    the size of that stub, the one every micro gate stands on
  *   top     the highest thing, a tube above the highest corner
  *
@@ -283,7 +285,7 @@ export function frameOutline(shape, halfW, halfH, tube, n = CIRCLE_SEGMENTS) {
  * An unbuilt opening has no frame at all, and still says where its corners would be, because it
  * still scores and still lights.
  */
-export function frameParts(shape, halfW, halfH, tubeR, sillH, pitch = 0, unbuilt = false, floating = false) {
+export function frameParts(shape, halfW, halfH, tubeR, sillH, pitch = 0, unbuilt = false, floating = false, slotH = 0) {
   const centreY = sillH + halfH;
   sincos(pitch, SC);
   const cp = SC.c;
@@ -298,6 +300,7 @@ export function frameParts(shape, halfW, halfH, tubeR, sillH, pitch = 0, unbuilt
     caps: [],
     foot: { w: tubeR * 2, h: tubeR * 1.6, d: tubeR * 4 },
     top: Math.max(...ring.map((p) => p.y)) + tubeR,
+    fill: [],
   };
   if (unbuilt) {
     return out;
@@ -332,8 +335,82 @@ export function frameParts(shape, halfW, halfH, tubeR, sillH, pitch = 0, unbuilt
         r: out.foot.w * 0.5,
       });
     }
+  } else if (slotH > 0 && !floating && (shape === 'circle' || shape === 'hex')) {
+    fillFloorSlot(out, tubeR, slotH);
   }
   return out;
+}
+
+/*
+ * NO SLOT UNDER A FRAME ON THE FLOOR. bug-90442843, "Stuck inside the gate", a whoop on a RaceGOW
+ * room's course, 2026-12-25: the report's craft sat on the floor in the plane of a hoop, 0.74 m of
+ * the world from the point the ring stands on, landed and leaning (upZ 0.91), and nothing had set it
+ * down in two minutes.
+ *
+ * A hoop on the floor is a ring set into it (THE FLOOR IS THE SILL, above), and either side of the
+ * point it stands on the ring rises off the floor, so between its lower arc and the floor there is a
+ * crescent of air that is lower than a craft is across. In a room hoop, 2.44 m of the world, the
+ * underside of the tube is 0.07 m up 0.64 m out from the middle and 0.27 m up at 0.90 m. A craft that
+ * slides or drops in there has the ring over its middle, and nothing it can do gets it out: climbing
+ * presses it into the ring, pitching either way lifts a blade into the ring and wedges it, and
+ * resting upright on the floor is a landing, which stuckTick in src/main.js leaves alone, as it
+ * leaves an upright craft pressed under a solid, on purpose. Flown in the shell on the ticket's own
+ * course with the throttle at 0.3, 0.4 or 0.5 (this whoop hovered at 0.39), it stayed in the ring's
+ * plane under the arc for the whole run and was never set down. It is the wedge under the Ekimae
+ * barriers' logs (bug-99b4aa8f) and the slot beside the house's mattresses (bug-243d42f7) again, and
+ * the rule is bedslot-check's: an open gap under a solid is either none, or high enough for the craft
+ * to fly in and out flat, two of its world radius.
+ *
+ * So where the open height under a built tube is less than slotH, the solid goes down to the floor:
+ * an undrawn post from the floor to the tube, of the tube's own radius and kind, at every point along
+ * it at most half of slotH apart, so the open gap between two posts is narrower than a craft and
+ * nothing fits between them. A craft meets the frame there as it meets the ring, in the ring's own
+ * plane and no thicker than the tube, so nothing in front of or behind the frame changes, and every
+ * point inside the opening is still nearer the ring than any post under it. Nothing is drawn.
+ *
+ * Only a round or six sided frame that stands on the floor. A FLOATING frame hangs where it was put
+ * so a pilot can fly under it. A frame on posts (a sill above two centimetres) has the same kind of
+ * gap under its lowest side whenever the sill is under slotH, and is left as it is, for the owner
+ * (PROGRESS.md, 2026-12-26). A square frame is the scene's obstacle() or tiltedGate(), which do not
+ * read this, so it is left out here as well and the race line flies the frame the scene builds.
+ *
+ * slotH is in the caller's own unit. src/render/scene.js and src/game/raceline.js build in world
+ * metres and pass FLOOR_SLOT_H; the default, 0, builds no fill, for a caller working in another unit
+ * (the builder's selftest works in the document's). Arithmetic and square roots only: these reach
+ * the physics, so they are the same bits in every engine.
+ */
+export const FLOOR_SLOT_H = 0.347;
+
+function fillFloorSlot(out, tubeR, slotH) {
+  const step = slotH * 0.5;
+  const seen = new Set();
+  const post = (x, y, z) => {
+    const open = y - tubeR;
+    if (!(open > 0) || !(open < slotH)) {
+      return;
+    }
+    out.fill.push({ x, y, z });
+    out.caps.push({ kind: 'gate', ax: x, ay: 0, az: z, bx: x, by: y, bz: z, r: tubeR });
+  };
+  for (const [a, b] of out.tubes) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const dz = b.z - a.z;
+    const n = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy + dz * dz) / step));
+    for (let j = 0; j <= n; j += 1) {
+      /* A corner is shared by the two tubes either side of it: one post. */
+      const end = j === 0 ? a : (j === n ? b : null);
+      if (end) {
+        if (!seen.has(end)) {
+          seen.add(end);
+          post(end.x, end.y, end.z);
+        }
+        continue;
+      }
+      const t = j / n;
+      post(a.x + dx * t, a.y + dy * t, a.z + dz * t);
+    }
+  }
 }
 
 /*

@@ -495,7 +495,8 @@ export class Surf {
     /* the mini games' card comes back here next time (src/ui/ui.js, lastWave) */
     this.moved = this.prefs.spot !== this.spot;
     this.prefs.spot = this.spot;
-    this.bests = readJson(BEST_KEY);
+    /* (marks and nothing else: one spoilt in the store kept the whole game shut) */
+    this.bests = Object.fromEntries(Object.entries(readJson(BEST_KEY)).filter(([, v]) => Number.isFinite(v)));
     this.goals = new SurfGoals();
     this.teach();
     this.did = [];
@@ -1895,7 +1896,7 @@ export class Surf {
       } else if (setup && setup === this.setup) {
         setup.draw();
       }
-    });
+    }, then && this.env.onPause);
   }
 
   /* The controls, for the hands this player has. */

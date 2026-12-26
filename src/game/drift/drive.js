@@ -295,7 +295,10 @@ const BACKS = {
 
 const read = (k, d) => {
   try {
-    return JSON.parse(localStorage.getItem(k) || 'null') ?? d;
+    const v = JSON.parse(localStorage.getItem(k) || 'null') ?? d;
+    /* a line that should be a map and is not (half written, or changed by
+     * hand) is none */
+    return d && (typeof v !== 'object' || Array.isArray(v) !== Array.isArray(d)) ? d : v;
   } catch (e) {
     return d;
   }
@@ -1536,7 +1539,7 @@ export class Drive {
     this.paging = true;
     try {
       const m = await import('../../ui/controlspage.js');
-      if (this.over || garage !== (this.state === 'garage')) {
+      if (this.over || garage !== (this.state === 'garage') || (then && !this.env.onPause())) {
         this.paging = null;
         if (then) {
           then();

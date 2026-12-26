@@ -181,10 +181,13 @@ const GHOST_KEY = 'webfpv.gt.ghost.v1.';
 /* and the best through each bend driven by itself: { its name: s } */
 const BENDS_KEY = 'webfpv.gt.bends.v1.';
 const MARK = 100;
+/* A line that is not the kind of thing it should be (half written, or changed
+ * by hand) is none (./keep.js). */
+const kind = (v) => (Array.isArray(v) ? 'list' : typeof v);
 const read = (key, or) => {
   try {
     const v = JSON.parse(localStorage.getItem(key) || 'null');
-    return v === null ? or : v;
+    return v === null || (or !== null && kind(v) !== kind(or)) ? or : v;
   } catch (e) {
     return or;
   }
@@ -1212,7 +1215,7 @@ export class GtGame {
     this.paging = true;
     try {
       const m = await import('../../ui/controlspage.js');
-      if (this.gone || garage !== (this.state === 'garage')) {
+      if (this.gone || garage !== (this.state === 'garage') || (then && !this.env.onPause())) {
         this.paging = null;
         if (then) {
           then();

@@ -28,10 +28,13 @@ const CUP_KEY = 'webfpv.gt.cup.v1';
 const WINS_KEY = 'webfpv.gt.wins.v2';
 const SHELF_KEY = 'webfpv.gt.trophies.v1';
 
+/* A line that is not the kind of thing it should be (half written, or changed
+ * by hand) is none: a race once ended on one and never came to its results. */
+const kind = (v) => (Array.isArray(v) ? 'list' : typeof v);
 const read = (key, or) => {
   try {
     const v = JSON.parse(localStorage.getItem(key) || 'null');
-    return v === null ? or : v;
+    return v === null || (or !== null && kind(v) !== kind(or)) ? or : v;
   } catch (e) {
     return or;
   }
@@ -84,8 +87,8 @@ export function keepPlace(track, level, place) {
   if (was && was <= place) {
     return;
   }
-  const w = read(WINS_KEY, {}) || {};
-  w[track] = { ...(w[track] || {}), [level]: place };
+  const w = read(WINS_KEY, {});
+  w[track] = { ...(kind(w[track]) === 'object' ? w[track] : {}), [level]: place };
   write(WINS_KEY, w);
 }
 export const ordinal = (n) => `${n}${(n % 100 > 10 && n % 100 < 14 ? '' : ['', 'st', 'nd', 'rd'][n % 10]) || 'th'}`;
@@ -119,7 +122,8 @@ export function newCup(tracks, kmOf, o) {
 export function readCup(tracks) {
   const c = read(CUP_KEY, null);
   const ok = c && Array.isArray(c.races) && c.races.length === CUP_RACES && c.races.every((r) => r && tracks.includes(r.id) && r.laps > 0)
-    && Number.isInteger(c.at) && c.at >= 0 && c.at < CUP_RACES && Number.isInteger(c.level) && c.rivals > 0 && Number.isInteger(c.seed) && c.points && c.wins;
+    && Number.isInteger(c.at) && c.at >= 0 && c.at < CUP_RACES && Number.isInteger(c.level) && c.rivals > 0 && Number.isInteger(c.seed)
+    && [c.points, c.wins].every((m) => m && kind(m) === 'object' && Object.values(m).every(Number.isFinite)) && (c.last === undefined || Array.isArray(c.last));
   return ok ? c : null;
 }
 export const saveCup = (cup) => write(CUP_KEY, cup);

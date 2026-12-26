@@ -781,7 +781,7 @@ export class Ride {
       } else if (sheet && sheet === this.sheet) {
         sheet.draw();
       }
-    });
+    }, then && this.env.onPause);
   }
 
   say(text, ms = 1300) {

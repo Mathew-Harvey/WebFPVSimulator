@@ -472,8 +472,10 @@ export class BodyHands {
 
   /* The Controls page, over the set up page (`sheet`, which waits behind it out
    * of sight) or over the pause. `done` is told when it has gone, and when it
-   * never came: the pause under it has let go of its keys till then. */
-  async page(root, sheet, done) {
+   * never came: the pause under it has let go of its keys till then. `still`
+   * says whether it is still wanted: a page that is late on a slow line is
+   * not, once the pause it was asked for on has gone. */
+  async page(root, sheet, done, still = null) {
     if (this.paging) {
       return;
     }
@@ -485,7 +487,7 @@ export class BodyHands {
     try {
       const m = await import('../ui/controlspage.js');
       const el = sheet && sheet.el;
-      if (this.gone || !this.paging || (sheet && !el)) {
+      if (this.gone || !this.paging || (sheet && !el) || (still && !still())) {
         over();
         return;
       }

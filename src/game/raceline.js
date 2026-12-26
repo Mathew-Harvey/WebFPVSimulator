@@ -93,7 +93,7 @@
 import { Race, gateAcross, gateUp, travelAxis } from './race.js';
 import { MICRO_SCALE } from './track.js';
 import { airframeById } from '../../configs/airframes.js';
-import { frameParts } from '../props/aperture.js';
+import { frameParts, FLOOR_SLOT_H } from '../props/aperture.js';
 import {
   PIPE_OD, ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT,
 } from '../trackbuilder/racegow.js';
@@ -287,6 +287,7 @@ function frameCaps(structure, yaw, pitch, out) {
     const sill = d.sillH + k * d.levelPitch;
     const parts = frameParts(
       structure.shape ?? 'square', d.clearW / 2, d.clearH / 2, TUBE_R, sill, pitch, false, structure.floating === true,
+      FLOOR_SLOT_H,
     );
     for (const c of parts.caps) {
       out.push({

@@ -444,6 +444,8 @@ export async function buildAnywhere(shell, onProgress, options, asked, own = nul
 
   const tops = indexTops(map.colliders.count ? stream.kept.filter((k) => k[1]).map((k) => ({ box: k.slice(2, 8) })) : []);
   map.height = (x, z, fromY, cgY) => stream.height(x, z, fromY, cgY, tops);
+  /* the sea, rivers and pools: a quad splashes and sinks in them (src/game/water.js) */
+  map.waterAt = (x, z) => stream.water(x, z);
   map.solidTurn = () => stream.turn;
   await stream.ready(new THREE.Vector3(start.x, 2, start.z), undefined, own ? Math.hypot(own.doc.field.width, own.doc.field.depth) / 2 + 60 : 0);
   window.__ahead = () => stream;

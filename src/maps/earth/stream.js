@@ -40,7 +40,7 @@ import { Colliders } from '../../game/collide.js';
 import { groundUnder, topUnder } from '../built/tops.js';
 import { SOLID_KINDS } from './plan.js';
 import { LEAF, LEVELS } from './world.js';
-import { PARTS } from './make.js';
+import { PARTS, SPOT } from './make.js';
 import { CELL, fanIndex } from './land.js';
 import { PIECE, Pages } from './pages.js';
 
@@ -791,6 +791,25 @@ export class Stream {
       }
     }
     return this.last || 0;
+  }
+
+  /* How high the water is over a point, or -Infinity where it is dry or not
+   * here yet: the finest square's word, as the floor is. Asked every frame of
+   * a flight, so it makes nothing. */
+  water(x, z) {
+    for (let level = 0; level < LEVELS; level += 1) {
+      const s = sizeOf(level);
+      const i = Math.floor(x / s);
+      const j = Math.floor(-z / s);
+      const q = this.nodes.get(keyOf(level, i, j));
+      if (q && q.data) {
+        const { wet } = q.data;
+        const spot = SPOT * 2 ** level;
+        const k = Math.floor((-z - j * s) / spot) * (LEAF / SPOT) + Math.floor((x - i * s) / spot);
+        return wet && (wet[k >> 3] >> (k & 7)) & 1 ? this.floor(x, z) : -Infinity;
+      }
+    }
+    return -Infinity;
   }
 
   /* The shell's ground: a roof within a step of fromY, or the land. */

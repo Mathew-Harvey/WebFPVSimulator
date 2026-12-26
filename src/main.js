@@ -7750,15 +7750,21 @@ export async function boot({ loading, bootStart, mapId }) {
    * thousandths of a second in all, and only as it is set down.
    */
   const REST_RINGS = [4, 7, 11, 16, 24, 36, 52, 75, 105, 150, 210, 300, 420];
-  function restFurther() {
+  /* and out of the sea, as far as the land that has come (stream.js) */
+  const SHORE_RINGS = [...REST_RINGS, 560, 720, 900, 1100, 1300];
+  function restFurther(rings = REST_RINGS) {
     let best = Infinity;
-    for (const r of REST_RINGS) {
+    for (const r of rings) {
       if (r > best) {
         break;
       }
       for (let k = 0; k < 16; k += 1) {
         const [sx, sz] = [pCurr.x + Math.cos((k * Math.PI) / 8) * r, pCurr.z + Math.sin((k * Math.PI) / 8) * r];
         const top = view.height(sx, sz, 1e5, 1e5);
+        /* nor on water */
+        if (view.water && view.water.at(sx, sz, top) > top - WET_LIP) {
+          continue;
+        }
         let [low, high] = [top, top];
         for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const h = view.height(sx + ax * CRAFT_WORLD_R, sz + az * CRAFT_WORLD_R, top + 0.5, top + 0.5);
@@ -8203,21 +8209,23 @@ export async function boot({ loading, bootStart, mapId }) {
     const going = race.lapStartMs != null || fightRoundOn()
       || Boolean(career && career.owns && career.owns())
       || Boolean(together && together.session && together.session.inRoom);
-    if (view.downhill && view.downhill.wet) {
+    const sea = Boolean(view.downhill && view.downhill.wet);
+    const again = ui.settings.autoReset || !going;
+    /* On Earth the start can be kilometres back, so there it is the nearest
+     * land first, whatever the settings say of the start. */
+    if (sea) {
       adoptSpawn();
       resetCraft();
-    } else if (ui.settings.autoReset || !going) {
-      if (!retryFromGate()) {
+    } else if (!(again && retryFromGate())) {
+      if ((!again || view.endless) && (dryNear(at.x, at.y, at.z) || (view.endless && restFurther(SHORE_RINGS)))) {
+        const yaw = craftHeadingYaw();
+        resetCraft({ x: restSpot.x, z: restSpot.z, surface: restSpot.surface, yaw });
+        holdUntilCentred('wet');
+        flownThisRun = true;
+        recoverGraceUntil = performance.now() + CLIP_SPAWN_GRACE_MS;
+      } else {
         reset({ keepRound: true });
       }
-    } else if (dryNear(at.x, at.y, at.z)) {
-      const yaw = craftHeadingYaw();
-      resetCraft({ x: restSpot.x, z: restSpot.z, surface: restSpot.surface, yaw });
-      holdUntilCentred('wet');
-      flownThisRun = true;
-      recoverGraceUntil = performance.now() + CLIP_SPAWN_GRACE_MS;
-    } else {
-      reset({ keepRound: true });
     }
     raceHasPrev = false;
     stateCurr = readState();

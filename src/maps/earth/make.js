@@ -54,6 +54,8 @@ import { AS_PLAN, drawnOn, wayOf } from './drawing.js';
 const RAD = Math.PI / 180;
 /* A leaf's buildings and trees are drawn in this many squares to a side. */
 export const PARTS = 2;
+/* Where a square is water is told in spots this wide, m, in the finest. */
+export const SPOT = 0.5;
 /* What each preset may spend: how far apart trees stand in a wood, how
  * small a building may be and still be seen from two squares off, how tall
  * one may be and still have windows cut into its walls and not laid on them
@@ -446,6 +448,54 @@ function beaches(line, works) {
   return out;
 }
 
+/*
+ * WHERE A SQUARE IS WATER, a bit a spot, or null where none of it is, which is
+ * most of them. It is what the ground is painted with, laid in the same order,
+ * so a quad gets wet where the picture is: a road or a yard over a stream is
+ * dry, and the shallows are not. Row by row from the south west.
+ */
+function soaked(layers, [x0, y0], spot) {
+  if (!layers.some(([mat, list]) => mat === 'ewWater' && list.length)) {
+    return null;
+  }
+  const n = LEAF / SPOT;
+  const bits = new Uint8Array((n * n) / 8);
+  let any = false;
+  for (const [mat, list] of layers) {
+    /* the white line where it breaks is on whatever it is on */
+    if (mat === 'ewLine') {
+      continue;
+    }
+    const wet = mat === 'ewWater' || mat === 'ewShoal';
+    if (!wet && !any) {
+      continue;
+    }
+    for (const p of list) {
+      const ys = p.map((q) => (q[1] - y0) / spot);
+      const last = Math.min(n - 1, Math.floor(Math.max(...ys) - 0.5));
+      for (let r = Math.max(0, Math.ceil(Math.min(...ys) - 0.5)); r <= last; r += 1) {
+        /* every piece is a convex one, so a row of it is from here to there */
+        let [lo, hi] = [Infinity, -Infinity];
+        for (let i = 0; i < p.length; i += 1) {
+          const j = (i + 1) % p.length;
+          const [a, b] = [ys[i] - r - 0.5, ys[j] - r - 0.5];
+          if (a !== b && a * b <= 0) {
+            const x = (p[i][0] + ((p[j][0] - p[i][0]) * a) / (a - b) - x0) / spot;
+            lo = Math.min(lo, x);
+            hi = Math.max(hi, x);
+          }
+        }
+        for (let c = Math.max(0, Math.ceil(lo - 0.5)); c <= Math.min(n - 1, Math.floor(hi - 0.5)); c += 1) {
+          const k = r * n + c;
+          bits[k >> 3] = wet ? bits[k >> 3] | (1 << (k & 7)) : bits[k >> 3] & ~(1 << (k & 7));
+          any = any || wet;
+        }
+      }
+    }
+  }
+  return any ? bits : null;
+}
+
 /* THE GROUND of a square: green, water, paths, then the roads with a kerb
  * under them, and what grows there wherever nothing is mapped. */
 function groundOf(world, level, x0, y0) {
@@ -551,6 +601,7 @@ function groundOf(world, level, x0, y0) {
    * it is lost between two dots of the screen */
   layers.push(['ewAsphalt', ribbons(ways.filter(tar), [0, 0, 2, 6][level])]);
 
+  const wet = soaked(layers, box, SPOT * 2 ** level);
   const bins = new Bins();
   for (const [mat, list] of layers.reverse()) {
     if (list.length) {
@@ -586,7 +637,7 @@ function groundOf(world, level, x0, y0) {
     b.land = b.mat !== rock;
     b.big = true;
   }
-  return { bins: bins.list(), nodes: patch.nodes() };
+  return { bins: bins.list(), nodes: patch.nodes(), wet };
 }
 
 /* Down the middle of the big roads, and where a footway crosses one. */
@@ -1047,7 +1098,7 @@ export function make(world, level, i, j, preset) {
   const o = [x0, -y0];
   const box = [x0, y0, x0 + size, y0 + size];
   const g = groundOf(world, level, x0, y0);
-  const out = { level, nodes: g.nodes, tiers: {}, solids: [], tops: [] };
+  const out = { level, nodes: g.nodes, wet: g.wet, tiers: {}, solids: [], tops: [] };
   if (level) {
     const S = new Sheet();
     blocks(world, S, box, level, gfx);

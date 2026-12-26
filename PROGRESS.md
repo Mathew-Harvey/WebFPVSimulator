@@ -89819,3 +89819,14 @@ bugs, then write tests to lock down what you are sure is solid code".
 - Pass, on the joined tree: `npm run verify` (check 1 skips here, no emcc), earth-fly, earth-build, world-globe, world-walk, earth, live, lists, floorslot, minigames-check for menu, tracks,
   gt, ride, surf, drive, pattern, load, quadswap and film, lint:boot, lint:preload, lint:i18n, lint:quality; the board's `npm test`. Two random players, clean. `check:drawn` fails one line (what the
   town leaves behind it) and fails the same line on `test` without this. `lint:shell` and `lint:nouns` as they were on `test`.
+
+### 26 December, 6:27 PM (Perth): a quad splashes and sinks on Earth
+
+- The sea, rivers, lakes and pools of a real place were ground to land on. Each square now says where it is water, in the order its ground is painted (`soaked`, make.js), so the water a quad falls in is
+  the water in the picture: a road on a bank through it is dry, a bridge, a jetty and a boat are what they were. `src/game/water.js` asks it through `map.waterAt`, and everything after that is as on the other maps.
+- Out of the water a pilot went back to the start, which on Earth can be kilometres off. There it is the nearest land first now (`dunkOver`, main.js), after the last gate where a lap is on. X near a
+  shore no longer sets a craft down on the sea.
+- **What went wrong.** Only the finest squares said it at first, and those reach 130 m on Low, so out at sea nothing was known. Every size of square says it now.
+- **Not done.** Nobody has flown it. Far out at sea, past the land that has come, it is still the start.
+- **Latency:** one look up a frame on Earth, 0.0002 ms here in software, and no draw. 7 KB for a square with water in it, none for one without. No other map runs any of it.
+- Pass: earth-fly (with a lake of its own), earth-build, world-walk, live, earth, `check:water`, lint:boot, lint:preload, lint:quality. Looked at on a plan in Fremantle's harbour and on the Thames at the footbridge.

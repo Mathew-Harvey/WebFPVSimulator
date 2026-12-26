@@ -88,11 +88,15 @@ const landAt = (turn, x, z) => {
   return tall(x, -z);
 };
 
-async function open(url, graphics = 'low', line = 'up') {
+/* The town with a lake between its streets, and one of them running through
+ * it on a bank. */
+const LAKE = new Uint8Array([...TOWN, ...layer('water', [{ type: 3, tags: { class: 'lake' }, lines: [[[1100, 1060], [1800, 1060], [1800, 1400], [1100, 1400]]] }])]);
+
+async function open(url, graphics = 'low', line = 'up', tile = TOWN) {
   const save = { ...seatAirframe({ airframe: '5inch', rates: airframeById('5inch').rates }, '5inch'), graphics, graphicsAuto: false, airframeAsked: true };
   const page = await openPage({ root: ROOT, width: 640, height: 360, url, seed: [
     `try { localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, ${JSON.stringify(JSON.stringify(save))}); localStorage.setItem('webfpv.trackbuilder.autosave.freestyle.v1', ${JSON.stringify(map)}); if (!sessionStorage.getItem('earth-line')) sessionStorage.setItem('earth-line', '${line}'); } catch (e) { /* none */ }`,
-    earthStandIn(TOWN),
+    earthStandIn(tile),
   ] });
   page.ev = (s) => page.evaluate(s);
   page.key = (code) => page.ev(`window.dispatchEvent(new KeyboardEvent('keydown', { code: '${code}', key: '${code.slice(3).toLowerCase()}' })); 1`);
@@ -224,6 +228,54 @@ async function levels() {
   say(low === high, 'a slow computer and a fast one are in the same world, from the same start', [low, high]);
 }
 
+/* A quad splashes and sinks in Earth's water as on every other map, and a road
+ * through the water is a road. */
+const lakeFrom = () => {
+  const [u, v] = [((AT[1] + 180) / 360) * 16384, yOf(AT[0]) * 16384];
+  const m = (40075016.686 * Math.cos((AT[0] * Math.PI) / 180)) / 16384;
+  return [(Math.floor(u) + 1265 / 4096 - u) * m, (v - Math.floor(v) - 1230 / 4096) * m];
+};
+async function water() {
+  const page = await open(`${PLACE}low`, 'low', 'up', LAKE);
+  await page.fly();
+  const lake = await page.ev(`(async () => {
+    const s = window.__ahead();
+    const wet = (x, z) => window.__wetLevel(x, s.floor(x, z) + 2, z) > -1e6;
+    const c = window.__craftState();
+    const home = wet(c.worldX, c.worldZ);
+    const a = (await s.start).turn * Math.PI / 180;
+    const [e, n] = ${JSON.stringify(lakeFrom())};
+    const [x, z] = [e * Math.cos(a) + n * Math.sin(a), e * Math.sin(a) - n * Math.cos(a)];
+    window.__placeCraft(x, s.floor(x, z) + 40, z);
+    for (let i = 0; i < 80 && (i < 8 || s.near); i += 1) await new Promise((f) => setTimeout(f, 100));
+    let [on, all, dry] = [0, 0, null];
+    for (let u = -130; u <= 130; u += 2) for (let v = -130; v <= 130; v += 2) {
+      const [p, q] = [x + u, z + v];
+      const is = wet(p, q);
+      all += 1; on += is ? 1 : 0;
+      if (!is && !dry && [[14, 0], [0, 14], [10, 10], [10, -10]].filter(([g, h]) => wet(p + g, q + h) && wet(p - g, q - h)).length > 1) dry = [p, q];
+    }
+    return { x, z, y: s.floor(x, z), dry, share: on / all, home, there: wet(x, z) };
+  })()`);
+  say(lake.there && !lake.home, 'the lake is water, and the street is not', lake);
+  say(Boolean(lake.dry), 'and a street through the lake is dry', lake);
+  if (lake.there) {
+    await page.ev(`window.__placeCraft(${lake.x}, ${lake.y + 4}, ${lake.z}); 1`);
+    const sunk = await page.until('window.__dunk() && window.__dunk().wet', 6000).then(() => true, () => false);
+    say(sunk, 'a quad let go of over it goes in', await page.craft());
+    const out = await page.until('!window.__dunk() && window.__craftState().landed', 15000).then(() => page.craft(), () => null);
+    say(out && await page.ev(`window.__wetLevel(${out.x}, ${out.y}, ${out.z}) < -1e6`) && Math.hypot(out.x - lake.x, out.z - lake.z) < 300, 'and is put back on the shore, not at the start', out);
+  }
+  if (lake.dry) {
+    await page.ev(`window.__placeCraft(${lake.dry[0]}, window.__ahead().floor(${lake.dry}) + 1.5, ${lake.dry[1]}); 1`);
+    await page.sleep(2500);
+    const down = await page.craft();
+    say(!(await page.ev('Boolean(window.__dunk())')) && Math.abs(down.y - down.ground) < 0.4 && Math.hypot(down.x - lake.dry[0], down.z - lake.dry[1]) < 3, 'and one let go of over the street comes down on it', [down, lake.dry]);
+  }
+  say(!page.faults().length, 'no page threw', page.faults().slice(0, 3));
+  await page.close();
+}
+
 const only = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 const lane = async (list) => {
   for (const [name, run] of list) {
@@ -236,6 +288,6 @@ const lane = async (list) => {
     }
   }
 };
-await Promise.all([lane([['flight', flight]]), lane([['placed', placed], ['levels', levels], ['dead', dead]])]);
+await Promise.all([lane([['flight', flight]]), lane([['water', water]]), lane([['placed', placed], ['levels', levels], ['dead', dead]])]);
 console.log(failed ? `${failed} FAILED` : 'all pass');
 process.exit(failed ? 1 : 0);

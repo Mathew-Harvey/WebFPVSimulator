@@ -88794,6 +88794,56 @@ every button: press it, wait, and it has to come as it does on a quick line.
 - The board: bug-90442843 updated to `fixed` (00:43Z, 200), naming 4d8ddc5 on main, live on reload, the Steam game in its next update. Read again then: 0 open, 0 in progress.
 - The Steam game: on the repack's branch `claude/floor-slot-17982458115275`, after `git fetch --unshallow`, one `git subtree pull --prefix=game ... main --squash`, 30f18e2a to 9f0b024e (b254c8ec squashed, 844f8b28 the merge). It brings every simulator commit since the last pull (51), the new art style and the slow picture offer among them, not the fix alone. Four conflicts, `game/src/fresh.js`, `game/src/render/comic.js`, `game/src/main.js` and `game/src/ui/ui.js`, each resolved with the Steam edition's lines kept and upstream's beside them; the `Steam edition` comments in each are the same count before and after. The repack's `tests/fixtures/steam-presets.json` took upstream's three new keys per city preset (`drawn`, `sunTown`, `sunYard`) at the simulator's values and nothing else; without them `quality-steam` and `deck` failed one test each. On that exact tree, in `game/`: `check:floorslot` 10 of 10, `check:floorslot:shell` 14 of 14, `check:room` 71 of 71, `check:raceline`, `check:clip` 2726 of 2726, `lint:frame`, `check:bedslot`, `check:wallpin`, `check:ekimae`, `lint:boot` 10 of 10, `lint:preload`, `check:stuckslot` 22 of 22, `check:gatesettings` all pass; `micro:check` fails one line ("presets.js is what the lattice script writes"), the same on Steam main 5bbc511 before the pull. At the repack's root after `npm ci --ignore-scripts`: `npm test` 506 of 506, `npm run test:crlf` PASS, `npm run lint:dashes` PASS, `npm run lint:steamworks` PASS, `node scripts/stage.js --check` PASS. The record in the repack's PROGRESS.md (d714faf7, 42a740fe). Steam main fast forwarded 5bbc5112 to 42a740fe at 00:56Z, nothing forced. It reaches players with Update Steam on the owner's PC.
 
+## 2026-12-26 | GT, drift | A stick is a share of what the front tyres have, the wheel in a crash turns as arms turn one, and each tyre says what it is doing
+
+- The owner, 2026-12-26 10:47Z, after driving: "on controller with assists turn off the stick has too much expo sensitivy and thte wheel animaiton turns ttoo fast in a crash , its a bit crazy" and "the tyre squeeling should match what the tyres are acttually doing, not just ta default sound". Branch claude/project-thread-e02isz, from claude/project-thread-gmg7wi at 097a85f7. For the release branch to join; nothing pushed to `test` or main.
+
+### The stick (Race car only, on a pad, a radio, a mouse or a thumb on glass)
+
+- What it was: the stick was an angle of the front wheels, and the angle was three and four times what the tyres can use. Share of the hardest bend the car has, at 25, 50, 75 and 100 per cent of the stick, and how far past their best the front tyres were at the end of it (scripts/gt-check.js, part `stick`, the tengu):
+
+| km/h | before | front tyres at the end | now | front tyres at the end |
+|---|---|---|---|---|
+| 60 | 31, 95, 100, 92 | 2.67 | 9, 42, 84, 100 | 1.05 |
+| 120 | 35, 92, 100, 96 | 2.18 | 18, 53, 89, 100 | 1.11 |
+| 200 | 45, 99, 100, 96 | 2.28 | 23, 61, 92, 100 | 1.13 |
+
+  So half the stick was all there is, and the other half only took grip away. The raiko at 200 went round at nine tenths of it.
+- What it is: `aids.even` in src/car/carmodel.js. All of the stick is the front tyres a little past their best at any speed and wherever the axle is going; none of it is the wheels run round by their caster. Set by Wheel.hold in src/game/gt/help.js for whoever steers with a stick and has no more than the car's own help. Keys, a real wheel, the three easier helps, the rivals and the drift cars are as they were: the seeded race of eleven is the same to the last digit, so no film is made again.
+- A thumb that turns 2.2 times too much (scripts/gt-hands.js, `--heavy`) lost 47 to 97 per cent a lap on three circuits and went off five to fifteen times; it is now within three hundredths of a light one. A slide of 14 to 16 degrees is caught as before by all four cars at three speeds, stick let go or turned against it.
+- A beginner who looks three times a second and has the stick at thirds is as lost on Race car only as before (they were, and are, meant to have Steering help): 94 and 121 per cent over, where it was 113 and 88.
+- LATENCY: no change. The stick is shaped, not smoothed: the rate the front wheels are turned at (4.2 rad/s) is untouched, and the only thing eased is what the back axle holds, in the damper of a slide.
+
+### The wheel in a crash
+
+- The front wheels of a car that is spinning point where its axle goes, and swap from lock to lock at the rate the rack allows: 47 rad/s at the rim, 2700 degrees a second, up to 31 times to and fro in four seconds.
+- `Arms` in src/car/wheelhands.js, asked by gt.js for the player's own car only: in a crash (struck in the last 1.2 s, on its side, or over half a radian round) the wheel, the gloves, the front wheels seen from outside and the film turn at 8 rad/s and no more, with a turn of direction that takes its time. Out of a crash it is the car's own that very frame, and with a real wheel in somebody's hands it always is. The car itself waits for nothing.
+- Found on the way: on grass the wheel shook by 28 degrees from one frame to the next, some fifteen times a second, because the help listened to what the back tyres held at each single step. 8 to 13 now.
+
+### The tyres
+
+- Measured first, four wheels in a known state read by `heardOf` and played with the rest unplugged (level, and where the weight of the sound lies):
+
+| | race car before | race car now | drift car before | drift car now |
+|---|---|---|---|---|
+| front just past its best | -12.4 dB, 1589 Hz | -15.1, 989 | -22.3, 1244 | -28.8, 845 |
+| front runs wide | -10.0, 1481 | -10.0, 891 | -16.7, 1208 | -17.2, 828 |
+| tail right out | -9.3, 1468 | -10.2, 1389 | -16.2, 1028 | -17.7, 985 |
+| the same, little weight on it | -9.3, 1468 | -12.1, 1707 | -16.2, 1028 | -21.8, 1183 |
+| one front locked | -9.4, 1311 | -9.0, 1201 | -17.2, 1018 | -14.4, 1181 |
+| the back pair spin | -10.0, 1508 | -10.1, 1806 | -18.7, 1016 | -17.3, 1438 |
+| rolls on grass | -17.8, 493 | -22.6, 337 | the same | the same |
+| slides on grass | -17.8, 493 | -13.8, 842 | the same | the same |
+| slides in gravel | -17.8, 493 | -13.5, 1625 | the same | the same |
+
+  He was right: it was one sound, on or off. All of it was there a little past the edge, no weight or speed of a slide made it louder, and off the road there was one rumble for everything.
+- Now, in src/car/carsound.js: how loud is the weight on the tyre by how fast it is dragged; the front pair of a race car has a loop of its own, low and gritty in 29 bites a second, and the tail howls over it; a tyre with more of the car on it is lower; one that goes along the road, locked or spinning, is a third to a half higher and there at once; the brakes' bites are in the grit too; grass rumbles and rips, stones rattle; a kerb is as loud as the weight that is on it, and the drift cars hear kerbs for the first time.
+- Cost: not one more node playing. One more loop is made in the garage, where the others are. One more knob a frame off the road.
+- The engine stands back for the tyres as it did; `gtsound` and `drivesound` hold every figure they had, at the thresholds they had.
+
+### Checks
+
+- New, each seen to fail on 097a85f7's code and pass here: gt-check part `stick` (14 of its 16 fail there; the other two are the grass, which was mended in the same place, and a sum that has to be exact), `tyresSay` in the scenes gtsound (5 of 5 fail) and drivesound (4 of 5), and the whipped wheel in gtwheel.
 ## 2026-12-26, evening: what stays behind, and the owner's six notes
 
 **The yard was never given back.** The thread that joined Fly the Earth saw
@@ -88874,3 +88924,6 @@ stances. The figures are only seen in headless pictures here, by nobody in play.
 Latency: some thirty multiplications a figure a picture, no draw, no triangle, nothing in the flight loop.
 
 The eight locked spots' teaser films are drawn again with it, 1.42 to 1.63 MB each as before.
+- Joined with the release branch's assists switch (24f6c234, then 9ae761e2) the scene gttouch failed at five sizes: the switch's own row lay over the start lights, the tips and the gap to the best on phones and on tablets held upright. src/ui/assistchip.js: there the switch stands between less and more, with how much of it there is along its foot. A desk and a tablet on its side keep both rows.
+- Run green on the joined build: minigames-check gt, gtshots, gttouch, gtsound, drivesound, gtwheel, gtquali, gthours, drive, drivetouch; check:loud (the drift car 9.8 dB over a hover, the race car 9.0); gt-check whole on gtring, gtparco and gtmount (1,133, 0 failed) before the join, and stick, pad, hands, grip and cars again after it; lint:preload, lint:i18n, lint:boot. gt, gtshots and check:loud were run before the last change, which is the switch's style on glass only. `npm run verify` not run: no plant, ABI or build change.
+- NOT known: how it feels in a hand and sounds in a room. Nobody has driven it here.

@@ -2555,6 +2555,58 @@ async function sceneRideTouch() {
 }
 
 /*
+ * WHAT EACH TYRE SAYS IS WHAT IT IS DOING (the owner, 2026-12-26: "the tyre
+ * squeeling should match what the tyres are acttually doing, not just ta
+ * default sound"). It was one sound turned on and off: a front end running
+ * wide, a tail right out, a locked wheel and two that spun were within a
+ * decibel and a half and a sixth of an octave of one another, and a car
+ * dragged over the grass was one that rolled on it. Four wheels in a known
+ * state are read by the game's own ears (heardOf) and played with everything
+ * but the tyres unplugged; `middle` is where the weight of it lies, by octaves.
+ */
+async function tyresSay(ev, kind) {
+  const S = JSON.parse(await ev(`
+    const { CarSound, heardOf } = await import('/src/car/carsound.js');
+    const { GT3_CARS, GT3_VOICE } = await import('/src/car/specs-gt3.js'); const { DRIFT_CARS } = await import('/src/car/specs-drift.js');
+    const race = '${kind}' === 'race'; const spec = race ? GT3_CARS.tengu : Object.values(DRIFT_CARS)[0]; const voice = race ? GT3_VOICE[spec.engine] : spec.voice;
+    const SR = 44100; const L = (spec.mass * 9.81) / 4; const out = {};
+    const band = (d, a, n, hz) => { let x = 0; let y = 0; const w = (2 * Math.PI * hz) / SR; for (let i = 0; i < n; i += 1) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n); x += d[a + i] * h * Math.cos(w * i); y += d[a + i] * h * Math.sin(w * i); } return (x * x + y * y) / n / n; };
+    const say = async (name, set) => {
+      const m = { wheels: [0, 1, 2, 3].map(() => ({ load: L, push: 0.3, slide: 0.3, kind: 'tarmac', omega: 30 / spec.tyreR, along: 30, slipR: 0, slipA: 0.02 })), spec, shiftT: 0, rpm: 4000, throttleAt: 0, gear: 4, speed: 30, aids: { abs: 0 }, cut: 0 };
+      set(m.wheels, m);
+      const oc = new OfflineAudioContext(1, SR * 2, SR);
+      const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+      const snd = new CarSound({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0.5 } }, { voice, redline: spec.redline, level: 0.6 });
+      for (const n of [snd.engine, snd.wash.g, snd.wind.g, snd.whineG, snd.whistle.g]) n.disconnect();
+      const h = { scrape: 0, crowd: 0, pop: false, inside: 0, loose: m.wheels.filter((w) => w.kind === 'grass' || w.kind === 'gravel').length / 4 };
+      for (let i = 0; i < 119; i += 1) oc.suspend(Math.max(0.001, i / 60)).then(() => { snd.frame(1000 / 60, heardOf(m, h), false); oc.resume(); });
+      const d = (await oc.startRendering()).getChannelData(0);
+      const a = Math.round(0.8 * SR); let q = 0; for (let i = a; i < d.length; i += 1) q += d[i] * d[i];
+      let sum = 0; let c = 0; for (let k = 0; k < 42; k += 1) { const f = 100 * 2 ** (k / 8); let e = 0; for (let j = 0; j < 4; j += 1) for (let u = -1; u < 2; u += 1) e += band(d, a + j * 9000, 4096, f * 2 ** (u / 24)); sum += e * f; c += e * f * Math.log2(f); }
+      out[name] = { db: +(10 * Math.log10(q / (d.length - a) + 1e-12)).toFixed(1), middle: Math.round(2 ** (c / sum)) };
+    };
+    const at = (w, push, slide, slipA, load, slipR = 0) => Object.assign(w, { push, slide, slipA, slipR, load: L * load });
+    await say('grips', () => {});
+    await say('edge', (W) => { at(W[0], 1.05, 3.4, 0.11, 1.5); at(W[1], 1.05, 3.4, 0.11, 0.6); });
+    await say('wide', (W) => { at(W[0], 2.2, 7, 0.23, 1.5); at(W[1], 2.2, 7, 0.23, 0.6); });
+    await say('tail', (W) => { at(W[2], 2.2, 7, 0.23, 1.5); at(W[3], 2.2, 7, 0.23, 0.6); });
+    await say('light', (W) => { at(W[2], 2.2, 7, 0.23, 0.4); at(W[3], 2.2, 7, 0.23, 0.4); });
+    await say('locked', (W) => { at(W[0], 9, 30, 0.02, 1.3, -1); W[0].omega = 0; });
+    await say('spin', (W, m) => { m.speed = 4; for (const w of W) { w.along = 4; w.omega = 4 / spec.tyreR; } for (const w of [W[2], W[3]]) { at(w, 5, 8, 0, 1.3, 0.66); w.omega = 12 / spec.tyreR; } });
+    await say('grass', (W) => { for (const w of W) w.kind = 'grass'; });
+    await say('torn', (W) => { for (const w of W) { at(w, 3, 12, 0.4, 1); w.kind = 'grass'; } });
+    await say('stones', (W) => { for (const w of W) { at(w, 3, 12, 0.4, 1); w.kind = 'gravel'; } });
+    return JSON.stringify(out);`));
+  const said = (...k) => k.map((n) => `${n} ${S[n].db} dB round ${S[n].middle} Hz`).join(', ');
+  const over = (a, b) => S[a].middle / S[b].middle;
+  check(`the ${kind} car's tyres: silent while they grip, and louder the further they are dragged`, S.grips.db < -70 && S.wide.db > S.edge.db + 3.5, said('grips', 'edge', 'wide'));
+  check('the front scrubs low and the tail howls over it', over('tail', 'wide') > (kind === 'race' ? 1.35 : 1.12), said('wide', 'tail'));
+  check('a tyre with little of the car on it is quieter, and higher', S.light.db < S.tail.db - 1.4 && over('light', 'tail') > 1.06, said('tail', 'light'));
+  check('one that is locked shrieks where the same one across the road scrubs, and two that spin are higher than a slide', over('locked', 'wide') > 1.18 && over('spin', 'tail') > 1.12, said('wide', 'locked', 'tail', 'spin'));
+  check('grass is one thing to roll on and another to be dragged over, and stones another', S.torn.db > S.grass.db + 5 && over('torn', 'grass') > 1.6 && over('stones', 'torn') > 1.5, said('grass', 'torn', 'stones'));
+}
+
+/*
  * WHAT THE DRIFT CARS SOUND LIKE (src/car/carsound.js), rendered without a
  * loudspeaker: the note is the firing of the engine that is in that car, it
  * is not all boom, the limiter is a stutter and not a silence, a slide is
@@ -2632,6 +2684,7 @@ async function sceneDriveSound() {
       check(`${id}: a slide is heard over the engine`, q.slide > 1.15, `${q.slide} to 1`);
       check(`${id}: under full scale, as loud as the game plays it`, q.peak < 0.95, String(q.peak));
     }
+    await tyresSay(ev, 'drift');
   } finally {
     await page.close();
   }
@@ -2971,6 +3024,7 @@ async function sceneGtSound() {
       return JSON.stringify({ made: fly.made, asked: ticks, of: both.length, ears, cut, told, after });`));
     check('in a pack two engines are heard, for no more asking than one', pack.ears && pack.asked <= pack.of + 4 && pack.after === 0, JSON.stringify(pack));
     check('and neither is cut off as they change places', pack.cut === 0, `${pack.cut}`);
+    await tyresSay(ev, 'race');
     const say = (k) => Object.values(stop).map((q) => q[k].toFixed(2)).join(', ');
     check('hard on the brakes its tyres come up over the engine, by four decibels and more where they are heard', Object.values(stop).every((q) => q.tyres > 4), say('tyres'));
     check('in bites, as the brakes let go and take again', Object.values(stop).every((q) => q.bites > 0.12), say('bites'));
@@ -6471,6 +6525,12 @@ async function sceneGtWheel() {
       return JSON.stringify({ slip, both, near, over, moves, same, tap, after: h.still });`));
     check('a hand on the wheel never slips on it, and past half a turn one lets go and takes hold again', hold.slip < 1e-9 && hold.both === 0 && hold.near > 0.6 && hold.over < 3.2 && hold.moves > 12 && hold.same, JSON.stringify(hold));
     check('a gear up is the right forefinger and nothing of the left hand', hold.tap[0] && hold.tap[1] && hold.after, JSON.stringify(hold));
+    /* and in the game: whipped from lock to lock the frame after a wall, the
+     * wheel in the seat and the front wheels outside turn as arms do */
+    const whip = JSON.parse(await ev(`${GR} const c = r.player; const m = c.model; const rack = m.rack(); const keep = [m.steerAt, c.struck, m.wheels[0].steer, m.wheels[1].steer, c.wall, m.slip]; c.wall = 0; m.slip = 0; const I = r.hands.input; const rim = I.rim; const bot = c.bot; c.bot = null; const real = performance.now; const t0 = real.call(performance); const out = [];
+      try { for (const [k, hit] of [false, true, true].entries()) { I.rim = k === 2 ? 0.1 : null; c.struck = hit ? r.race.clock : -99; r.arms = null; let was = null; let most = 0; for (let i = 0; i < 40; i += 1) { performance.now = () => t0 + (k + 1) * 1000 + i * 16; m.steerAt = Math.floor(i / 5) % 2 ? 0.4 : -0.4; m.wheels[0].steer = m.steerAt; m.wheels[1].steer = m.steerAt; r.pose(0); const at = r.cars.bikes[r.me].pose[7] * rack; if (was !== null && i > 1) most = Math.max(most, Math.abs(at - was) / 0.016); was = at; } out.push(Math.round(most)); } }
+      finally { performance.now = real; I.rim = rim; c.bot = bot; [m.steerAt, c.struck, m.wheels[0].steer, m.wheels[1].steer, c.wall, m.slip] = keep; r.pose(0); } return JSON.stringify(out);`));
+    check('whipped about after a wall it turns no faster than arms, and is the car\'s own at any other time and in real hands', whip[1] <= 9 && whip[0] > 100 && whip[2] > 100, whip.join(', '));
     /* the gloves drawn by hand come back to what they were, corner for corner */
     const back = JSON.parse(await ev(`${GR} const c = r.cockpit; const P = c.gloves.geometry.attributes.position.array; const was = c.wheel.rotation.x; const far = () => { let d = 0; for (let i = 0; i < P.length; i += 1) d = Math.max(d, Math.abs(P[i] - c.as[0][i])); return d; };
       for (let i = 0; i < 9; i += 1) c.arms(0.3, 1); const a = far(); c.arms(3.2, 0.1); c.arms(3.2, 0.1); const b = far(); for (let i = 0; i < 9; i += 1) c.arms(was, 1); return JSON.stringify({ a, b, c: far() });`));

@@ -33,6 +33,7 @@ import { Fireworks } from '../drift/fireworks.js';
 import { mini } from '../minievents.js';
 import { CarSound, heardOf, ready } from '../../car/carsound.js';
 import { Neck } from '../../car/neck.js';
+import { Arms } from '../../car/wheelhands.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../../car/specs-gt3.js';
 import { GT3_BODIES } from '../../car/cars-gt3.js';
 import { COLOURS, NUMBERS, PATTERNS, heardPaint, markOf, nextNumber, saidPaint } from '../../car/ownpaint.js';
@@ -71,7 +72,7 @@ import {
 } from '../../share/rideghosts.js';
 import { pacer } from './pacer.js';
 import {
-  AIDS, BIAS_MOST, HELP_WERE, MANUAL, Nowhere, SET, TC_MOST, WING_MOST, Wheel, assist, mind, setCar, setOf, winged,
+  AIDS, BIAS_MOST, HELP_WERE, MANUAL, Nowhere, SET, TC_MOST, WING_MOST, Wheel, assist, mind, setCar, setOf, wildOf, winged,
 } from './help.js';
 import { Hands, padFeel } from './hands.js';
 import {
@@ -3397,6 +3398,21 @@ export class GtGame {
   /* Where the cars are drawn                                          */
   /* ---------------------------------------------------------------- */
 
+  /* The front wheels of the player's car as they are drawn, and with them the
+   * wheel in the cockpit, the hands on it and the film: the car's own, and in
+   * a crash no faster than a driver's arms (src/car/wheelhands.js). The car
+   * itself is not asked to wait for it, and a wheel that somebody is really
+   * holding is where they hold it. */
+  armsOf(c, now) {
+    const m = c.model;
+    const A = this.arms || (this.arms = new Arms());
+    const dt = Math.min(0.1, (now - (this.armsT || 0)) / 1000);
+    this.armsT = now;
+    const wild = typeof this.hands.input.rim === 'number' ? 0 : wildOf(c, this.race.clock);
+    const rack = m.rack();
+    return A.turn(m.steerAt * rack, dt, wild) / rack;
+  }
+
   /* Drawn where they are by now and not at the last whole step. */
   pose(ahead) {
     const R = this.race;
@@ -3408,6 +3424,9 @@ export class GtGame {
       }
       const m = c.model;
       poseOf(m, c.player && !c.bot ? this.hands.input : (c.bot && c.bot.input), b.pose);
+      if (c === this.player && !c.bot) {
+        b.pose[P.steer] = this.armsOf(c, now);
+      }
       b.pose[P.x] += m.vx * ahead;
       b.pose[P.z] += m.vz * ahead;
       if (m.tumble && m.tumble.on) {
@@ -4153,7 +4172,7 @@ export class GtGame {
       D.lap = !c || this.race.practice ? '' : `${clamp(c.lap, 1, this.laps)}/${this.laps}`;
       D.said = '';
       D.set = this.dashSet;
-      this.cockpit.set(m.steerAt, D, performance.now());
+      this.cockpit.set(m.world ? p[P.steer] : m.steerAt, D, performance.now());
       this.cockpit.behind(b, this.cars.bikes);
     }
   }
@@ -4530,7 +4549,7 @@ export class GtGame {
     h.scrape = clamp(1 - (this.race.clock - (this.player.wall || -9)) * 6, 0, 1);
     h.crowd = this.crowdAt(this.player.x, this.player.z);
     h.pop = m.throttleAt < 0.05 && m.rpm > m.spec.redline * 0.62 && Math.sin(this.t * 9.7) > 0.72;
-    h.kerb = this.kerb ? clamp(m.speed / 40, 0.2, 1) : 0;
+    h.kerb = (h.ribs > 0 ? 0.4 + 0.6 * h.ribs : 0) * clamp(m.speed / 40, 0.2, 1);
     this.around(h);
     S.frame(dtMs, h, paused);
     this.hearOthers(dtMs, paused, this.player.x, this.player.z, m.vx, m.vz, -this.player.hz, this.player.hx);

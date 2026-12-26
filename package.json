@@ -61,6 +61,8 @@
     "check:crash": "node scripts/crash-check.js",
     "check:wallpin": "node scripts/wallpin-check.js",
     "check:stuckslot": "node scripts/stuckslot-check.js --shell",
+    "check:floorslot": "node scripts/floorslot-check.js",
+    "check:floorslot:shell": "node scripts/floorslot-check.js --shell",
     "check:wallbounce": "node scripts/wallbounce-check.js --shell",
     "check:roomfit": "node scripts/roomfit-check.js",
     "check:bedslot": "node scripts/bedslot-check.js",

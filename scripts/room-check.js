@@ -67,7 +67,7 @@ import { uploadWorld, setWorldFrame } from '../src/game/plantworld.js';
 import { Colliders, GROUND_MU, GROUND_E } from '../src/game/collide.js';
 import { addSolids } from '../src/props/solids.js';
 import { roomSolids } from '../src/props/room.js';
-import { frameParts, insideShape } from '../src/props/aperture.js';
+import { frameParts, insideShape, FLOOR_SLOT_H } from '../src/props/aperture.js';
 import { Race } from '../src/game/race.js';
 import { PIPE_OD } from '../src/trackbuilder/racegow.js';
 import { threePosToSim } from '../src/render/frame.js';
@@ -136,7 +136,7 @@ function shapedWorld(type, sillH = 0) {
   const s = course.structures.find((x) => x.id === el.id);
   const st = course.stations[0];
   const tubeR = (PIPE_OD * MICRO_SCALE) / 2;
-  const parts = frameParts(s.shape, s.dims.clearW / 2, s.dims.clearH / 2, tubeR, s.dims.sillH, st.pitch, false);
+  const parts = frameParts(s.shape, s.dims.clearW / 2, s.dims.clearH / 2, tubeR, s.dims.sillH, st.pitch, false, false, FLOOR_SLOT_H);
   const yaw = st.yaw;
   const cs = Math.cos(yaw);
   const sn = Math.sin(yaw);
@@ -348,11 +348,15 @@ async function main() {
     console.log(`\na ${type === 'hoop' ? 'hoop' : 'hex gate'}`);
     const w = shapedWorld(type);
     const stats = w.colliders.stats();
-    const want = type === 'hoop' ? 22 : 5;
-    check(`${want} solids, every one a capsule of the gate kind: the tubes that are above the floor, and nothing else`,
+    /* The tubes above the floor, and (since bug-90442843, floorslot-check) the undrawn posts that close
+     * the slot under the lowest of them: 8 under a hoop's arc, 6 under a hex gate's two lower sides. */
+    const tubes = type === 'hoop' ? 22 : 5;
+    const want = tubes + (type === 'hoop' ? 8 : 6);
+    check(`${want} solids, every one a capsule of the gate kind: the tubes that are above the floor and the posts under the lowest, and nothing else`,
       stats.count === want && stats.capsules === want && stats.boxes === 0 && stats.byKind.gate === want, JSON.stringify(stats));
-    check('the frame the scene builds and the frame flown here are the same: frameParts, with the scene\'s tube and the course\'s size',
-      w.parts.tubes.length === want && Math.abs(w.aperture.clearW - 0.711 * MICRO_SCALE) < 0.02, `${w.aperture.clearW}`);
+    check('the frame the scene builds and the frame flown here are the same: frameParts, with the scene\'s tube, the course\'s size and the slot height',
+      w.parts.tubes.length === tubes && w.parts.fill.length === want - tubes && Math.abs(w.aperture.clearW - 0.711 * MICRO_SCALE) < 0.02,
+      `${w.aperture.clearW}`);
 
     const scored = async (name, u, v, wantScore, wantClear) => {
       const from = w.at(u, v, -8);

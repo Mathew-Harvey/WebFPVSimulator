@@ -1461,6 +1461,8 @@ export class Drive {
     }
     const h = helpOf(f.help);
     rows.push({
+      /* (how much of it is on the road and in the pause: the page has no room
+       * on a phone for a row more) */
       name: 'Assists',
       value: h[0] ? 'On' : 'Off',
       small: h[2],
@@ -1469,17 +1471,7 @@ export class Drive {
         f.help = h[0] ? false : f.helpOn;
         this.recall();
       },
-    }, ...(h[0] ? [{
-      name: 'How much help',
-      value: h[1],
-      level: assistsOf(h),
-      keep: true,
-      turn: (d) => {
-        f.help = Math.sign(d) > 0 ? true : 'half';
-        f.helpOn = f.help;
-        this.recall();
-      },
-    }] : []), {
+    }, {
       name: 'Gears',
       value: f.auto ? 'Automatic' : 'Manual',
       small: f.auto ? '' : this.rig.hints(drivenWith(this.rig, this.wheel), 'down', 'up'),

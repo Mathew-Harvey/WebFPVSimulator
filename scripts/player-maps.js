@@ -24,6 +24,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, createSequenceEntry, createTrack } from '../src/trackbuilder/model.js';
 import { starterMap } from '../src/maps/built/starter.js';
+import { CAR_STYLES } from '../src/props/types.js';
 import { showpieceMap } from '../src/maps/built/showpiece.js';
 
 const TRACKS = fileURLToPath(new URL('../tracks/json/', import.meta.url));
@@ -45,6 +46,11 @@ function plot(id, name, width, depth, rows, more = {}) {
     if (extra.nodes) {
       el.nodes = extra.nodes.map(([a, b]) => ({ x: a, y: b }));
       el.closed = Boolean(extra.closed);
+    }
+    if (type === 'vehicle') {
+      /* on the road that was laid before it */
+      el.road = doc.elements.filter((q) => q.type === 'road').pop().id;
+      el.reverse = Boolean(extra.reverse);
     }
     doc.elements.push(el);
     if (extra.flown) {
@@ -124,6 +130,17 @@ function eight() {
   ]);
 }
 
+/* One of every ordinary car there is driving round a wide road, both ways, and
+ * one of each parked in the middle of it, every one turned another way. */
+function traffic() {
+  return plot('7e570008', 'Test traffic', 260, 180, [
+    ['startPads', 130, 90],
+    ['road', 25, 25, 0, { width: 9, lanes: 2, radius: 34 }, { nodes: [[0, 0], [210, 0], [210, 130], [0, 130]], closed: true }],
+    ...CAR_STYLES.map((style, i) => ['vehicle', 0, 0, 0, { offset: 20 + i * 55, speed: 7 + (i % 3) * 2, variant: 1 + i }, { style, reverse: i % 2 === 1 }]),
+    ...CAR_STYLES.map((style, i) => ['car', 60 + (i % 4) * 45, 55 + Math.floor(i / 4) * 32, i * TURN, {}, { style }]),
+  ]);
+}
+
 /* A plot that is all roof: no ground for a car. */
 function roofs() {
   return plot('7e570007', 'Test roofs', 40, 40, [
@@ -148,6 +165,7 @@ export function playerMaps() {
     { id: 'hall', doc: hall() },
     { id: 'mainroad', doc: mainRoad(), way: 'road' },
     { id: 'eight', doc: eight(), way: 'road' },
+    { id: 'traffic', doc: traffic(), way: 'road' },
     { id: 'roofs', doc: roofs(), race: null },
   ];
   for (const f of readdirSync(TRACKS).sort()) {

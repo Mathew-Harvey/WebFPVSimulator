@@ -112,6 +112,7 @@ function adapter(kit) {
       return fx;
     },
     floor: (x, z) => ground.floor(x, z),
+    under: (x, z, y) => ground.under(x, z, y + 0.4),
     tyres: () => S.tyres(),
     parts: S.ways.length ? S.ways.map((w) => w.name) : FREE,
     /* nothing to be judged on */

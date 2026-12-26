@@ -643,13 +643,16 @@ export function buildCars(THREE, look, traffic, opts = {}) {
         slot: v.slot, element: v.element, style: v.style, label: v.name || 'Drift car', drift: true, root: drawn.root,
         drawn, wheels: [], tailMat: null, braking: false, R: 0.318, camber: 0, wheelbase: drawn.body.axleF - drawn.body.axleR,
         axleRear: drawn.body.axleR, track: 1.57, length: v.length, width: v.width, height: v.height, clearance: v.clearance || 0,
-        on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, pitch: 0,
+        on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, speed: 0, dist: 0, pitch: 0,
       });
       continue;
     }
     const root = new THREE.Object3D();
     root.name = `car:${v.element}`;
     root.visible = false;
+    /* rolled, then its nose up, then the way it points, as a car that has
+     * been hit is said to stand (src/car/roadcars.js) */
+    root.rotation.order = 'YZX';
     const body = buildCar({ kind: style, color: colour, variant: v.variant, wheels: false, detail: 'full' });
     let tailMat = null;
     let tailMesh = null;
@@ -749,6 +752,8 @@ export function buildCars(THREE, look, traffic, opts = {}) {
       z: 0,
       hx: 1,
       hz: 0,
+      speed: 0,
+      dist: 0,
     });
   }
 
@@ -788,6 +793,9 @@ export function buildCars(THREE, look, traffic, opts = {}) {
    * cars in it (hold): see src/game/drift/attach.js. */
   let hidden = false;
   let held = false;
+  /* Whoever drives has these cars to run into (lead): asked of each where it
+   * stands instead, null for here and false for nowhere. */
+  let leader = null;
   const TAU = Math.PI * 2;
   /* place()'s scratch, made once so a frame allocates nothing. */
   const W_EULER = new THREE.Euler();
@@ -823,12 +831,7 @@ export function buildCars(THREE, look, traffic, opts = {}) {
       if (!q || !q.on) {
         if (car.on) {
           car.on = false;
-          car.root.visible = false;
-          for (let w = 0; w < car.wheels.length; w += 1) {
-            const wh = car.wheels[w];
-            wh.set.mesh.setMatrixAt(wh.index, HIDDEN);
-            wh.set.mesh.instanceMatrix.needsUpdate = true;
-          }
+          putAway(car);
         }
         continue;
       }
@@ -851,6 +854,15 @@ export function buildCars(THREE, look, traffic, opts = {}) {
       car.z = z;
       car.hx = hx;
       car.hz = hz;
+      car.speed = p.speed * b + q.speed * a;
+      car.dist = p.distance * b + q.distance * a;
+      const L = leader && !car.drawn ? leader(car) : null;
+      if (L === false) {
+        if (car.root.visible) {
+          putAway(car);
+        }
+        continue;
+      }
       const root = car.root;
       root.visible = true;
       if (car.drawn) {
@@ -861,22 +873,27 @@ export function buildCars(THREE, look, traffic, opts = {}) {
         }
         continue;
       }
-      root.position.set(x, y, z);
       /* The model's nose is +x: a turn about y by t takes it to (cos t,
        * -sin t) on the ground. Render only, so atan2 is fine. */
-      root.rotation.y = Math.atan2(-hz, hx);
-      if (ride) {
+      if (L) {
+        root.position.set(L.x, L.y, L.z);
+        root.rotation.set(L.roll, Math.atan2(-L.hz, L.hx), L.pitch);
+      } else {
+        root.position.set(x, y, z);
+        root.rotation.set(0, Math.atan2(-hz, hx), 0);
+      }
+      if (ride && !L) {
         ride(x, z, hx, p.speed * b + q.speed * a, RIDE);
         root.position.y = y + RIDE.lift;
         root.rotation.z = RIDE.pitch;
       }
       /* Rolled as far as it drove, the lap's worth taken off first so the
        * angle keeps its precision on a long run. */
-      const dist = p.distance * b + q.distance * a;
+      const dist = L ? L.dist : car.dist;
       const turn = car.R * TAU;
       const roll = -((dist - Math.floor(dist / turn) * turn) / car.R);
       const slipAngle = 2 * Math.atan(q.slip || 0);
-      let steer = Math.atan(car.wheelbase * (q.curvature || 0)) - slipAngle;
+      let steer = L ? L.steer : Math.atan(car.wheelbase * (q.curvature || 0)) - slipAngle;
       steer = steer > STEER_MAX ? STEER_MAX : (steer < -STEER_MAX ? -STEER_MAX : steer);
       /* Each wheel: at its axle end, steered if it is a front one,
        * cambered, rolled, and turned out on its side, then carried by the
@@ -898,7 +915,7 @@ export function buildCars(THREE, look, traffic, opts = {}) {
       if (car.tailMat) {
         /* One step apart, so the change in speed is a deceleration in
          * thousandths. */
-        const braking = p !== q && (p.speed - q.speed) * 1000 >= BRAKE_DECEL;
+        const braking = L ? L.brakes : p !== q && (p.speed - q.speed) * 1000 >= BRAKE_DECEL;
         if (braking !== car.braking) {
           car.braking = braking;
           car.tailMat.color.setHex(braking ? LAMP_BRAKE : (night ? LAMP_REAR_LIT : LAMP_REAR));
@@ -906,6 +923,15 @@ export function buildCars(THREE, look, traffic, opts = {}) {
       }
     }
     smoke.draw(now);
+  }
+
+  function putAway(car) {
+    car.root.visible = false;
+    for (let w = 0; w < car.wheels.length; w += 1) {
+      const wh = car.wheels[w];
+      wh.set.mesh.setMatrixAt(wh.index, HIDDEN);
+      wh.set.mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   /*
@@ -999,6 +1025,9 @@ export function buildCars(THREE, look, traffic, opts = {}) {
     fx,
     hide(on) {
       hidden = on;
+    },
+    lead(ask) {
+      leader = ask;
     },
     hold(on) {
       held = on;

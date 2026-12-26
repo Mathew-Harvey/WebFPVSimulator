@@ -87,6 +87,7 @@ export class Take {
 
   clear() {
     this.D.dh.guests.hold(false);
+    this.cars(null);
     /* a cup won: the win after it, whose end is the first picture of its page */
     this.stand = null;
     this.n = 0;
@@ -96,6 +97,8 @@ export class Take {
     this.f = [];
     /* the friends in cars who were there, each look at it */
     this.g = [];
+    /* and the map's own traffic */
+    this.r = [];
     this.cutUp = [];
     this.cutting = null;
     this.by.clear();
@@ -118,13 +121,16 @@ export class Take {
     }
     const f = this.D.filmers.size ? this.D.inFrame(p) : null;
     this.g.push(this.D.dh.guests.save());
+    if (this.D.traffic) {
+      this.r.push(this.D.traffic.save());
+    }
     this.f.push(f ? {
       id: f.id, name: f.name, bot: f.bot, x: f.x, y: f.y, z: f.z, q: f.q.clone(),
     } : null);
     this.n += 1;
     if (this.D.mode === 'free' && ms - this.t[0] > ROLL_MS * 1.25) {
       const k = this.t.findIndex((t) => ms - t < ROLL_MS);
-      for (const list of [this.t, this.me, this.f, this.g]) {
+      for (const list of [this.t, this.me, this.f, this.g, this.r]) {
         list.splice(0, k);
       }
       this.n = this.t.length;
@@ -681,8 +687,17 @@ export class Take {
     return null;
   }
 
+  /* The map's traffic as it was: at look i, `u` of the way to look k. */
+  cars(i, k = i, u = 0) {
+    const { traffic } = this.D;
+    if (traffic) {
+      traffic.show(i === null ? null : this.r[i], this.r && this.r[k], u);
+    }
+  }
+
   friends(i, k, u, s) {
     const { D } = this;
+    this.cars(i, k, u);
     const { list } = D.dh.guests;
     for (let n = 0; n < list.length; n += 1) {
       const { car } = list[n];
@@ -703,6 +718,7 @@ export class Take {
 
   /* Would another car drive through this lens? */
   crowded(S) {
+    const { D } = this;
     if (S.kind === 'friend' || S.kind === 'high') {
       return false;
     }
@@ -719,7 +735,7 @@ export class Take {
         z += Math.sin(a) * r;
       }
       const near = (q) => (q[0] - x) ** 2 + (q[2] - z) ** 2 < (S.at ? 6 : 12.5);
-      if ((this.them[k] && near(this.them[k])) || (this.g[k] && this.g[k].some((q) => near(q.p)))) {
+      if ((this.them[k] && near(this.them[k])) || (this.g[k] && this.g[k].some((q) => near(q.p))) || (this.r[k] && D.traffic && D.traffic.near(this.r[k], x, z, 3.4))) {
         return true;
       }
     }
@@ -1224,5 +1240,6 @@ export class Take {
     }
     this.close();
     this.D.dh.guests.hold(false);
+    this.cars(null);
   }
 }

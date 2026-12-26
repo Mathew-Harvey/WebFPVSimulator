@@ -17014,7 +17014,7 @@ export class Ui {
         /* A dogfight's or a ribbon cutting's arena picker stamps the two
          * recommended arenas (ARENA_PICKS). */
         const rec = this.arenaPicking() && ARENA_IDS.includes(id);
-        out.push({ ...e, key: it.action, stamp: own ? 'Yours' : rec ? 'Recommended' : '', stampCls: rec ? 'is-official' : '', item: it });
+        out.push({ ...e, ...(id === 'place' ? { unrated: true } : {}), key: it.action, stamp: own ? 'Yours' : rec ? 'Recommended' : '', stampCls: rec ? 'is-official' : '', item: it });
       } else if (it.boardMap) {
         const m = it.boardMap;
         const flown = this.popular && this.popular.map[m.id];
@@ -19563,6 +19563,7 @@ export class Ui {
     this.noteInteraction();
     this.flightClockStep(screen);
     this.screen = screen;
+    document.documentElement.classList.toggle('in-flight', screen === 'flight');
     /* The page's translator is off in the air (src/i18n/i18n.js). A no-op in
      * English and in the browser edition. */
     flightText(screen === 'flight');

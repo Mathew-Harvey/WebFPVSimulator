@@ -51,14 +51,17 @@ function afternoon([lat, lon]) {
 /* The sky's dome, past the last square's far corner (SEEN, ./stream.js). */
 const VIEW = { low: 3000, medium: 3500, high: 3800 };
 
-/* Who the map data is from, in the corner for as long as it is flown. */
+/* Who the map data is from, in the corner for as long as it is flown. In
+ * the air there is room for the first of them, and the rest are there on
+ * every page over it (.in-flight #earthCredit, index.html). */
+const FIRST = CREDIT.slice(0, CREDIT.indexOf(','));
 function creditLine() {
   if (typeof document === 'undefined') {
-    return { remove() {} };
+    return { remove() {}, firstChild: {}, lastChild: {} };
   }
   const p = document.createElement('p');
   p.id = 'earthCredit';
-  p.textContent = CREDIT;
+  p.append(FIRST, document.createElement('span'));
   p.style.cssText = 'position:fixed;right:10px;bottom:6px;margin:0;font:600 10.5px/1.2 system-ui,sans-serif;color:#f3ead4;text-shadow:0 0 3px #141226,0 0 3px #141226;pointer-events:none';
   /* on the picture and under every menu */
   const view = document.getElementById('view');
@@ -342,7 +345,7 @@ export async function buildAnywhere(shell, onProgress, options, asked, own = nul
   };
   const sunAt = sunOffset(afternoon([asked.lat, asked.lon]), began.turn);
   const map = await buildBuilt(shell, onProgress, { ...(options || {}), document: own ? withStart(own, start) : documentOf(asked.name, start), extra, sunAt,
-    ...(own ? { lift: (doc) => { const up = new Map(own.doc.elements.map((e, i) => [e.id, began.grounds[i]])); doc.elements.forEach((e) => { e.position.z += up.get(e.id) || 0; }); } } : {}),
+    ...(own ? { floorAt: (x, z) => stream.floor(x, z), lift: (doc) => { const up = new Map(own.doc.elements.map((e, i) => [e.id, began.grounds[i]])); doc.elements.forEach((e) => { e.position.z += up.get(e.id) || 0; }); } } : {}),
     sunLook: { dir: sunAt }, sponsorMarks: false, markSpots: [] });
   houseInk(map.post);
   map.id = 'place';
@@ -409,8 +412,8 @@ export async function buildAnywhere(shell, onProgress, options, asked, own = nul
   /* flying out of what has come, the land ahead is only late, so say so */
   let slow = false;
   stream.onCredit = () => {
-    const by = [CREDIT, ...(stream.credit || [])].join(', ');
-    credit.textContent = slow ? `${tr('The map is slow to arrive. It fills in as it comes.')} ${by}` : by;
+    credit.firstChild.data = slow ? `${tr('The map is slow to arrive. It fills in as it comes.')} ${FIRST}` : FIRST;
+    credit.lastChild.textContent = [CREDIT.slice(FIRST.length), ...(stream.credit || [])].join(', ');
   };
   stream.onLate = (late) => {
     slow = late;

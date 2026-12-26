@@ -373,7 +373,9 @@
         .osd-perf { --pu: 14px; }
       }
       .touch-fly-on .osd-perf { top: 46px; }
-      /* A real place's credit, out from under the thumbs. */
+      /* A real place's credit, clear of the numbers in the air. */
+      .in-flight #earthCredit span { display: none; }
+      /* And out from under the thumbs. */
       body:has(.touch-fly-on) #earthCredit { top: 110px !important; bottom: auto !important; }
       @media (orientation: portrait) { body:has(.touch-fly-on) #earthCredit { top: 236px !important; } }
       .osd-cross {

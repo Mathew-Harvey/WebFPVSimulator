@@ -1847,6 +1847,7 @@ export async function buildMap(shell, onProgress, options) {
   const catSet = hasCat ? (await import('./mapcat.js')).addMapCats({
     scene,
     items: placed.items,
+    floorAt: opts.floorAt || null,
     race: gateRace,
     spawn: placed.spawn,
     colliders,

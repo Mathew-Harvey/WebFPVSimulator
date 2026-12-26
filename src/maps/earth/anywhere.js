@@ -352,6 +352,10 @@ export async function buildPlaced(shell, onProgress, options, { doc, source }) {
 export async function buildAnywhere(shell, onProgress, options, asked, own = null) {
   const level = qualityFor(options && options.quality).id;
   const stream = new Stream(asked.lat, asked.lon, level, asked.look, own && { turn: own.turn, seat: own.seat, kept: own.kept, spots: own.spots });
+  /* one read of one size of the tile, on High too: reading it more finely
+   * down a slanting street was all of what the drawing cost there. Drawn now, while the
+   * streets are still on their way, so nobody waits for it */
+  const tile = tileOf(shell.renderer, level === 'low' ? 256 : 512, 1, WORLD);
   let began = null;
   try {
     began = await stream.start;
@@ -414,9 +418,6 @@ export async function buildAnywhere(shell, onProgress, options, asked, own = nul
       look = o.material;
     }
   });
-  /* one read of one size of the tile, on High too: reading it more finely
-   * down a slanting street was all of what the drawing cost there */
-  const tile = tileOf(shell.renderer, level === 'low' ? 256 : 512, 1, WORLD);
   groundUninked(look, map.post, tile);
   /* The sun can stand along a street, and a wall it only grazes shaded
    * itself in stripes: here a shadow is read as far out from the wall as

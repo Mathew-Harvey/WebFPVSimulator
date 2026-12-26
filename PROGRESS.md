@@ -80738,3 +80738,28 @@ systems and the current build". The globe, the builder on Earth, flying a place 
 - Latency: nothing in a frame. One class is set on the page when a flight starts and ends; a cat on Earth costs one ground lookup a frame.
 - Pass: world-walk, earth-build, builder selftest 2706, live, earth, world-globe, lint:boot, lint:preload, lint:i18n, net:selftest, check:cat (31), flown, copylink, seat,
   mapboard, mapgate, roompick, room 71, dogroom, link. check:rooms 236 and 2 that expected a cover without The world; the check was changed for it. Not run: verify. Not flown.
+
+### 26 December, 2:26 PM (Perth): Earth drawn by hand, and the hunt, rounds two to four
+
+Mat, 05:22Z: "fly the earth should be like manga an dnot poly world or roblox,". And 04:57Z: "restart the loop untill you come up clean with no
+bugs, then write tests to lock down what you are sure is solid code".
+
+- **What gave it away:** every surface was one flat colour, and every tree a bunch of smooth balloons with a line round each. The New art style's drawn
+  tiles never reached the streamed squares.
+- **Every surface is drawn on** (`src/maps/earth/drawing.js`, new): bricks, cut stone, render, ribbed iron, tiles, boards, rock, grass, dirt, sand, snow, bark and leaves,
+  18 tiles of the world's own beside the shared list, chosen by the paint and by whether it is a wall, a slope or flat. Which one goes in the fourth byte of the colour,
+  which was sent before with nothing in it. No hatching: a wall has a few bricks inked, not all of them. No line is thicker.
+- **Trees**: a lump's corners are pushed in and out, the pen goes round the whole crown and not round each lump, and the leaves break the edge between light and shade.
+- **It pays for itself.** One read of a texture a pixel was added. The three lamps each read their step of light off a strip of three texels; that is
+  worked out now, to the same digits, so three reads went. The colours are turned to linear without a power (five steps of 255 out at worst, near black).
+- **Stripes underfoot on High**, there before this: the contact shade read its depth half a texel off, which the New art style had a mend for. Earth takes the mend too.
+- **Restart from far off** put the craft at the height of the land it had left; a crash on a hillside sent it to the start; a pilot's map whose streets
+  failed was lost; the globe had no gamepad, forgot the board it was opened with, and said nothing when it did not load. All mended.
+- **The builder's fly order and a map's gate race** did nothing on the plan (2D) and threw, on every canvas and on main as well: a press there was taken for a piece to put down.
+- New checks: `check:earth-fly` (no internet needed; it also holds that the drawing is there and that the strip is not read), a case `planorder` in `check:builder`,
+  and in `check:live` that every paint has its drawing. earth-fly and planorder were seen to fail on the code before.
+- **What went wrong:** I pushed a builder that did not open for some minutes, because I had not run its check again after a last edit. My first timing of the drawing
+  switched nothing off and read as free; the second compiled a broken shader and read as twice the cost; the third was right (14 to 27% more a frame, before it was paid back).
+- **Not done:** a shadow under an eave on a wall the sun only grazes still has steps in it. Not flown. verify not run.
+- Latency, by proxy, no graphics card here: a frame in software, the drawing and its savings against neither, 0.94 to 1.00 on Low and 1.00 on High; the same draw calls, triangles and
+  vertex bytes. The tiles are drawn once a visit, 0.1 to 0.2 s, while the streets are still on their way. Nothing on any other map but the plan's press.

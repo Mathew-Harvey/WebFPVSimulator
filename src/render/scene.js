@@ -129,7 +129,7 @@ import { addSolids } from '../props/solids.js';
 /* A hoop and a hex gate: the outline of the hole, and of the run of tubes round it. A letter's holes are
  * polygons, which push in and cut into triangles for the same two jobs. */
 import {
-  frameParts, outlineOf, barsAlong, paneFan, insetPolygon, paneOfPolygon, polygonArea, polygonBounds,
+  frameParts, FLOOR_SLOT_H, outlineOf, barsAlong, paneFan, insetPolygon, paneOfPolygon, polygonArea, polygonBounds,
 } from '../props/aperture.js';
 /* The capital letters as pipe, and the holes in them. */
 import { layoutLetter } from '../props/letters.js';
@@ -4094,7 +4094,9 @@ function shapedGate(spec, index, isStart, pitch, opts = {}) {
   const halfH = clearH * 0.5;
   /* Where every tube, joint, post and solid is, from src/props/aperture.js: the same numbers a flight
    * check flies against. What is built here is a mesh for each. */
-  const parts = frameParts(shape, halfW, halfH, tubeR, spec.sillH, pitch, spec.unbuilt === true, spec.floating === true);
+  const parts = frameParts(
+    shape, halfW, halfH, tubeR, spec.sillH, pitch, spec.unbuilt === true, spec.floating === true, FLOOR_SLOT_H,
+  );
   const centreY = parts.centreY;
 
   const pivot = new THREE.Group();

@@ -88711,3 +88711,20 @@ in all four games, as it was.
 `ride-monkey --legs=N` goes from game to game by the menu in one sitting, now and then with a quad, and `--slow=N` is a
 computer that many times slower. The two runs with a quad that looked stuck in Settings were the tester's: Graphics and
 Shadows build the world again under the loading page, which holds the keys on purpose. Latency: none.
+
+## 2026-12-26, saved data that is damaged, and the Leaderboard over the next go
+
+`scripts/damaged-check.js` (`npm run check:damaged`, new) opens, plays, ends, pauses and leaves each of the four games, then
+its track page and achievements, with what the browser has kept turned to junk in nine ways, with one value spoilt in each
+line a real visit left, and with no room left to keep anything. Two faults, both of them a game that was shut:
+
+- One mark that is not a number in the surf's bests, and the surf game did not open: "did not load, check your connection".
+  Marks alone are read now (src/game/surf.js).
+- The race places line being anything but a map, and a GT race threw at the flag and never came to its results. The GT and
+  drift stores give back only the kind of thing that was asked for, and a cup is only gone on with if its points are numbers
+  (src/game/gt/keep.js, gt.js, src/game/drift/drive.js). The drift card on the track page reads a rival it does not know as none.
+
+`check:late` went on to the results of the bikes: Leaderboard or the flag, then Ride again at once, and the list lay over the
+ride, as the results are only put out of sight then and not taken away (src/share/rides.js). The check had passed the same on
+the surf, since it took a pair that could not be pressed for one that could: it is stricter now. `--gone=1` is a line that is
+dead and not slow. Latency: none.

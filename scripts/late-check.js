@@ -38,6 +38,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, or) => (process.argv.find((a) => a.startsWith(`--${name}=`)) || `--${name}=${or}`).slice(name.length + 3);
 const GAMES = { surf: ['surf', 'mg-surf'], gt: ['gtring', 'mg-gtring'], drift: ['drhoshi', 'mg-drive'], bike: ['dhsteps', 'mg-dhsteps'] };
 const LATE_MS = 1500;
+/* --press=Leaderboard: that button alone */
+const ONLY = arg('press', '');
+/* --gone=1: the line is dead, not slow. What was asked for never comes, the
+ * page says so or says nothing, and the way out is still a way out. */
+const GONE = arg('gone', '0') === '1';
 const sleep = (ms) => new Promise((r) => {
   setTimeout(r, ms);
 });
@@ -134,10 +139,10 @@ async function one(game, at, press, way, quick = false) {
     }
     if (!quick) {
       await page.cdp.send('Network.enable', {}, page.sessionId);
-      await page.cdp.send('Network.emulateNetworkConditions', { offline: false, latency: LATE_MS, downloadThroughput: -1, uploadThroughput: -1 }, page.sessionId);
+      await page.cdp.send('Network.emulateNetworkConditions', { offline: GONE, latency: GONE ? 0 : LATE_MS, downloadThroughput: -1, uploadThroughput: -1 }, page.sessionId);
     }
-    const did = await ev(`const a = ${press === '(nothing)' ? 'true' : PRESS(press)}; ${quick ? 'await new Promise((r) => { setTimeout(r, 900); });' : ''} const b = ${PRESS(out)}; return [a, b];`);
-    await sleep(5000);
+    const did = await ev(`const a = ${press === '(nothing)' ? 'true' : PRESS(press)}; ${quick || GONE ? 'await new Promise((r) => { setTimeout(r, 900); });' : ''} const b = ${PRESS(out)}; return [a, b];`);
+    await sleep(GONE ? 1500 : 5000);
     const errors = page.errors.filter((e) => !/api\/|ERR_CONNECTION_REFUSED|ERR_FAILED|Failed to load resource|WebSocket/.test(e));
     return { did, seen: await page.evaluate(SEEN), errors };
   } finally {
@@ -153,7 +158,7 @@ for (const game of arg('game', 'surf,gt,drift,bike').split(',')) {
       const alone = await one(game, at, '(nothing)', way);
       check(`${way} by itself leads somewhere`, alone.did[1], alone.seen);
       /* (an arrow of a row, and a track on its card, fetch nothing) */
-      const todo = [...new Set(all)].filter((b) => b !== way && b.length > 1 && !/Steam|(Easy|Medium|Hard)$/.test(b));
+      const todo = [...new Set(all)].filter((b) => b !== way && b.length > 1 && !/Steam|(Easy|Medium|Hard)$/.test(b) && (!ONLY || new RegExp(ONLY).test(b)));
       const run = async () => {
         for (let b = todo.shift(); b !== undefined; b = todo.shift()) {
           const got = await one(game, at, b, way).catch((e) => ({ did: [true, true], seen: `threw ${e.message.slice(0, 200)}`, errors: [] }));
@@ -161,7 +166,7 @@ for (const game of arg('game', 'surf,gt,drift,bike').split(',')) {
             /* a button that does its own work at once (the garage, another go)
              * leads where the two lead on a quick line */
             const fast = got.seen === alone.seen ? alone : await one(game, at, b, way, true).catch(() => alone);
-            check(`${b}, then ${way}`, (got.seen === alone.seen || got.seen === fast.seen) && !got.errors.length, `${got.seen}${got.seen === alone.seen ? '' : ` where ${way} alone is ${alone.seen}, and with time between ${fast.did[1] ? fast.seen : 'it cannot be pressed'}`} ${got.errors.slice(0, 2).join(' | ')}`);
+            check(`${b}, then ${way}`, (got.seen === alone.seen || (fast.did[1] && got.seen === fast.seen)) && !got.errors.length, `${got.seen}${got.seen === alone.seen ? '' : ` where ${way} alone is ${alone.seen}, and with time between ${fast.did[1] ? fast.seen : 'it cannot be pressed'}`} ${got.errors.slice(0, 2).join(' | ')}`);
           } else {
             console.log(`  ....  ${b}: ${got.did[0] ? 'over the way out at once' : 'not there to press'}`);
           }

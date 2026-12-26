@@ -120,7 +120,7 @@ function driftBest(...lists) {
   for (const v of lists.flatMap((k) => [read(DRIFT_BEST + k), read(`${DRIFT_BEST}${k}.assist`)])) {
     if (v && typeof v === 'object') {
       top = v.total > (top ? top.total : 0) ? v : top;
-      beat = Math.max(beat, Number.isFinite(v.beat) ? v.beat : -1);
+      beat = Math.max(beat, RIVALS[v.beat] ? v.beat : -1);
     }
   }
   if (!top && beat < 0) {

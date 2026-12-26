@@ -295,7 +295,10 @@ const BACKS = {
 
 const read = (k, d) => {
   try {
-    return JSON.parse(localStorage.getItem(k) || 'null') ?? d;
+    const v = JSON.parse(localStorage.getItem(k) || 'null') ?? d;
+    /* a line that should be a map and is not (half written, or changed by
+     * hand) is none */
+    return d && (typeof v !== 'object' || Array.isArray(v) !== Array.isArray(d)) ? d : v;
   } catch (e) {
     return d;
   }

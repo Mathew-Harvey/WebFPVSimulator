@@ -1463,7 +1463,7 @@ export class Drive {
     rows.push({
       name: 'Assists',
       value: h[0] ? 'On' : 'Off',
-      small: h[0] ? '' : h[2],
+      small: h[2],
       keep: true,
       turn: () => {
         f.help = h[0] ? false : f.helpOn;
@@ -1473,7 +1473,6 @@ export class Drive {
       name: 'How much help',
       value: h[1],
       level: assistsOf(h),
-      small: h[2],
       keep: true,
       turn: (d) => {
         f.help = Math.sign(d) > 0 ? true : 'half';

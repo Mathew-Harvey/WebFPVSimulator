@@ -697,7 +697,7 @@ export class GtGame {
     rows.push({
       name: 'Assists',
       value: p.help === MANUAL ? 'Off' : 'On',
-      small: p.help === MANUAL ? HELP[MANUAL].about : '',
+      small: HELP[p.help].about,
       keep: true,
       turn: () => {
         this.flip();
@@ -706,7 +706,6 @@ export class GtGame {
       name: 'How much help',
       value: HELP[p.help].name,
       level: [MANUAL - p.help, MANUAL],
-      small: HELP[p.help].about,
       keep: true,
       turn: (d) => {
         p.help = clamp(p.help - Math.sign(d), 0, MANUAL - 1);
@@ -1145,7 +1144,7 @@ export class GtGame {
     }
     this.sheet = new SetupSheet(this.hud.box, () => this.setting(), {
       turned: () => this.changed(),
-      first: ['Lap', 'Track', 'Car', 'Paint', 'Assists', 'How much help', 'Controls', 'Main colour', 'Second colour', 'Pattern', 'Number'],
+      first: ['Lap', 'Track', 'Car', 'Paint', 'Assists', 'Controls', 'Main colour', 'Second colour', 'Pattern', 'Number'],
       back: () => {
         const was = this.shop;
         if (was) {

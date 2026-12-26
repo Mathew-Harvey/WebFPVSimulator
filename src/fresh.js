@@ -369,6 +369,7 @@
     'src/maps/earth/canopy.js',
     'src/maps/earth/climate.js',
     'src/maps/earth/docks.js',
+    'src/maps/earth/drawing.js',
     'src/maps/earth/facade.js',
     'src/maps/earth/farm.js',
     'src/maps/earth/fields.js',

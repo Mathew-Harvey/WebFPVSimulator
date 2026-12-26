@@ -25,6 +25,8 @@ import { tr } from '../../i18n/i18n.js';
 import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
 import { warmPrograms } from '../../render/warm.js';
+import { tileOf } from '../../render/drawn.js';
+import { DRAWN_FRAG, DRAWN_FRAG_HEAD, DRAWN_NORMAL, DRAWN_VERT, DRAWN_VERT_HEAD, WORLD } from './drawing.js';
 import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
 import { houseInk } from '../sqbando/draw.js';
@@ -197,11 +199,19 @@ float earthShadow( sampler2D map, vec2 size, float bias, float radius, vec4 coor
   return getShadow( map, size, bias, radius, coord );
 }
 #endif`;
-function groundUninked(look, post) {
+function groundUninked(look, post, tile) {
   const was = look.onBeforeCompile;
   const own = was && 'comicUser' in was ? was.comicUser : was;
   look.onBeforeCompile = function earthPalette(shader, renderer) {
     own.call(this, shader, renderer);
+    shader.uniforms.uDrawnTile = { value: tile };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>${DRAWN_VERT_HEAD}`)
+      .replace('#include <color_vertex>', `#include <color_vertex>${DRAWN_VERT}`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>${DRAWN_FRAG_HEAD}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>${DRAWN_FRAG}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${DRAWN_NORMAL}`);
     /* Along a wall the sun only grazes, one step of the shadow map is a metre
      * long, and the shadow of the eaves was a row of teeth down it: hatching,
      * which this game has none of. Such a wall is in the sun, and that is all,
@@ -377,7 +387,8 @@ export async function buildAnywhere(shell, onProgress, options, asked, own = nul
       look = o.material;
     }
   });
-  groundUninked(look, map.post);
+  const tile = tileOf(shell.renderer, level === 'low' ? 256 : 512, level === 'low' ? 1 : level === 'medium' ? 2 : 4, WORLD);
+  groundUninked(look, map.post, tile);
   /* The sun can stand along a street, and a wall it only grazes shaded
    * itself in stripes: here a shadow is read as far out from the wall as
    * its softened edge is wide. */
@@ -431,6 +442,7 @@ export async function buildAnywhere(shell, onProgress, options, asked, own = nul
     credit.remove();
     stream.dispose();
     far.dispose();
+    tile.dispose();
     drop.apply(map, a);
   };
   /* round the start, above the roofs */

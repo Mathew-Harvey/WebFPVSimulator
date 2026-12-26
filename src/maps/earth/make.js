@@ -49,6 +49,7 @@ import { spans } from './spans.js';
 import { crown, forecourt } from './uses.js';
 import { indexTops } from '../built/tops.js';
 import { MATERIALS } from '../../props/earth.js';
+import { AS_PLAN, drawnOn, wayOf } from './drawing.js';
 
 const RAD = Math.PI / 180;
 /* A leaf's buildings and trees are drawn in this many squares to a side. */
@@ -82,6 +83,19 @@ const [BALL20, BALL80] = (() => {
     return [[a, d, g], [d, b, e], [g, e, c], [d, e, g]];
   })];
 })();
+/* No bough is a balloon: each corner of a ball by its own number, so a lump
+ * can push one out and pull the next in and come out ragged, still closed. */
+const cornersOf = (ball) => {
+  const known = new Map();
+  return ball.map((tri) => tri.map((v) => {
+    const key = v.map((q) => q.toFixed(3)).join();
+    if (!known.has(key)) {
+      known.set(key, known.size);
+    }
+    return known.get(key);
+  }));
+};
+const [CORNER20, CORNER80] = [cornersOf(BALL20), cornersOf(BALL80)];
 
 /* Bins of triangles by material, some with their own normals. */
 class Bins {
@@ -111,10 +125,15 @@ class Bins {
   }
 }
 
+/* How much of a bough's light is its own, and not its crown's. */
+const OWN = 0.7;
+
 /* The crowns, trunks and lamps, which plan.js leaves to the map's kit. */
 function rounds(I, far) {
   const bins = new Bins();
   const ball = far ? BALL20 : BALL80;
+  const corner = far ? CORNER20 : CORNER80;
+  const out = new Float64Array(42);
   const put = (b, p, n) => {
     b.pos.push(...p);
     b.nor.push(...n);
@@ -131,26 +150,35 @@ function rounds(I, far) {
   for (const o of I.balls) {
     const b = bins.of(`${o.m}.`);
     const { pos, nor } = b;
-    /* which lump it is, so the pen leaves its facets alone */
-    b.code.fill(64 + Math.abs(Math.round(o.x * 37 + o.y * 53 + o.z * 71)) % 128, b.at / 9, b.at / 9 + ball.length);
     const c = o.crown || [o.x, o.y, o.z];
+    /* which tree it is, so the pen goes round the whole crown and leaves the
+     * boughs inside it to the light and the leaves */
+    b.code.fill(64 + Math.abs(Math.round(c[0] * 37 + c[1] * 53 + c[2] * 71)) % 128, b.at / 9, b.at / 9 + ball.length);
     const sy = o.crownSy || o.sy;
+    const seed = o.x * 12.9 + o.y * 7.3 + o.z * 4.1;
+    for (let i = 0; i < out.length; i += 1) {
+      const u = Math.sin(seed + i * 78.233) * 43758.5453;
+      out[i] = 0.86 + (u - Math.floor(u)) * 0.34;
+    }
     let k = b.at;
-    for (const tri of ball) {
+    for (let f = 0; f < ball.length; f += 1) {
       for (let j = 0; j < 3; j += 1) {
-        const v = tri[j];
-        const x = o.x + v[0] * o.r;
-        const y = o.y + v[1] * o.r * o.sy;
-        const z = o.z + v[2] * o.r;
-        /* a lump is lit as part of its crown, as the kit's are */
+        const v = ball[f][j];
+        const e = out[corner[f][j]] * o.r;
+        const x = o.x + v[0] * e;
+        const y = o.y + v[1] * e * o.sy;
+        const z = o.z + v[2] * e;
+        /* a bough is lit as part of its crown, and a little as itself */
         const [nx, ny, nz] = [x - c[0], (y - c[1]) / (sy * sy), z - c[2]];
         const l = Math.hypot(nx, ny, nz) || 1;
         pos[k] = x;
         pos[k + 1] = y;
         pos[k + 2] = z;
-        nor[k] = nx / l;
-        nor[k + 1] = ny / l;
-        nor[k + 2] = nz / l;
+        const [mx, my, mz] = [nx / l + v[0] * OWN, ny / l + v[1] * OWN, nz / l + v[2] * OWN];
+        const m = Math.hypot(mx, my, mz) || 1;
+        nor[k] = mx / m;
+        nor[k + 1] = my / m;
+        nor[k + 2] = mz / m;
         k += 3;
       }
     }
@@ -240,6 +268,8 @@ export function pack(all, [ox, oz]) {
       const k = 127 / (Math.sqrt(x * x + y * y + z * z) || 1);
       /* the land itself, or a lump of leaves, for the pen (./anywhere.js) */
       const lump = b.land ? 0 : b.code ? b.code[i / 9] : 255;
+      /* and what is drawn on it, and the way that is laid on (./drawing.js) */
+      const mark = drawnOn(b.mat, y * k / 127, b.big) + (b.land ? AS_PLAN : q ? wayOf(x, y, z) : 0);
       for (let j = 0; j < 3; j += 1) {
         const o = (at + i / 3 + j) * 4;
         normal[o] = q ? q[i + j * 3] * 127 : x * k;
@@ -248,6 +278,7 @@ export function pack(all, [ox, oz]) {
         color[o] = r;
         color[o + 1] = g;
         color[o + 2] = l;
+        color[o + 3] = mark;
         tint[o] = tr;
         tint[o + 1] = tg;
         tint[o + 2] = tl;
@@ -553,6 +584,7 @@ function groundOf(world, level, x0, y0) {
   /* a crag is drawn by its creases, and everything softer without */
   for (const b of bins.list()) {
     b.land = b.mat !== rock;
+    b.big = true;
   }
   return { bins: bins.list(), nodes: patch.nodes() };
 }
@@ -825,6 +857,8 @@ export function crowns(world, bins, box, level) {
     }
     const P = (i, o, up) => {
       const a = (i / 6) * 6.28319 + k * 9;
+      /* no two sides alike, or a wood was a tray of cut stones */
+      o *= pointed ? 1 : 0.8 + ((k * 31 + (i % 6) * 0.618 + up * 0.37) % 1) * 0.4;
       return [x + Math.cos(a) * r * o, g + foot[i % 6] * o + h * up, -(y + Math.sin(a) * r * o)];
     };
     const N = (a, up) => {
@@ -1023,6 +1057,9 @@ export function make(world, level, i, j, preset) {
     }
     const bins = new Bins();
     crowns(world, bins, box, level);
+    for (const b of bins.list()) {
+      b.big = true;
+    }
     out.tiers.g = pack([...g.bins, ...S.bins.values(), ...bins.list()], o);
     return out;
   }

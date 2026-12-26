@@ -1655,6 +1655,7 @@ export const MAP_PRELOAD = {
     'maps/earth/looks/fremantle.js',
     'maps/earth/live.js',
     'maps/earth/anywhere.js',
+    'maps/earth/drawing.js',
     'maps/earth/start.js',
     'maps/earth/stream.js',
     'maps/earth/world.js',

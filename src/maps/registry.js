@@ -594,6 +594,25 @@ export const MAPS = [
     load: () => import('./arctic/index.js'),
   },
   /*
+   * HATSUHI SHRINE, the New Year map, on the owner's word of 22 December
+   * 2026 ("do them all ... execute completely on each task without my
+   * involvement") to the review's "plan a January map": a snowy mountain
+   * shrine on the first morning of the year (src/maps/hatsuhi/), built on
+   * the North Pole's pipeline and the Squadding Quads maps' pen. `season`
+   * lifts it to the head of the freestyle list through January; listed
+   * before the North Pole so on 1 to 6 January, when both are in season,
+   * the New Year leads.
+   */
+  {
+    id: 'hatsuhi',
+    name: 'Hatsuhi Shrine',
+    mode: 'freestyle',
+    note: 'A mountain shrine in the snow on the first morning of the year. Dive the great torii, duck the drum bridge, ring the bell, weave the pagoda between its eaves, climb the tunnel of a hundred torii and thread the stage on its stilts over the valley.',
+    buildMs: MAP_BUILD_MS.hatsuhi,
+    season: [[1, 1], [1, 31]],
+    load: () => import('./hatsuhi/index.js'),
+  },
+  /*
    * NORTH POLE WORKSHOP, on the owner's ask of 6 December 2026: a toy hall
    * to fly with a whoop, open snow round it for the five inch, and the
    * balloon chase as Santa's sleigh (src/maps/northpole/), built on his
@@ -796,6 +815,7 @@ export const WORLD_ADDED = {
   northpole: '2026-12-06T06:01:00Z',
   sqbando: '2026-12-15T09:44:00Z',
   sqtrees: '2026-12-15T09:44:00Z',
+  hatsuhi: '2026-12-22T06:00:00Z',
 };
 
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';

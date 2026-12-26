@@ -115,6 +115,9 @@ export const MAP_BUILD_MS = {
   /* Squadding Quads' bando and tree field: mock ups, estimates. */
   sqbando: 2600,
   sqtrees: 2600,
+  /* Hatsuhi Shrine (src/maps/hatsuhi/): the shrine and some nine hundred
+   * cedars. An estimate until it is measured. */
+  hatsuhi: 2600,
   /* Kazesuna Dunes (src/maps/dunes/): a kilometre of sand on a 4 m grid,
    * two hundred and thirty pines and the coast's buildings. An estimate
    * until it is measured. */

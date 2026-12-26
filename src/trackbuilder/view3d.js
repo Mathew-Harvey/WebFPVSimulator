@@ -78,6 +78,7 @@ import { scaleOf } from './scale.js';
 import { ELEMENTS, KIND, FRAME_TUBE_OD, LETTER_TUBE_OD, GATE_FLAG_POLE_R, apertureShapeOf, docModeOf, flagLeanSign, flagSideOf, flagSideSigns, frameSidesOf, unbuiltPolesOf, poleBuilt, uprightIntact, gateFlagHeight, isLetterPiece, isPlain, isUnbuilt, trackClassOf, virtualApertureDims } from './elements.js';
 import { PIPE_OD as RACEGOW_PIPE_OD, GATE_OPENING_DEFAULT, envelopeFor } from './racegow.js';
 import {
+  placeOf,
   aperturesOf, createElement, elementById, kindOf, apertureCenter, letterLayoutOf, logosOf, logoForDecal, cropOf, dressOrder, topOf,
 } from './model.js';
 import { sequenceNumbers } from './sequence.js';
@@ -1051,7 +1052,13 @@ export class View3D {
     const doc = this.host.doc;
     const f = doc.field;
     if (docModeOf(doc) === 'freestyle') {
-      this.focusDoc({ x: f.width / 2, y: f.depth / 2, z: 0 }, Math.max(f.width, f.depth) * 1.15);
+      /* a new map on Earth opens on the street it was asked for */
+      const near = placeOf(doc) && !doc.elements.length;
+      /* further back on a narrow window; framed again once there is a camera
+       * to say how narrow */
+      const wide = this.camera ? this.camera.aspect : 0;
+      this.needsFrame = Boolean(near) && !wide;
+      this.focusDoc({ x: f.width / 2, y: f.depth / 2, z: 0 }, near ? 110 * Math.max(1, 1.2 / (wide || 1.2)) : Math.max(f.width, f.depth) * 1.15);
       return;
     }
     if (!this.angled) {
@@ -1531,11 +1538,22 @@ export class View3D {
         break;
       }
     }
+    /* A real house in front of that, on a map that stands on Earth: its roof
+     * or its wall, and never a tree that hangs over it. */
+    const real = this.host.earth?.got && this.fs?.ground?.getObjectByName('earthGround');
+    if (real) {
+      const hit = ray.intersectObjects(real.children, false).find((h) => h.distance < t && this.host.earth.within(doc, h.point.x, -h.point.z, 0.6));
+      t = hit ? hit.distance : t;
+    }
     /* The scene's Y is the document's Z, and its Z is the document's minus Y: the one conversion, read back. */
     const x = o.x + d.x * t;
     const y = -(o.z + d.z * t);
     const look = Math.max(0, o.y + d.y * t);
     const top = this.landings().under(x, y, look, ignore);
+    const roof = real ? this.host.earth.roofAt(doc, x, y, look + 0.3) : 0;
+    if (roof > (top ? top.top : 0)) {
+      return { x, y, z: roof, look, on: null };
+    }
     return { x, y, z: top ? top.top : 0, look, on: top ? top.on : null };
   }
 
@@ -1560,7 +1578,8 @@ export class View3D {
   /* The height of what a piece would stand on at (x, y), no higher than `look`, with `ignore` left out. */
   standAt(x, y, look, ignore = null) {
     const top = this.isFreestyle() ? this.landings().under(x, y, look, ignore) : null;
-    return top ? top.top : 0;
+    const roof = this.isFreestyle() && this.host.earth?.got ? this.host.earth.roofAt(this.host.doc, x, y, look + 0.3) : 0;
+    return Math.max(top ? top.top : 0, roof);
   }
 
   /* Held within half a field of the field's edge, so a ray skimming the
@@ -4138,7 +4157,8 @@ export class View3D {
     const f = doc.field;
     const step = gridStep(f);
     const { time: T, ground: G, timeId, groundId } = CEL.looks.lookOf(doc);
-    const key = `${f.width}|${f.depth}|${step}|${timeId}|${groundId}`;
+    const earth = this.host.earth?.got ?? null;
+    const key = `${f.width}|${f.depth}|${step}|${timeId}|${groundId}|${earth ? this.host.earth.key : ''}`;
     if (fs.groundKey === key) {
       return;
     }
@@ -4179,6 +4199,16 @@ export class View3D {
     land.position.set(W / 2, D / 2, -0.12);
     land.receiveShadow = true;
     g.add(land);
+    /* On Earth the ground is what is really there, a hand's width under the
+     * plot's own so a kerb and a road drawn on it do not cut the grid, and
+     * the plot is only its edge and its grid. */
+    if (earth) {
+      plot.visible = false;
+      const real = this.host.earth.mesh(THREE, CEL.cel({ vertexColors: true, bands: 3, tint: G.tint }), doc);
+      real.position.z = -0.02;
+      g.add(real);
+      land.position.z = -0.4;
+    }
 
     /* The grid, faint, in the town's ink, and the plot's edge stronger.
      * Neither writes depth, so the ink pass draws no line along them. */

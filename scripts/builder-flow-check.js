@@ -485,6 +485,57 @@ kase('labels', async () => {
 });
 
 /*
+ * THE FLY ORDER ON THE PLAN. The tool that says which gate comes next, and a
+ * map's gate race with it, answered in the room only: a press on the plan was
+ * taken for a piece to put down, there is no such piece, and the page threw.
+ */
+kase('planorder', async () => {
+  const page = await openBuilder();
+  try {
+    for (const mode of ['race', 'freestyle']) {
+      await page.evaluate(`(async () => {
+        const m = await import('/src/trackbuilder/model.js');
+        const app = window.trackBuilder;
+        const doc = m.createTrack('Order', 'full', ${JSON.stringify(mode)});
+        app.loadDocument(doc, '');
+        app.arm('gate');
+        app.placeAt({ x: 20, y: 20, z: 0 });
+        app.placeAt({ x: 40, y: 30, z: 0 });
+        app.disarm();
+        app.edit('start again', (d) => { d.sequence.length = 0; });
+        app.arm('route');
+        return 1;
+      })()`);
+      /* a map opens in the room, a moment after it is loaded */
+      await page.sleep(600);
+      await page.evaluate("window.trackBuilder.setMode('2d'), window.trackBuilder.frameAll(), 1");
+      await page.sleep(300);
+      const was = page.errors.length;
+      const spots = JSON.parse(await page.evaluate(`(() => {
+        const app = window.trackBuilder;
+        const r = app.view2d.canvas.getBoundingClientRect();
+        const at = (p) => { const s = app.view2d.toScreen(p); return [r.left + s.x, r.top + s.y]; };
+        const g = app.doc.elements.filter((e) => e.type === 'gate').map((e) => at(e.position));
+        return JSON.stringify([...g.reverse(), at({ x: 30, y: 25 })]);
+      })()`));
+      for (const [x, y] of spots) {
+        for (const type of ['mousePressed', 'mouseReleased']) {
+          await page.cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }, page.sessionId);
+        }
+        await page.sleep(120);
+      }
+      const got = JSON.parse(await page.evaluate(`(() => { const d = window.trackBuilder.doc; const g = d.elements.filter((e) => e.type === 'gate');
+        return JSON.stringify([d.sequence.map((q) => g.findIndex((e) => e.id === (q.elementId ?? q.id))), d.elements.length]); })()`));
+      check(`${mode}: the gates pressed on the plan are flown in that order`, JSON.stringify(got[0]) === '[1,0]', JSON.stringify(got));
+      check(`${mode}: and nothing was thrown`, page.errors.length === was, page.errors.slice(was).join(' ').slice(0, 200));
+      await page.evaluate("window.trackBuilder.disarm(), 1");
+    }
+  } finally {
+    await page.close();
+  }
+});
+
+/*
  * IMPORT AND A ?track= LINK KEEP WHAT THEY DISPLACE, and a link whose name
  * holds a percent sign opens. Both replaced the canvas with nothing said, and
  * the link threw on the percent sign.
@@ -4110,8 +4161,8 @@ kase('five inch: the Nationals qualifier, built from an empty canvas', async () 
     /* The tool flies the first bay away from where the course comes from; the plan goes round the flag on its end
      * first, so it is turned round, and entered round that flag with no spiral. */
     await card('Reverse');
-    await card('Spiral down', 'Into it');
-    await card('Right', 'Into it');
+    await card('Flat', 'How');
+    await card('Right', 'Into it round the flag');
     await key(page, 'Escape');
     did();
     await stand('Waypoint', 16, 45);
@@ -4127,7 +4178,7 @@ kase('five inch: the Nationals qualifier, built from an empty canvas', async () 
       await card('Reverse');
     }
     /* Round the north flag, the left hand one as it is flown, spiralling down again. */
-    await card('Spiral down', 'Round the flag');
+    await card('Spiral down', 'How');
     await card('Left', 'Round the flag');
     await key(page, 'Escape');
     did();
@@ -4231,18 +4282,18 @@ kase('five inch: the Nationals qualifier, built from an empty canvas', async () 
     await pick("(e) => e.type === 'flaggedGate' && Math.abs(e.position.x - 30) < 0.01 && Math.abs(e.position.y - 35) < 0.01");
     await page.sleep(400);
     check('the east gate\'s card says what is in front of it: a spiral down round the right hand flag',
-      (await row('Round the flag'))?.join() === 'None,Left,Right*,Spiral down*', (await row('Round the flag'))?.join());
+      (await row('Round the flag'))?.join() === 'None,Left,Right*' && (await row('How'))?.includes('Spiral down*'), `${(await row('Round the flag'))?.join()} ${(await row('How'))?.join()}`);
     await pick('(e) => e.group && e.flagSide');
     await page.sleep(400);
     check('and the wall\'s, that it is entered round the flag on its end with no spiral, and that its other end has none to go round',
-      (await row('Into it round the flag'))?.join() === 'None,Left-,Right*,Spiral down', (await row('Into it round the flag'))?.join());
+      (await row('Into it round the flag'))?.join() === 'None,Left-,Right*' && (await row('How'))?.join() === 'Spiral down,Flat*', `${(await row('Into it round the flag'))?.join()} ${(await row('How'))?.join()}`);
     const wps = () => app("a.doc.elements.filter((e) => e.type === 'waypoint').length");
     const before = await wps();
-    await cardClick(page, 'None', 'Into it');
+    await cardClick(page, 'None', 'Into it round the flag');
     await page.sleep(300);
     /* With nothing there, Spiral down is what the next press makes, which the west gate left on. */
     check('None takes the turn round the flag off, and the row says so', (await wps()) === before - 2
-      && (await row('Into it round the flag'))?.join() === 'None*,Left-,Right,Spiral down*', `${before} then ${await wps()}, ${(await row('Into it round the flag'))?.join()}`);
+      && (await row('Into it round the flag'))?.join() === 'None*,Left-,Right' && (await row('How'))?.includes('Spiral down*'), `${before} then ${await wps()}, ${(await row('Into it round the flag'))?.join()} ${(await row('How'))?.join()}`);
     await key(page, 'KeyZ', 2);
     await page.sleep(300);
     check('and Undo puts it back', (await wps()) === before);

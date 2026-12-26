@@ -37,8 +37,9 @@ const ROAM = 15;
  *   id     the piece's id, which seeds the cat, so a map's cat behaves the
  *          same way every time it is flown
  *   scale  Size: world metres to one of the cat's
- *   y      the ground it lives on. Always the paving: a cat is put on the
- *          ground, never on a roof (the builder seats it there)
+ *   y      the ground it lives on. The paving, which is at nought: a cat is
+ *          put on the ground, never on a roof (the builder seats it there).
+ *          On Earth it is the height of the hill it was put on
  *   box    the square it may wander, Roam each way of where it was put
  *   gates, line   the race's, when the map has one, so it keeps out of a
  *          gate's mouth and lies in wait by the line
@@ -50,7 +51,7 @@ export function mapCatTrack(item, race = null) {
   return {
     id: item.el && item.el.id ? `cat:${item.el.id}` : 'cat',
     scale: size,
-    y: 0,
+    y: (item.el && item.el.position && item.el.position.z) || 0,
     box: {
       x0: item.x - roam,
       x1: item.x + roam,

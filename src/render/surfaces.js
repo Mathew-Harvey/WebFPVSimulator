@@ -555,15 +555,16 @@ export const LAYER = Object.freeze(Object.fromEntries(SURFACES.map((s, i) => [s.
 /*
  * Every tile, one byte a texel, `size` texels square, one after another. Each
  * is settled to an average of exactly 1, and is turned over on the way: the
- * page is drawn from the top down and a wall is read from the ground up.
+ * page is drawn from the top down and a wall is read from the ground up. The
+ * real world has a list of its own (src/maps/earth/drawing.js).
  */
-export function drawSurfaces(size) {
-  const data = new Uint8Array(size * size * SURFACES.length);
+export function drawSurfaces(size, list = SURFACES) {
+  const data = new Uint8Array(size * size * list.length);
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const g = canvas.getContext('2d', { willReadFrequently: true });
-  SURFACES.forEach((surface, layer) => {
+  list.forEach((surface, layer) => {
     g.setTransform(size / S, 0, 0, size / S, 0, 0);
     g.fillStyle = 'rgb(128,128,128)';
     g.fillRect(0, 0, S, S);

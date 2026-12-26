@@ -1290,7 +1290,7 @@ async function scenePilots() {
     try {
       await page.until(`${GATE_PAGE} === 'cover'`, 30000);
       const cover = await page.evaluate(CARD_NAMES);
-      check(`${tag}: the cover has four panels, the Builder last`, cover.length === 4 && /builder/i.test(cover[3]), cover.join(', '));
+      check(`${tag}: the cover has four panels, the Builder last, and the world under them`, cover.length === 5 && /builder/i.test(cover[3]) && /world/i.test(cover[4]), cover.join(', '));
       const coverActs = await page.evaluate("window.__ui.items().filter((i) => i.card).map((i) => i.action)");
       check(`${tag}: the cover's Builder is the builder's door`, coverActs[3] === 'builder', coverActs.join(', '));
       const art = await page.evaluate("(() => { const i = document.querySelector('.gate-page-cover .gate-card-builder img'); return i ? i.getAttribute('src') : ''; })()");

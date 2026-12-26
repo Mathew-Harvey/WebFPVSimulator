@@ -49,7 +49,7 @@
 import { RoomLink } from './link.js';
 import { Peers } from './peers.js';
 import {
-  KIND_POSE, POSE_UP_BYTES, SCALES, decodeFrame, decodePoseAt, encodePose, poseFlags,
+  I16_MAX, KIND_POSE, POSE_UP_BYTES, SCALES, decodeFrame, decodePoseAt, encodePose, poseFlags,
 } from './pose.js';
 import { RemotePilot } from './remote.js';
 
@@ -314,6 +314,13 @@ export class RoomSession {
       return false;
     }
     encodePose(this.up, this.units, Math.round(t), flags, px, py, pz, qx, qy, qz, qw);
+    const out = Math.max(Math.abs(px), Math.abs(py), Math.abs(pz)) * this.units >= I16_MAX;
+    if (out !== Boolean(this.isOut)) {
+      this.isOut = out;
+      if (out) {
+        this.onEvent('far', {});
+      }
+    }
     const viaBoard = this.link.sendPose(this.up);
     const viaLinks = this.peers.send(this.up);
     if (t - this.peerTickAt > PEER_TICK_MS) {

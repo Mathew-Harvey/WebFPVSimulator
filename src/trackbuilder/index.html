@@ -2272,12 +2272,19 @@
         background: var(--panel);
         border: 1px solid var(--edge);
         box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+        /* its height is held to the room there is by placeCard, ui.js */
+        box-sizing: border-box;
+        overflow-y: auto;
+        overscroll-behavior: contain;
       }
       /* Docked to the foot of the stage where there is no room to float it, and
          always on a narrow window. */
       #tb-card.docked { left: var(--s4); right: auto; top: auto; bottom: calc(44px + var(--tb-bar-h, 90px)); }
       .tb-card-head { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s3); }
       /* The heading is the handle the card is dragged by (armCardDrag). */
+      /* and stays put when the card is long enough to scroll */
+      #tb-card .tb-card-head { position: sticky; top: calc(-1 * var(--s3)); z-index: 1; background: var(--panel); }
+      #tb-card .tb-card-actions { position: sticky; bottom: calc(-1 * var(--s4)); z-index: 1; padding: var(--s2) 0; margin-top: var(--s3); background: var(--panel); }
       #tb-card .tb-card-head { cursor: grab; touch-action: none; user-select: none; }
       #tb-card.dragging .tb-card-head { cursor: grabbing; }
       .tb-card-head strong { flex: 1; color: var(--amber); font-size: var(--t-body); }

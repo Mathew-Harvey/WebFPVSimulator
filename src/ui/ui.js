@@ -42,7 +42,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { MAPS, WORLD_ADDED, inSeason, seasonFirst } from '../maps/registry.js';
+import { MAPS, PLACE, WORLD_ADDED, inSeason, seasonFirst } from '../maps/registry.js';
 import {
   createFlightClock, flownPost, noteAsked as noteRateAsked, shouldAsk, subjectOf,
 } from '../share/flown.js';
@@ -1191,17 +1191,7 @@ const scoringBoardBuilt = (where) => 'Scored run: two minutes from the first thi
  * under the bar, where it is the longest.
  */
 function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
-  const built = mapId === 'built' || mapId === 'house' || mapId === 'heads' || mapId === 'bardwell' || mapId === 'warehouse'
-    || mapId === 'goats' || mapId === 'sunny' || mapId === 'drift' || mapId === 'ball' || mapId === 'moto' || mapId === 'dome' || mapId === 'cedar'
-    || mapId === 'towers' || mapId === 'alps' || mapId === 'office' || mapId === 'kaza' || mapId === 'sana'
-    || mapId === 'shiokaze' || mapId === 'factory' || mapId === 'rally' || mapId === 'fmx'
-    || mapId === 'airfield' || mapId === 'touge'
-    || mapId === 'dock'
-    || mapId === 'hotaru' || mapId === 'dunes' || mapId === 'fest' || mapId === 'arctic'
-    || mapId === 'haikyo'
-    || mapId === 'ekimae'
-    || mapId === 'hayate' || mapId === 'park' || mapId === 'concert' || mapId === 'yume' || mapId === 'school'
-    || mapId === 'northpole';
+  const built = mapId !== 'city';
   const where = mapId === 'house' ? "Nick's house"
     : mapId === 'heads' ? "Heads' house"
       : mapId === 'bardwell' ? "Joshua's house"
@@ -1216,7 +1206,7 @@ function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
           : mapId === 'dock' ? 'Kamome Wharf'
           : mapId === 'factory' ? 'Hamakaze Works'
           : mapId === 'shiokaze' ? 'Shiokaze Point'
-            : mapId === 'drift' ? 'Drift Matsuri' : mapId === 'ball' ? 'Quad Ball' : mapId === 'moto' ? 'Ridgeline MX' : mapId === 'ekimae' ? 'Ekimae Drift' : mapId === 'dome' ? 'Bakuon Dome' : mapId === 'dunes' ? 'Kazesuna Dunes' : mapId === 'cedar' ? 'Kodama Onsen' : mapId === 'airfield' ? 'Kazami Airfield' : mapId === 'towers' ? 'Kumoi Towers' : mapId === 'alps' ? 'Raicho Ridge' : mapId === 'kaza' ? 'Kazahana Plain' : mapId === 'sana' ? 'Kirigaoka Sanatorium' : mapId === 'rally' ? 'Tanada RX' : mapId === 'fmx' ? 'Shiroyama FMX' : mapId === 'hotaru' ? 'Hotaru Valley' : mapId === 'fest' ? 'Tonbo Fest' : mapId === 'touge' ? 'Momiji Pass' : mapId === 'haikyo' ? 'Tsukimi Danchi' : mapId === 'hayate' ? 'Hayate Circuit' : mapId === 'concert' ? 'Hanabi Sound' : mapId === 'school' ? 'Midori Gakuen' : (built ? (fromBoard ? 'this map' : 'Your map') : 'the town');
+            : mapId === 'drift' ? 'Drift Matsuri' : mapId === 'ball' ? 'Quad Ball' : mapId === 'moto' ? 'Ridgeline MX' : mapId === 'ekimae' ? 'Ekimae Drift' : mapId === 'dome' ? 'Bakuon Dome' : mapId === 'dunes' ? 'Kazesuna Dunes' : mapId === 'cedar' ? 'Kodama Onsen' : mapId === 'airfield' ? 'Kazami Airfield' : mapId === 'towers' ? 'Kumoi Towers' : mapId === 'alps' ? 'Raicho Ridge' : mapId === 'kaza' ? 'Kazahana Plain' : mapId === 'sana' ? 'Kirigaoka Sanatorium' : mapId === 'rally' ? 'Tanada RX' : mapId === 'fmx' ? 'Shiroyama FMX' : mapId === 'hotaru' ? 'Hotaru Valley' : mapId === 'fest' ? 'Tonbo Fest' : mapId === 'touge' ? 'Momiji Pass' : mapId === 'haikyo' ? 'Tsukimi Danchi' : mapId === 'hayate' ? 'Hayate Circuit' : mapId === 'concert' ? 'Hanabi Sound' : mapId === 'school' ? 'Midori Gakuen' : (built ? (fromBoard || mapId !== 'built' ? 'this map' : 'Your map') : 'the town');
   if (mode === 'off') {
     return `${drawn ? '' : `${SCORING_UNDRAWN} `}${scoringOff(where)} ${built ? scoringMoreBuilt(where) : SCORING_MORE}`;
   }
@@ -1251,6 +1241,10 @@ function otherQuadOffBoard(flownOn) {
   return `Flown on the ${flown}, and this board is for the ${home} the map was built for, so the run stays here.`
     + ` Fly the ${home} for a run that can go up.`;
 }
+
+/* Every other map the board keeps no table for, a real place among them. */
+const HERE_OFF_BOARD = 'The board keeps no runs for this map, so a run flown here stays here.'
+  + ' Fly the town for a run that can go up.';
 
 /* Nick Burns' house is the same place for everybody, like the town, but the
  * board keeps no table for it, and main.js refuses the post the same way. */
@@ -4584,6 +4578,23 @@ function liveListing(mapId) {
  * the seat it was flown from, and only when that seat holds a map: the
  * starter yard and a map from the board are not on it.
  */
+/*
+ * BACK TO THE GLOBE, on the pause and the results of a flight that was
+ * picked on it: the world is flown by going somewhere, and then somewhere
+ * else. The globe leaves its last spot in this tab (GLOBE_KEY,
+ * src/world/page.js), and opens on it again. Not in a room, which another
+ * page would leave.
+ */
+function globeReturnItem(room) {
+  let from = Boolean(PLACE);
+  try {
+    from = from || Boolean(sessionStorage.getItem('webfpv.globe.v1'));
+  } catch (e) {
+    /* no session storage: a place still says it came from there */
+  }
+  return from && !room ? [{ label: 'Back to the globe', action: 'world', note: 'Pick another place to fly.' }] : [];
+}
+
 function builderReturnItem(s, sharedMap) {
   if (s.map === 'custom') {
     const listing = liveListing('custom');
@@ -9692,7 +9703,13 @@ export class Ui {
     const real = realPhysicsFor(s, s.airframe);
     let href = '';
     try {
-      href = String(window.location.href || '').slice(0, 300);
+      /* Never where on Earth somebody is flying: it may be their own street
+       * (?at= and ?place=, src/maps/earth/live.js). */
+      const clean = new URL(window.location.href);
+      clean.searchParams.delete('at');
+      clean.searchParams.delete('place');
+      clean.searchParams.delete('look');
+      href = String(clean.href).slice(0, 300);
     } catch (e) {
       href = '';
     }
@@ -11076,6 +11093,7 @@ export class Ui {
               label: c.label,
               card: c.id,
               art: c.art,
+              arts: c.arts,
               burst: c.burst,
               /* A browser that has never flown is told which door is its
                * first (the owner's pick of 2026-12-22, item 4 of the
@@ -11732,7 +11750,7 @@ export class Ui {
        * filming score (main.js filmFrame). */
       const miniOnly = !this.mapGamePick && !this.fightPick && !this.hostPick;
       /* A map in its season, the North Pole Workshop over Christmas, leads. */
-      const worlds = seasonFirst(MAPS.filter((x) => x.mode === 'freestyle' && !(miniOnly && (x.id === 'goats' || x.id === 'ball' || x.id === 'school'))));
+      const worlds = seasonFirst(MAPS.filter((x) => x.mode === 'freestyle' && !(miniOnly && (x.id === 'goats' || x.id === 'ball' || x.id === 'school')) && (miniOnly || x.id !== 'place')));
       const cards = worlds.length > 1 || !seatedFreestyleMap(s) ? worlds.map((x) => ({
         label: x.name,
         note: x.note,
@@ -12895,6 +12913,7 @@ export class Ui {
         { label: 'Resume', action: 'resume', primary: true },
         { label: 'Restart run', action: 'restart' },
         ...(this.changeMapItem() ? [this.changeMapItem()] : []),
+        ...(this.changeMapItem() ? globeReturnItem(this.roomInfo) : []),
         ...(builder ? [builder] : []),
         ...this.ghostItems(),
         ...(trouble ? [trouble] : []),
@@ -13000,25 +13019,15 @@ export class Ui {
          * be posted, so telling a pilot to fly a trick first, or to switch
          * to Scored, would send them to fix something that is not the
          * reason. */
-        const built = this.settings.map === 'built' || this.settings.map === 'house' || this.settings.map === 'heads'
-          || this.settings.map === 'bardwell' || this.settings.map === 'warehouse' || this.settings.map === 'goats'
-          || this.settings.map === 'sunny' || this.settings.map === 'drift' || this.settings.map === 'ball' || this.settings.map === 'moto'
-          || this.settings.map === 'dome' || this.settings.map === 'cedar' || this.settings.map === 'touge' || this.settings.map === 'towers' || this.settings.map === 'alps'
-          || this.settings.map === 'office' || this.settings.map === 'kaza' || this.settings.map === 'sana'
-          || this.settings.map === 'shiokaze' || this.settings.map === 'factory'
-          || this.settings.map === 'rally'
-          || this.settings.map === 'fmx' || this.settings.map === 'airfield'
-          || this.settings.map === 'dock'
-          || this.settings.map === 'hotaru' || this.settings.map === 'dunes' || this.settings.map === 'fest'
-          || this.settings.map === 'arctic'
-          || this.settings.map === 'haikyo'
-          || this.settings.map === 'ekimae'
-          || this.settings.map === 'hayate' || this.settings.map === 'park' || this.settings.map === 'concert' || this.settings.map === 'yume'
-          || this.settings.map === 'school'
-          || this.settings.map === 'northpole';
+        /* The board keeps runs for the town and for nowhere else (RUN_MAPS in
+         * its src/validate.js), so a map added here is off it from the start.
+         * It was a list of the maps that were off, and the three that were
+         * never put on it offered a post the board then refused. */
+        const built = this.settings.map !== 'city';
         return [
           { label: 'Fly again', action: 'restart', primary: true },
           ...(this.changeMapItem() ? [this.changeMapItem()] : []),
+          ...(this.changeMapItem() ? globeReturnItem(this.roomInfo) : []),
           this.runPosted
             ? {
               label: this.runPosted.improved === false ? 'Your best still stands' : 'Run posted',
@@ -13076,7 +13085,7 @@ export class Ui {
                           : this.settings.map === 'hayate' ? HAYATE_OFF_BOARD
                           : this.settings.map === 'concert' ? CONCERT_OFF_BOARD
                           : this.settings.map === 'northpole' ? NORTHPOLE_OFF_BOARD
-                      : (this.sharedMap ? BOARD_MAP_OFF_BOARD : BUILT_OFF_BOARD)) : (nothing
+                      : this.settings.map === 'built' ? (this.sharedMap ? BOARD_MAP_OFF_BOARD : BUILT_OFF_BOARD) : HERE_OFF_BOARD) : (nothing
                 ? 'A run with no tricks in it is not a score. Fly one and it appears here.'
                 : (run && run.timed === false
                   ? 'Free flight has no clock, so there is nothing for a board to compare it against. Set Scoring to Scored run in the Maps room and fly it again.'
@@ -16991,7 +17000,7 @@ export class Ui {
             id,
             name: it.label,
             note: it.note,
-            thumb: own ? '' : `assets/thumbs/${id === 'built' ? 'yard' : id}.jpg`,
+            thumb: own ? '' : id === 'place' ? 'assets/gate/world-city.jpg' : `assets/thumbs/${id === 'built' ? 'yard' : id}.jpg`,
             /* Its stars, its hours and the day it shipped, so the
              * picker's three orders place it (fetchPopular), and a map in
              * its season first whatever the order, as seasonFirst puts
@@ -17005,7 +17014,7 @@ export class Ui {
         /* A dogfight's or a ribbon cutting's arena picker stamps the two
          * recommended arenas (ARENA_PICKS). */
         const rec = this.arenaPicking() && ARENA_IDS.includes(id);
-        out.push({ ...e, key: it.action, stamp: own ? 'Yours' : rec ? 'Recommended' : '', stampCls: rec ? 'is-official' : '', item: it });
+        out.push({ ...e, ...(id === 'place' ? { unrated: true } : {}), key: it.action, stamp: own ? 'Yours' : rec ? 'Recommended' : '', stampCls: rec ? 'is-official' : '', item: it });
       } else if (it.boardMap) {
         const m = it.boardMap;
         const flown = this.popular && this.popular.map[m.id];
@@ -17122,6 +17131,11 @@ export class Ui {
         return '';
       }
       const here = new URL(window.location.href);
+      if (item.map.id === 'place') {
+        /* where it is, is the whole of it */
+        const q = new URLSearchParams({ map: 'place', at: `${PLACE.lat},${PLACE.lon}`, place: PLACE.name, ...(PLACE.look ? { look: PLACE.look.join() } : {}), fly: '1' });
+        return `${here.origin}${here.pathname}?${q}`;
+      }
       return `${here.origin}${here.pathname}?map=${encodeURIComponent(item.map.id)}&craft=${craftForMap(item.map.id) || '5inch'}&fly=1`;
     }
     return '';
@@ -17152,7 +17166,9 @@ export class Ui {
         ...base, map: t.id, name: t.name || entry.name, way, whoop: way === 'whoop',
       } : null;
     }
-    if (item.map && item.map.id !== 'built' && item.map.id !== 'custom') {
+    /* A place on Earth is nobody else's map: the others would load High
+     * Street. No room there until a room can say where it is. */
+    if (item.map && item.map.id !== 'built' && item.map.id !== 'custom' && item.map.id !== 'place') {
       /* The host's own aircraft: the quad picker lets either fly any world.
        * A map flown on one quad only opens its room on that quad, whatever
        * the host flew last: Midori Gakuen is whoops only (2026-11-08), and
@@ -19547,6 +19563,7 @@ export class Ui {
     this.noteInteraction();
     this.flightClockStep(screen);
     this.screen = screen;
+    document.documentElement.classList.toggle('in-flight', screen === 'flight');
     /* The page's translator is off in the air (src/i18n/i18n.js). A no-op in
      * English and in the browser edition. */
     flightText(screen === 'flight');
@@ -25535,6 +25552,11 @@ export class Ui {
      * pictures. See BUILDER_CARD. */
     if (action === 'builder') {
       window.location.href = 'src/trackbuilder/index.html';
+      return;
+    }
+    /* The globe, a page of its own like the builder (gatepages.js). */
+    if (action === 'world') {
+      window.location.href = 'world.html';
       return;
     }
 

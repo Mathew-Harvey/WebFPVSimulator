@@ -50,7 +50,7 @@ import {
   GROUND_GATE_CENTRE_MAX, STACK2_CENTRE_MIN, STACK3_CENTRE_MIN,
   POLE_FROM_GATE_MIN, POLE_FROM_POLE_MIN, PIPE_OD, ROOM_HEIGHT, envelopeFor, inches,
 } from './racegow.js';
-import { aperturesOf, elementById, elementNormal, kindOf, startPadsOf } from './model.js';
+import { aperturesOf, elementById, elementNormal, kindOf, placeOf, startPadsOf } from './model.js';
 import { GAP_ADVISORY, widestCircle } from '../props/letters.js';
 /* How far the pads' Base may be from their seat before the builder says so.
  * The same number is how far any base may be over what it stands on before
@@ -1047,9 +1047,12 @@ export const SPAWN_CLEAR = OPEN_CLEAR;
  * corner, the frame the author places in. When openSpawn found nowhere
  * open it is the point, and fs-spawn says what it is inside.
  */
-function noStartNote(placed) {
+function noStartNote(placed, doc) {
   const sp = placed.spawn;
   const press = 'Press S and click where they should start.';
+  if (placeOf(doc)) {
+    return `No start pads, so the pilot starts in the street nearest the middle of the plot. ${press}`;
+  }
   if (sp.from === 'open') {
     const x = (sp.x + placed.W / 2).toFixed(1);
     const y = (placed.D / 2 - sp.z).toFixed(1);
@@ -1114,7 +1117,7 @@ export function freestyleReport(doc) {
 
   const pads = startPadsOf(doc);
   if (!pads) {
-    out.push(note('fs-no-start', noStartNote(placed)));
+    out.push(note('fs-no-start', noStartNote(placed, doc)));
   }
   {
     /*

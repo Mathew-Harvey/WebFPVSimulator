@@ -1032,10 +1032,13 @@ export function createPicker(host, opts = {}) {
         : (own ? 'No record posted yet' : 'No times yet'));
     }
     const stars = starsOf(entry.rating);
-    if (bits.length) {
+    /* a place on Earth is nobody's map to rate */
+    if (bits.length && !entry.unrated) {
       line.append(doc.createTextNode(' · '));
     }
-    line.append(make(doc, 'span', 'wp-stars', stars || 'Not rated'));
+    if (!entry.unrated) {
+      line.append(make(doc, 'span', 'wp-stars', stars || 'Not rated'));
+    }
     line.title = line.textContent;
     who.append(line);
     cap.append(who);
@@ -1124,7 +1127,7 @@ export function createPicker(host, opts = {}) {
     sk.append(make(doc, 'span', 'wp-nm'));
     const meta = make(doc, 'span', 'wp-cmeta');
     const stars = starsOf(entry.rating);
-    meta.append(make(doc, 'span', 'wp-stars', stars || '☆☆☆☆☆'));
+    meta.append(make(doc, 'span', 'wp-stars', entry.unrated ? '' : stars || '☆☆☆☆☆'));
     /* The pilot's own best first, because it is the number the card is
      * for: a track flown fifty times used to say nothing about it at all
      * (src/share/mytimes.js). The board's record stays beside it. */

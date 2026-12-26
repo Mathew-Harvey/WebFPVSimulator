@@ -54,10 +54,11 @@ export { MAX_CATS };
  * Every cat the map flies, added to `scene` before the map's programs are
  * warmed. `items` are the placed map's items (./place.js), `race` the map's
  * race or null, `spawn` where a run starts, `colliders` the map's built
- * collider set, `sun` its sun. Returns { cats, update(step), stats() }.
+ * collider set, `sun` its sun, `floorAt(x, z)` the ground where it is not
+ * level. Returns { cats, update(step), stats() }.
  */
 export function addMapCats({
-  scene, items, race = null, spawn = null, colliders = null, shell, lite = false, sun = null,
+  scene, items, race = null, spawn = null, colliders = null, shell, lite = false, sun = null, floorAt = null,
 }) {
   const cats = [];
   const placedCats = items.filter((it) => it.el && it.el.type === 'cat').slice(0, MAX_CATS);
@@ -92,6 +93,10 @@ export function addMapCats({
         }
         try {
           cat.update(step);
+          if (floorAt) {
+            /* real ground is not level, and the cat goes up and down it */
+            cat.mesh.position.y = floorAt(cat.mesh.position.x, cat.mesh.position.z);
+          }
         } catch (e) {
           cat.mesh.userData.broken = true;
           cat.mesh.userData.off = true;

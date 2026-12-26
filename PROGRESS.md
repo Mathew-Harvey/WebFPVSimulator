@@ -89930,6 +89930,15 @@ shoul dbe able to crash into them rather than clip through them".
   that many lines on every preset and in every pipeline, down as well as up.
   Auto is what shipped, to the pixel.
 
+- **The other four** are the surf, GT and drift threads' and have their own
+  entries: the surfer's arms, the stick and the crash wheel, the tyres, and
+  road cars that are solid to whoever drives.
+- src/trackbuilder/selftest.js had failed four lines since 24 December: the way
+  back out of the builder says where it came from now (from=builder) and the
+  test was not told. Told.
+- check:leave over all 75 maps found one thing more, a sign's light ramp left
+  by the dome at every visit: it goes with its paint (src/art/stf.js).
+
 Latency: none by default. A resolution over Auto is more to draw and the row
 says so, one under it is less. The assists switch is a press. The map clean up
 and the light are at the change of a map.
@@ -89969,3 +89978,45 @@ The eight locked spots' teaser films are drawn again with it, 1.42 to 1.63 MB ea
 - Joined with the release branch's assists switch (24f6c234, then 9ae761e2) the scene gttouch failed at five sizes: the switch's own row lay over the start lights, the tips and the gap to the best on phones and on tablets held upright. src/ui/assistchip.js: there the switch stands between less and more, with how much of it there is along its foot. A desk and a tablet on its side keep both rows.
 - Run green on the joined build: minigames-check gt, gtshots, gttouch, gtsound, drivesound, gtwheel, gtquali, gthours, drive, drivetouch; check:loud (the drift car 9.8 dB over a hover, the race car 9.0); gt-check whole on gtring, gtparco and gtmount (1,133, 0 failed) before the join, and stick, pad, hands, grip and cars again after it; lint:preload, lint:i18n, lint:boot. gt, gtshots and check:loud were run before the last change, which is the switch's style on glass only. `npm run verify` not run: no plant, ABI or build change.
 - NOT known: how it feels in a hand and sounds in a room. Nobody has driven it here.
+## 2026-12-26 11:24Z, drift, the cars and vans on a map's roads are solid to whoever drives
+
+Mat, playing `test`: "building a drift track if i put normal cars and vans on it, then i shoul dbe able to
+crash into them rather than clip through them".
+
+What was gone through, looked for first. Every piece in both builders' lists was driven at from eight
+sides in the real page, with a ray along each path to say what is DRAWN in the way: the 13 on the track
+builder's list and the 58 kinds on the map builder's all stop a car, a parked car of any kind among them,
+at any angle. (One path in 2,840 clipped a flag's cloth, beside its pole.) What did not were the vehicles
+that DRIVE a road, all eleven kinds: where they are is a function of the module's clock, so they are in no
+list of what is solid, and only the quad's own physics asked about them.
+
+- `src/car/roadcars.js`, for both car games. On its lane one is solid where it is drawn. Hit, it is a car
+  like the player's, of its own weight and size (a kei 720 kg, a minibus 3,100), with somebody on the brake:
+  shoved, spun, stopped by walls, over if it is hit that way. Two seconds after it has come to rest it drives
+  on down its own lane. One that finds a car stood in its way brakes, waits, and sounds its horn three times.
+- It goes back to where the module has it when both places are out of sight, and all of them do when the
+  driver gets out. The module is never told, so THE QUAD'S OWN HITS ARE WHAT THEY WERE: nothing in the
+  plant, the ABI or the upload changed, and `cars.js` only asks where to draw one.
+- The race car the same (`src/game/anywhere/race.js`; one hook of four lines in `src/game/gt/race.js`).
+- A friend in the room who drives into one throws it here too. Their page tests their own car.
+- The film of a run has them where they were.
+- A battle, and a race with rivals, has the road shut to them: a rival knows its line and other racers and
+  would be in the back of a van on every lap. A free drive, a run, and laps alone have them.
+- A PARKED one stands firm, as a wall does. It is one piece with the map's drawing, so it cannot be moved
+  without another draw or two for every one of them.
+
+What went wrong: this module's first look at which piece is solid was the check's own seating of a race
+track, which has no parked car in it, and said there were none. The world the track is flown in puts it up
+itself (`src/render/scene.js`), so the page was asked instead. `shown` was already the name of something
+in the race game, and the first lap with it threw. A car stood 30 m ahead along the tangent of a bend is not
+in anybody's lane, which cost a while of asking why it was not stopped for.
+
+Checked: `minigames-check --only=anywhere --map=traffic` drives into each of the eleven, from behind at
+86 km/h and from in front, and a race car into four, measured against the car that is drawn. On 097a85f7,
+which is what `test` has, it fails six of its lines, each car 0.9 to 2 m inside; here all pass.
+`check:anywhere` has two new parts in Node, `pieces` (66 kinds from four sides) and `traffic` (every side
+of all eleven, a weight test, driving on, waiting, a friend, a road shut).
+
+Latency: nothing in the flight loop but one comparison and two numbers kept for each road car a drawn frame.
+At the wheel eleven of them cost 4 microseconds a frame in Node, and one that has been hit about what a rival's
+car does, until it lies still. No draw, no triangle, no program more.

@@ -91,6 +91,7 @@ import { SetupSheet, make, resultActs } from '../../ui/gamesheet.js';
 import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress, theRig,
 } from '../../input/rig.js';
+import { RoadCars } from '../../car/roadcars.js';
 import { closePadRow, padRowKey } from '../../ui/padkeys.js';
 import { LOCKED_GO, locked, offer, tracksOf } from '../../share/steamlock.js';
 import { FREE, TRACKS, listsOf } from '../../maps/tracks.js';
@@ -677,6 +678,15 @@ export class Drive {
     this.C = C;
     this.walls = dh.wallsFor ? dh.wallsFor(C) : Walls.of(dh.map.colliders, C);
     room(C, this.walls);
+    if (this.traffic === undefined) {
+      /* the map's own cars and vans, to be run into (../../car/roadcars.js) */
+      this.traffic = dh.tyres ? RoadCars.of(dh.carSet, dh.map.traffic, {
+        tyres: dh.tyres,
+        walls: this.walls,
+        floor: dh.under || ((x, z) => this.floor(x, z)),
+        toot: (k, far) => this.horn.friend(this.sound, k, far),
+      }) : null;
+    }
     seatMarks(C, at);
     this.aid = new Help(C);
     this.hold = new Hold();
@@ -1776,6 +1786,25 @@ export class Drive {
     for (const g of this.dh.guests.list) {
       g.clear = false;
     }
+    if (this.traffic) {
+      this.traffic.putDown();
+    }
+  }
+
+  /* Who the map's traffic has to look out for, the driver first. */
+  about() {
+    const all = this.abouts || (this.abouts = []);
+    all.length = 0;
+    all.push(this.me.car);
+    if (this.pair) {
+      all.push(this.them.car);
+    }
+    for (const g of this.dh.guests.list) {
+      if (g.on) {
+        all.push(g);
+      }
+    }
+    return all;
   }
 
   /* Whether a friend's car can be run into. */
@@ -1821,6 +1850,11 @@ export class Drive {
       this.lineUp(together);
     }
     this.putDown();
+    if (this.traffic) {
+      /* and the road is closed for a battle: a rival has no eyes for a van */
+      this.traffic.show(null);
+      this.traffic.back(battle);
+    }
     me.judge.reset();
     if (!this.splits || this.splits.C !== C) {
       this.splits = new Splits(C);
@@ -3731,6 +3765,10 @@ export class Drive {
     A.steer = rim ? rimAsks(I.rim) : I.steer;
     A.hand = I.hand;
     A.rim = rim ? I.rim : null;
+    const { traffic } = this;
+    if (traffic) {
+      traffic.begin(dt / 1000, this.about());
+    }
     while (this.acc >= CAR_STEP) {
       this.acc -= CAR_STEP;
       this.n += 1;
@@ -3783,6 +3821,18 @@ export class Drive {
         for (const g of this.dh.guests.list) {
           if (this.solid(g)) {
             carToCar(me.car, g, me.hit);
+          }
+        }
+        if (traffic) {
+          traffic.step(CAR_STEP * 2);
+          traffic.meet(me.car, me.hit);
+          if (duel) {
+            traffic.meet(them.car, them.hit);
+          }
+          for (const g of this.dh.guests.list) {
+            if (g.on) {
+              traffic.friend(g);
+            }
           }
         }
       }
@@ -4837,6 +4887,10 @@ export class Drive {
     this.rig.watchMouse(false);
     this.take.dispose();
     this.dh.carSet.hide(false);
+    if (this.traffic) {
+      this.traffic.dispose();
+      this.traffic = null;
+    }
     if (typeof document !== 'undefined') {
       document.body.classList.remove('is-driving');
     }

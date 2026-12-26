@@ -21,7 +21,10 @@
  */
 
 import { circuit, pick, ring } from '../../maps/gtring/course.js';
+import { HIT } from '../../car/carcontact.js';
+import { RoadCars } from '../../car/roadcars.js';
 import { veilInk } from '../../car/veil.js';
+import { newHit } from '../drift/contact.js';
 import { GtGame } from '../gt/gt.js';
 import { circuitHere } from './circuit.js';
 import { Laid } from './laid.js';
@@ -66,11 +69,94 @@ export async function raceHere(kit) {
       this.laid = laid;
       this.tipped = 0;
       this.dh.low = made.low || null;
+      this.traffic = RoadCars.of(made.carSet, made.traffic, {
+        tyres: () => site.tyres(), walls: site.sides, floor: (x, z, y) => ground.under(x, z, y + 0.4),
+      });
+      this.struck = newHit();
       kit.seated(true);
     }
 
+    /*
+     * The map's own cars and vans, to be run into (../../car/roadcars.js). A
+     * race with rivals has the road shut to them: a rival knows the line and
+     * whoever is on it, and nothing of a van that comes the other way.
+     */
+    onRoad(dt) {
+      const { race: R, traffic: T, log } = this;
+      if (R !== this.roadOf) {
+        this.roadOf = R;
+        T.show(null);
+        T.back(R.cars.some((c) => c.bot));
+        R.road = (h) => this.meets(h);
+      }
+      if (log && !log.road) {
+        /* and in the film of it, kept look by look with the rest */
+        const { put, find } = log;
+        log.road = [];
+        log.put = (t, shot) => {
+          put.call(log, t, shot);
+          if (log.road.length < log.n) {
+            log.road.push(T.save());
+          }
+        };
+        log.find = (t, i) => {
+          const k = find.call(log, t, i);
+          const at = log.data[k * log.stride];
+          const to = log.road[k + 1] ? log.data[(k + 1) * log.stride] : at;
+          T.show(log.road[k], log.road[k + 1], to > at ? Math.min(1, Math.max(0, (t - at) / (to - at))) : 0);
+          this.onFilm = true;
+          return k;
+        };
+      }
+      const all = this.abouts || (this.abouts = []);
+      all.length = 0;
+      all.push(this.player.model);
+      for (const c of R.cars) {
+        if (c.guest && c.on) {
+          all.push(c);
+        }
+      }
+      T.begin(dt, all);
+    }
+
+    /* once a tick of the race: they drive on, and whoever they meet is told */
+    meets(h) {
+      const { traffic: T, struck: H, player: c, race: R } = this;
+      T.step(h);
+      for (let i = 1; i < this.abouts.length; i += 1) {
+        T.friend(this.abouts[i]);
+      }
+      if (c.free > 0) {
+        /* just put back: whoever is there is driven out of, as a rival is */
+        T.putDown();
+        return;
+      }
+      H.v = 0;
+      H.rub = 0;
+      if (T.meet(c.model, H) && H.v > 0) {
+        HIT.x = H.x;
+        HIT.y = H.y;
+        HIT.z = H.z;
+        HIT.nx = H.nx;
+        HIT.nz = H.nz;
+        HIT.push = H.push;
+        HIT.hard = H.v;
+        HIT.scrape = H.rub;
+        HIT.road = false;
+        R.knock(c, null, H.v);
+      }
+    }
+
     frame(dtMs, ch, paused) {
+      const { traffic } = this;
+      this.onFilm = false;
+      if (traffic && this.race && this.player && this.player.model) {
+        this.onRoad(this.state === 'race' && !paused ? Math.min(0.1, dtMs / 1000) : 0);
+      }
       super.frame(dtMs, ch, paused);
+      if (traffic && !this.onFilm) {
+        traffic.show(null);
+      }
       const m = this.state === 'race' && !paused && this.player && this.player.model;
       if (m) {
         /* off the map, or on its side and going nowhere: put back unasked */
@@ -84,6 +170,9 @@ export async function raceHere(kit) {
 
     dispose() {
       super.dispose();
+      if (this.traffic) {
+        this.traffic.dispose();
+      }
       kit.seated(false);
       if (this.laid) {
         this.laid.dispose();

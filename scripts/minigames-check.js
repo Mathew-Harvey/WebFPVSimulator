@@ -7914,7 +7914,12 @@ async function sceneAnywhere() {
   const setUp = (until) => until(`${R} return Boolean(r && r.state === 'garage' && document.querySelector('.gs.is-setup .gs-go'));`, 90000);
   const BOT = `const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); const bot = new DriftBot(r.C, planOf(r.C, 1), 3);
     ${BARE} r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };`;
+  /* one of them by itself: --only=anywhere --map=traffic */
+  const one = (process.argv.find((a) => a.startsWith('--map=')) || '').slice(6);
   const run = async (name, id, go) => {
+    if (one && one !== id) {
+      return;
+    }
     console.log(`anywhere: ${name}`);
     const at = await open(id);
     try {
@@ -7925,6 +7930,67 @@ async function sceneAnywhere() {
       await at.page.close();
     }
   };
+
+  /* Every ordinary car a pilot can put on a road, driven into from behind and
+   * from in front: a car went clean through all of them (2026-12-26). It is
+   * measured against the car that is DRAWN, wherever that comes from. */
+  await run('the cars and vans on its roads', 'traffic', async ({ ev, until, b }) => {
+    await b();
+    await setUp(until);
+    /* nothing drawn: this is about where things are, and it goes ten times as fast */
+    await ev("const P = WebGL2RenderingContext.prototype; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) P[k] = function () {}; return 1;");
+    const RAM = `
+      const box = (x, z, hx, hz, l, w) => ({ x, z, hx, hz, l: l / 2, w: w / 2 });
+      const deep = (p, q) => { let least = 99; for (const [ux, uz] of [[p.hx, p.hz], [-p.hz, p.hx], [q.hx, q.hz], [-q.hz, q.hx]]) {
+        const on = (o) => o.l * Math.abs(o.hx * ux + o.hz * uz) + o.w * Math.abs(-o.hz * ux + o.hx * uz);
+        least = Math.min(least, on(p) + on(q) - Math.abs((p.x - q.x) * ux + (p.z - q.z) * uz)); } return least; };
+      const ram = async (car, them, way, speed) => {
+        const root = them.root; const at = () => { const a = root.rotation.y; return box(root.position.x, root.position.z, Math.cos(a), -Math.sin(a), them.length, them.width); };
+        const q = at(); const back = way > 0 ? -12 : 20;
+        if (car.world.ground.forget) car.world.ground.forget(root.position.y);
+        car.reset({ x: q.x + q.hx * back, z: q.z + q.hz * back, hx: q.hx * way, hz: q.hz * way, speed });
+        let most = 0; let gone = 0;
+        for (let n = 0; n < 400 && gone < 2.2; n += 1) {
+          const was = performance.now(); await new Promise((f) => requestAnimationFrame(f)); gone += Math.min(0.1, (performance.now() - was) / 1000);
+          const t = at(); most = Math.max(most, deep(box(car.x, car.z, car.hx, car.hz, car.spec.length, car.spec.width), t));
+        }
+        return most;
+      };
+      const said = (o) => o.map((q) => q.name + ' ' + q.most.toFixed(2) + ' m in').join(', ');`;
+    const all = (into, way, speed, which) => ev(`${R} ${RAM} const out = []; const car = ${into};
+      for (const them of r.dh.carSet ? r.dh.carSet.cars : window.__cars) { if (${which}) { if (r.traffic) { r.traffic.back(); await new Promise((f) => setTimeout(f, 250)); } out.push({ name: them.style, most: await ram(car, them, ${way}, ${speed}) }); } }
+      return JSON.stringify({ n: out.length, bad: said(out.filter((q) => q.most > 0.7)) });`).then(JSON.parse);
+    await ev(`${R} r.begin('free'); if (r.lesson) r.lesson.skip && r.lesson.skip(); r.readHands = function () { Object.assign(this.me.input, { throttle: 0.4, brake: 0, steer: 0, hand: 0, clutch: 0 }); }; r.state = 'run'; r.held = false; window.__cars = r.dh.carSet.cars; return 1;`);
+    let got = await all('r.me.car', 1, 24, 'true');
+    check('driven into from behind, none of the eleven is gone through', got.n === 11 && !got.bad, got.bad || `${got.n}`);
+    got = await all('r.me.car', -1, 14, 'true');
+    check('nor from in front', got.n === 11 && !got.bad, got.bad || `${got.n}`);
+    const hits = await ev(`${R} return Boolean(r.traffic) && r.traffic.list.filter((t) => t.car).length;`);
+    check('and every one of them was thrown by it', hits === 11, String(hits));
+    /* one that finds a car stood in its lane */
+    const wait = JSON.parse(await ev(`${R} r.traffic && r.traffic.back(); ${BARE} r.readHands = function () { Object.assign(this.me.input, { throttle: 0, brake: 1, steer: 0, hand: 1, clutch: 1 }); };
+      await new Promise((f) => setTimeout(f, 300)); const c = r.me.car; const them = window.__cars[2]; const p = them.root.position;
+      const M = r.dh.carSet && window.__downhill().map.traffic; const P = M.roads[M.vehicles.find((v) => v.slot === them.slot).road].points; const near = (x, z) => P.reduce((k, q, i) => (Math.hypot(q.x - x, q.z - z) < Math.hypot(P[k].x - x, P[k].z - z) ? i : k), 0);
+      let i = near(p.x, p.z); for (let m = 0; m < 28; i = (i + 1) % P.length) m += Math.hypot(P[(i + 1) % P.length].x - P[i].x, P[(i + 1) % P.length].z - P[i].z);
+      const q = P[(i + 1) % P.length]; const l = Math.hypot(q.x - P[i].x, q.z - P[i].z); c.world.ground.forget(p.y); c.reset({ x: P[i].x, z: P[i].z, hx: (q.x - P[i].x) / l, hz: (q.z - P[i].z) / l, speed: 0 }); r.putDown(); r.me.hit.n = 0; let hard = 0; let t = 0;
+      while (t < 6) { const was = performance.now(); await new Promise((f) => requestAnimationFrame(f)); t += Math.min(0.1, (performance.now() - was) / 1000); hard = Math.max(hard, c.speed); }
+      return JSON.stringify({ hard, gap: Math.hypot(p.x - c.x, p.z - c.z) });`));
+    check('one that finds a car stood in its way stops short of it', wait.hard < 0.5 && wait.gap > 4.2 && wait.gap < 12, JSON.stringify(wait));
+    const film = await ev(`${R} return r.take.r ? r.take.r.length === r.take.t.length && r.take.t.length > 5 : false;`);
+    check('the film has them where they were', film);
+    /* the race cars, by themselves on it */
+    await b();
+    await until('return !window.__ride();', 8000);
+    await ev('await new Promise((f) => setTimeout(f, 300)); return 1;');
+    const home = await ev('return window.__cars.every((c) => !c.on || Math.hypot(c.root.position.x - c.x, c.root.position.z - c.z) < 0.01 && c.root.rotation.x === 0);');
+    check('with nobody at the wheel they are where a quad meets them', home);
+    await ev("window.__ui.rideWheels = 'race'; window.__ui.rideAsk = true; return 1;");
+    await until(`${R} return Boolean(r && r.state === 'garage' && r.drive && !r.linking);`, 90000);
+    await ev(`${R} r.drive(true); r.hands.read = () => Object.assign(r.none || (r.none = {}), { throttle: 0.3, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, rim: null }); return 1;`);
+    await until(`${R} return Boolean(r.player && r.player.model && r.race.clock > 0);`, 20000);
+    got = await all('r.player.model', 1, 26, "['kei', 'van', 'boxtruck', 'minibus'].includes(them.style)");
+    check('nor does a race car go through one', got.n === 4 && !got.bad, got.bad || `${got.n}`);
+  });
 
   await run('a map with a lap in it', 'levels', async ({ page, ev, until, b }) => {
     const early = await ev("return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /game\\/(anywhere\\/(?!attach)|gt\\/|drift\\/(drive|take|bot|hud|attach))|gtring\\/cars|car\\/(carmodel|carsound)/.test(n)).map((n) => n.split('/src/')[1]).join(' ')");

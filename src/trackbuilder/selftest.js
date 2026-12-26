@@ -14362,13 +14362,13 @@ async function suiteMenus() {
 
   /* ---- the way back, and Fly (1.24, 5.2a) ---- */
   check('Back to the simulator from a five inch track: the custom track, on the five inch, not flying',
-    simulatorLink(full) === '../../index.html?map=custom&craft=5inch', simulatorLink(full));
+    simulatorLink(full) === '../../index.html?map=custom&craft=5inch&from=builder', simulatorLink(full));
   check('from a whoop track: the custom track, on the whoop',
-    simulatorLink(whoop) === '../../index.html?map=custom&craft=whoop65', simulatorLink(whoop));
+    simulatorLink(whoop) === '../../index.html?map=custom&craft=whoop65&from=builder', simulatorLink(whoop));
   check('from a map: the built map, on the five inch',
-    simulatorLink(map) === '../../index.html?map=built&craft=5inch', simulatorLink(map));
-  check('no way back carries fly=1, and Fly is the same address with it',
-    [full, whoop, map].every((d) => !/fly=/.test(simulatorLink(d)) && simulatorLink(d, { fly: true }) === `${simulatorLink(d)}&fly=1`));
+    simulatorLink(map) === '../../index.html?map=built&craft=5inch&from=builder', simulatorLink(map));
+  check('no way back carries fly=1, and Fly is the same address with it in place of where it came from',
+    [full, whoop, map].every((d) => !/fly=/.test(simulatorLink(d)) && simulatorLink(d, { fly: true }) === simulatorLink(d).replace('&from=builder', '&fly=1')));
 
   /* ---- the names Publish refuses (4.3) ---- */
   const refused = ['Untitled track', 'Untitled map', 'untitled  TRACK', '  Untitled map  ', '', '   ', null, undefined];

@@ -39,6 +39,7 @@ import { climateOf } from './climate.js';
 import { seeded } from './styles.js';
 import { lieOf } from './plan.js';
 import { RANK, useOf } from './uses.js';
+import { rocksOf } from './rocks.js';
 import { marksOf, offSpan, onSpan } from './landmarks.js';
 
 const RAD = Math.PI / 180;
@@ -654,6 +655,7 @@ export class World {
       }
     }
     this.stacked(T);
+    T.rocks = T.water.length ? rocksOf(T, this.where((T.water[0].box[0] + T.water[0].box[2]) / 2, (T.water[0].box[1] + T.water[0].box[3]) / 2), inRing, area2) : [];
     this.tiles.set(`${i},${j}`, T);
     return T;
   }
@@ -913,6 +915,12 @@ export class World {
 
   /* What a layer has in a box. A line or a field cut by a tile's edge runs
    * a little into the next, so some comes twice, and lies on itself. */
+  /* The rocks in the sea near a box, but for one a pilot was put down on. */
+  rocks(box) {
+    const s = this.spawn;
+    return this.find('rocks', box).filter((q) => !s || !inRing(q.ring, s.x, s.y));
+  }
+
   find(layer, box) {
     const out = [];
     for (const [i, j] of this.tilesOf(box)) {
@@ -1396,6 +1404,10 @@ export class World {
       const made = new Set(b.houses);
       const own = [...buildings, ...b.houses].filter((h) => holds(box, (h.box[0] + h.box[2]) / 2, (h.box[1] + h.box[3]) / 2));
       b.lots = lotsOf({ region, houses: own, made, ways: lane, lived, inRing, taken, streets, out: b });
+      /* nobody fences a lane off that people walk down */
+      const walks = new Taken();
+      this.find('paths', wide).forEach((w) => ribbon(w.line, w.w).forEach((q) => walks.add(q)));
+      b.fences = b.fences.filter((f) => !walks.hits(ribbon([f.a, f.b], 0.3)[0]));
       /* most of it houses with ground round them: gardens and no paving */
       b.green = !close && own.filter((h) => h.home).length > own.length * 0.4;
       b.close = close;
@@ -1466,12 +1478,13 @@ export class World {
     const houses = this.buildings(box, 30).map((b) => grown(b.box, 2.2));
     /* and the ground a landmark stands on: nothing grows in an arena */
     const marks = marksOf(this).filter((m) => !m.span && holds(grown(wide, m.reach), ...m.c));
+    const rocks = this.rocks(wide);
     const inside = (f, x, y) => holds(f.box, x, y) && inRing(f.rings[0], x, y) && !f.rings.slice(1).some((r) => inRing(r, x, y));
     return {
       green: this.find('green', wide),
       wet: (x, y) => water.some((f) => inside(f, x, y)),
       homes: (x, y) => homes.some(([b, r]) => holds(b, x, y) && inRing(r, x, y)),
-      taken: (x, y, more = 0) => marks.some((m) => Math.hypot(m.c[0] - x, m.c[1] - y) < m.reach + more) || houses.some((b) => holds(more ? grown(b, more) : b, x, y)) || lines.some((w) => holds(more ? grown(w.box, more) : w.box, x, y) && near(w, x, y, (w.clear ?? 1.6) + more)),
+      taken: (x, y, more = 0) => rocks.some((q) => holds(q.box, x, y) && inRing(q.ring, x, y)) || marks.some((m) => Math.hypot(m.c[0] - x, m.c[1] - y) < m.reach + more) || houses.some((b) => holds(more ? grown(b, more) : b, x, y)) || lines.some((w) => holds(more ? grown(w.box, more) : w.box, x, y) && near(w, x, y, (w.clear ?? 1.6) + more)),
     };
   }
 
@@ -1595,7 +1608,8 @@ export class World {
     const houses = this.buildings(box, 30);
     const marks = marksOf(this).filter((m) => !m.span && holds(grown(box, m.reach), ...m.c));
     const walled = (x, y) => houses.some((b) => holds(grown(b.box, 1), x, y) && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([p, q]) => inRing(b.p, x + p, y + q)));
-    const free = (x, y) => !walled(x, y) && !lines.some((w) => holds(w.box, x, y) && near(w, x, y, w.clear ?? 0.9)) && !marks.some((m) => Math.hypot(m.c[0] - x, m.c[1] - y) < m.reach);
+    const rocks = this.rocks(box);
+    const free = (x, y) => !walled(x, y) && !rocks.some((q) => holds(q.box, x, y) && inRing(q.ring, x, y)) && !lines.some((w) => holds(w.box, x, y) && near(w, x, y, w.clear ?? 0.9)) && !marks.some((m) => Math.hypot(m.c[0] - x, m.c[1] - y) < m.reach);
     const crops = this.fields(box);
     const out = [];
     let none = 0;
@@ -1752,7 +1766,8 @@ export class World {
     /* a long house askew has a box far wider than itself, so what stands in
      * the way of a view is asked of its walls */
     const walled = (x, y) => about.some((b) => holds(b.box, x, y) && inRing(b.p, x, y));
-    const free = (x, y) => !houses.some((b) => holds(b, x, y)) && !this.wet(x, y);
+    const rocks = this.find('rocks', box);
+    const free = (x, y) => !houses.some((b) => holds(b, x, y)) && !this.wet(x, y) && !rocks.some((q) => holds(grown(q.box, 4), x, y));
     const marks = marksOf(this).filter((m) => Math.hypot(...m.c) < 2500).sort((a, b) => Math.hypot(...a.c) - Math.hypot(...b.c));
     const to = look ? this.plan(...look) : marks.length ? marks[0].c : null;
     const seen = (x, y) => {

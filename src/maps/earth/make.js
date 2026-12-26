@@ -38,6 +38,7 @@ import { beach } from './beach.js';
 import { bands, terraces } from './terrace.js';
 import { boats } from './boats.js';
 import { docks } from './docks.js';
+import { rockOf } from './rocks.js';
 import { inRing, ribbon } from './live.js';
 import { seeded } from './styles.js';
 import { CELL, Patch } from './land.js';
@@ -879,6 +880,9 @@ function stand(world, S, I, inside, level, box) {
   const whole = new Mason(S, I, inside, 0);
   for (const m of landmarksNear(world, box)) {
     buildLandmark(whole, world, m);
+  }
+  for (const s of world.rocks(box)) {
+    rockOf(whole, s, world.ground(...s.c) < 2 ? world.ground(...s.c) : -world.sea);
   }
   const M = new Mason(S, I, inside, level);
   spans(M, world, box);

@@ -80538,3 +80538,17 @@ rainforest, the primids the red sea , hawaii".
 - Went wrong: `??` and `||` in one expression is a syntax error, and the first pictures were black for it.
 - Latency: a lookup in the worker once a square; the same shapes, so no change to a frame is expected and none was measured.
 - check:live (four new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 8:12 AM (Perth): rocks in the sea, and a fence in the way
+
+- Ha Long Bay and Phang Nga were lawns at the water's edge: the heights are thirty metres apart and the rocks are no wider. A small
+  island there with nobody on it is now stood up from its outline (`src/maps/earth/rocks.js`, new): sheer, worn in at the tide,
+  streaked, a wood on top, solid to the top. How high is a guess from how wide. Only in seven boxes of sea where such rocks
+  are (Ha Long, the Andaman coast, Ang Thong, El Nido, Raja Ampat, Palau); an island a tile's edge cuts is still flat, and so is one with a
+  path on it, the famous neighbour of Ko Tapu among them.
+- In Bergen a garden fence stood across a lane and on the take off. Fences only asked about roads; one that touches a walking
+  path is not put up now (world.js). Seen in Bergen; no check of its own.
+- Went wrong: the first rocks were striped like pots, one colour a storey. The colour goes by the rib now.
+- Latency, by proxy: about 80 to 96k triangles a frame and 27 to 30 calls on High among the rocks, which is far less than a
+  town. A few point in ring tests a tree in the worker, nothing a frame.
+- check:live (three new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

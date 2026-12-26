@@ -1061,6 +1061,39 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(walls(35.687, -105.94).filter((q) => q.roof === 'flat').length > 40, 'Santa Fe has flat roofs');
 }
 
+/* the rocks of Ha Long, which the heights do not know */
+{
+  const bay = (lat, lon, more = {}) => {
+    const w = new World(lat, lon);
+    w.tall = () => 0;
+    w.face(0);
+    const [i, j] = w.tileAt(0, 0);
+    const u = (list) => list.map(([x, y]) => { const [e, n] = w.east(x, y); return [w.X + e / w.m - i, w.Y - n / w.m - j]; });
+    const sea = { type: 3, tags: { class: 'ocean' }, lines: [[[0, 0], [1, 0], [1, 1], [0, 1]], u([[60, 60], [100, 60], [100, 100], [60, 100]])] };
+    w.tilesOf([-500, -500, 500, 500]).forEach(([a, b]) => w.give(a, b, a === i && b === j ? { water: [sea], ...more } : {}));
+    w.begin();
+    return w;
+  };
+  const w = bay(20.88, 107.12);
+  const [s] = w.rocks([-400, -400, 400, 400]);
+  say(w.rocks([-400, -400, 400, 400]).length === 1 && s.h > 25 && !w.rocks([200, 200, 400, 400]).length, 'a small island of Ha Long is a rock as high as it is wide', s && s.h.toFixed());
+  say(bay(51.2, -4.6).rocks([-400, -400, 400, 400]).length === 0, 'and one off Lundy is what the survey says it is');
+  const [i, j] = [0, 1].map((k) => Math.floor(s.c[k] / LEAF));
+  const m = make(w, 0, i, j, 'low');
+  /* nine numbers a solid, a box's corners from the third */
+  let out = 0;
+  let top = 0;
+  for (const l of m.solids) {
+    for (let k = 0; k < l.length; k += 9) {
+      if (l[k + 1] === 1) {
+        out = Math.max(out, 60 - l[k + 2] , l[k + 5] - 100, 60 + l[k + 7], -l[k + 4] - 100);
+        top = Math.max(top, l[k + 6]);
+      }
+    }
+  }
+  say(out < s.h * 0.2 && top > s.h * 0.9, 'it is solid to its top and no wider than its outline', [out, top, s.h].map((v) => v.toFixed(1)).join());
+}
+
 /* the mountains of fire, and what a machine takes for a roof on one */
 {
   const at = (lat, lon, tall, seen) => {

@@ -382,6 +382,7 @@
     'src/maps/earth/pages.js',
     'src/maps/earth/plan.js',
     'src/maps/earth/rises.js',
+    'src/maps/earth/rocks.js',
     'src/maps/earth/spans.js',
     'src/maps/earth/start.js',
     'src/maps/earth/stream.js',

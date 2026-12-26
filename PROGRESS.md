@@ -89830,3 +89830,55 @@ bugs, then write tests to lock down what you are sure is solid code".
 - **Not done.** Nobody has flown it. Far out at sea, past the land that has come, it is still the start.
 - **Latency:** one look up a frame on Earth, 0.0002 ms here in software, and no draw. 7 KB for a square with water in it, none for one without. No other map runs any of it.
 - Pass: earth-fly (with a lake of its own), earth-build, world-walk, live, earth, `check:water`, lint:boot, lint:preload, lint:quality. Looked at on a plan in Fremantle's harbour and on the Thames at the footbridge.
+
+## 2026-12-26, evening: what stays behind, and the owner's six notes
+
+**The yard was never given back.** The thread that joined Fly the Earth saw
+`check:drawn` fail its last line on `test` before its join and after. Real, and
+ours: `src/game/drift/attach.js` freed its cars with `this.past.dispose()`, and
+`src/game/anywhere/attach.js` calls that function by itself, so it threw. The
+throw was swallowed in `syncWorld` and everything after it in the yard's clean
+up, all of its shapes and pictures, stayed on the card at every visit. It would
+have been any map of a pilot's with a drift car on it. `dh` and not `this` now,
+and `syncWorld` says so when a clean up throws.
+
+**The quad was lit by the last hill.** `check:leave` (new,
+`scripts/leave-check.js`: every map visited, a little of its game played, left,
+and asked what is still uploaded) found a shadow map of the first visit back on
+the card at the second. The quad's paint goes from map to map, three finds its
+program made and does not call onBeforeCompile again, so what it reads from was
+still the first map's: its sun, its tint and a shadow map that had been let go.
+`lit` in `src/maps/downhill/light.js` hands it the new map's. Seen on the bikes'
+hills; the surf and the circuits wear the same light.
+
+Two things the check got wrong first, and what it does now: a partner's sign
+asks to be told of its own dispose, so it was counted without having been drawn;
+and what the page keeps (the propellers in front of the pilot) is one of a kind
+where a leak is one more each time, so a leak is the same thing left by both of
+two visits.
+
+**The owner, playing `test`, 10:47Z**: "gt - it should be easier to turn the
+driver assists on or off / in graphics i should be able to set the resolution as
+well as graphics pre set / on controller with assists turn off the stick has too
+much expo sensitivy and thte wheel animaiton turns ttoo fast in a crash , its a
+bit crazy. / the tyre squeeling should match what the tyres are acttually doing,
+not just ta default sound / in surfing the surfers arms are crossed up when
+carving / building a drift track if i put normal cars and vans on it, then i
+shoul dbe able to crash into them rather than clip through them".
+
+- **Assists**: one switch, X, the pad's down, a press on the box on the road,
+  the first row of what is set in the pause, and a row of the set up page. It
+  comes back on as much as it was. How much is its own row, there while it is
+  on. With it off a GT car's pause has ABS and traction control. On the way:
+  1 to 4 changed traction control and the balance in the settings and not on the
+  car being driven, which had them from the next race. The check had put them on
+  the car itself, by hand, and passed; it no longer does.
+- **Resolution** right under Graphics, in place of Picture size four rows
+  further down with three words nobody took for one: Auto, 720p, 900p, 1080p,
+  1440p, 4K, as many as the screen has the lines for, and Native. A number is
+  that many lines on every preset and in every pipeline, down as well as up.
+  Auto is what shipped, to the pixel.
+
+Latency: none by default. A resolution over Auto is more to draw and the row
+says so, one under it is less. The assists switch is a press. The map clean up
+and the light are at the change of a map.

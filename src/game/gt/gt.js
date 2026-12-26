@@ -223,6 +223,8 @@ function readPrefs(id) {
     rivals: int(p.rivals, RIVALS.length, 4),
     level: step(p.level, LEVELS_WERE, LEVELS.length),
     help: step(p.help, HELP_WERE, HELP.length),
+    /* how much there was of it when it was last on */
+    helpOn: int(p.helpOn, MANUAL, 0),
     grid: int(p.grid, GRIDS.length, 0),
     rolls: int(p.rolls, STARTS.length, 0),
     next: old ? -1 : int(p.next, LEVELS.length, -1),
@@ -383,7 +385,7 @@ export class GtGame {
     this.nowhere = new Nowhere();
     this.hud = root ? new Hud(root) : null;
     if (this.hud) {
-      this.hud.assists = new AssistChip(this.hud.race, (d) => this.assist(d));
+      this.hud.assists = new AssistChip(this.hud.race, (d) => this.assist(d), () => this.toggleAssists());
     }
     this.cam = [0, 0, 0, 0, 0, 1];
     this.quat = new THREE.Quaternion();
@@ -694,14 +696,21 @@ export class GtGame {
     }
     rows.push({
       name: 'Assists',
-      value: HELP[p.help].name,
-      level: [HELP.length - 1 - p.help, HELP.length - 1],
+      value: p.help === MANUAL ? 'Off' : 'On',
       small: HELP[p.help].about,
       keep: true,
-      turn: (d) => {
-        p.help = clamp(p.help - Math.sign(d), 0, HELP.length - 1);
+      turn: () => {
+        this.flip();
       },
-    }, ...(p.help === MANUAL ? [
+    }, ...(p.help === MANUAL ? [] : [{
+      name: 'How much help',
+      value: HELP[p.help].name,
+      level: [MANUAL - p.help, MANUAL],
+      keep: true,
+      turn: (d) => {
+        p.help = clamp(p.help - Math.sign(d), 0, MANUAL - 1);
+      },
+    }]), ...(p.help === MANUAL ? [
       ['tc', 'Traction control', 'Less lets the back slide on the power'],
       ['abs', 'ABS', 'Without it a stamp on the pedal locks the wheels'],
       ['bias', 'Brake balance', 'Back turns in better, forward is steadier'],
@@ -1698,7 +1707,7 @@ export class GtGame {
 
   /* The controls for the hands there are, at the foot of the set up page. */
   keysText() {
-    const more = 'V camera, C look back, R back on the track, M and N assists, G ghost.';
+    const more = 'V camera, C look back, R back on the track, X assists, G ghost.';
     const c = this.rig.cfg;
     const kind = drivenWith(this.rig, this.device);
     const on = this.rig.hints(kind, 'view', 'back', 'restart', 'help', 'less', 'ghost', 'pause');
@@ -1775,6 +1784,10 @@ export class GtGame {
     this.prefs.sets[this.prefs.car] = q;
     if (id === 'wing') {
       return;
+    }
+    /* the car being driven, and not only the next one */
+    if (this.race && this.driving && !this.player.bot && this.prefs.help === MANUAL) {
+      setCar(this.player.model, q);
     }
     /* and it comes up on the dash, as it does in the real ones */
     this.setNow = id;
@@ -5000,6 +5013,10 @@ export class GtGame {
       this.hud.tell(this.prefs.help === MANUAL ? `${set[2]}: ${this.setSaid(set[0])}` : 'Only with assists at Race car only', 1600);
       return true;
     }
+    if (code === 'KeyX') {
+      this.toggleAssists();
+      return true;
+    }
     if (code === 'KeyM' || code === 'KeyN') {
       this.assist(code === 'KeyM' ? 1 : -1);
       return true;
@@ -5052,7 +5069,10 @@ export class GtGame {
     return {
       keys: ['', 'keys', 'mouse', 'touch', 'radio'].includes(this.hands.who),
       'ride-cam': this.camMode === 'friend' ? 'A friend' : CAM_NAMES[p.cam],
-      'ride-mode': HELP[p.help].name,
+      'ride-assists': p.help === MANUAL ? 'Off' : 'On',
+      'ride-mode': p.help === MANUAL ? false : HELP[p.help].name,
+      'ride-abs': p.help === MANUAL ? this.setSaid('abs') : false,
+      'ride-tc': p.help === MANUAL ? this.setSaid('tc') : false,
       'ride-steady': p.line ? 'On' : 'Off',
       'ride-ghost': this.who() === 3 && this.rival ? this.rival.name : GHOSTS[this.who()],
       /* only of practice, which has no results to have them on */
@@ -5062,7 +5082,29 @@ export class GtGame {
 
   /* the pause page's rows: the help, the line on the road, the ghost */
   toggleMode() {
-    this.setHelp((this.prefs.help + 1) % HELP.length);
+    this.setHelp((this.prefs.help + 1) % MANUAL);
+  }
+
+  /* All of it off, or back on as much as there was. */
+  flip() {
+    const p = this.prefs;
+    if (p.help === MANUAL) {
+      p.help = p.helpOn;
+    } else {
+      p.helpOn = p.help;
+      p.help = MANUAL;
+    }
+    return p.help;
+  }
+
+  toggleAssists() {
+    this.setHelp(this.flip());
+  }
+
+  /* The pause's two for a car with none of it on. */
+  toggleSet(id) {
+    this.turnSet(id, id === 'tc' && this.set.tc >= TC_MOST ? -TC_MOST : 1);
+    this.save();
   }
 
   /* One more assist or one fewer, on the road. */
@@ -5080,12 +5122,15 @@ export class GtGame {
     if (this.hud) {
       const who = this.hud.assists.hands(this.hands.who, this.rig);
       const n = HELP.length - 1;
-      this.hud.assists.set(n - this.prefs.help, n, HELP[this.prefs.help].name, who === 'touch' ? ['', ''] : ['less', 'help'].map((id) => this.rig.word(id, who === 'radio' || !who ? 'keys' : who)));
+      this.hud.assists.set(n - this.prefs.help, n, HELP[this.prefs.help].name, who === 'touch' ? ['', '', ''] : ['less', 'help', 'assists'].map((id) => this.rig.word(id, who === 'radio' || !who ? 'keys' : who)));
     }
   }
 
   setHelp(to) {
     this.prefs.help = to;
+    if (to !== MANUAL) {
+      this.prefs.helpOn = to;
+    }
     this.save();
     this.chipped();
     if (this.race && this.driving) {
@@ -5095,7 +5140,7 @@ export class GtGame {
       this.lapGhost = [];
       this.recall();
     }
-    this.say(HELP[this.prefs.help].name);
+    this.say(to === MANUAL ? 'Assists off' : HELP[to].name);
   }
 
   toggleSteady() {

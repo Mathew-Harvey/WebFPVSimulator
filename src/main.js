@@ -9675,7 +9675,10 @@ export async function boot({ loading, bootStart, mapId }) {
       }
       view.dispose();
     } catch (e) {
-      /* Already gone, or the last swap never produced a world. */
+      /* Already gone, or the last swap never produced a world. Or a fault in
+       * the giving back itself, which leaves the rest of that world on the
+       * card and says nothing: said here, for scripts/leave-check.js. */
+      console.warn('world: not all of the last one was given back', e);
     }
     /* three.js keeps the lists it draws from, a scene's things in a row, and
      * never empties the end of a row that got shorter: the map before this
@@ -12506,7 +12509,7 @@ export async function boot({ loading, bootStart, mapId }) {
         }
         return;
       }
-      if (inRoom && rideGame && /^(Key[RVCMQEWASDOF]|Arrow\w+|Space|Minus|Equal)$/.test(code)) {
+      if (inRoom && rideGame && /^(Key[RVCMXQEWASDOF]|Arrow\w+|Space|Minus|Equal)$/.test(code)) {
         if (!repeat) {
           rideGame.key(code);
         }
@@ -13393,6 +13396,10 @@ export async function boot({ loading, bootStart, mapId }) {
           ui.renderMenu();
         }
       });
+    } else if (rideGame && what === 'assists' && rideGame.toggleAssists) {
+      rideGame.toggleAssists();
+    } else if (rideGame && (what === 'abs' || what === 'tc') && rideGame.toggleSet) {
+      rideGame.toggleSet(what);
     } else if (rideGame && what === 'mode') {
       rideGame.toggleMode();
     } else if (rideGame && what === 'steady') {

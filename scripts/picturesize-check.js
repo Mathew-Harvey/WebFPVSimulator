@@ -1,5 +1,5 @@
 /*
- * picturesize-check.js: Settings, Screen, Picture size, in the real page.
+ * picturesize-check.js: Settings, Screen, Resolution, in the real page.
  * Run as `npm run check:picturesize`.
  *
  * This file is part of WebFPVSimulator.
@@ -14,7 +14,7 @@
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
 
 /*
- * picturesize-check.js: Settings, Screen, Picture size, in the real page.
+ * picturesize-check.js: Settings, Screen, Resolution, in the real page.
  *
  * quality-check.js holds the arithmetic. This loads the page at 2560 by 1440,
  * where the High preset's 2.07 Mpx ceiling draws the canvas at 0.75 of the
@@ -58,8 +58,18 @@ const full = await wide();
 check('Full draws the window\'s own pixels, live', full === 2560, `${full} wide`);
 await ev("(() => { window.__ui.settings.pictureSize = 'standard'; window.__ui.onSettings(window.__ui.settings); return 1; })()");
 check('and back to Standard', (await wide()) === std);
-const row = await ev("(() => { window.__ui.show('pilot'); return JSON.stringify(window.__ui.buildItems().map((i) => i.label)); })()").catch(() => '[]');
-check('the Settings screen carries a Picture size row', /Picture size/.test(row), row.slice(0, 80));
+const set = (v) => ev(`(() => { window.__ui.settings.pictureSize = '${v}'; window.__ui.onSettings(window.__ui.settings); return 1; })()`);
+/* what is drawn into, whichever pipeline the map has */
+const tall = () => ev("(() => { return document.querySelector('canvas').height; })()");
+for (const lines of [720, 1080]) {
+  await set(lines);
+  const got = await tall();
+  check(`${lines}p draws ${lines} lines, live`, Math.abs(got - lines) <= 1, `${got}`);
+}
+await set('standard');
+const row = JSON.parse(await ev("(() => { window.__ui.show('pilot'); const L = window.__ui.buildItems(); const k = L.findIndex((i) => i.label === 'Resolution'); return JSON.stringify([L[k - 1] && L[k - 1].label, k < 0 ? [] : L[k].options.map((o) => o.label)]); })()"));
+check('Settings has Resolution right under Graphics', row[0] === 'Graphics', row.join(': '));
+check('with Auto, sizes this screen has and Native', row[1][0] === 'Auto' && row[1].includes('1080p') && row[1].at(-1) === 'Native', row[1].join(', '));
 await page.close();
 console.log(failed ? `${failed} failed` : 'picturesize-check: all passed');
 process.exit(failed ? 1 : 0);

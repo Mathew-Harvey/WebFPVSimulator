@@ -240,6 +240,7 @@
     "check:wholerun": "node scripts/ride-whole.js",
     "check:damaged": "node scripts/damaged-check.js",
     "check:late": "node scripts/late-check.js",
+    "check:leave": "node scripts/leave-check.js",
     "check:monkey": "node scripts/ride-monkey.js",
     "check:monkeyend": "node scripts/ride-monkey.js --end=1 --s=90",
     "check:pagemonkey": "node scripts/page-monkey.js",

@@ -373,6 +373,28 @@ for (const raw of NOT_INTEGRATED) {
   const vp2 = { w: 1920, h: 1080 };
   const pr2 = pixelRatioFor('high', 1, vp2);
   check('picture size: a 1080p screen is untouched by Full', Math.abs(1920 * 1080 * pr2 * pr2 - 2.0736e6) < 2e3);
+  /* RESOLUTION (2026-12-26): so many lines are that many on every preset and
+   * in every pipeline, under the preset's ceiling and over it, and never more
+   * than the glass has. */
+  for (const [w, h, dpr] of [[3840, 2160, 1], [1920, 1080, 2], [1920, 1080, 1], [1366, 768, 1], [3440, 1440, 1], [430, 932, 2]]) {
+    globalThis.window.innerWidth = w;
+    globalThis.window.innerHeight = h;
+    globalThis.window.devicePixelRatio = dpr;
+    const off = [];
+    for (const v of ['720', '900', '1080', '1440', '2160']) {
+      setPictureSize(v);
+      const want = Math.min(Number(v), Math.min(w, h) * dpr);
+      for (const id of GRAPHICS_IDS) {
+        const got = [pixelRatioFor(id, 1, { w, h }), internalScale(w, h, qualityFor(id).city, null, 1)].map((k) => Math.min(w, h) * k);
+        if (got.some((n) => Math.abs(n - want) > 1)) {
+          off.push(`${v} on ${id}: ${got.map(Math.round)}`);
+        }
+      }
+    }
+    check(`resolution: as many lines as were asked for, ${w} by ${h} at ${dpr}`, off.length === 0, off.slice(0, 3).join('; '));
+  }
+  setPictureSize('sharp');
+  check('resolution: what was Sharper is 1440 lines', pictureSizeNow() === '1440');
   setPictureSize('bogus');
   check('picture size: an unknown value is Standard', pictureSizeNow() === 'standard');
   globalThis.window = saved;

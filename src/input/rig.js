@@ -99,6 +99,12 @@ export const ACTIONS = [
   {
     id: 'restart', group: 'On the road', name: 'Start again', names: { gt: 'Back on the track' }, code: 'KeyR', keys: ['KeyR'], pad: [{ button: 8 }], padGt: [{ button: 12 }], usual: { button: 5 },
   },
+  /* (the owner, 2026-12-26, off the road: "it should be easier to turn the
+   * driver assists on or off". One button for it, and the two under it for how
+   * much) */
+  {
+    id: 'assists', group: 'On the road', name: 'Assists on and off', code: 'KeyX', keys: ['KeyX'], pad: [{ button: 13 }],
+  },
   {
     id: 'help', group: 'On the road', name: 'More assists', code: 'KeyM', keys: ['KeyM'], pad: [{ button: 15 }],
   },
@@ -661,7 +667,7 @@ export class Rig {
     const kind = this.cfg.use === 'mouse' ? 'mouse' : 'keys';
     const at = (id) => (actionOf(id, this.kind) ? this.word(id, kind) : '');
     return this.changed(kind) ? {
-      'ride-restart': at('restart'), 'ride-cam': at('view'), 'ride-mode': at('help'), 'ride-steady': at('steady'), 'ride-ghost': at('ghost'),
+      'ride-restart': at('restart'), 'ride-cam': at('view'), 'ride-assists': at('assists'), 'ride-mode': at('help'), 'ride-steady': at('steady'), 'ride-ghost': at('ghost'),
     } : null;
   }
 
@@ -772,7 +778,7 @@ export class Rig {
       o[id] = this.value(this.padBinds(id), L) > 0.5;
       any = any || o[id];
     }
-    for (const id of ['up', 'down', 'view', 'restart', 'help', 'less', 'steady', 'ghost', 'wide', 'near', ...SETS, 'pause']) {
+    for (const id of ['up', 'down', 'view', 'restart', 'assists', 'help', 'less', 'steady', 'ghost', 'wide', 'near', ...SETS, 'pause']) {
       const on = this.value(this.padBinds(id), L) > 0.5;
       if (id === 'view') {
         o.view = on;
@@ -816,7 +822,7 @@ export class Rig {
       o[id] = valueOf(B[id], L) > 0.5;
       any = any || o[id];
     }
-    for (const id of ['up', 'down', 'view', 'restart', 'help', 'less', 'steady', 'ghost', 'wide', 'near', ...SETS, 'pause', 'mUp', 'mDown', 'mLeft', 'mRight', 'mOk', 'mBack']) {
+    for (const id of ['up', 'down', 'view', 'restart', 'assists', 'help', 'less', 'steady', 'ghost', 'wide', 'near', ...SETS, 'pause', 'mUp', 'mDown', 'mLeft', 'mRight', 'mOk', 'mBack']) {
       this.edge('stick', id, valueOf(B[id], L) > 0.5);
     }
     o.moved = any;

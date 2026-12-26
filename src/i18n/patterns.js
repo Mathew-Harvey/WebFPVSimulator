@@ -733,4 +733,6 @@ export default [
 "{0}'s room",
 "{0} has a password",
 "Moving the room to {0}",
+"Native: every pixel your screen has, {0} x {1}. The sharpest picture. If it runs slow, pick a smaller one: a frame drawn late is delay between your stick and the screen.",
+"Auto: about as many pixels as 1080p, or fewer on Low, stretched to fit your screen. The least delay. Your screen has {0} x {1}, so a bigger one is sharper and takes longer to draw.",
 ];

@@ -330,6 +330,8 @@ function prefs() {
     auto: p.auto !== false,
     /* all of it, true, half of it, or none, false */
     help: p.help === 'half' ? 'half' : p.help !== false,
+    /* how much there was of it when it was last on */
+    helpOn: p.helpOn === 'half' ? 'half' : true,
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
     ghost: p.ghost !== false,
     pal: clamp(Math.round(p.pal) || 0, 0, SKILLS.length),
@@ -534,7 +536,7 @@ export class Drive {
     this.hud = root ? new DriveHud(root) : null;
     this.meet = this.hud ? new Meet(this.hud.box, (a, b) => dh.clear(a, b), this.floor) : null;
     if (this.hud) {
-      this.hud.assists = new AssistChip(this.hud.box, (d) => this.assist(d));
+      this.hud.assists = new AssistChip(this.hud.box, (d) => this.assist(d), () => this.toggleAssists());
       this.hud.play.push(this.hud.assists.box);
     }
     if (this.hud) {
@@ -1339,7 +1341,8 @@ export class Drive {
     return {
       keys: ['', 'keys', 'mouse', 'touch', 'radio'].includes(this.hands.src),
       'ride-cam': this.camFriend ? 'A friend' : CAM_NAMES[this.prefs.cam],
-      'ride-mode': helpOf(this.prefs.help)[1],
+      'ride-assists': this.prefs.help ? 'On' : 'Off',
+      'ride-mode': this.prefs.help ? helpOf(this.prefs.help)[1] : false,
       'ride-steady': this.prefs.auto ? 'Automatic' : 'Manual',
       'ride-ghost': this.prefs.ghost ? 'On' : 'Off',
     };
@@ -1459,15 +1462,24 @@ export class Drive {
     const h = helpOf(f.help);
     rows.push({
       name: 'Assists',
-      value: h[1],
-      level: assistsOf(h),
+      value: h[0] ? 'On' : 'Off',
       small: h[2],
       keep: true,
-      turn: (d) => {
-        [f.help] = moreHelp(h, d);
+      turn: () => {
+        f.help = h[0] ? false : f.helpOn;
         this.recall();
       },
-    }, {
+    }, ...(h[0] ? [{
+      name: 'How much help',
+      value: h[1],
+      level: assistsOf(h),
+      keep: true,
+      turn: (d) => {
+        f.help = Math.sign(d) > 0 ? true : 'half';
+        f.helpOn = f.help;
+        this.recall();
+      },
+    }] : []), {
       name: 'Gears',
       value: f.auto ? 'Automatic' : 'Manual',
       small: f.auto ? '' : this.rig.hints(drivenWith(this.rig, this.wheel), 'down', 'up'),
@@ -1636,9 +1648,9 @@ export class Drive {
       return `${tr('Triggers for gas and brake, left stick steers.')}\n${on}`;
     }
     if (rig.cfg.use !== 'keys' && this.env.keyboard && !this.env.keyboard()) {
-      return 'Throttle is gas and roll steers. Pitch back brakes,\npitch forward is the hand brake. R restart, V camera, M and N assists, L gears, G ghost.';
+      return 'Throttle is gas and roll steers. Pitch back brakes,\npitch forward is the hand brake. R restart, V camera, X assists, L gears, G ghost.';
     }
-    return 'W gas, S brake, A and D steer, Space hand brake,\nShift clutch. R restart, V camera, M and N assists, L gears, G ghost.';
+    return 'W gas, S brake, A and D steer, Space hand brake,\nShift clutch. R restart, V camera, X assists, L gears, G ghost.';
   }
 
   /* ---------------------------------------------------------------- */
@@ -3118,6 +3130,9 @@ export class Drive {
       case 'KeyG':
         this.toggleGhost();
         return true;
+      case 'KeyX':
+        this.toggleAssists();
+        return true;
       case 'KeyM':
         this.assist(1);
         return true;
@@ -3161,7 +3176,12 @@ export class Drive {
 
   /* The pause's row goes round them. */
   toggleMode() {
-    this.setHelp(HELPS[(HELPS.indexOf(helpOf(this.prefs.help)) + 1) % HELPS.length]);
+    this.setHelp(helpOf(this.prefs.help === true ? 'half' : true));
+  }
+
+  /* All of it off, or back on as much as there was. */
+  toggleAssists() {
+    this.setHelp(helpOf(this.prefs.help ? false : this.prefs.helpOn));
   }
 
   /* One more assist or one fewer, on the road. */
@@ -3177,6 +3197,9 @@ export class Drive {
 
   setHelp(h) {
     [this.prefs.help] = h;
+    if (h[0]) {
+      [this.prefs.helpOn] = h;
+    }
     this.aid.reset();
     this.hold.reset();
     write(PREFS, this.prefs);
@@ -3190,7 +3213,7 @@ export class Drive {
     } else if (this.splits) {
       this.splits.best = null;
     }
-    this.say(h[1], h[3], 'good', 1000);
+    this.say(h[0] ? h[1] : 'Assists off', h[3], 'good', 1000);
     this.chipped();
   }
 
@@ -3200,7 +3223,7 @@ export class Drive {
       const h = helpOf(this.prefs.help);
       const { src } = this.hands;
       const who = src === 'keys' ? src : this.hud.assists.hands(this.inHand(), this.rig);
-      this.hud.assists.set(...assistsOf(h), h[1], who === 'touch' ? ['', ''] : ['less', 'help'].map((id) => this.rig.word(id, who === 'other' ? 'keys' : who)));
+      this.hud.assists.set(...assistsOf(h), h[1], who === 'touch' ? ['', '', ''] : ['less', 'help', 'assists'].map((id) => this.rig.word(id, who === 'other' ? 'keys' : who)));
     }
   }
 

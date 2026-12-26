@@ -1335,6 +1335,14 @@ export function lightOf(map, renderer, opts) {
     };
     m.customProgramCacheKey = () => `${key}|dhLight:${tier}:${near ? 1 : 0}${far ? 1 : 0}${soft ? 's' : ''}${on.line ? 1 : 0}${on.rim ? 1 : 0}${on.gloss ? 1 : 0}${m.side === THREE.DoubleSide ? 2 : 0}`;
     m.needsUpdate = true;
+    /* WHAT GOES FROM MAP TO MAP has worn this before: the pilot's quad. Three
+     * finds its program made and asks nobody, so what it reads from was still
+     * the last place's: that one's sun and tint on it, and a shadow map let go
+     * of with that place, which came back to the card empty and stayed there. */
+    const kept = renderer.properties.get(m).uniforms;
+    if (kept) {
+      Object.assign(kept, u, my);
+    }
   };
   sunInSky(map.scene, toSun, u.uDhSunAir.value);
   const shafts = tier === 'high' ? shaftsOf(map.post, toSun, u.uDhSunAir.value) : null;

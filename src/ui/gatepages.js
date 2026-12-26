@@ -49,6 +49,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { uiScale } from './uiscale.js';
+import { tr } from '../i18n/i18n.js';
+
 const INK = '#0b1116';
 const PAPER = '#f7f0dc';
 const CREAM = '#f3ead4';
@@ -63,6 +66,14 @@ const HAND = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 /* ------------------------------------------------------------------ *
  * The pages
  * ------------------------------------------------------------------ */
+
+/*
+ * What the Mini games door says, on the cover and on the solo page alike. A
+ * few of them and not a list of all eleven: the whole list was three lines on
+ * a phone and five on the solo page's small panel, and the box they stood in
+ * went over the panel's own name (2026-12-23).
+ */
+const MINI_LINE = 'Cars, bikes, big waves and dogfights. Alone or with friends.';
 
 /*
  * The cover's panels. Multiplayer is the wider one and wears the NEW
@@ -97,7 +108,7 @@ export const GATE_SIDES = [
     label: 'Mini games',
     kicker: 'Play',
     art: 'assets/gate/dogfight.jpg',
-    caption: 'Dogfights, ribbons, goats, drift, Quad Ball and motocross. Alone or with friends.',
+    caption: MINI_LINE,
     action: 'gate-games',
   },
   /* The builder, on the cover as its fourth panel by the owner's ask of
@@ -192,7 +203,7 @@ export const GATE_MINI = {
   label: 'Mini games',
   kicker: 'Play',
   art: 'assets/gate/dogfight.jpg',
-  caption: 'Dogfights, ribbons, goats, drift, Quad Ball and motocross. Alone or with friends.',
+  caption: MINI_LINE,
   action: 'gate-games',
 };
 
@@ -204,27 +215,89 @@ export const GATE_MINI = {
  * says which: `action` is the panel's way alone, `room` its way with
  * friends. `chips` are the three words under the line, as the mockup set
  * them. A new mini game is one more entry here and its two actions.
+ *
+ * A game on the ground has `tracks` instead, which of the four it is: its
+ * panel opens the page its track is picked on (src/ui/trackpage.js), and that
+ * page asks the rest.
  */
 export const GATE_GAMES = [
+  /* The ones a player rides, drives or surfs, first: they are the newest,
+   * and the only ones that say New: with seven of twelve saying it, none
+   * of them was news. */
+  {
+    id: 'mg-gtring',
+    tracks: 'car',
+    label: 'GT racing',
+    kicker: 'New! Race it',
+    art: 'assets/gate/gtring.jpg',
+    caption: 'Race a GT car against bots or friends, or chase the pack with your quad and film it.',
+    chips: ['Race circuits'],
+    action: 'gate-gtring',
+    room: 'gate-gtring-room',
+  },
+  {
+    id: 'mg-drive',
+    tracks: 'drift',
+    label: 'Sideways',
+    kicker: 'New! Drive it',
+    art: 'assets/gate/drive.jpg',
+    caption: 'Get in a drift car. Throw it in, hold it on the gas, and battle a bot door to door.',
+    chips: ['Drift cars'],
+    action: 'gate-drive',
+    room: 'gate-drive-room',
+  },
+  {
+    id: 'mg-surf',
+    tracks: 'surf',
+    label: 'Big wave',
+    kicker: 'New! Surf it',
+    art: 'assets/gate/surf.jpg',
+    caption: 'Get towed into a giant and surf it to the barrel, or chase the surfers through it with your quad.',
+    chips: ['Surfing'],
+    action: 'gate-surf',
+    room: 'gate-surf-room',
+  },
+  {
+    id: 'mg-dhsteps',
+    tracks: 'bike',
+    label: 'Downhill',
+    kicker: 'New! Ride it',
+    art: 'assets/gate/dhsteps.jpg',
+    caption: 'One rider, one hill, one clock. Ride a mountain bike to the bottom, or chase it down with your quad.',
+    chips: ['Mountain bikes'],
+    action: 'gate-dhsteps',
+    room: 'gate-dhsteps-room',
+  },
+  /* And the ones flown from start to finish. */
   {
     id: 'mg-dogfight',
     label: 'Dogfight',
     kicker: 'Guns and missiles',
     art: 'assets/gate/dogfight.jpg',
     caption: 'Pop the other quads before they pop you. Any map you like.',
-    chips: ['Bots', 'Friends', 'Any map'],
+    chips: ['Any map'],
     action: 'gate-dogfight',
     room: 'gate-dogfight-room',
   },
   {
     id: 'mg-ribbon',
     label: 'Ribbon cutting',
-    kicker: 'New!',
+    kicker: 'Snip snip',
     art: 'assets/gate/ribbons.jpg',
     caption: 'Snip their ribbons, keep yours. Last ribbon flying wins.',
-    chips: ['Bots', 'Friends', 'Any map'],
+    chips: ['Any map'],
     action: 'gate-ribbon',
     room: 'gate-ribbon-room',
+  },
+  {
+    id: 'mg-ball',
+    label: 'Quad Ball',
+    kicker: 'Team sport',
+    art: 'assets/gate/ball.jpg',
+    caption: 'Football with quads. Push the big ball into their goal.',
+    chips: ['Quad Ball arena'],
+    action: 'gate-ball',
+    room: 'gate-ball-room',
   },
   {
     id: 'mg-goats',
@@ -232,17 +305,17 @@ export const GATE_GAMES = [
     kicker: '90%er',
     art: 'assets/gate/goats.jpg',
     caption: "Herd more goats into Heads' garage than anyone else.",
-    chips: ['Bots', 'Friends', "Heads' street"],
+    chips: ["Heads' street"],
     action: 'gate-goats',
     room: 'gate-goats-room',
   },
   {
     id: 'mg-infected',
     label: 'Infected',
-    kicker: 'New!',
+    kicker: 'Tag game',
     art: 'assets/gate/infected.jpg',
     caption: 'One pilot starts infected. Every quad they tag joins them. Be the last one left.',
-    chips: ['Bots', 'Friends', 'Midori Gakuen'],
+    chips: ['Midori Gakuen'],
     action: 'gate-infected',
     room: 'gate-infected-room',
   },
@@ -252,19 +325,9 @@ export const GATE_GAMES = [
     kicker: 'Be the camera',
     art: 'assets/gate/drift.jpg',
     caption: 'Chase the drift cars and film the best shots. Best reel wins.',
-    chips: ['Bots', 'Friends', 'Drift Matsuri'],
+    chips: ['Drift Matsuri'],
     action: 'gate-drift',
     room: 'gate-drift-room',
-  },
-  {
-    id: 'mg-ball',
-    label: 'Quad Ball',
-    kicker: 'New!',
-    art: 'assets/gate/ball.jpg',
-    caption: 'Football with quads. Push the big ball into their goal.',
-    chips: ['Bots', 'Friends', 'Quad Ball arena'],
-    action: 'gate-ball',
-    room: 'gate-ball-room',
   },
   {
     id: 'mg-moto',
@@ -272,7 +335,7 @@ export const GATE_GAMES = [
     kicker: 'Chase the pack',
     art: 'assets/gate/moto.jpg',
     caption: 'Chase the dirt bikes round a motocross track and film the whips. Best reel wins.',
-    chips: ['Bots', 'Friends', 'Ridgeline MX'],
+    chips: ['Ridgeline MX'],
     action: 'gate-moto',
     room: 'gate-moto-room',
   },
@@ -510,11 +573,17 @@ function burst(cx, cy, r1, r2, n, fill, word, rot = -12, seed = 3) {
     const r = i % 2 ? r2 * (0.92 + rand() * 0.14) : r1;
     pts.push(`${f1(cx + Math.cos(a) * r)},${f1(cy + Math.sin(a) * r)}`);
   }
-  const px = r2 * 0.62;
+  /* The word is drawn into the picture, which the Steam edition's
+   * translator never reads, so it is asked for here. A longer word than
+   * "NEW!" is drawn smaller, to stay on its burst: a Chinese or Japanese
+   * character is as wide as it is tall, a letter about two thirds. */
+  const said = tr(word);
+  const wide = [...said].reduce((w, c) => w + (c.charCodeAt(0) > 0x2e7f ? 1 : 0.65), 0);
+  const px = r2 * 0.62 * Math.min(1, 2.7 / wide);
   return `<g transform="rotate(${rot} ${cx} ${cy})">`
     + `<polygon points="${pts.join(' ')}" fill="${INK}" transform="translate(4 5)"/>`
     + `<polygon points="${pts.join(' ')}" fill="${fill}" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/>`
-    + `<text x="${cx}" y="${f1(cy + px * 0.36)}" text-anchor="middle" font-family='${HAND}' font-weight="900" font-style="italic" font-size="${f1(px)}" fill="${INK}">${word}</text></g>`;
+    + `<text x="${cx}" y="${f1(cy + px * 0.36)}" text-anchor="middle" font-family='${HAND}' font-weight="900" font-style="italic" font-size="${f1(px)}" fill="${INK}">${said}</text></g>`;
 }
 
 /* A sound effect in the lettering's manner: heavy italic capitals in
@@ -854,6 +923,7 @@ export function paintGatePilot(box, name) {
     }
     box.style.setProperty('--gp-livery', liveryCss(av, 0));
     box.style.setProperty('--gp-livery-ink', liveryInk(av, 0));
-    at.replaceChildren(avatarCanvas(av, { expr: 'hello', size: 220 }));
+    /* painted as fine as the grown cover shows it (src/ui/uiscale.js) */
+    at.replaceChildren(avatarCanvas(av, { expr: 'hello', size: 220, dpr: (window.devicePixelRatio || 1) * uiScale() }));
   }).catch(() => {});
 }

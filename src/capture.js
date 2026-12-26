@@ -82,6 +82,9 @@ const SEED = params.has('seed') && Number.isFinite(seedRaw) ? (seedRaw >>> 0) : 
 
 let frameNo = 0;
 let vt = 0;
+/* What the clock has over a sixtieth a frame: the longer frames of a film at
+ * thirty a second, and whatever was wound on with nothing drawn. */
+let extra = 0;
 const perfNow = () => PERF_EPOCH + vt;
 const dateNow = () => DATE_EPOCH + Math.floor(vt);
 
@@ -230,9 +233,12 @@ function settleAnimations() {
 
 const hooks = { host: null, pilot: null };
 
-async function stepOne() {
+async function stepOne(ms) {
   frameNo += 1;
-  const target = frameNo * FRAME_MS;
+  if (ms !== FRAME_MS) {
+    extra += ms - FRAME_MS;
+  }
+  const target = frameNo * FRAME_MS + extra;
   runTimersUpTo(target);
   const queued = rafQueue;
   rafQueue = new Map();
@@ -262,16 +268,35 @@ async function stepOne() {
 }
 
 let stepping = Promise.resolve();
-function step(n = 1) {
+/* `ms` is how long each of them lasts, for a film with fewer frames a second
+ * than the page's own sixty. */
+function step(n = 1, ms = FRAME_MS) {
   const count = Math.max(1, Math.floor(Number(n) || 1));
   const run = async () => {
     for (let i = 0; i < count; i += 1) {
-      await stepOne();
+      await stepOne(ms);
     }
     return frameNo;
   };
   stepping = stepping.then(run, run);
   return stepping;
+}
+
+/*
+ * THE CLOCK WOUND ON with nothing drawn: `n` sixtieths of a second, and `each`
+ * called at every one, until it answers true. A race, a ride or a wave is
+ * played through this way in seconds, by calling its own frame, and only what
+ * is to be seen of it is stepped (scripts/teaser.js).
+ */
+function wind(n, each) {
+  for (let i = 0; i < n; i += 1) {
+    extra += FRAME_MS;
+    runTimersUpTo(frameNo * FRAME_MS + extra);
+    if (each && each(FRAME_MS)) {
+      return i + 1;
+    }
+  }
+  return n;
 }
 
 /* Step until a condition holds, with a real wait between steps so the page's
@@ -612,6 +637,7 @@ function setPilot(keys) {
 
 window.__capture = {
   step,
+  wind,
   now: () => perfNow(),
   frame: () => frameNo,
   ready,

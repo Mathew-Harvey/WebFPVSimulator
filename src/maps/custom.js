@@ -38,7 +38,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { buildFieldScene } from '../render/scene.js';
+import { NIGHT, buildFieldScene } from '../render/scene.js';
 import { yieldToPaint } from '../ui/loading.js';
 /* The composer wrap and its dispose live with the field map, which is the
  * same world this one dresses with a designed course. */
@@ -142,7 +142,32 @@ export async function buildMap(shell, onProgress, options) {
    * at adopt time: a second pick during a swap must not claim the first
    * world's geometry is already the new course. */
   map.courseKey = courseSeatKey(share, doc);
+  /* for a car, if one is ever driven here (src/game/anywhere/attach.js) */
+  map.made = doc && course.trackClass !== 'micro' ? { doc, race: true, look: course.night ? nightLook() : null } : null;
   return attachComposer(shell, map, q);
+}
+
+/*
+ * A night race as a car's paint is told of it, in the words of the freestyle
+ * maps' own hours (src/maps/built/looks.js). Without it a car on a race at
+ * night had the noon sky in its paint and its lamps off, on a field where
+ * nothing else is lit.
+ */
+function nightLook() {
+  return {
+    groundId: 'grass',
+    time: {
+      night: true,
+      /* darker than any freestyle map's evening, so less is given back */
+      lamps: 1.8,
+      sky: { mid: NIGHT.hemiSky },
+      hemi: { ground: NIGHT.hemiGround },
+      sun: { color: NIGHT.moon, at: NIGHT.moonDir.toArray() },
+      fog: { color: NIGHT.horizon },
+      flats: [0.13, 0.15, 0.25],
+      ink: 0x10132a,
+    },
+  };
 }
 
 /*

@@ -455,6 +455,73 @@ export function bootGuessGraphics(info, s) {
 }
 
 /*
+ * THE PICTURE'S SIZE, THE PILOT'S CHOICE (2026-12-24, the owner: "you are only
+ * using a quarter of my 4k screen"). Every preset's pixelBudget is a ceiling
+ * for the GPU's sake: pixels are GPU time, GPU time is latency, and the
+ * composer's render targets cost about 39 bytes a pixel. So the ceilings stay
+ * the default, and this is the one place a pilot lifts them, from Settings,
+ * Screen, Picture size:
+ *
+ *   standard  the preset's own ceiling, unchanged. What ships.
+ *   sharp     at least 1440p, 3.69 Mpx, where the preset's ceiling is lower.
+ *   full      the screen's own pixels, no more and no fewer: the window in
+ *             CSS pixels times the device ratio (held to 1..2, as the presets
+ *             hold it), so a 4K screen draws 8.3 Mpx. It never supersamples
+ *             past the glass, which the town's own scale of 1.5 would.
+ *
+ * It only ever RAISES a ceiling, so a screen already under it is not touched
+ * and 1080p at ratio 1 draws what it always drew. The Render scale slider and
+ * Auto graphics multiply underneath it as before, so a pilot who finds full
+ * too heavy has both, and the slow picture offer names this row first.
+ * Module state, because the budget is read in three places that share no
+ * object (the field's pixel ratio, internalScale, and the town's and a built
+ * map's own setSize) and a world need not be rebuilt for it.
+ */
+/*
+ * AND IT IS CALLED RESOLUTION, WITH THE SIZES EVERY GAME HAS (2026-12-26, the
+ * owner, who had the three words above in front of him: "in graphics i should
+ * be able to set the resolution as well as graphics pre set"). A number is how
+ * many lines the picture has, across the shorter side of the window, as wide
+ * as the window is: exactly that, under the preset's ceiling or over it, and
+ * never more than the glass. So it goes down as well as up, and 720 lines on a
+ * slow laptop are a quicker picture than the preset's own. 'standard' and
+ * 'full' are what they were, called Auto and Native there; 'sharp' was at
+ * least 1440 lines and is that now.
+ */
+export const PICTURE_SIZES = ['standard', '720', '900', '1080', '1440', '2160', 'full'];
+export const pictureSizeOf = (v) => (v === 'sharp' ? '1440' : (PICTURE_SIZES.includes(String(v)) ? String(v) : 'standard'));
+/* How many of the screen's own pixels one CSS pixel is, as the presets hold it. */
+const glass = () => Math.min(2, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
+/* Those a screen has the lines for. One that has not even them is asked
+ * nothing it could not show: Auto and Native are always there. */
+export function pictureSizesFor(lines) {
+  return PICTURE_SIZES.filter((v) => !(Number(v) >= lines));
+}
+let pictureSize = 'standard';
+export function setPictureSize(v) {
+  pictureSize = pictureSizeOf(v);
+}
+/* The picture over the window's CSS size when it is a number of lines, or 0. */
+export function pictureScale(w, h) {
+  const lines = Number(pictureSize);
+  return lines > 0 && w > 0 && h > 0 ? Math.min(glass(), lines / Math.min(w, h)) : 0;
+}
+export function pictureSizeNow() {
+  return pictureSize;
+}
+export function effectiveBudget(budget, w, h) {
+  if (pictureSize === 'standard' || !(budget > 0) || !(w > 0) || !(h > 0)) {
+    return budget;
+  }
+  const own = pictureScale(w, h);
+  if (own > 0) {
+    return w * h * own * own;
+  }
+  const r = glass();
+  return Math.max(budget, w * h * r * r);
+}
+
+/*
  * scale is the pilot's own render scale on top of the preset, 1 for
  * native. It multiplies rather than replaces the preset's resolutionScale
  * because the two answer different questions: the preset knows what a
@@ -465,7 +532,17 @@ export function bootGuessGraphics(info, s) {
 export function pixelRatioFor(id, scale = 1, viewport = null) {
   const q = qualityFor(id);
   const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-  let pr = Math.min(dpr, q.pixelRatioCap) * q.resolutionScale * scale;
+  const vp = viewport || defaultViewport();
+  /* So many lines were asked for: that, and the slider's share of it. The
+   * floor of a half below is for what a preset picks, not for a pilot's own. */
+  const own = vp ? pictureScale(vp.w, vp.h) : 0;
+  if (own > 0) {
+    return Math.max(Math.min(0.5, own), own * scale);
+  }
+  /* Full means every pixel, so the preset's own softness (Low's 0.85) is not
+   * applied under it: Low is chosen for lighter drawing, not a smaller picture. */
+  const preset = pictureSize === 'full' ? 1 : q.resolutionScale;
+  let pr = Math.min(dpr, q.pixelRatioCap) * preset * scale;
   /*
    * A CAP ON THE RATIO IS NOT A CAP ON THE PIXELS, AND THE PIXELS ARE WHAT
    * THE GPU PAYS FOR.
@@ -480,8 +557,9 @@ export function pixelRatioFor(id, scale = 1, viewport = null) {
    * and the authored 1080p frame does not move. The floor is the existing
    * 0.5: below that, text painted into the world stops being text.
    */
-  const budget = q.field && q.field.pixelBudget > 0 ? q.field.pixelBudget : 0;
-  const vp = viewport || defaultViewport();
+  const budget = q.field && q.field.pixelBudget > 0
+    ? (vp ? effectiveBudget(q.field.pixelBudget, vp.w, vp.h) : q.field.pixelBudget)
+    : 0;
   if (budget > 0 && vp && vp.w > 0 && vp.h > 0) {
     /*
      * IT CLAMPS A DESKTOP MONITOR TOO, AND THAT IS THE POINT.
@@ -578,9 +656,9 @@ export function autoMinPixels(id) {
 
 export function internalScale(w, h, mapQ, forceScale, userScale) {
   const area = Math.max(1, w * h);
-  const prefer = (mapQ.preferScale == null ? 1 : mapQ.preferScale)
+  const prefer = (pictureScale(w, h) || (mapQ.preferScale == null || pictureSize === 'full' ? 1 : mapQ.preferScale))
     * (userScale == null ? 1 : userScale);
-  const budget = mapQ.pixelBudget > 0 ? mapQ.pixelBudget : area;
+  const budget = mapQ.pixelBudget > 0 ? effectiveBudget(mapQ.pixelBudget, w, h) : area;
   const cap = Math.sqrt(budget / area);
   const ceil = prefer < cap ? prefer : cap;
   if (forceScale == null) {

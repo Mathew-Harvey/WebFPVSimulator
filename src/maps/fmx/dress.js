@@ -174,6 +174,8 @@ export function paintedMaterials() {
   };
   /* The floor is ground to the comic pass, for its stones and patches. */
   m.dirt.userData.comicGround = true;
+  /* and the moat is water: src/game/water.js */
+  m.water.userData.water = true;
   return { mats: m, owned };
 }
 

@@ -524,9 +524,39 @@ export class Loading {
      * title menu over it and no loading screen at all.
      */
     this.hideTimer = null;
+    /* A map's own dress for this screen (./ridecover.js): lines to read in
+     * place of the jokes, an element that rides along the bar, what a world
+     * says it is doing, and how to take it all off again. */
+    this.lines = null;
+    this.rider = null;
+    this.doing = '';
+    this.undress = null;
+  }
+
+  /* `el` is as wide as the bar and goes along it on the bar's transition. */
+  follow(el) {
+    this.rider = el;
+    if (el) {
+      el.style.transform = `translateX(${(this.current() * 100).toFixed(2)}%)`;
+      void el.offsetWidth;
+      if (this.aimed > this.current()) {
+        el.style.transition = this.bar.style.transition;
+        el.style.transform = `translateX(${(this.aimed * 100).toFixed(2)}%)`;
+      }
+    }
+  }
+
+  bare() {
+    if (this.undress) {
+      const off = this.undress;
+      this.undress = null;
+      off();
+    }
   }
 
   run(stages) {
+    this.bare();
+    this.doing = '';
     if (this.hideTimer !== null) {
       clearTimeout(this.hideTimer);
       this.hideTimer = null;
@@ -751,6 +781,11 @@ export class Loading {
      * animation is handed to the compositor before the caller gets the
      * thread back. One forced recalc per aim, a handful per load.
      */
+    if (this.rider) {
+      this.rider.style.transition = this.bar.style.transition;
+      this.rider.style.transform = `translateX(${(want * 100).toFixed(2)}%)`;
+      void getComputedStyle(this.rider).transform;
+    }
     void getComputedStyle(this.bar).transform;
     return true;
   }
@@ -820,12 +855,14 @@ export class Loading {
     const stage = this.index >= 0 ? this.stages[this.index] : null;
     const running = this.stageStartedAt ? performance.now() - this.stageStartedAt : 0;
     let text = 'loading';
-    if (stage && running > STALL_MS) {
+    if (stage && running > STALL_MS && !(stage.id === 'world' && this.doing)) {
       const name = (STAGE_NAMES[stage.id] || stage.id).toLowerCase();
       text = `still loading the ${name}`;
       if (this.detail) {
         text += `, ${this.detail}`;
       }
+    } else if (stage && stage.id === 'world' && this.doing) {
+      text = this.doing;
     } else if (stage) {
       text = STAGE_DOING[stage.id] || `Loading the ${(STAGE_NAMES[stage.id] || stage.id).toLowerCase()}`;
     }
@@ -839,7 +876,7 @@ export class Loading {
       return;
     }
     const at = this.jokeSeed + Math.floor((performance.now() - this.startedAt) / JOKE_MS);
-    const text = quotedJoke(at);
+    const text = this.lines ? this.lines[at % this.lines.length] : quotedJoke(at);
     if (this.jokeEl.textContent !== text) {
       this.jokeEl.textContent = text;
     }
@@ -855,6 +892,7 @@ export class Loading {
    * measured or an action the visitor can take.
    */
   fail(message) {
+    this.bare();
     this.failed = true;
     this.stageEl.textContent = 'Could not start';
     this.jokeEl.textContent = message;

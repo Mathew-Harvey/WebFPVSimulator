@@ -52,6 +52,7 @@ import { qualityFor } from '../../render/quality.js';
 import { paintMaterial } from '../../art/stf.js';
 import { dockLayout, dockFloor, dockMarkSpots, WATER_HOLE, W, D, worldAt, chunkOf } from './plan.js';
 import { dockDocument } from './doc.js';
+import { dockLamps } from './lamps.js';
 import { paintSigns, signMesh } from './signs.js';
 import { mergeProps } from '../sunny/palette.js';
 import { nearOf, WATER_H } from './frame.js';
@@ -462,6 +463,25 @@ export async function buildMap(shell, onProgress, options) {
   tex.anisotropy = 4;
   map.scene.add(signMesh(THREE, T.signs, atlas, paintMaterial(THREE, tex)));
   map.scene.add(wireLines(T));
+  /* The lamps are a driver's, who has to see a car on it. They are here from
+   * when the map puts its own drift cars away for one until it has them back,
+   * so a quad pilot has not one draw or one program more for them, and nobody
+   * has on Low, where the cars are lighter than the ground and that is all. */
+  const cars = map.downhill && map.downhill.carSet;
+  if (cars && !low) {
+    const lamps = dockLamps();
+    const hide = cars.hide.bind(cars);
+    cars.hide = (on) => {
+      if (on) {
+        map.scene.add(lamps);
+      } else {
+        map.scene.remove(lamps);
+        lamps.geometry.dispose();
+        lamps.material.dispose();
+      }
+      hide(on);
+    };
+  }
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   return map;
 }

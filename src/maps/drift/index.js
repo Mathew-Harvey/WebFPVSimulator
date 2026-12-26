@@ -48,7 +48,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
+import { repaint, SPRING } from './paint.js';
 import { warmPrograms } from '../../render/warm.js';
 import { Film } from '../../game/film.js';
 import {
@@ -440,6 +442,60 @@ function drawFurniture(kit, d) {
   }
 }
 
+/*
+ * SOMEBODY WATCHING: legs, a shirt wide at the shoulder, arms, and a head with
+ * its hair on. They were a cone with a ball on it, which is a skittle. This is
+ * 44 triangles to their 48, and no colour the crowd had not got, so it is the
+ * same draws: open at the ends nobody sees into.
+ */
+const quarter = (g) => {
+  /* a point has no width, so a face up to one is one triangle and not two */
+  const v = g.attributes.position;
+  const at = (i) => `${v.getX(i).toFixed(4)} ${v.getY(i).toFixed(4)} ${v.getZ(i).toFixed(4)}`;
+  const kept = [];
+  for (let i = 0; i < g.index.count; i += 3) {
+    const f = [0, 1, 2].map((k) => g.index.getX(i + k));
+    if (new Set(f.map(at)).size === 3) {
+      kept.push(...f);
+    }
+  }
+  g.setIndex(kept);
+  return g.rotateY(Math.PI / 4);
+};
+const FOLK = {
+  legs: quarter(new THREE.CylinderGeometry(0.21, 0.15, 1, 4, 1, true).translate(0, 0.5, 0)),
+  torso: quarter(new THREE.LatheGeometry([[0.2, 0], [0.31, 0.8], [0, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 4)),
+  head: quarter(new THREE.CylinderGeometry(0.16, 0.12, 1, 4, 1, true).translate(0, 0.5, 0)),
+  hair: quarter(new THREE.ConeGeometry(0.2, 1, 4, 1, true).translate(0, 0.5, 0)),
+  arm: new THREE.CylinderGeometry(0.06, 0.05, 1, 3, 1, true).translate(0, 0.5, 0),
+};
+
+function standing(kit, d, p) {
+  const [c, s] = d.along === 'y' ? [0, 1] : [1, 0];
+  const T = d.tall;
+  /* `u` along the shoulders, `h` up; `deep` front to back over the width */
+  const put = (mat, g, u, h, high, deep = 1, lean = 0) => {
+    kit.add(mat, g, new THREE.Matrix4().set(
+      c, lean * c, -s * deep, p[0] + c * u,
+      0, high * T, 0, d.h + h * T,
+      s, lean * s, c * deep, p[2] + s * u,
+      0, 0, 0, 1,
+    ));
+  };
+  const dark = d.shirt === 'drIndigo' ? 'wallBlue' : 'drIndigo';
+  put(dark, FOLK.legs, 0, 0, 0.5, 0.62);
+  put(d.shirt, FOLK.torso, 0, 0.46, 0.4, 0.6);
+  put('drSkin', FOLK.head, 0, 0.83, 0.13);
+  put(dark, FOLK.hair, 0, 0.94, 0.07);
+  for (const k of [-1, 1]) {
+    if (d.cheer) {
+      put('drSkin', FOLK.arm, k * 0.23, 0.76, 0.32, 1, k * 0.1);
+    } else {
+      put(d.shirt, FOLK.arm, k * 0.3, 0.46, 0.34, 1, k * -0.07);
+    }
+  }
+}
+
 function drawDecor(kit, decor) {
   kit.begin(0, 0, 0, 0, 'extra');
   for (const d of decor) {
@@ -447,13 +503,7 @@ function drawDecor(kit, decor) {
       case 'fan': {
         const p = w(d.x, d.y, d.h);
         const top = d.h + d.tall;
-        /* A body narrowing to the shoulders, a head, and now and then an
-         * arm up, cheering. */
-        kit.cyl(d.shirt, [p[0], d.h, p[2]], [p[0], top - 0.3, p[2]], 0.24, 6, 0.17);
-        kit.blob('drSkin', [p[0], top - 0.12, p[2]], 0.17, 0.18, [0, d.x, 0]);
-        if (d.cheer) {
-          kit.cyl('drSkin', [p[0] + 0.15, top - 0.38, p[2]], [p[0] + 0.24, top + 0.22, p[2] + 0.05], 0.05, 4);
-        }
+        standing(kit, d, p);
         break;
       }
       case 'string':
@@ -535,7 +585,8 @@ export async function buildMap(shell, onProgress, options) {
   const markSpots = [{
     slug: 'konexdrone', key: 'drift#konexdrone~hidden', p: [-55, 1.8, 101.0], n: [0, 0, 1], up: [0, 1, 0], w: 1.2, chunk: 'extra',
   }];
-  const map = await buildBuilt(shell, onProgress, { ...(options || {}), document: doc, extra, markSpots });
+  const map = await buildBuilt(shell, onProgress, { ...(options || {}), document: doc, extra, markSpots, sky: SPRING });
+  repaint(map, 'lawn', 0x6d6e7c);
   /* Its own world: the shell keys the world, the results and the board's
    * refusal by this id (src/main.js, src/ui/ui.js). */
   map.id = 'drift';

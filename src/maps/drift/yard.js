@@ -58,7 +58,7 @@ export const CAR_SPEED = 24;
  * of a group is the one furthest along. The game reads the same list
  * (GROUPS below) to know which cars run together.
  */
-const GAP = 8.5;
+const GAP = 10;
 export const GROUPS = [
   /* The chase car first, the lead last. */
   { name: 'Tandem', cars: [['e82', 1], ['r32', 1]], at: 40 },

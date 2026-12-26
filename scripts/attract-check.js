@@ -63,14 +63,18 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { openPage } from '../tests/lib/page.js';
-import { MAPS } from '../src/maps/registry.js';
+import { ALL_MAPS } from '../src/maps/registry.js';
 import { SETTINGS_KEY } from '../src/ui/ui.js';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /* Samples per loop. At the shortest attract period here that is a step of
- * well under a metre, which is finer than anything the colliders resolve. */
+ * well under a metre, which is finer than anything the colliders resolve. A
+ * lap of a real circuit is twenty kilometres, though, and 320 straight steps
+ * of it cut every corner through the trees, so a long loop is asked for
+ * again with a sample every sixth of a second. */
 const SAMPLES = 320;
+const STEP_MS = 167;
 
 /*
  * The half extent the path is swept with. Not the craft's: this is a camera,
@@ -103,7 +107,11 @@ const SKY_DEG = 10;
  * Reimplementing either in Node would be checking a copy.
  */
 const WALK = `(() => {
-  const path = window.__attract(${SAMPLES});
+  let path = window.__attract(${SAMPLES});
+  const want = Math.ceil(path.periodMs / ${STEP_MS});
+  if (want > ${SAMPLES}) {
+    path = window.__attract(want);
+  }
   const n = path.samples.length;
   let through = 0;
   let close = 0;
@@ -159,18 +167,20 @@ const WALK = `(() => {
 })()`;
 
 const wanted = process.argv.slice(2);
-const targets = MAPS
+const targets = ALL_MAPS
   .filter((m) => m.mode === 'freestyle')
   .filter((m) => !wanted.length || wanted.includes(m.id));
 
 if (!targets.length) {
-  const known = MAPS.filter((m) => m.mode === 'freestyle').map((m) => m.id).join(', ');
+  const known = ALL_MAPS.filter((m) => m.mode === 'freestyle').map((m) => m.id).join(', ');
   console.error(`No world to check. Known: ${known}`);
   process.exit(2);
 }
 
 const page = await openPage({
   root,
+  /* A track the web keeps for Steam has a title flight there too. */
+  url: '/index.html?unlock=1',
   width: 960,
   height: 540,
   /*

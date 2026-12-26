@@ -95,7 +95,7 @@ import { namedGaps } from '../../game/gaps.js';
 import { disposeSceneGraph } from '../../render/shell.js';
 import { SESSION_TEXTURES } from '../../render/session-textures.js';
 import { yieldToPaint } from '../../ui/loading.js';
-import { qualityFor } from '../../render/quality.js';
+import { effectiveBudget, pictureScale, pictureSizeNow, qualityFor } from '../../render/quality.js';
 import { makeShadowRate, shadowOnly } from '../../render/shadowrate.js';
 import { readAutosave } from '../../trackbuilder/storage.js';
 import { normalize } from '../../trackbuilder/model.js';
@@ -106,6 +106,7 @@ import { rotorAngle, sailsOf } from '../../props/windmill.js';
 import { MOVER_SLOTS } from '../../game/plantworld.js';
 import { bakeSpecial, callsEverySighting, NINETY_SHARE, ninetyOf } from '../specials.js';
 import { poleWireAnchors } from '../../props/street.js';
+import { ensureDriftCars } from '../../props/driftcarhook.js';
 import { sincos } from '../../props/trig.js';
 import { makeStfMark } from '../../art/stf.js';
 import { makePartnerMark, signAspect } from '../../art/partnermark.js';
@@ -469,11 +470,15 @@ export class BuiltPipeline extends Pipeline {
     /* The shell's ratio as it is now: see the city's CityPipeline.setSize. */
     const shellPr = this.renderer.getPixelRatio();
     const dpr = window.devicePixelRatio || 1;
-    let scale = this.forceScale
-      || this.preferScale
+    /* so many lines, when that is what was asked for (../../render/quality.js):
+     * that and no floor of the preset's under it */
+    const own = this.forceScale ? 0 : pictureScale(w, h);
+    let scale = this.forceScale || own
+      || (pictureSizeNow() === 'full' ? 0 : this.preferScale)
       || (dpr < 1.5 ? 1.5 : Math.min(dpr, 2));
-    if (w * h * scale * scale > this.pixelBudget) {
-      scale = Math.max(this.minScale, Math.sqrt(this.pixelBudget / (w * h)));
+    const budget = effectiveBudget(this.pixelBudget, w, h);
+    if (!own && w * h * scale * scale > budget) {
+      scale = Math.max(this.minScale, Math.sqrt(budget / (w * h)));
     }
     /*
      * THE RENDER SCALE AND AUTO, which never reached this pipeline: the
@@ -486,7 +491,7 @@ export class BuiltPipeline extends Pipeline {
      */
     this.scaleAtFull = scale;
     this.cssArea = w * h;
-    const floor = this.minScale < scale ? this.minScale : scale;
+    const floor = own ? 0 : (this.minScale < scale ? this.minScale : scale);
     scale *= this.userScale;
     if (scale < floor) {
       scale = floor;
@@ -572,11 +577,18 @@ function meanOf(canvas) {
 
 /* Exported for src/props/gallery.js, whose open ground showed the town's
  * cut ends the same way. `hills` is a time of day's ridge colours
- * (./looks.js), the town's own by default. */
+ * (./looks.js), the town's own by default. A place with a horizon of its own
+ * says so in `hills.shape`, for either ring what is not the town's: how high
+ * (h), from where (y), its bumps and their phase, and `to`, a way across the
+ * ground it is higher towards, by the share `lean`. `hills.rides` is a place
+ * whose rings go up and down with the eye (src/maps/gtring/index.js), and
+ * so are a horizon from the top of its hills as well. */
 export function buildBackdrop(scene, scale, hills = { far: PAL.hillFar, near: PAL.hill }) {
   const group = new THREE.Group();
   group.name = 'backdrop';
-  for (const L of BACKDROP) {
+  group.userData.rides = hills.rides === true;
+  for (const own of BACKDROP) {
+    const L = hills.shape && hills.shape[own.tone] ? { ...own, ...hills.shape[own.tone] } : own;
     const r = L.r * scale;
     const pos = new Float32Array((BACKDROP_STEPS + 1) * 2 * 3);
     const index = [];
@@ -587,7 +599,8 @@ export function buildBackdrop(scene, scale, hills = { far: PAL.hillFar, near: PA
         const b = k + 1;
         y += Math.sin(a * m + b * 2.1 + L.phase) * (L.h / (b * 1.25));
       });
-      const top = L.y + Math.max(2, y * 0.55 + L.h * 0.55);
+      const more = L.to ? 1 + L.lean * (Math.cos(a) * L.to[0] + Math.sin(a) * L.to[1]) : 1;
+      const top = L.y + Math.max(2, (y * 0.55 + L.h * 0.55) * more);
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
       pos.set([x, top, z, x, -60, z], i * 6);
@@ -625,7 +638,7 @@ export function buildBackdrop(scene, scale, hills = { far: PAL.hillFar, near: PA
 const BACKDROP_FADE = [25, 60];
 
 export function fadeBackdrop(group, y, fogColor) {
-  const u = (y - BACKDROP_FADE[0]) / (BACKDROP_FADE[1] - BACKDROP_FADE[0]);
+  const u = group.userData.rides ? 0 : (y - BACKDROP_FADE[0]) / (BACKDROP_FADE[1] - BACKDROP_FADE[0]);
   const k = u <= 0 ? 0 : (u >= 1 ? 1 : u * u * (3 - 2 * u));
   if (group.userData.fade === k) {
     return;
@@ -1507,6 +1520,11 @@ export async function buildMap(shell, onProgress, options) {
   /* Its time of day and its ground (./looks.js): golden over concrete for
    * a map that never chose, which is this map as it always was. */
   const look = lookOf(doc);
+  /* A map with a sky of its own hands it in over the time it names, as the
+   * downhill pair do (src/maps/downhill/light.js, SKIES). */
+  if (options && options.sky) {
+    look.time = { ...look.time, ...options.sky };
+  }
   const T = look.time;
   progress(0.05);
 
@@ -1527,7 +1545,8 @@ export async function buildMap(shell, onProgress, options) {
   const cullDefault = fogFar + 4;
   const half = Math.min(SHADOW_HALF_MAX, Math.max(q.city.shadowHalf, SHADOW_SHARE * fogFar));
   const hillScale = Math.max(1, (Math.hypot(placed.W, placed.D) / 2 + 60) / HILLS_NEAR);
-  const skyRadius = Math.max(500, fogFar + 80, HILLS_FAR * hillScale + 60);
+  /* a map with land drawn further out than its fog says how far (opts.sky.out) */
+  const skyRadius = Math.max(500, fogFar + 80, HILLS_FAR * hillScale + 60, T.out || 0);
   const cameraFar = Math.max(CAMERA_FAR, skyRadius * 1.8);
 
   /* Renderer state is the map's: the town's filtering and clear colour. */
@@ -1623,6 +1642,11 @@ export async function buildMap(shell, onProgress, options) {
    * hundred draw calls at most and a chunk switched off takes all of its
    * batches with it.
    */
+  /* A drift car is drawn by the driving game's model, fetched only for a
+   * map that holds one (../../props/driftcarhook.js). */
+  if (placed.items.some((it) => it.el && it.el.type === 'driftCar')) {
+    await ensureDriftCars();
+  }
   const kit = new PropKit(kitLook(look.timeId), { clumps: q.city.leafClumps !== false });
   /* The parts that turn are collected rather than baked in: mountTurning. */
   kit.turners = [];
@@ -1724,7 +1748,10 @@ export async function buildMap(shell, onProgress, options) {
    * steps and hands them to poseCars. A map with no vehicle has none of
    * this, and hands the shell no traffic.
    */
-  const carSet = traffic.vehicles.length ? buildCars(THREE, look, traffic) : null;
+  /* A drift car can be driven (src/game/drift/attach.js): only a map with
+   * one fetches what that takes. */
+  const driving = traffic.vehicles.some((v) => v.drift > 0) ? await import('../../game/drift/attach.js') : null;
+  const carSet = traffic.vehicles.length ? buildCars(THREE, look, traffic, driving ? driving.drawnFor(look, q.id, Boolean(extra)) : {}) : null;
   if (carSet) {
     scene.add(carSet.group);
   }
@@ -1791,7 +1818,9 @@ export async function buildMap(shell, onProgress, options) {
   pipeline.enabled.fxaa = q.city.fxaa;
   /* High's contact shade: see src/render/shade.js. The same rule. */
   if (q.city.shade === true) {
-    shadePipeline(pipeline, { texel: sunLook !== null });
+    /* and the mini games' maps, which bring a sky of their own: their ground
+     * and their water lean away from a low lens, and showed the stripes */
+    shadePipeline(pipeline, { texel: sunLook !== null || Boolean(options && options.sky) });
   }
   /* High's light wrap and lamp glow: see src/render/glow.js. Never built on
    * Low or Medium, whose pipeline is then exactly what it was. */
@@ -2053,6 +2082,36 @@ export async function buildMap(shell, onProgress, options) {
     fadeBackdrop(backdrop, camera.position.y, scene.fog.color);
     cullTo(camera.position);
   }
+  /* Another hour for a map that brought a sky of its own: `S` is what it
+   * would have handed in (options.sky), null for what it was built in, as it
+   * was: the house look (src/render/look.js) has been over these colours
+   * since. Colours and where the lights stand, all of it read a frame
+   * anyway; how far one sees, the cull and what was drawn into a texture
+   * stay as they were built. */
+  let first = null;
+  function relight(S) {
+    const held = [sun.color, fill.color, bounce.color, hemi.color, hemi.groundColor, scene.fog.color];
+    const u = sky.dome.material.uniforms;
+    for (const k of ['uTop', 'uMid', 'uHaze', 'uFog']) {
+      held.push(u[k].value);
+    }
+    first = first || held.map((c) => c.clone());
+    const N = { ...T, ...S };
+    paintLights({ sun, fill, bounce, hemi }, N);
+    SUN_OFFSET.set(...N.sun.at).setLength(sunBack);
+    FILL_OFFSET.set(...N.fill.at);
+    BOUNCE_OFFSET.set(...N.bounce.at);
+    scene.fog.color.set(N.fog.color);
+    paintSky(sky, N);
+    if (!S) {
+      held.forEach((c, i) => c.copy(first[i]));
+    }
+    renderer.setClearColor(scene.fog.color, 1);
+    BACKDROP.forEach((L, i) => backdrop.children[i].userData.base.set(N.hills[L.tone]));
+    backdrop.userData.fade = -1;
+    paintPost(pipeline, N);
+    renderer.shadowMap.needsUpdate = true;
+  }
   /* Seated once now, so the first frame, and the title behind the menu,
    * are lit before anything calls in. At the seat, which is a roof when
    * the pads were raised onto one. */
@@ -2072,7 +2131,7 @@ export async function buildMap(shell, onProgress, options) {
   });
   const carStats = carSet ? carSet.stats() : { cars: 0, meshes: 0, triangles: 0, puffs: 0 };
 
-  return {
+  const map = {
     id: 'built',
     name: doc.name,
     mode: 'freestyle',
@@ -2119,6 +2178,7 @@ export async function buildMap(shell, onProgress, options) {
     setRacingLine() {},
     updateRacingLine() { return null; },
     updateShadowFocus,
+    relight,
     updateWind() {},
     /* A windmill's sails, turned to where the step count puts them, the
      * same rotorAngle the shell seats their solids from (`sails` below), so
@@ -2335,6 +2395,9 @@ export async function buildMap(shell, onProgress, options) {
       ground.cancelLogos();
       shell.evictSessionRoots(scene);
       roads.dispose();
+      if (map.downhill && map.downhill.dispose) {
+        map.downhill.dispose();
+      }
       if (carSet) {
         carSet.dispose();
       }
@@ -2358,4 +2421,13 @@ export async function buildMap(shell, onProgress, options) {
       }
     },
   };
+  map.downhill = driving ? driving.attachDrive(map, {
+    traffic, look, carSet, doc, quality: q.id, low: pipeline.shade ? pipeline.shade.low : null,
+  }) : null;
+  /* What a car is told about this map if one is ever driven here
+   * (src/game/anywhere/attach.js), and nothing until then. */
+  map.made = extra ? null : {
+    doc, look, carSet, traffic, low: pipeline.shade ? pipeline.shade.low : null, race: false,
+  };
+  return map;
 }

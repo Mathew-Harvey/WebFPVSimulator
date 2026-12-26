@@ -20,7 +20,7 @@
  * carried, with a limit on how hard it can pull, so it lags a car that
  * flicks and catches up on the straights, as a real one does.
  *
- * THE ROUND is one take: TAKE_MS from the pilot's take off. The bots start
+ * THE ROUND is one take: the map's, from the pilot's take off. The bots start
  * theirs then too, so every take is the same length, and the round ends
  * when the last of them is cut. A pilot who crashes keeps what they filmed.
  *
@@ -98,6 +98,10 @@ export function filming(g, pen) {
   const n = g.cap;
   g.pen = pen;
   g.film = pen ? pen.film : null;
+  /* water that moves, on a map that has it: how low a camera may be there */
+  g.sea = pen && pen.floor ? pen.floor : null;
+  g.dSea = new Float64Array(n).fill(-1e9);
+  g.dSeaAt = new Uint8Array(n);
   g.films = [];
   for (let i = 0; i < n; i += 1) {
     g.films.push(null);
@@ -117,6 +121,8 @@ export function filming(g, pen) {
   };
   g.takeFrom = 0;
   g.taking = false;
+  /* how long this map's take is (film.js setTake) */
+  g.takeMs = g.film && g.film.longestMs ? g.film.longestMs : TAKE_MS;
 }
 
 /* A judge for bot i, set to the map's cars, groups, zones and lens. */
@@ -127,6 +133,8 @@ function botFilm(g, i) {
     f.groups = g.film.groups;
     f.seen = new Int32Array(Math.max(1, g.film.groups.length));
     f.zones = g.film.zones;
+    f.setTake(g.film.takeMs);
+    f.setAlone(g.film.alone);
     g.films[i] = f;
   }
   const f = g.films[i];
@@ -162,7 +170,6 @@ export class DriftRound extends Dogfight {
     if (!this.dCar) {
       return;
     }
-    this.roundMs = TAKE_MS;
     this.popsToWin = 0;
     this.winner = -1;
     this.takeFrom = 0;
@@ -183,7 +190,15 @@ export class DriftRound extends Dogfight {
     /* A fresh take for the pilot too: the round's take is from take off. */
     if (this.film) {
       this.film.reset();
+      /* the next one may be another rider's, and as long as theirs is */
+      this.takeMs = this.film.takeMs;
+      for (const f of this.films) {
+        if (f) {
+          f.setTake(this.takeMs);
+        }
+      }
     }
+    this.roundMs = this.takeMs;
   }
 
   /* The pilot's take, and each bot's, as points. */
@@ -196,7 +211,7 @@ export class DriftRound extends Dogfight {
 
   /* The take's grade for slot i. */
   gradeOf(i) {
-    return gradeOf(this.scoreOf(i));
+    return gradeOf(this.scoreOf(i), this.takeMs);
   }
 
   /* The car bot i films: a car on the course, one another bot is on
@@ -214,9 +229,15 @@ export class DriftRound extends Dogfight {
       const dx = p.x - this.x[i];
       const dz = p.z - this.z[i];
       let score = Math.sqrt(dx * dx + dz * dz) + this.rand() * 20;
+      /* somebody riding (src/maps/downhill/) is who the bots came to film */
+      if (cars[c].friend) {
+        score -= this.sea ? 250 : 90;
+      }
+      /* Surfers are a wave apart, so the near one is everybody's nearest by
+       * far: it takes more than a car's length of it to send a bot on. */
       for (let j = 1; j < this.cap; j += 1) {
         if (j !== i && this.dCar[j] === c) {
-          score += 40;
+          score += this.sea ? 190 : 40;
         }
       }
       if (score < bestScore) {
@@ -270,15 +291,30 @@ export class DriftRound extends Dogfight {
      * already on, so it does not swing across the car's nose. */
     const rx = -a.hz;
     const rz = a.hx;
-    const onSide = (this.x[i] - a.x) * rx + (this.z[i] - a.z) * rz >= 0 ? 1 : -1;
-    const tx = a.x - a.hx * sk.along + rx * sk.side * onSide;
-    const tz = a.z - a.hz * sk.along + rz * sk.side * onSide;
-    const ty = a.y + sk.up;
+    const onSide = a.side || ((this.x[i] - a.x) * rx + (this.z[i] - a.z) * rz >= 0 ? 1 : -1);
+    /* two on one surfer are a length apart, and not in one another */
+    const row = this.sea ? (i % 3) : 0;
+    const along = sk.along + row * 2.4;
+    const tx = a.x - a.hx * along + rx * sk.side * onSide;
+    const tz = a.z - a.hz * along + rz * sk.side * onSide;
+    const ty = a.y + sk.up + row * 0.9;
     /* Carried: the car's own speed and a pull to the spot, the change in
      * speed held to what it can pull. */
-    const wvx = (a.vx || 0) + (tx - this.x[i]) * sk.pull;
-    const wvy = (ty - this.y[i]) * sk.pull;
-    const wvz = (a.vz || 0) + (tz - this.z[i]) * sk.pull;
+    let wvx = (a.vx || 0) + (tx - this.x[i]) * sk.pull;
+    let wvy = (ty - this.y[i]) * sk.pull;
+    let wvz = (a.vz || 0) + (tz - this.z[i]) * sk.pull;
+    /* From far off it comes in no faster than it can stop from: a surfer is
+     * done at one end of the point and the next one starts at the other, a
+     * rider at the foot of the hill and the next one at the top. Without it
+     * a bot came down on its next rider at 45 m/s, went by, and swung to and
+     * fro across the hill for ten seconds of its take. */
+    const far = Math.sqrt((tx - this.x[i]) ** 2 + (ty - this.y[i]) ** 2 + (tz - this.z[i]) ** 2);
+    if (far > 12) {
+      const slow = Math.min(1, Math.min(34, 5 + Math.sqrt(sk.most * far)) / (far * sk.pull));
+      wvx = (a.vx || 0) + (tx - this.x[i]) * sk.pull * slow;
+      wvy = (ty - this.y[i]) * sk.pull * slow;
+      wvz = (a.vz || 0) + (tz - this.z[i]) * sk.pull * slow;
+    }
     let ax = (wvx - this.vx[i]) / DT;
     let ay = (wvy - this.vy[i]) / DT;
     let az = (wvz - this.vz[i]) / DT;
@@ -294,7 +330,15 @@ export class DriftRound extends Dogfight {
     this.x[i] += this.vx[i] * DT;
     this.y[i] += this.vy[i] * DT;
     this.z[i] += this.vz[i] * DT;
-    const floor = this.world.floorAt(this.x[i], this.y[i], this.z[i]) + 0.4;
+    let floor = this.world.floorAt(this.x[i], this.y[i], this.z[i]) + 0.4;
+    if (this.sea) {
+      /* asked every eighth feed, it is a walk over the wave */
+      this.dSeaAt[i] = (this.dSeaAt[i] + 1) & 7;
+      if (this.dSeaAt[i] === (i & 7)) {
+        this.dSea[i] = this.sea(this.x[i], this.y[i], this.z[i]);
+      }
+      floor = Math.max(floor, this.dSea[i]);
+    }
     if (this.y[i] < floor) {
       this.y[i] = floor;
       this.vy[i] = 0;
@@ -380,7 +424,7 @@ export class DriftRound extends Dogfight {
     if (!this.taking) {
       return false;
     }
-    const late = now - this.takeFrom >= TAKE_MS + 3000;
+    const late = now - this.takeFrom >= this.takeMs + 3000;
     for (let i = 1; i < this.cap; i += 1) {
       if (this.inFight[i] && this.isBot[i] && this.films[i] && !this.films[i].done && !late) {
         return false;
@@ -429,9 +473,9 @@ export class DriftRound extends Dogfight {
   /* The take's clock, for the HUD: what is left of it. */
   leftMs() {
     if (!this.taking) {
-      return TAKE_MS;
+      return this.takeMs;
     }
-    return Math.max(0, TAKE_MS - (this.clockMs - this.takeFrom));
+    return Math.max(0, this.takeMs - (this.clockMs - this.takeFrom));
   }
 
   standings() {
@@ -445,7 +489,7 @@ export class DriftRound extends Dogfight {
         bot: Boolean(this.isBot[i]),
         alive: true,
         reel: this.pops[i],
-        grade: gradeOf(this.pops[i]),
+        grade: gradeOf(this.pops[i], this.takeMs),
         pops: this.pops[i],
         popped: 0,
       });

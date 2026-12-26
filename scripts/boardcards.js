@@ -143,6 +143,8 @@ function cardPath(item, board, n) {
   const q = new URLSearchParams();
   if (item.kind === 'world') {
     q.set('map', item.id);
+    /* a track that is the Steam edition's own is a green field without it */
+    q.set('unlock', '1');
     for (const [k, v] of Object.entries(item.shot || {})) {
       q.set(k, String(v));
     }
@@ -424,6 +426,52 @@ const WORLDS = [
    * the field's lone oak and fork with the town below the hill. */
   { id: 'sqbando', file: 'sqbando.jpg', name: 'Squadding Quads Bando', shot: { tp: 0.45, tr: 0.8, ta: 0.6 } },
   { id: 'sqtrees', file: 'sqtrees.jpg', name: 'Squadding Quads Field', shot: { tp: 0.45, tr: 0.8, ta: 0.6 } },
+  /* The downhill courses, added 22 December 2026: each map's own lens
+   * (CARD_LENS in src/maps/downhill/steps.js and ridge.js). */
+  { id: 'dhsteps', file: 'dhsteps.jpg', name: 'Sakamichi Steps' },
+  { id: 'dhridge', file: 'dhridge.jpg', name: 'Raijin Ridge' },
+  /* and the ones measured from real hills, added 23 December 2026: each
+   * one's lens is in src/maps/downhill/<id>.js. */
+  { id: 'dhstein', file: 'dhstein.jpg', name: 'Steinbock' },
+  { id: 'dhedel', file: 'dhedel.jpg', name: 'Edelweiss Park' },
+  { id: 'dhrenard', file: 'dhrenard.jpg', name: 'Mont Renard' },
+  { id: 'dhours', file: 'dhours.jpg', name: "Pic de l'Ours" },
+  { id: 'dhhollow', file: 'dhhollow.jpg', name: 'Timber Hollow' },
+  { id: 'dhboreal', file: 'dhboreal.jpg', name: 'Mont Boréal' },
+  { id: 'dhkaiser', file: 'dhkaiser.jpg', name: 'Kaiserhang' },
+  { id: 'dhloup', file: 'dhloup.jpg', name: 'Plan du Loup' },
+  /* The surf spots, whose pictures have somebody on the wave, which this
+   * page cannot stand there: scripts/surf-pictures.js takes them. */
+  { id: 'surf', file: 'surf.jpg', name: 'Ryujin Point', posed: true },
+  { id: 'surfcannon', file: 'surfcannon.jpg', name: 'Cannon Reef', posed: true },
+  { id: 'surfbank', file: 'surfbank.jpg', name: 'Hundred Mile Bank', posed: true },
+  { id: 'surfforte', file: 'surfforte.jpg', name: 'Forte Grande', posed: true },
+  { id: 'surffog', file: 'surffog.jpg', name: 'Foghorn Ledge', posed: true },
+  { id: 'surfniho', file: 'surfniho.jpg', name: 'Niho Nui', posed: true },
+  { id: 'surfbanshee', file: 'surfbanshee.jpg', name: 'Banshee Head', posed: true },
+  { id: 'surfmotu', file: 'surfmotu.jpg', name: 'Motu Mana', posed: true },
+  { id: 'surfstair', file: 'surfstair.jpg', name: 'Devil\u2019s Stair', posed: true },
+  /* The race circuits' pictures have the field on the road, which this page
+   * cannot stand there: scripts/gt-cards.js takes them. So a full run leaves
+   * them be, and --only ID is a plain one while there is no other. */
+  { id: 'gtring', file: 'gtring.jpg', name: 'Ryusei Ring', posed: true },
+  { id: 'gteifel', file: 'gteifel.jpg', name: 'Eifelwald', posed: true },
+  { id: 'gtparco', file: 'gtparco.jpg', name: 'Parco Veloce', posed: true },
+  { id: 'gtardennes', file: 'gtardennes.jpg', name: 'Ardennes', posed: true },
+  { id: 'gteifelgp', file: 'gteifelgp.jpg', name: 'Eifelwald Short', posed: true },
+  { id: 'gtreiho', file: 'gtreiho.jpg', name: 'Reiho Speedway', posed: true },
+  { id: 'gtmount', file: 'gtmount.jpg', name: 'Mount Banksia', posed: true },
+  { id: 'gtridge', file: 'gtridge.jpg', name: 'Golden Ridge', posed: true },
+  { id: 'gtnuit', file: 'gtnuit.jpg', name: 'Grande Nuit', posed: true },
+  /* The drift places: each one's lens is in src/maps/gtring/venues.js. */
+  { id: 'drhoshi', file: 'drhoshi.jpg', name: 'Hoshizaka Drift Park' },
+  { id: 'drkiri', file: 'drkiri.jpg', name: 'Kirigaoka Circuit' },
+  { id: 'drtoge', file: 'drtoge.jpg', name: 'Yamagiri Pass' },
+  { id: 'drbowl', file: 'drbowl.jpg', name: 'Palmera Speedway' },
+  { id: 'drfuta', file: 'drfuta.jpg', name: 'Futamine Circuit' },
+  { id: 'drmomi', file: 'drmomi.jpg', name: 'Momijisawa Circuit' },
+  { id: 'drharbor', file: 'drharbor.jpg', name: 'Port Calista' },
+  { id: 'drclay', file: 'drclay.jpg', name: 'Copper Hollow' },
   /* Midori Gakuen, added 8 November 2026: the Infected mini game's school,
    * a closed building, so its picture is the map's own lens, down the
    * hallway in the evening light (CARD_LENS in src/maps/school/school.js). */
@@ -446,7 +494,7 @@ async function drawWorlds(opts) {
     for (let n = 0; n < WORLDS.length; n += 1) {
       /* eslint-disable no-await-in-loop */
       const w = WORLDS[n];
-      if (opts.only && opts.only !== w.id) {
+      if (opts.only ? opts.only !== w.id : w.posed) {
         continue;
       }
       await page.cdp.send('Page.navigate', {

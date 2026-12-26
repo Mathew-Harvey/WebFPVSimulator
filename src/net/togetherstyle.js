@@ -58,7 +58,8 @@ export const TOGETHER_CSS = `
 #tg button { cursor: pointer; }
 #tg [hidden] { display: none !important; }
 #tg .tg-layer { position: absolute; inset: 0; pointer-events: none; }
-#tg .tg-modal { position: absolute; inset: 0; pointer-events: auto; }
+#tg .tg-modal { position: absolute; inset: 0; pointer-events: auto; zoom: var(--ui-k, 1); }
+#tg.has-modal .toast { zoom: var(--ui-k, 1); }
 #tg .tg-scrim { position: absolute; inset: 0; background: rgba(11, 17, 22, 0.8); }
 #tg .tg-checker {
   position: absolute; left: 0; right: 0; top: 0; height: 12px; opacity: 0.8;
@@ -156,6 +157,25 @@ export const TOGETHER_CSS = `
 }
 #tg .switch[aria-checked="true"] .knob { background: var(--mint); }
 #tg .switch[aria-checked="true"] .knob::after { content: "ON"; left: 24px; }
+/* The knob in the pilot's language: the catalogue cannot reach CSS text. */
+#tg:lang(zh-Hans) .switch .knob::after { content: "关"; }
+#tg:lang(zh-Hans) .switch[aria-checked="true"] .knob::after { content: "开"; }
+#tg:lang(ja) .switch .knob::after { content: "オフ"; }
+#tg:lang(ja) .switch[aria-checked="true"] .knob::after { content: "オン"; }
+#tg:lang(ko) .switch .knob::after { content: "끔"; }
+#tg:lang(ko) .switch[aria-checked="true"] .knob::after { content: "켬"; }
+#tg:lang(hi) .switch .knob::after { content: "बंद"; }
+#tg:lang(hi) .switch[aria-checked="true"] .knob::after { content: "चालू"; }
+#tg:lang(es) .switch .knob::after { content: "NO"; }
+#tg:lang(es) .switch[aria-checked="true"] .knob::after { content: "SÍ"; }
+#tg:lang(pt-BR) .switch .knob::after { content: "NÃO"; }
+#tg:lang(pt-BR) .switch[aria-checked="true"] .knob::after { content: "SIM"; }
+#tg:lang(de) .switch .knob::after { content: "AUS"; }
+#tg:lang(de) .switch[aria-checked="true"] .knob::after { content: "AN"; }
+#tg:lang(fr) .switch .knob::after { content: "NON"; }
+#tg:lang(fr) .switch[aria-checked="true"] .knob::after { content: "OUI"; }
+#tg:lang(ru) .switch .knob::after { content: "НЕТ"; }
+#tg:lang(ru) .switch[aria-checked="true"] .knob::after { content: "ДА"; }
 #tg .switch[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 #tg .switch .why { display: block; font-size: 11.5px; color: var(--red); font-weight: 800; }
 
@@ -224,6 +244,11 @@ export const TOGETHER_CSS = `
 #tg .room .count { position: absolute; right: 8px; bottom: 8px; z-index: 1; padding: 3px 9px; background: var(--ink); color: var(--cream); font-weight: 900; font-size: 13px; }
 #tg .room .count.full { background: var(--bail); color: var(--ink); }
 #tg .room .tg-lock { position: absolute; left: 8px; top: 8px; z-index: 1; padding: 2px 8px; background: var(--amber); border: 3px solid var(--ink); font-weight: 900; font-size: 11px; text-transform: uppercase; }
+#tg .room .tg-live { position: absolute; right: 8px; top: 8px; z-index: 1; padding: 2px 9px; background: var(--bail); border: 3px solid var(--ink); font-weight: 900; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+#tg .room .tg-live.soon { background: var(--amber); }
+#tg .room .film { display: block; margin-top: 2px; font-weight: 900; font-size: 12px; color: var(--ink); }
+#tg .live-band { margin: 0 0 18px; padding: 10px 12px 14px; background: var(--paper-2); border: 4px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+#tg .live-band .say { margin: 2px 0 10px; font-size: 14px; }
 #tg .room .faces { position: absolute; left: 8px; bottom: 6px; z-index: 1; display: flex; }
 #tg .room .faces .tg-face { margin-right: -9px; }
 #tg .room .body { padding: 10px 12px 12px; display: grid; gap: 6px; }
@@ -596,10 +621,10 @@ export const TOGETHER_CSS = `
  * are four rows too, and the fourteen liveries two rows of seven. */
 @media (min-height: 960px) and (min-width: 641px) and (min-aspect-ratio: 801/1000) {
   #tg .creator .parts {
-    --cols: 4; --fit: calc((100vh - 528px) / 4);
+    --cols: 4; --fit: calc((100vh / var(--ui-k, 1) - 528px) / 4);
     grid-template-columns: repeat(var(--cols), min(var(--most), var(--fit), (100% - (var(--cols) - 1) * var(--gap)) / var(--cols)));
   }
-  #tg .creator .parts:has(.crop-eyes) { --cols: 3; --fit: calc((100vh - 528px) / 2); }
+  #tg .creator .parts:has(.crop-eyes) { --cols: 3; --fit: calc((100vh / var(--ui-k, 1) - 528px) / 2); }
   #tg .creator .parts.shapes, #tg .creator .parts.liveries { --most: 150px; }
   /* Five kinds of facial hair are one row of five, not four and one. */
   #tg .creator .parts.beards, #tg .creator .parts.gear { --cols: 5; }
@@ -608,7 +633,7 @@ export const TOGETHER_CSS = `
 /* A big screen (1440p at full size) has the sheet wider, the card and
  * its faces larger and the panels drawn larger, where every size above
  * stops growing and the sheet was a small page in the middle of it. */
-@media (min-height: 1200px) and (min-width: 1600px) {
+@media (min-height: 1200px) and (min-width: 1600px) and (max-width: 1920px) {
   #tg .creator { max-width: 1760px; }
   #tg .cr-body { grid-template-columns: clamp(250px, calc((100vh - 300px) * 0.72), 660px) minmax(0, 1fr); }
   #tg .cr-left { --fs: clamp(28px, (100cqh - 106px) / 8 - 6px, 66px); }
@@ -629,6 +654,24 @@ export const TOGETHER_CSS = `
 #tg .cr-tabs { overflow-x: auto; scrollbar-width: none; }
 #tg .cr-tabs::-webkit-scrollbar { display: none; }
 #tg .cr-tabs button { flex: none; }
+/* Seven tabs, and the column they sit in is narrower than them on most
+ * screens, 1080p among them: the last, Tag, was off the side with no scroll
+ * bar to say so, and a mouse could not reach it. They draw in as the column
+ * narrows, and stack their picture over their name when it is narrower yet. */
+#tg .cr-right { container: cr-right / inline-size; }
+@container cr-right (max-width: 820px) {
+  #tg .cr-tabs button { padding-left: 9px; padding-right: 9px; gap: 5px; font-size: 13px; }
+  #tg .tab-ico svg { width: 21px; height: 21px; }
+}
+@container cr-right (max-width: 660px) {
+  #tg .cr-tabs button { flex: 1 0 auto; flex-direction: column; gap: 3px; padding: 6px 6px; font-size: 10.5px; }
+  #tg .tab-ico svg { width: 20px; height: 20px; }
+}
+@container cr-right (max-width: 390px) {
+  /* .creator, to beat the phone's own rule further down */
+  #tg .creator .cr-tabs { gap: 2px; padding: 0; }
+  #tg .creator .cr-tabs button { padding-left: 1px; padding-right: 1px; border-width: 2px; border-bottom-width: 0; font-size: 10px; }
+}
 /* A phone held sideways: no room over the card for the title or under it
  * for the faces, so both go and the card has the height. */
 @media (max-height: 520px) and (min-width: 600px) {
@@ -752,6 +795,24 @@ export const TOGETHER_CSS = `
 #tg .tg-banner b { font: 900 italic 18px var(--ui); display: block; }
 #tg .tg-banner small { font-size: 14px; font-weight: 700; color: var(--quiet); }
 @keyframes tg-drop { from { transform: translate(-50%, -30px); opacity: 0; } }
+/* While this page drives, surfs or rides (placeForRide in together.js) the
+ * upper middle is the game's: its countdown, its calls and its results. The
+ * room's banner stands on the room's own card, and its toast under that. */
+#tg .tg-layer.riding .tg-banner {
+  left: auto; right: 14px; top: 92px !important; transform: none; animation: none; gap: 8px; flex-wrap: wrap; z-index: 2;
+  padding: 6px 12px 6px 6px; border-width: 3px; box-shadow: 4px 4px 0 var(--ink); width: min(300px, 40vw); max-width: none;
+}
+#tg .tg-layer.riding .tg-banner > div { flex: 1 1 0; }
+#tg .tg-layer.riding .tg-banner canvas { width: 34px; height: 34px; }
+#tg .tg-layer.riding .tg-banner b { font-size: 15px; line-height: 1.15; }
+#tg .tg-layer.riding .tg-banner small { display: block; font-size: 12px; line-height: 1.25; }
+#tg .tg-layer.riding.ridepage .tg-banner small, #tg .tg-layer.riding.ridepage .tg-banner .btn { display: none; }
+#tg .tg-layer.ridefilm .roomchip, #tg .tg-layer.ridefilm .tg-banner { display: none; }
+#tg:not(.has-modal) .tg-layer.riding .toast {
+  left: auto; right: 14px; top: 156px; bottom: auto; transform: none; animation: none; max-width: min(300px, 40vw); padding: 7px 12px; font-size: 13px;
+}
+/* The room's lines stand over the game's map, clear of the order above. */
+#tg .tg-layer.riding .log { bottom: clamp(150px, 30vh, 220px); }
 /* A banner that offers something takes a press: the callout's Watch. */
 #tg .tg-banner.offers { pointer-events: auto; }
 #tg .tg-banner.offers .btn { flex: none; }
@@ -777,6 +838,33 @@ export const TOGETHER_CSS = `
   padding: 4px 12px; border-radius: 14px; background: rgba(11, 17, 22, 0.82); color: var(--cream); font: 700 13px/1.3 var(--ui);
 }
 @keyframes tg-rise { from { transform: translate(-50%, 30px); opacity: 0; } }
+/* A phone on its side, on a form page: the title and the foot took 220 of
+ * 390 px between them and left the fields a strip about a hundred tall to
+ * scroll in. The title is drawn smaller, the rule closes up and the words
+ * under the button go beside it. */
+@media (max-height: 520px) {
+  #tg .page { top: 8px; bottom: 8px; padding-top: 8px; padding-bottom: 8px; }
+  #tg .page.fit { max-height: calc(100% - 16px); }
+  #tg .page-head canvas.lettered { height: 30px !important; width: auto !important; }
+  #tg .page .rule { margin: 4px 0 9px; }
+  #tg .footer-row { margin-top: 6px; gap: 10px 14px; }
+  #tg .footer-row .note { flex: 1 1 220px; min-width: 0; font-size: 11.5px; line-height: 1.25; }
+  #tg .mapcard { padding: 6px 8px; }
+  #tg .mapcard .pic { width: 84px; }
+  /* The cards in the middle (join, password, the one about the room's
+   * controls) the same way: a smaller face and title, so the button under
+   * them is on the screen. */
+  #tg .card-mid { gap: 8px; padding-top: 10px; padding-bottom: 10px; max-height: calc(100% - 16px); }
+  #tg .card-mid canvas.lettered { height: 28px !important; width: auto !important; }
+  #tg .card-mid .state-row { grid-template-columns: 76px 1fr !important; gap: 18px; }
+  /* The Rooms shelf: its two rows of buttons closer, and when nobody is
+   * hosting, the face goes so the words and Pick a map are on the screen. */
+  #tg .tools { margin: 0 0 8px; gap: 8px; }
+  #tg .empty { padding: 2px 8px; }
+  #tg .empty .who { display: none; }
+  #tg .empty canvas.lettered { height: 24px !important; width: auto !important; margin: 0 auto; }
+  #tg .empty p { font-size: 13.5px; margin: 4px auto 8px; }
+}
 /* A phone on its side: the bar in one line along the foot, the face a size
  * down and the words that say what it is gone, because the quad watched
  * rides a little under the middle of the picture and the two-line bar,
@@ -988,14 +1076,14 @@ export const TOGETHER_CSS = `
   background: radial-gradient(circle at 1px 1px, rgba(243, 234, 212, 0.06) 1px, transparent 1.4px) 0 0 / 6px 6px, var(--ink);
 }
 #tg .scene .pl, #tg .scene .pr { position: absolute; bottom: 236px; width: min(300px, 24vw); transition: filter 0.2s, transform 0.2s; }
-#tg .scene .pl { left: 4vw; }
-#tg .scene .pr { right: 4vw; }
+#tg .scene .pl { left: calc(4vw / var(--ui-k, 1)); }
+#tg .scene .pr { right: calc(4vw / var(--ui-k, 1)); }
 #tg .scene .pr canvas { transform: scaleX(-1); }
 #tg .scene .pl canvas, #tg .scene .pr canvas { filter: drop-shadow(6px 0 0 var(--ink)); }
 #tg .scene .dim { filter: brightness(0.62) saturate(0.55); transform: scale(0.94); transform-origin: 50% 100%; }
 #tg .scene .who-tag { position: absolute; left: 8px; top: 8px; font-size: 14px; z-index: 1; }
 #tg .scene .transcript {
-  position: absolute; left: calc(4vw + min(300px, 24vw) + 18px); right: calc(4vw + min(300px, 24vw) + 18px); top: 56px; bottom: 300px;
+  position: absolute; left: calc(4vw / var(--ui-k, 1) + min(300px, 24vw) + 18px); right: calc(4vw / var(--ui-k, 1) + min(300px, 24vw) + 18px); top: 56px; bottom: 300px;
   display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; overflow: hidden;
 }
 #tg .scene .transcript .line {
@@ -1006,14 +1094,14 @@ export const TOGETHER_CSS = `
 #tg .scene .transcript .line b { font: 900 italic 13px var(--ui); white-space: nowrap; }
 #tg .scene .transcript .line span { min-width: 0; overflow-wrap: anywhere; }
 #tg .scene .bigbox {
-  position: absolute; left: 4vw; right: 4vw; bottom: 140px; min-height: 120px; padding: 30px 30px 14px; background: var(--paper);
+  position: absolute; left: calc(4vw / var(--ui-k, 1)); right: calc(4vw / var(--ui-k, 1)); bottom: 140px; min-height: 120px; padding: 30px 30px 14px; background: var(--paper);
   border: 5px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); color: var(--ink); font: 700 clamp(18px, 2.2vw, 28px)/1.3 var(--speech);
   overflow-wrap: anywhere;
 }
 #tg .scene .bigbox .plate { position: absolute; left: 26px; top: -22px; font-size: 18px; }
 #tg .scene .bigbox .hint { display: block; margin-top: 6px; font: 700 14px var(--ui); color: var(--quiet); }
 #tg .scene .scroll { max-height: 4.2em; overflow: auto; }
-#tg .scene .saybar { position: absolute; left: 4vw; right: 4vw; bottom: 14px; display: grid; gap: 10px; justify-items: center; }
+#tg .scene .saybar { position: absolute; left: calc(4vw / var(--ui-k, 1)); right: calc(4vw / var(--ui-k, 1)); bottom: 14px; display: grid; gap: 10px; justify-items: center; }
 #tg .scene .quickrow { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 #tg .scene .typebox { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; align-items: center; padding: 6px 10px; box-shadow: 6px 6px 0 var(--sakura); }
 #tg .scene .typebox .input { width: min(380px, 50vw); }
@@ -1073,7 +1161,7 @@ export const TOGETHER_CSS = `
  * empty seats, on the sheet's paper. */
 #tg .botroster { max-width: 760px; }
 #tg .botroster .rline { margin: 0; color: var(--ink); font-weight: 700; font-size: 14px; }
-#tg .botroster .rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 10px; max-height: 46vh; overflow-y: auto; padding: 2px 6px 8px 2px; }
+#tg .botroster .rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 10px; max-height: calc(46vh / var(--ui-k, 1)); overflow-y: auto; padding: 2px 6px 8px 2px; }
 #tg .botroster .rseat { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 10px; padding: 8px 10px; background: #fff; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); color: var(--ink); min-width: 0; }
 #tg .botroster .rseat canvas { grid-row: span 2; border-radius: 50%; border: 2px solid var(--ink); }
 #tg .botroster .rseat b { font-weight: 900; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

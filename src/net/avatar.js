@@ -2188,8 +2188,8 @@ const CROPS = {
    * small enough that a hat would be all of it. */
   mug: [0.9, 0.3 + 0.66 - 0.45],
 };
-export function paintAvatar(target, raw, { expr = 'calm', open = false, crop = 'bust', size = 64, shut = false } = {}) {
-  const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+export function paintAvatar(target, raw, { expr = 'calm', open = false, crop = 'bust', size = 64, shut = false, dpr: fine = 0 } = {}) {
+  const dpr = Math.min(2, fine || (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
   const px = Math.round(size * dpr);
   const pxTall = crop === 'card' ? Math.round(px * TALL) : px;
   if (target.width !== px || target.height !== pxTall) {

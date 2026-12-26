@@ -238,7 +238,11 @@ async function main() {
      */
     scaleRun: memo(async () => {
       const out = join(root, 'dist/world-scale');
-      const collect = "JSON.stringify({ tag: 'urls', urls: performance.getEntriesByType('resource').map((e) => e.name) })";
+      /* The browser keeps 250 of these and drops the rest without a word. The
+       * front page takes over 200 of them now, so the city's came up short by
+       * however much the page had grown: 45 of 70 on 2026-12-23, and 34 with
+       * four more games on it. Asked for before the city is, there is room. */
+      const collect = "performance.setResourceTimingBufferSize(4000); JSON.stringify({ tag: 'urls', urls: performance.getEntriesByType('resource').map((e) => e.name) })";
       const steps = [
         `--out=${out}`,
         /* 1280 by 720, matching the run that measured the c3c6e44 baseline

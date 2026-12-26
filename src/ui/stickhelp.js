@@ -272,6 +272,19 @@ export function unflyableNote(list) {
     + ' joystick mode to Classic, then unplug the radio and plug it in again.';
 }
 
+/*
+ * A WHEEL, OR ITS PEDALS, PLUGGED IN: the cars read it and the quad does not,
+ * unless the pilot says so. Said where a joystick is chosen, because leaving
+ * it out without a word reads as the sim not seeing it. `list` is names.
+ */
+export function rigNote(list) {
+  if (!list || !list.length) {
+    return '';
+  }
+  const names = list.length > 1 ? `${list[0]} and ${list.length > 2 ? `${list.length - 1} more` : list[1]} are` : `${list[0]} is`;
+  return `${names} for driving. The cars use ${list.length > 1 ? 'them' : 'it'} and the quad does not, unless you choose ${list.length > 1 ? 'one' : 'it'} here.`;
+}
+
 export function capital(word) {
   const w = String(word || '');
   return w ? w[0].toUpperCase() + w.slice(1) : w;

@@ -782,7 +782,7 @@ function isMarker(type) {
  * written here and the board's copy does not know them yet: a track that holds
  * one is not published until it does.
  */
-const FURNITURE = new Set(['table', 'chair', 'banner']);
+const FURNITURE = new Set(['table', 'chair', 'banner', 'trackCar']);
 
 function isFurniture(type) {
   return FURNITURE.has(type);

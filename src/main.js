@@ -47,7 +47,8 @@
 import * as THREE from 'three';
 import { buildShell } from './render/shell.js';
 import { applyLook } from './render/look.js';
-import { applyPixelRatio, autoMinPixels, bootGuessGraphics, detectDefaultGraphics, GRAPHICS_IDS, graphicsLabel, inkLinesOn, internalScale, normalizeGraphics, pixelRatioFor, qualityFor, qualityOf, setInkLines } from './render/quality.js';
+import { attachAnywhere } from './game/anywhere/attach.js';
+import { applyPixelRatio, autoMinPixels, bootGuessGraphics, detectDefaultGraphics, GRAPHICS_IDS, graphicsLabel, inkLinesOn, internalScale, normalizeGraphics, pixelRatioFor, qualityFor, qualityOf, setInkLines, setPictureSize, pictureSizeNow } from './render/quality.js';
 import { readGpuInfo } from './render/gpuinfo.js';
 import { makeAttractCamera } from './render/attract.js';
 import { MangaLayer } from './render/manga.js';
@@ -87,7 +88,9 @@ import { readCounterBest, writeCounterBest } from './game/counterbest.js';
 import { GhostBook, GhostLap, GhostRecorder } from './game/ghost.js';
 import { buildGhostCraft } from './render/ghostcraft.js';
 import { buildPropView } from './render/propview.js';
-import { warmPrograms } from './render/warm.js';
+import { warmPrograms, warmScene } from './render/warm.js';
+import { Dunk, findWater } from './game/water.js';
+import { Splash } from './render/splash.js';
 import { decodeGhost, encodeGhost, ghostFromBase64, ghostToBase64 } from './share/ghostdata.js';
 import { uploadWorld, setWorldFrame, setMover, setBoxHeight, kindOf, setVehicleClock, readVehicles, makeVehiclePoses, moverVelocityInPlant, vehicleSurfaceInPlant } from './game/plantworld.js';
 import { Chase, CHASE_EVERY, pays } from './game/chase.js';
@@ -142,7 +145,10 @@ import { clubsRacing, postClubLap, clubLapRefusal } from './share/clubs.js';
 import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
-import { MAPS, mapById } from './maps/registry.js';
+import {
+  HILL_IDS, MAPS, keepsRuns, mapById, onHill, onRing, onVenue, onWave, saidName, SURF_SPOTS,
+} from './maps/registry.js';
+import { lockedPlace, offer, offerOpen } from './share/steamlock.js';
 import { MAP_PRELOAD } from './maps/preload.js';
 import { TUNES, tuneById, tunePath } from '../configs/registry.js';
 import { airframeById, simIdFor, worldScaleFor } from '../configs/airframes.js';
@@ -152,9 +158,22 @@ import { clearPidsFor, PID_AXES, pidCliKey, pidsDiffFor, SLIDER_KEYS, SLIDERS } 
 import { cliMap, composeConfig, moduleDump, moduleGet, RATES_KEEP, ratesFromDump, readFcDump, tuneBody, writeFcDump } from './fc/dump.js';
 import { GATE_SCALE, MICRO_SCALE } from './game/track.js';
 import { YardRace, inAskZone } from './game/yardrace.js';
+import { mini } from './game/minievents.js';
+import { keeper } from './share/minikeep.js';
 import { setLifeScale } from './ui/scorehud.js';
+import { drawn } from './render/whendrawn.js';
 import { planStages, moduleCounter, yieldToPaint } from './ui/loading.js';
+import {
+  padRowKey, pageShell, pollPadRow, setPadSource,
+} from './ui/padkeys.js';
+import { forgetPads, padExtras } from './steam/pad.js';
+import {
+  Parked, QUIET_MS, reading, roundOf, stillOut,
+} from './game/rideround.js';
 import { loadSim, simErrorName, SIM_OK, SIM_ERR_BAD_ARG } from '../tests/lib/simmod.js';
+
+/* The games' own achievements start listening at boot (src/share/minikeep.js). */
+keeper();
 
 /*
  * The module's bytes, resolved against this file rather than the site root.
@@ -502,7 +521,8 @@ const CAPTION_KEYS_ACRO = `Keyboard races fly ${CAPTION_ACRO}`;
  * eight under places/ that build the works road, the disused works, the
  * municipal pool, the training field and the blossom that falls over the
  * first three: 72 in all, and 70 since the perf pass of 2026-11-06 (sim
- * PR 239), measured by check 16 on a cold load. It was 63 while vendored/world/petals.js sat
+ * PR 239), measured by check 16 on a cold load, and 72 again when it was next
+ * able to count (2026-12-23). It was 63 while vendored/world/petals.js sat
  * in the tree unimported, and 64 once the falling blossom was built again.
  * scan.js is ours and harness only, so it never arrives on a player's
  * load. Check 16 asserts the city count against what the browser actually
@@ -521,7 +541,7 @@ const CAPTION_KEYS_ACRO = `Keyboard races fly ${CAPTION_ACRO}`;
  * alone. The entry is written out because it has moved with the directory:
  * it was three before looks.js came and four before egg.js, and with no
  * entry then the bar sat at 75 percent until the import resolved. */
-const MAP_MODULE_COUNT = { field: 1, city: 70, custom: 1, built: 5, house: 3, heads: 4, bardwell: 4, warehouse: 5, goats: 9, sunny: 12, factory: 9, drift: 3, towers: 11, alps: 6, office: 4, kaza: 10, sana: 6, shiokaze: 10, fmx: 8, airfield: 9, dunes: 5, arctic: 9, haikyo: 11 };
+const MAP_MODULE_COUNT = { field: 1, city: 72, custom: 1, built: 5, house: 3, heads: 4, bardwell: 4, warehouse: 5, goats: 9, sunny: 12, factory: 9, drift: 3, towers: 11, alps: 6, office: 4, kaza: 10, sana: 6, shiokaze: 10, fmx: 8, airfield: 9, dunes: 5, arctic: 9, haikyo: 11 };
 /* Kamome Wharf (src/maps/dock/): its ten. */
 MAP_MODULE_COUNT.dock = 10;
 /* Thomas More's Shop was three until 2026-11-17, when Thomas walking it
@@ -540,6 +560,27 @@ MAP_MODULE_COUNT.northpole = 5;
  * the Bando's draw.js, which its prefix does not match. */
 MAP_MODULE_COUNT.sqbando = 4;
 MAP_MODULE_COUNT.sqtrees = 3;
+/* The downhill courses (src/maps/downhill/): every file under it but the
+ * other course's entry. */
+MAP_MODULE_COUNT.dhsteps = 24;
+MAP_MODULE_COUNT.dhridge = 24;
+/* and the ones copied from real ones, their own files besides */
+for (const id of HILL_IDS.slice(2)) {
+  MAP_MODULE_COUNT[id] = 41;
+}
+/* Ryujin Point (src/maps/surf/): every file under it but the real breaks',
+ * which bring one that says where things are and one of ground each. */
+MAP_MODULE_COUNT.surf = 16;
+for (const id of Object.keys(SURF_SPOTS)) {
+  MAP_MODULE_COUNT[id] = id === 'surf' ? 16 : 19;
+}
+/* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
+MAP_MODULE_COUNT.gtring = 38;
+/* and a circuit off a map has its own entry and its survey too, a drift place
+ * its place as well */
+for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl', 'drfuta', 'drmomi', 'drharbor', 'drclay']) {
+  MAP_MODULE_COUNT[id] = id.startsWith('gt') ? 40 : 41;
+}
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
  * modules under the city's prefix and the bar sat at zero.
@@ -581,6 +622,25 @@ const MAP_MODULE_PREFIX = {
   northpole: '/src/maps/northpole/',
   sqbando: '/src/maps/sqbando/',
   sqtrees: '/src/maps/sqtrees/',
+  ...Object.fromEntries(HILL_IDS.map((id) => [id, '/src/maps/downhill/'])),
+  ...Object.fromEntries(Object.keys(SURF_SPOTS).map((id) => [id, '/src/maps/surf/'])),
+  gtring: '/src/maps/gtring/',
+  gteifel: '/src/maps/gtring/',
+  gtparco: '/src/maps/gtring/',
+  gtardennes: '/src/maps/gtring/',
+  gteifelgp: '/src/maps/gtring/',
+  gtreiho: '/src/maps/gtring/',
+  gtmount: '/src/maps/gtring/',
+  gtridge: '/src/maps/gtring/',
+  gtnuit: '/src/maps/gtring/',
+  drkiri: '/src/maps/gtring/',
+  drhoshi: '/src/maps/gtring/',
+  drtoge: '/src/maps/gtring/',
+  drbowl: '/src/maps/gtring/',
+  drfuta: '/src/maps/gtring/',
+  drmomi: '/src/maps/gtring/',
+  drharbor: '/src/maps/gtring/',
+  drclay: '/src/maps/gtring/',
   school: '/src/maps/school/',
 };
 
@@ -627,10 +687,31 @@ function raceTimeOf(settings) {
   return v === 'day' || v === 'night' ? v : 'track';
 }
 
+/* The Downhill maps, Ryusei Ring, Ryujin Point and the drift cars' roads have a loading screen of their
+ * own: src/ui/ridecover.js. */
+const COVERED = new Set(['gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl', 'drfuta', 'drmomi', 'drharbor', 'drclay', ...Object.keys(SURF_SPOTS), 'drift', 'dock', 'ekimae']);
+/* `side` is who is on the way: 'play', 'film', or nothing for a pilot who
+ * only picked the place to fly in, who gets the page's own screen and none
+ * of the driving tips (coverSide). */
+async function coverFor(loading, id, side) {
+  if (side && (COVERED.has(id) || onHill(id)) && !loading.undress) {
+    try {
+      const m = await import('./ui/ridecover.js');
+      m.dressLoading(loading, id, side === 'film');
+    } catch (e) {
+      console.warn('ridecover: the plain loading screen will do', e);
+    }
+  }
+}
+
 async function loadMap(shell, id, loading, options) {
   const entry = mapById(id);
-  loading.start('module');
+  /* The world's own files first and the screen's dress beside them. It was
+   * the dress and then the files, so every load of a game waited a round
+   * trip for its picture before it asked for anything it was waiting for. */
   preloadMapModules(entry.id);
+  await coverFor(loading, id, options && options.cover);
+  loading.start('module');
   const counter = moduleCounter(
     MAP_MODULE_PREFIX[id] ?? `/src/maps/${id}`,
     MAP_MODULE_COUNT[id] ?? 4,
@@ -660,7 +741,13 @@ async function loadMap(shell, id, loading, options) {
   if (modelIn) {
     await modelIn;
   }
-  const map = await mod.buildMap(shell, (f) => loading.progress('world', f), options);
+  const map = await mod.buildMap(shell, (f, doing) => {
+    loading.doing = doing || loading.doing;
+    loading.progress('world', f);
+  }, options);
+  /* Where its water is, before anything is folded together: null on a map
+   * with none, and on a surf map, whose sea is asked where it is instead. */
+  map.water = map.downhill && map.downhill.wet ? null : findWater(map);
   /* The new art style's pass over the finished map, for the reason given at
    * `dress` in ./maps/built/index.js. Nothing with the row off. */
   if (map.newArt && typeof map.dress === 'function') {
@@ -685,6 +772,12 @@ async function loadMap(shell, id, loading, options) {
    * document, and the shell has to tell two of them apart: see
    * loadedCourseKey, and the fallback in syncWorld. */
   map.shared = (options && options.shared) || null;
+  /* A map or a track somebody made can be driven on, by whoever wants to:
+   * src/game/anywhere/. Never a career lesson's own world, which comes as a
+   * document nobody published. */
+  if (map.made && !(options && options.document && !options.shared)) {
+    map.downhill = attachAnywhere(map, map.made);
+  }
   loading.done('world');
   return map;
 }
@@ -1010,6 +1103,9 @@ export async function boot({ loading, bootStart, mapId }) {
    */
   let supportPrompt = null;
   let supportPromptScreen = null;
+  /* One waiting for a page it covers nothing on (ui.onFlightExit). */
+  let supportHeld = false;
+  const onGamesPage = () => ui.onGate() && ui.gatePageNow() === 'games';
   const offerSupport = (trigger) => {
     /* Never in the air, and never over anything else the pilot is being
      * asked: see Ui.supportPromptBlocked. */
@@ -1042,6 +1138,19 @@ export async function boot({ loading, bootStart, mapId }) {
     } catch (e) {
       /* The words stay generic. */
     }
+    /*
+     * NOT OVER THE MINI GAMES PAGE (2026-12-24). A game left goes back to the
+     * page the next one is picked from, and the panel landed on its cards,
+     * the game just played among them. It waits there for the next title
+     * page that is not that one, which Back gives (the frame loop asks).
+     * One is held, however many games are left before then. To have it at
+     * once again, offer it here and drop supportHeld.
+     */
+    if (onGamesPage()) {
+      supportHeld = supportHeld || !ui.supportPromptBlocked();
+      return;
+    }
+    supportHeld = false;
     offerSupport('exit');
   };
   /* Escape or pad Back on the title closes the prompt and nothing else. */
@@ -1666,6 +1775,7 @@ export async function boot({ loading, bootStart, mapId }) {
   loading.done('sim');
   loading.detail = '';
 
+  setPictureSize(ui.settings.pictureSize);
   applyPixelRatio(shell, ui.settings.graphics, renderScaleOf(ui.settings));
   /*
    * The swap path has fallen back to the previous map on a failed load for
@@ -1696,10 +1806,16 @@ export async function boot({ loading, bootStart, mapId }) {
       ? { document: sharedMap.document, shared: sharedMap }
       : {};
   };
+  /* Who the world is being loaded for, where the place has a game on the
+   * ground: a player on the way into it or already in it, a pilot who came to
+   * film it from its own card or in its room, or neither (coverFor). */
+  const coverSide = () => (ui.rideAsk || ui.riding ? 'play'
+    : (ui.dogfight || ui.fightPick || (ui.roomInfo && ui.roomInfo.drift) ? 'film' : ''));
   /* The most flown track, asked for in the board stage: see featuredWait. */
   await featuredSettled();
   try {
     view = await loadMap(shell, ui.settings.map, loading, {
+      cover: coverSide(),
       quality: qualityOf(ui.settings),
       raceTime: raceTimeOf(ui.settings),
       renderScale: renderScaleOf(ui.settings),
@@ -1943,6 +2059,39 @@ export async function boot({ loading, bootStart, mapId }) {
    * here allocates on a frame.
    */
   let trafficOn = false;
+  /* A map may drive its cars itself, where the module's roads are too short
+   * for it (view.driven, src/maps/gtring/driven.js): a pose is still a pure
+   * function of the clock, and the craft meets them as pushSails' boxes. */
+  function readCars(clock, out) {
+    if (view.driven) {
+      view.driven.poses(carClock(clock), out);
+    } else {
+      readVehicles(sim, out);
+    }
+  }
+  /*
+   * THE CARS' CLOCK is the lap clock, but on a map whose rider waits for the
+   * camera (view.filmGame.waits, src/maps/downhill/): there it stands at
+   * nought, the rider at the gate, until the take rolls or a room's round
+   * does, and runs from that step on. The step is the judge's own, so the
+   * same flight still meets the same rider.
+   */
+  let carsFrom = -1;
+  function carClock(clock) {
+    const game = view.filmGame;
+    if (!game || !game.waits || mode === 'title') {
+      return clock;
+    }
+    const began = game.film.startStep;
+    if ((began < 0 && !(fightGame && fightGame.room && fightGame.taking)) || game.waits()) {
+      carsFrom = -1;
+      return 0;
+    }
+    if (carsFrom < 0 || carsFrom > clock) {
+      carsFrom = began >= 0 && clock - began < 200 ? began : clock;
+    }
+    return clock - carsFrom;
+  }
   let carPrev = makeVehiclePoses();
   let carCurr = makeVehiclePoses();
   const carFeed = makeVehiclePoses();
@@ -1983,8 +2132,8 @@ export async function boot({ loading, bootStart, mapId }) {
     if (trafficOn) {
       /* Both drawn poses from the new map's cars, so no frame draws a car
        * between this map and the last. */
-      readVehicles(sim, carPrev);
-      readVehicles(sim, carCurr);
+      readCars(0, carPrev);
+      readCars(0, carCurr);
     }
   }
 
@@ -1992,7 +2141,7 @@ export async function boot({ loading, bootStart, mapId }) {
    * train. The world report numbers mover m as -2 - m. */
   function moverKind(m) {
     if (sails && m >= sails.base) {
-      return 'boom';
+      return view.driven ? 'car' : 'boom';
     }
     return trafficOn && carCurr[m] && carCurr[m].on ? 'car' : 'train';
   }
@@ -2000,7 +2149,7 @@ export async function boot({ loading, bootStart, mapId }) {
   /* Before a stretch of stepping: the cars' clock to the lap clock, and the
    * drawn pair moved on one, as statePrev takes stateCurr. */
   function trafficBeforeSteps() {
-    setVehicleClock(sim, simTimeMs);
+    setVehicleClock(sim, carClock(simTimeMs));
     const t = carPrev;
     carPrev = carCurr;
     carCurr = t;
@@ -2012,16 +2161,16 @@ export async function boot({ loading, bootStart, mapId }) {
    * the smoke's feed. `feed` is false on the launch stand, where the craft
    * is held and chases nothing. */
   function trafficStep(clock, st, i, steps, feed) {
-    if (sim.e.sim_world_vehicle_contacts(0, 0) > 0) {
+    if (sim.e.sim_world_vehicle_contacts(0, 0) > 0 || (view.driven && worldReport[0] > 0 && worldReport[3] <= -2)) {
       carTouched = true;
     }
     if (i === steps - 2) {
-      readVehicles(sim, carPrev);
+      readCars(clock, carPrev);
     }
     if (clock % CHASE_EVERY !== 0) {
       return;
     }
-    readVehicles(sim, carFeed);
+    readCars(clock, carFeed);
     view.carTick(clock, carFeed);
     carTickLast = clock;
     if (!feed) {
@@ -2105,11 +2254,15 @@ export async function boot({ loading, bootStart, mapId }) {
   function filmRigFrame() {
     const r = filmRig;
     const game = view && view.filmGame;
-    const a = carCurr[r.slot];
-    if (!game || !a || !a.on || mode !== 'flight') {
+    if (!game || mode !== 'flight') {
       return;
     }
-    const b = carCurr[r.with ?? r.slot] && carCurr[r.with ?? r.slot].on ? carCurr[r.with ?? r.slot] : a;
+    const cars = game.posed ? game.posed(carCurr) : carCurr;
+    const a = cars[r.slot];
+    if (!a || !a.on) {
+      return;
+    }
+    const b = cars[r.with ?? r.slot] && cars[r.with ?? r.slot].on ? cars[r.with ?? r.slot] : a;
     const rx = -a.hz;
     const rz = a.hx;
     const px = a.x + a.hx * r.along + rx * r.side;
@@ -2148,8 +2301,6 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     return view && view.filmGame ? view.filmGame.film.view() : null;
   };
-  /* The take's card is a button for a pilot with no R key. */
-  ui.filmHud.onReset = () => reset();
   window.__filmCut = () => {
     if (view && view.filmGame && view.filmGame.film.running) {
       view.filmGame.film.finish(simTimeMs, 'cut');
@@ -2206,6 +2357,15 @@ export async function boot({ loading, bootStart, mapId }) {
           }
         }
       }
+      for (const e of evs) {
+        /* Said to whoever counts it (src/game/minievents.js): a take that
+         * ended, by the clock or by a crash, with what it was worth. */
+        if ((e.type === 'cut' || e.type === 'crash') && e.summary) {
+          mini({
+            game: '', kind: 'film', track: '', map: view.id, mark: e.summary.score, grade: e.summary.grade, money: e.summary.money || 0, smoke: e.summary.smoke || 0, seconds: e.summary.seconds, reason: e.type,
+          });
+        }
+      }
       ui.filmHud.events(evs);
       if (evs.some((e) => e.newBest)) {
         ui.filmHud.setBest(filmBest);
@@ -2237,7 +2397,7 @@ export async function boot({ loading, bootStart, mapId }) {
 
   /* After a stretch of stepping: the pose the craft's stateCurr is at. */
   function trafficAfterSteps() {
-    readVehicles(sim, carCurr);
+    readCars(simTimeMs, carCurr);
     carStepped = true;
     carClockRead = simTimeMs;
   }
@@ -2256,12 +2416,12 @@ export async function boot({ loading, bootStart, mapId }) {
     let t = Math.max(carTickLast < 0 ? 0 : carTickLast + CHASE_EVERY, newest - (SMOKE_CATCH_UP - 1) * CHASE_EVERY);
     t = Math.ceil(t / CHASE_EVERY) * CHASE_EVERY;
     for (; t <= to; t += CHASE_EVERY) {
-      setVehicleClock(sim, t);
-      readVehicles(sim, carFeed);
+      setVehicleClock(sim, carClock(t));
+      readCars(t, carFeed);
       view.carTick(t, carFeed);
       carTickLast = t;
     }
-    setVehicleClock(sim, to);
+    setVehicleClock(sim, carClock(to));
   }
 
   /*
@@ -2276,10 +2436,11 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     if (!carStepped && clock !== carClockRead) {
       trafficTicks(clock);
-      setVehicleClock(sim, clock > 0 ? clock - 1 : 0);
-      readVehicles(sim, carPrev);
-      setVehicleClock(sim, clock);
-      readVehicles(sim, carCurr);
+      const at = carClock(clock);
+      setVehicleClock(sim, at > 0 ? at - 1 : 0);
+      readCars(clock > 0 ? clock - 1 : 0, carPrev);
+      setVehicleClock(sim, at);
+      readCars(clock, carCurr);
       carClockRead = clock;
     }
     carStepped = false;
@@ -2619,8 +2780,8 @@ export async function boot({ loading, bootStart, mapId }) {
   /* What the room pump last gave a DogfightRoom of the bot seats. */
   let fightSeats = null;
   let fightBots = null;
-  const fightBotPose = (id, x, y, z, fx, fy, fz, ux, uy, uz) => {
-    fightBots.pose(id, x, y, z, fx, fy, fz, ux, uy, uz);
+  const fightBotPose = (id, x, y, z, fx, fy, fz, ux, uy, uz, ride) => {
+    fightBots.pose(id, x, y, z, fx, fy, fz, ux, uy, uz, ride);
   };
   const fightHuds = {
     dogfight: null, ribbon: null, goats: null, drift: null, ball: null, infected: null,
@@ -2812,7 +2973,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* The questions the game asks of the two grids live beside the game, so
      * the bots' arena in Node asks them of a dumped map exactly as here. */
     const grid = fightMods.gridWorld({
-      ground, gn: n, gcell: cell, gx0: x0g, gz0: z0g, gout: cy, occ, nx, ny, v, yLo,
+      ground, gn: n, gcell: cell, gx0: x0g, gz0: z0g, gout: view.filmGame && view.filmGame.floor ? lowY : cy, occ, nx, ny, v, yLo,
     });
     const { inside, floorAt: floorOf, blocked } = grid;
     /* Where a bot comes back: open air round the spawn that can be seen
@@ -3019,7 +3180,7 @@ export async function boot({ loading, bootStart, mapId }) {
     } else if (roomGame === 'goats') {
       fightGame = new fightMods.GoatRoom(world, { seed, pen: view.goatGame });
     } else if (roomGame === 'drift') {
-      fightGame = new fightMods.DriftRoom(world, { seed, pen: { film: view.filmGame.film, poses: () => (view.filmGame.posed ? view.filmGame.posed(carCurr) : carCurr) } });
+      fightGame = new fightMods.DriftRoom(world, { seed, pen: { film: view.filmGame.film, floor: view.filmGame.floor, words: view.filmGame.words, poses: () => (view.filmGame.posed ? view.filmGame.posed(carCurr) : carCurr) } });
     } else if (roomGame === 'ball') {
       fightGame = new fightMods.BallRoom(world, { seed, pen: view.ballGame });
     } else if (roomGame === 'infected') {
@@ -3031,7 +3192,7 @@ export async function boot({ loading, bootStart, mapId }) {
       fightGame = new Game(world, rules, seed, view.infectedGame);
       infectedSerial = -1;
     } else if (kind === 'drift') {
-      fightGame = new Game(world, rules, seed, { film: view.filmGame.film, poses: () => (view.filmGame.posed ? view.filmGame.posed(carCurr) : carCurr) });
+      fightGame = new Game(world, rules, seed, { film: view.filmGame.film, floor: view.filmGame.floor, words: view.filmGame.words, poses: () => (view.filmGame.posed ? view.filmGame.posed(carCurr) : carCurr) });
     } else if (kind === 'ball') {
       fightGame = new Game(world, rules, seed, view.ballGame);
     } else {
@@ -3077,12 +3238,31 @@ export async function boot({ loading, bootStart, mapId }) {
           }
         },
         onChange: () => ui.act('fight-change'),
+        onChangeTrack: () => ui.changeTrack(ui.roomGround()),
+        onSelf: () => ui.act('ride-start'),
+        onWatch: () => reelStart(),
         /* A room's Leave leaves the room, back on the Mini games page, as
-         * its pause's Quit to title does. */
-        onLeave: () => ui.act(fightGame && fightGame.room ? 'room-title' : 'fight-leave'),
+         * its pause's Quit to title does. On a ground game's track Leave is
+         * the way out of the game too, as it is on that game's results: Fly
+         * on is beside it for flying alone. */
+        onLeave: () => {
+          if (fightGame && fightGame.room) {
+            ui.act('room-title');
+          } else if (fightExtra.tracks && fightExtra.tracks()) {
+            pageShell.leave();
+          } else {
+            ui.act('fight-leave');
+          }
+        },
       });
     }
     fightHud = fightHuds[kind];
+    fightExtra.riding = (slot) => (slot === fightMods.ME ? Boolean(rideGame && !rideFilm()) : Boolean(fightGame && fightGame.idAt && mpRiders.has(fightGame.idAt(slot))));
+    fightExtra.film = () => Boolean(filmTape && filmTape.ms > 3000 && view && filmTape.bikes === (view.downhill && view.downhill.bikes));
+    /* A room moves by its host's word, as its pause has it: a guest offered
+     * the row picked a track and was then told they could not. */
+    fightExtra.tracks = () => fightKind === 'drift' && Boolean(ui.roomGround()) && !(ui.roomInfo && !ui.roomInfo.host);
+    fightExtra.self = () => (fightKind === 'drift' ? ui.selfStartLabel() : '');
     fightExtra.kicker = fightKind === 'drift' && view && view.filmGame && view.filmGame.kicker ? view.filmGame.kicker : fightMods.kicker;
     fightFor = view;
     fightBest = readFightBest();
@@ -3392,10 +3572,15 @@ export async function boot({ loading, bootStart, mapId }) {
       }
       if (bots.mine()) {
         fightBots = bots;
-        g.eachFlown(fightBotPose);
+        /* in a race this page runs, they are at the wheel (src/game/gt/) */
+        g.driving = Boolean(rideGame && rideGame.racers && rideGame.racers(fightBotPose));
+        if (!g.driving) {
+          g.eachFlown(fightBotPose);
+        }
       }
     }
-    together.driftReady(Boolean(g.film));
+    together.driftReady(Boolean(g.film), g.takeMs);
+    g.wheel = rideGame && !rideFilm() ? (rideOut() ? 2 : 1) : 0;
     const st = together.takeDrift();
     if (st) {
       g.heard(st, together.boardToLocal);
@@ -3569,8 +3754,10 @@ export async function boot({ loading, bootStart, mapId }) {
       }
     }
     /* After the table's time a solo fight starts its next round, and a
-     * room's table is put away: its next round is the host's to start. */
-    if (g.over && !g.dismissed && g.sinceOverMs() >= RESULT_MS) {
+     * room's table is put away: its next round is the host's to start. Not
+     * the filming rounds: theirs waits for the pilot, who may be flying on
+     * and filming nothing (src/ui/drifthud.js). */
+    if (g.over && !g.dismissed && g.sinceOverMs() >= RESULT_MS && !rideFilm() && fightKind !== 'drift') {
       fightNewRound();
     }
     const t = feedFraction(ahead);
@@ -3889,7 +4076,7 @@ export async function boot({ loading, bootStart, mapId }) {
     const px = st[1];
     const py = st[2];
     simPosToThree(frameTurn.c * px - frameTurn.s * py, frameTurn.s * px + frameTurn.c * py, st[3] + SPAWN_ALT, sailCraft);
-    const n = sails.seat(step, sailCraft.x + startX, sailCraft.y + startY, sailCraft.z + startZ, sailBoxes);
+    const n = sails.seat(view.driven ? carClock(step) : step, sailCraft.x + startX, sailCraft.y + startY, sailCraft.z + startZ, sailBoxes);
     for (let k = 0; k < n; k += 1) {
       const o = k * sails.doubles;
       setMover(
@@ -4321,7 +4508,28 @@ export async function boot({ loading, bootStart, mapId }) {
     const target = p ? (p.rtScene || (p.composer && p.composer.renderTarget1) || null) : null;
     propView.props.visible = true;
     propView.shadow.visible = true;
+    /* What going into the water looks like, on a map that has any: linked now,
+     * under the loading screen, and not on the frame somebody goes in. */
+    if ((view.water || (view.downhill && view.downhill.wet)) && !view.splash) {
+      const fog = view.scene.fog;
+      view.splash = new Splash({
+        hue: view.water ? view.water.hue : null,
+        sky: fog ? fog.color : null,
+        low: ui.settings.graphics === 'low',
+        alpha: view.downhill && view.downhill.code ? view.downhill.code : 1,
+        /* where somebody goes under with their own arms in front of them */
+        self: onWave(view.id),
+      });
+      view.scene.add(view.splash.group);
+      view.splash.warm(shell.renderer);
+    }
+    if (view.splash) {
+      view.splash.show(true);
+    }
     warmPrograms(shell.renderer, view.scene, shell.camera, target);
+    if (view.splash) {
+      view.splash.show(false);
+    }
     propView.props.visible = false;
     propView.shadow.visible = false;
   }
@@ -4329,8 +4537,10 @@ export async function boot({ loading, bootStart, mapId }) {
   function placePropView() {
     const s = ui.settings;
     const o = propViewOpts;
-    o.props = fpvLens && (s.inView === 'both' || s.inView === 'props');
-    o.shadow = fpvLens && (s.inView === 'both' || s.inView === 'shadow');
+    /* a rider's eyes are not between a quad's propellers */
+    const lens = fpvLens && !ui.riding;
+    o.props = lens && (s.inView === 'both' || s.inView === 'props');
+    o.shadow = lens && (s.inView === 'both' || s.inView === 'shadow');
     if (!o.props && !o.shadow) {
       propView.props.visible = false;
       propView.shadow.visible = false;
@@ -5027,7 +5237,14 @@ export async function boot({ loading, bootStart, mapId }) {
   const ovCtl = { x: 0, z: 0, y: 0, turn: 0, tilt: 0, fast: false };
   const ovKeepAt = { x: 0, y: 0, z: 0 };
   let ovKeepSeen = false;
+  /* Who in the room is on a bike, by id, for the round's table; and the
+   * turn from a bike's nose to a quad's, for the camera that watches. */
+  const mpRiders = new Set();
+  const mpParked = new Parked();
+  const watchQuat = new THREE.Quaternion();
+  const BIKE_NOSE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
   const mpDraw = (id, pose, pilot) => {
+    let drawn = true;
     /* A ribbon cutting room's game draws every pilot's ribbon from here. */
     if (fightGame && fightGame.room) {
       fightGame.remote(id, pose, pilot);
@@ -5036,14 +5253,44 @@ export async function boot({ loading, bootStart, mapId }) {
      * with their name only in sight (src/render/infected.js roomPilot). */
     const drawnAs = fightKind === 'infected' && fightGame && fightGame.room && fightView && fightView.roomPilot
       ? fightView.roomPilot(fightGame, id, pilot) : pilot;
+    /* On a bike (src/game/ride.js), and this map has them: the bike is the
+     * map's to draw. Off one, and this page riding: another lens on it. */
+    /* A rider nothing has been heard of is off the road, for the eye and for
+     * the bumper: in a menu, in another tab, or gone (QUIET_MS). Not handed
+     * to the map this frame, they are swept off it, which is what every one of
+     * the four games asks before it hits, tows or races anybody. Their name
+     * stays a moment, dimmed, and then goes too. */
+    const gone = Boolean(pose.ride) && pose.quiet > QUIET_MS;
+    if (pose.ride) {
+      if (view && view.downhill && !gone) {
+        /* A surfer is sent as a place on a wave: back in the sea first. */
+        if (view.downhill.unwire) {
+          view.downhill.unwire(pose);
+        }
+        const mate = together.surfMark(id);
+        /* a drift car's smoke is in it (src/game/drift/smokes.js) */
+        pose.said = mate ? mate.marks : undefined;
+        drawn = view.downhill.guest(id, pose, pilot.handle, ovNow, mate ? mate.kit : -1) !== false;
+      }
+      mpRiders.add(id);
+    } else {
+      mpRiders.delete(id);
+      if (rideGame) {
+        rideGame.filmer(id, pilot.handle, Boolean(pilot.bot), pose.px, pose.py, pose.pz, pose.qx, pose.qy, pose.qz, pose.qw, ovNow);
+      }
+    }
     const dx = pose.px - mpHx;
     const dy = pose.py - mpHy;
     const dz = pose.pz - mpHz;
     const d2 = dx * dx + dy * dy + dz * dz;
-    /* The host's tag stays up however far: in a streamer room, the one the
+    /* A sea draws the nearest surfers of a full room, and one it does not
+     * draw has no tag over the place either.
+     * The host's tag stays up however far: in a streamer room, the one the
      * viewers came to find. So does the tag of the pilot being watched. */
-    mpCraft.add(id, pose, drawnAs, d2, ovOn || id === mpHostId || id === watchId || drawnAs.pin === true,
-      ovOn && ovPlaces ? (ovPlaces.get(id) || 0) : 0, ovOn && id === ovPick, ovOn && ovKeep && ovPick && id !== ovPick);
+    if (drawn && (!gone || pose.quiet < 5000 || ovOn || id === watchId)) {
+      mpCraft.add(id, pose, drawnAs, d2, ovOn || id === mpHostId || id === watchId || drawnAs.pin === true,
+        ovOn && ovPlaces ? (ovPlaces.get(id) || 0) : 0, ovOn && id === ovPick, gone || (ovOn && ovKeep && ovPick && id !== ovPick));
+    }
     if (ovField) {
       ovField.note(id, pose.px, pose.py, pose.pz, pose.cut, ovNow);
     }
@@ -5063,6 +5310,16 @@ export async function boot({ loading, bootStart, mapId }) {
       watchPose.qz = pose.qz;
       watchPose.qw = pose.qw;
       watchPose.cut = Boolean(pose.cut);
+      if (pose.ride) {
+        /* A bike's nose is +x and its middle is over its wheels; the
+         * camera that follows a quad looks along -z. */
+        watchQuat.set(pose.qx, pose.qy, pose.qz, pose.qw).multiply(BIKE_NOSE);
+        watchPose.py += 0.9;
+        watchPose.qx = watchQuat.x;
+        watchPose.qy = watchQuat.y;
+        watchPose.qz = watchQuat.z;
+        watchPose.qw = watchQuat.w;
+      }
     }
     /* No hello while watching: the pilot's own quad is parked, and the
      * camera passing a pilot is not meeting them. */
@@ -5211,6 +5468,7 @@ export async function boot({ loading, bootStart, mapId }) {
      * is loaded: true when the shell could (ui.flyRoomWorld). */
     flyWorld: (map, craft) => ui.flyRoomWorld(map, craft),
     pickWorld: (way, opts) => ui.pickRoomWorld(way, opts),
+    roomGround: () => ui.roomGround(),
     pickDone: () => ui.endMovePick(),
     gameBack: () => ui.leaveMapGamePick(),
     /* The look editor closed: the front screen's pilot panel shows it. */
@@ -5254,6 +5512,17 @@ export async function boot({ loading, bootStart, mapId }) {
     overviewState: () => ({
       pick: ovPick, keep: ovKeep, trail: ovTrail, flying: Boolean(watchCam && watchCam.on && ovOn),
     }),
+    /* The game on the ground this page is in: 0 for a quad, 1 out in it, 2
+     * with one of its pages up, 3 watching a film of it. */
+    ride: () => (!rideGame || rideFilm() ? 0 : (document.body.classList.contains('is-film') ? 3 : (reading(rideGame) ? 2 : 1))),
+    /* And what a room that moves to another track carries of it. */
+    rideAs: () => (rideGame && !rideFilm() ? (view && view.downhill && view.downhill.wheels === 'drift' ? 'drift' : 'ride') : (roomRound() ? 'quad' : '')),
+    /* Whether somebody else in the room is, for the room's page. */
+    rides: (id) => mpRiders.has(id),
+    stillOut: () => rideOut(),
+    /* What a start is here: a race and how long it may be, or null for a
+     * round with nobody in it but quads. */
+    round: () => (view && view.downhill && (rideGame || mpRiders.size > 0 || view.downhill.kind !== 'drift') ? roundOf(view.downhill, Math.max(1, mpRiders.size + (rideGame ? 1 : 0))) : null),
     /* The pilot's height over whatever is under them, for the pilot card,
      * in real metres as the OSD prints its own (hudLifeScale). */
     heightAt: (x, y, z) => (view ? (y - view.height(x, z, y, y)) / hudLifeScale() : 0),
@@ -5292,8 +5561,8 @@ export async function boot({ loading, bootStart, mapId }) {
     ui.onQuickBall = (entry) => {
       loadTogether().then((t) => t && t.quickBall(entry));
     };
-    ui.onJoinCode = (code) => {
-      loadTogether().then((t) => t && t.joinCode(code));
+    ui.onJoinCode = (code, from) => {
+      loadTogether().then((t) => t && t.joinCode(code, from));
     };
     ui.onRooms = (way) => {
       loadTogether().then((t) => t && t.openLobby(way));
@@ -5368,6 +5637,12 @@ export async function boot({ loading, bootStart, mapId }) {
     const session = together.session;
     if (!session) {
       mpAway = null;
+      if (mpRiders.size) {
+        mpRiders.clear();
+        if (view && view.downhill) {
+          view.downhill.sweep(nowWall);
+        }
+      }
       if (mpCraft && mpCraft.group.visible) {
         mpCraft.begin();
         mpCraft.end();
@@ -5434,7 +5709,21 @@ export async function boot({ loading, bootStart, mapId }) {
     mpHx = eye.x;
     mpHy = eye.y;
     mpHz = eye.z;
-    if (flying) {
+    /* A rider's place is told with the menu up as well, for as long as they
+     * are still moving: a room's sea and its race do not stop for one of them,
+     * and a car that froze in mid corner was a wall for the one behind. At
+     * rest with a page up, or the game paused, it is told no more (Parked). */
+    /* a map too big for a pose's sixteen bits has its own way of saying
+     * where (src/net/lapwire.js) */
+    session.lay(same && view && view.downhill ? view.downhill.wire : null);
+    const w = rideGame && !rideFilm() && same && (inAir || ui.screen === 'paused') ? rideGame.wire() : null;
+    if (w) {
+      if (!mpParked.at(w, !inAir || reading(rideGame), nowWall)) {
+        session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, Boolean(w.grab), mpResets + (w.backs || 0), 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
+      }
+    } else if (flying) {
+      /* so that getting in is always told, parked where it was before or not */
+      mpParked.since = nowWall;
       const q = shell.quad.quaternion;
       /* Motor RPM, signed in 3D mode (src/native/sim_abi.h). */
       const spinning = Boolean(stateCurr) && Math.abs(stateCurr[14]) + Math.abs(stateCurr[15])
@@ -5446,6 +5735,13 @@ export async function boot({ loading, bootStart, mapId }) {
     if (same) {
       mpHostId = session.link.hostId;
       session.eachRemote(mpDraw);
+      /* The bots this page flies are not in what it hears. */
+      if (rideGame && fightBots && fightGame && fightGame.room && fightKind === 'drift' && !fightGame.driving) {
+        fightGame.eachFlown(rideFilmBot);
+      }
+    }
+    if (view && view.downhill) {
+      view.downhill.sweep(nowWall);
     }
     mpCraft.end();
     if (mpCraft.group.visible && shell.quad.parent && mpCraft.group.parent !== shell.quad.parent) {
@@ -6015,6 +6311,12 @@ export async function boot({ loading, bootStart, mapId }) {
    * the parked overlay or the intro orbit. Used by __seatCraft so a
    * camera-down crash can be photographed before the hull tumbles. */
   let poseLock = false;
+  /* The quad while water has it, and null: see IN THE WATER at wetTick. */
+  let dunk = null;
+  /* Has it been clear over the water since it was last put down? A pad may
+   * float, and a craft that takes off from the water's own height has not
+   * crashed into it. */
+  let wetOver = false;
   /*
    * Between committing to a takeoff and getting the collision sphere clear
    * of the surface. While this is set, ground contact does not re-land the
@@ -7175,6 +7477,8 @@ export async function boot({ loading, bootStart, mapId }) {
    * parks the craft on the surface it found, at.surface, facing at.yaw.
    */
   function resetCraft(at) {
+    dunk = null;
+    wetOver = false;
     /* A room's other pilots are told the craft was put somewhere it did not
      * fly to, so they cut to it rather than sweep it through the scenery. */
     mpResets += 1;
@@ -7271,6 +7575,9 @@ export async function boot({ loading, bootStart, mapId }) {
      * the start line, which reads as a landing gate that does not work. */
     lastDescent = 0;
     lastTiltDeg = 0;
+    /* And which way up: left on its back, the first flight's own lines stayed
+     * off the screen on the pad until the quad had moved. */
+    lastUpz = 1;
     lastClosing = 0;
     lastUpDot = 0;
     lastHitKind = 'none';
@@ -7342,10 +7649,14 @@ export async function boot({ loading, bootStart, mapId }) {
    * See Colliders.topAt. Within 0.3 m above the centre, so a craft at the
    * foot of a building is never put on its roof. */
   const RECOVER_TOP_STEP = 0.3;
+  /* What stands this far over the water round it is out of it, m. */
+  const WET_LIP = 0.03;
   function recoverGroundAt(x, z, y) {
     const h = view.height(x, z, y - SURFACE_BIAS);
     const top = view.colliders ? view.colliders.topAt(x, z, y, RECOVER_TOP_STEP) : -Infinity;
-    return top > h ? top : h;
+    const at = top > h ? top : h;
+    /* Water is nowhere to set a craft down: no spot is found on it. */
+    return view.water && view.water.at(x, z, at + 0.1) > at - WET_LIP ? NaN : at;
   }
 
   /*
@@ -7527,7 +7838,8 @@ export async function boot({ loading, bootStart, mapId }) {
     const pz = g.z + (fz / flat) * along;
     const py = recoverGroundAt(px, pz, g.y + 2) + 0.6;
     const keepOut = trafficOn ? (view.restKeepOut ?? null) : null;
-    if (!findRestSpot(view.colliders, recoverGroundAt, restW(), px, py, pz, null, restSpot, keepOut)) {
+    if (!findRestSpot(view.colliders, recoverGroundAt, restW(), px, py, pz, null, restSpot, keepOut)
+      && !(view.water && dryNear(px, view.water.at(px, pz, g.y), pz))) {
       return false;
     }
     const passed = race.retryFrom('Retry from the last gate', performance.now());
@@ -7637,6 +7949,261 @@ export async function boot({ loading, bootStart, mapId }) {
     turtleRecover = false;
     setDownNearby('stuck');
     notice = { text: 'Stuck, so you were set down nearby.\nX does this any time.', untilMs: performance.now() + 2800 };
+  }
+
+  /*
+   * IN THE WATER. Water is no solid: where it is on a map is asked of
+   * src/game/water.js, or of the sea itself where that moves (the surf spots,
+   * view.downhill.wet), once a frame, by the shell. The plant never hears of it.
+   * It is held where it was, as it is on a pad, and the quad from there on is a
+   * body in the water (Dunk) with the speed, the lie and the turn it came in
+   * with: it digs in, or skips, or goes over on an arm, and it sinks. The pilot
+   * keeps the goggles on for it and is put back after.
+   *
+   * It is seen coming a frame ahead, so that what it hits is the water and not
+   * the floor the plant has at the same height. A map with none pays one test
+   * of a field for all of it.
+   */
+  let dunkSea = null;
+  let wetCardAt = 0;
+  const wetV = new THREE.Vector3();
+  const wetW = new THREE.Vector3();
+  const wetP = new THREE.Vector3();
+  const wetQ = new THREE.Quaternion();
+  const wetHere = {
+    top: 0, vx: 0, vy: 0, vz: 0, thin: 1,
+  };
+
+  /* The height of the water a craft at (x, y, z) would go into, and -Infinity
+   * where there is none or something dry stands over it: a jetty, a boat, a
+   * bank, the bottom of a dock with no water let in. */
+  function wetLevel(x, y, z) {
+    const top = view.water.at(x, z, y);
+    if (top === -Infinity) {
+      return top;
+    }
+    const deck = view.colliders ? view.colliders.topAt(x, z, Math.max(y, top), 0.1) : -Infinity;
+    if (deck > top + WET_LIP || view.height(x, z, Math.max(y, top)) > top + WET_LIP) {
+      return -Infinity;
+    }
+    return top;
+  }
+
+  /*
+   * How high the water under a quad is, for the height on its screen, and
+   * -Infinity over land. Out over the surf it read 15 m, down to the sand, on
+   * the way into the sea. Asked as often as the number is written and no more
+   * (OSD_NUMBERS_MS in ./ui/ui.js).
+   */
+  let waterAt = 0;
+  let waterSeen = -Infinity;
+  function waterUnder(p) {
+    const sea = view.downhill && view.downhill.waterTop ? view.downhill : null;
+    if (!sea && !view.water) {
+      return -Infinity;
+    }
+    const now = performance.now();
+    if (now - waterAt >= 60 || now < waterAt) {
+      waterAt = now;
+      waterSeen = sea ? sea.waterTop(p.x, p.y, p.z) : wetLevel(p.x, p.y, p.z);
+      /* on some maps the floor a quad is told of is the water itself */
+      if (waterSeen < view.height(p.x, p.z, p.y - SURFACE_BIAS, p.y) - (sea ? 0 : WET_LIP)) {
+        waterSeen = -Infinity;
+      }
+    }
+    return waterSeen;
+  }
+
+  function wetTick(dt) {
+    const sea = view && view.downhill && view.downhill.wet ? view.downhill : null;
+    if (!sea && !(view && view.water)) {
+      return;
+    }
+    if (poseLock || launchStaging || mode !== 'flight' || ui.screen !== 'flight') {
+      return;
+    }
+    if (sea && wetCardAt && performance.now() > wetCardAt) {
+      wetCardAt = 0;
+      if (!fightRoundOn()) {
+        view.filmGame.film.reset();
+        ui.filmHud.reset();
+      }
+    }
+    if (landed) {
+      wetOver = false;
+      return;
+    }
+    const hit = sea && sea.hit ? sea.hit(pCurr.x, pCurr.y, pCurr.z) : null;
+    if (hit) {
+      wetCrash();
+      sea.splash(pCurr.x, pCurr.y, pCurr.z);
+      adoptSpawn();
+      resetCraft();
+      notice = { text: 'You clipped a surfer! Back to the point.\nClose is good. That was closer.', untilMs: performance.now() + 2800 };
+      return;
+    }
+    simPosToThree(stateCurr[4], stateCurr[5], stateCurr[6], wetV);
+    wetV.applyQuaternion(qSpawn);
+    const s = Math.min(0.1, (dt * 1.5) / 1000);
+    const foot = restW() * 1.2;
+    const y = pCurr.y + Math.min(0, wetV.y) * s - foot;
+    if (sea) {
+      if (!sea.wet(pCurr.x + wetV.x * s, y, pCurr.z + wetV.z * s)) {
+        return;
+      }
+    } else {
+      const top = wetLevel(pCurr.x, pCurr.y, pCurr.z);
+      if (top === -Infinity || pCurr.y - foot > top + 0.12) {
+        wetOver = true;
+      }
+      if (!wetOver || !(y <= top)) {
+        return;
+      }
+    }
+    /* Its own turn, about its right, its up and its back. */
+    wetW.set(-stateCurr[12], stateCurr[13], -stateCurr[11]);
+    wetCrash();
+    dunk = new Dunk({
+      p: pCurr, v: wetV, q: qPrev, w: wetW,
+      mass: typeof sim.e.sim_bf_debug === 'function' ? sim.e.sim_bf_debug(51) || 0.71 : 0.71,
+      across: 0.29 * (CRAFT_R / DUNK_R),
+      scale: WORLD_SCALE,
+    });
+    dunkSea = sea ? sea.flow() : (x, yy, z, out) => {
+      const top = view.water.at(x, z, yy);
+      out.top = top === -Infinity ? dunk.level : top;
+      out.vx = 0;
+      out.vy = 0;
+      out.vz = 0;
+      out.thin = 1;
+    };
+    dunk.level = sea ? pCurr.y - foot : view.water.at(pCurr.x, pCurr.z, pCurr.y);
+    landed = true;
+    takingOff = false;
+    poseLock = true;
+    if (sea) {
+      notice = { text: 'In the drink! Back to the point.\nThe lip comes down faster than it looks.', untilMs: performance.now() + 2800 };
+    }
+  }
+
+  /* The five inch's CRAFT_R, which quadBody's own is measured by. */
+  const DUNK_R = 0.174;
+
+  /* What a crash into it counts as, wherever a crash is counted. */
+  function wetCrash() {
+    flightStats.noteCrash();
+    counterCrash(true);
+    chaseBail();
+    if (career) {
+      career.crash();
+    }
+    if (view.filmGame && view.filmGame.film && view.filmGame.film.running) {
+      view.filmGame.film.finish(simTimeMs, 'crash');
+    }
+    if (view.downhill && view.downhill.wet) {
+      wetCardAt = performance.now() + 2600;
+    }
+    autoResetAtMs = -1;
+    autoResetDue = false;
+    crashSeen = false;
+    propSmackSeen = false;
+  }
+
+  /*
+   * THE QUAD WHILE THE WATER HAS IT: on by the frame, into pCurr and qPrev, which
+   * is what everything after this draws. False when it has just been put back.
+   */
+  function dunkTick(dt) {
+    const s = dt / 1000;
+    if (mode === 'flight' && ui.screen === 'flight') {
+      const done = dunk.step(s, dunkSea);
+      const M = dunk.made;
+      if (M) {
+        if (view.splash && M.size > 0.12) {
+          view.splash.hit(M.x, M.y, M.z, M.vx, M.vz, M.size);
+        }
+        const u = Math.min(1, M.size / simLenToWorld(3));
+        if (typeof audio.event === 'function') {
+          audio.event('splash', null, u);
+        }
+        padRumble(u);
+        impactKick.x += IMPACT_KICK_RAD * u * 0.7;
+        impactKick.z += IMPACT_KICK_RAD * u * 0.5;
+      }
+      dunk.pose(wetP, wetQ);
+      /* A bank, a pile, a hull: it goes no further that way. */
+      if ((view.water && view.water.at(wetP.x, wetP.z, wetP.y + 1) === -Infinity)
+        || (view.colliders && view.colliders.gapAt(wetP.x, wetP.y, wetP.z, CRAFT_WORLD_R) < CRAFT_WORLD_R * 0.6)) {
+        dunk.stop();
+      }
+      if (done) {
+        dunkOver();
+        return false;
+      }
+    } else {
+      dunk.pose(wetP, wetQ);
+    }
+    pCurr.copy(wetP);
+    qPrev.copy(wetQ);
+    return true;
+  }
+
+  /*
+   * PUT BACK. On the pad, as R does it; or, with a lap or a round still going, on
+   * the nearest bank, because a lap is not lost for a swim. The pilot's own
+   * Reset to and Auto reset say what they always say.
+   */
+  function dunkOver() {
+    const at = { x: pCurr.x, y: dunk.level, z: pCurr.z };
+    dunk = null;
+    const going = race.lapStartMs != null || fightRoundOn()
+      || Boolean(career && career.owns && career.owns())
+      || Boolean(together && together.session && together.session.inRoom);
+    if (view.downhill && view.downhill.wet) {
+      adoptSpawn();
+      resetCraft();
+    } else if (ui.settings.autoReset || !going) {
+      if (!retryFromGate()) {
+        reset({ keepRound: true });
+      }
+    } else if (dryNear(at.x, at.y, at.z)) {
+      const yaw = craftHeadingYaw();
+      resetCraft({ x: restSpot.x, z: restSpot.z, surface: restSpot.surface, yaw });
+      holdUntilCentred('wet');
+      flownThisRun = true;
+      recoverGraceUntil = performance.now() + CLIP_SPAWN_GRACE_MS;
+    } else {
+      reset({ keepRound: true });
+    }
+    raceHasPrev = false;
+    stateCurr = readState();
+    statePrev = stateCurr;
+    if (view.splash) {
+      view.splash.dry();
+    }
+  }
+
+  /* The nearest dry place to set a craft down, out from (x, z): into restSpot. */
+  const DRY_REACH_M = 90;
+  function dryNear(x, level, z) {
+    if (!view.colliders) {
+      return false;
+    }
+    const keepOut = trafficOn ? (view.restKeepOut ?? null) : null;
+    for (let r = 2; r <= DRY_REACH_M; r += r < 20 ? 2 : 5) {
+      const n = Math.min(24, 8 + r);
+      for (let i = 0; i < n; i += 1) {
+        const a = (i / n) * Math.PI * 2;
+        const px = x + Math.cos(a) * r;
+        const pz = z + Math.sin(a) * r;
+        const g = recoverGroundAt(px, pz, level + 6);
+        if (g > level - 1 && g < level + 10
+          && findRestSpot(view.colliders, recoverGroundAt, restW(), px, g + 0.6, pz, null, restSpot, keepOut)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /* See autoResetAtMs. Called once a frame, after stuckTick or X may have
@@ -9027,6 +9594,9 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     const entry = mapById(wantId);
     loading.run(planStages(['module', 'world', 'frame'], entry.buildMs));
+    const cover = coverSide();
+    preloadMapModules(entry.id);
+    await coverFor(loading, wantId, cover);
     /* Paint the loading screen BEFORE disposing a world and building another,
      * because both of those block the main thread and a screen nobody
      * composited is not a screen. */
@@ -9046,10 +9616,22 @@ export async function boot({ loading, bootStart, mapId }) {
     const wantShared = wantId === 'built' ? sharedMap : null;
     const previousShared = view.shared || null;
     try {
+      dunk = null;
+      if (view.splash) {
+        view.splash.dispose();
+        view.splash = null;
+      }
       view.dispose();
     } catch (e) {
-      /* Already gone, or the last swap never produced a world. */
+      /* Already gone, or the last swap never produced a world. Or a fault in
+       * the giving back itself, which leaves the rest of that world on the
+       * card and says nothing: said here, for scripts/leave-check.js. */
+      console.warn('world: not all of the last one was given back', e);
     }
+    /* three.js keeps the lists it draws from, a scene's things in a row, and
+     * never empties the end of a row that got shorter: the map before this
+     * one stayed in memory with every picture on it. */
+    shell.renderer.renderLists.dispose();
     applyPixelRatio(shell, wantQ, renderScaleOf(ui.settings));
     try {
       view = await loadMap(shell, wantId, loading, {
@@ -9060,6 +9642,7 @@ export async function boot({ loading, bootStart, mapId }) {
         /* The same map rebuilt (a change of graphics): a map with a game
          * of its own keeps it (the goat map's herd, src/maps/goats/). */
         keepGame: keepPlace,
+        cover,
         ...worldDocument(wantId),
       });
       /* Steam edition: career. Which lesson world this is, if one. */
@@ -9114,6 +9697,9 @@ export async function boot({ loading, bootStart, mapId }) {
          * seatWorld in ui.js), so say so. Not for a map from the board: a
          * fresh page flies Your map, so the promise would not be kept, and
          * its card in the Freestyle room is the way to try it again. */
+        if (ui.rideAsk) {
+          rideMissed(entry.id, ui.rideWheels);
+        }
         notice = {
           text: wantShared
             ? `${wantShared.name} could not be loaded.`
@@ -9340,7 +9926,7 @@ export async function boot({ loading, bootStart, mapId }) {
 
   function beginLaunchStaging() {
     /* A replay's craft stays parked: see the takeoff in frameBody. */
-    if (!(mode === 'flight' && landed) || replayMode || infectedHeld()) {
+    if (!(mode === 'flight' && landed) || replayMode || infectedHeld() || dunk) {
       return;
     }
     if (stateCurr && plantUpZ(stateCurr) < 0) {
@@ -9470,12 +10056,14 @@ export async function boot({ loading, bootStart, mapId }) {
    * takes, so the composer and every prepass target follow in one place.
    * Shared by a Settings change and by Auto's resolution.
    */
+  let pictureSizeChanged = false;
   function applyRenderScale(s) {
     const userScale = renderScaleOf(s);
     const canvasScale = canvasScaleOf(s);
     const wantPr = pixelRatioFor(s.graphics, canvasScale);
-    const userChanged = !!(view && view.post && view.post.userScale != null
+    const userChanged = pictureSizeChanged || !!(view && view.post && view.post.userScale != null
       && view.post.userScale !== userScale);
+    pictureSizeChanged = false;
     if (view && view.post && view.post.userScale != null) {
       view.post.userScale = userScale;
     }
@@ -9789,7 +10377,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* A new preset or resolution is a new picture: the slow picture watch
      * starts over, because the frames after a change are the change. Only
      * those three settings: every menu press comes through here. */
-    const perfKey = `${normalizeGraphics(s.graphics)}|${s.graphicsAuto ? 1 : 0}|${s.renderScale}`;
+    const perfKey = `${normalizeGraphics(s.graphics)}|${s.graphicsAuto ? 1 : 0}|${s.renderScale}|${s.pictureSize}`;
     if (perfKey !== perfSeenKey) {
       perfSeenKey = perfKey;
       forgetSlowPicture();
@@ -9854,6 +10442,13 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     autoSeenOn = autoOn;
     autoSeenPreset = presetNow;
+    /* Picture size lifts the pixel ceilings, so it is set before the ratio
+     * is worked out, and a change walks the same resize a window does (the
+     * race field's ratio and the town's and a built map's own setSize). */
+    if (pictureSizeNow() !== (s.pictureSize || 'standard')) {
+      setPictureSize(s.pictureSize);
+      pictureSizeChanged = true;
+    }
     applyRenderScale(s);
     if (mode === 'title') {
       /* Between runs the choice takes effect at once. During a run it
@@ -10707,227 +11302,11 @@ export async function boot({ loading, bootStart, mapId }) {
       };
       return;
     }
-    /* Nor for Nick Burns' house, which the board keeps no table for:
-     * HOUSE_OFF_BOARD in src/ui/ui.js says so on the row. */
-    if (view.id === 'house') {
+    /* Nor for any other place the board keeps no table for. The row says so
+     * (offBoard in src/ui/ui.js). */
+    if (!keepsRuns(view.id)) {
       notice = {
-        text: "The board keeps no runs for Nick Burns' house, so its runs stay here.",
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Heads' house, the same way: HEADS_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'heads') {
-      notice = {
-        text: "The board keeps no runs for Heads' house, so its runs stay here.",
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Joshua Bardwell's house: BARDWELL_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'bardwell') {
-      notice = {
-        text: "The board keeps no runs for Joshua Bardwell's house, so its runs stay here.",
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Hamakaze Works: FACTORY_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'factory') {
-      notice = {
-        text: 'The board keeps no runs for Hamakaze Works, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Drift Matsuri: DRIFT_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
-      notice = {
-        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Ekimae Drift: EKIMAE_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'ekimae') {
-      notice = {
-        text: 'The board keeps no runs for Ekimae Drift, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Midori Gakuen: SCHOOL_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'school') {
-      notice = {
-        text: 'The board keeps no runs for Midori Gakuen, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for the North Pole Workshop: NORTHPOLE_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'northpole') {
-      notice = {
-        text: 'The board keeps no runs for the North Pole Workshop, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Hanabi Sound: CONCERT_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'concert') {
-      notice = {
-        text: 'The board keeps no runs for Hanabi Sound, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Tonbo Fest: FEST_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'fest') {
-      notice = {
-        text: 'The board keeps no runs for Tonbo Fest, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Thomas More's Shop: WAREHOUSE_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'warehouse') {
-      notice = {
-        text: "The board keeps no runs for Thomas More's Shop, so its runs stay here.",
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for the goat map: GOATS_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'goats') {
-      notice = {
-        text: 'The board keeps no runs for 90%er goat herding, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Kazesuna Dunes: DUNES_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'dunes') {
-      notice = {
-        text: 'The board keeps no runs for Kazesuna Dunes, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Kamome Wharf: DOCK_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'dock') {
-      notice = {
-        text: 'The board keeps no runs for Kamome Wharf, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Raicho Ridge: ALPS_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'alps') {
-      notice = {
-        text: 'The board keeps no runs for Raicho Ridge, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Hoshino Shoji: OFFICE_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'office') {
-      notice = {
-        text: 'The board keeps no runs for Hoshino Shoji, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Kazahana Plain: KAZA_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'kaza') {
-      notice = {
-        text: 'The board keeps no runs for Kazahana Plain, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Kirigaoka Sanatorium: SANA_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'sana') {
-      notice = {
-        text: 'The board keeps no runs for Kirigaoka Sanatorium, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Hotaru Valley: HOTARU_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'hotaru') {
-      notice = {
-        text: 'The board keeps no runs for Hotaru Valley, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Tsukimi Danchi: HAIKYO_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'haikyo') {
-      notice = {
-        text: 'The board keeps no runs for Tsukimi Danchi, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Sunnyfield: SUNNY_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'sunny') {
-      notice = {
-        text: 'The board keeps no runs for Sunnyfield, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Hinode Park: PARK_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'park') {
-      notice = {
-        text: 'The board keeps no runs for Hinode Park, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Yumeboshi Land: YUME_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'yume') {
-      notice = {
-        text: 'The board keeps no runs for Yumeboshi Land, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Shiokaze Point: SHIOKAZE_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'shiokaze') {
-      notice = {
-        text: 'The board keeps no runs for Shiokaze Point, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Kodama Onsen: CEDAR_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'cedar') {
-      notice = {
-        text: 'The board keeps no runs for Kodama Onsen, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Momiji Pass: TOUGE_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'touge') {
-      notice = {
-        text: 'The board keeps no runs for Momiji Pass, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Kazami Airfield: AIRFIELD_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'airfield') {
-      notice = {
-        text: 'The board keeps no runs for Kazami Airfield, so its runs stay here.',
-        untilMs: performance.now() + 4200,
-      };
-      return;
-    }
-    /* Nor for Hyoura Island: ARCTIC_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'arctic') {
-      notice = {
-        text: 'The board keeps no runs for Hyoura Island, so its runs stay here.',
+        text: `The board keeps no runs for ${saidName(view.id)}, so its runs stay here.`,
         untilMs: performance.now() + 4200,
       };
       return;
@@ -11102,11 +11481,15 @@ export async function boot({ loading, bootStart, mapId }) {
         : '';
       const forked = result.forked ? ' Published as a new track.' : '';
       notice = { text: `Published "${result.posted.name}".${forked}${cleared}`, untilMs: performance.now() + 4000 };
+      /* The board it went to, never listing.board: a track nobody has put on
+       * a board yet has none there, and its share picture was refused for
+       * want of an address every time (scripts/posts-check.js, 2026-12-24). */
+      const { board } = result;
       ui.setShare({
         id: result.posted.id,
         name: result.posted.name,
         author: values.author,
-        board: listing.board,
+        board,
       });
       ui.markCoursePublished(result.posted);
       /*
@@ -11121,7 +11504,7 @@ export async function boot({ loading, bootStart, mapId }) {
        * Nothing here throws, so a refused GL context leaves the pilot with
        * a published track and a plan on its card.
        */
-      const card = await sendCardAnimation(result.doc, { origin: listing.board });
+      const card = await sendCardAnimation(result.doc, { origin: board });
       if (!card.skipped) {
         notice = {
           text: card.error
@@ -11159,7 +11542,7 @@ export async function boot({ loading, bootStart, mapId }) {
       const shared = await sendShareCard({
         kind: 'track',
         id: result.posted.id,
-        board: listing.board,
+        board,
         editKey: readEditKey(result.posted.id),
       });
       if (shared.error) {
@@ -11342,6 +11725,18 @@ export async function boot({ loading, bootStart, mapId }) {
     });
     if (step < 0) {
       ui.guided = false;
+      return '';
+    }
+    /* "Fly where you like" is for somebody with nothing to do, and it stood
+     * over the surfer in the middle of a filming round. And before the round:
+     * a take waits for whoever is to be filmed (film.waits), and that is what
+     * there is to do. */
+    if (step === 1 && kind === 'freestyle' && (fightRoundOn() || (view.filmGame && fightGame))) {
+      return '';
+    }
+    /* And how to move is known by whoever has somebody in their picture: it
+     * was written across the one they had. */
+    if (kind === 'freestyle' && view.filmGame && fightRoundOn() && view.filmGame.film.view().onShotMs > 600) {
       return '';
     }
     return guideLine(kind, step);
@@ -11855,6 +12250,61 @@ export async function boot({ loading, bootStart, mapId }) {
    * Stick help use the sticks for what they show. See pollPad in ui.js.
    */
   function padNav() {
+    const nav = padNavRaw();
+    /* A game pad's D-pad walks every menu as the sticks do, and its left
+     * stick too: the menus read the stick a quad is tilted with, which on a
+     * pad is the right one, and nobody reaches for a menu with that. Only on a
+     * pad that reports the standard layout: a radio's switches land on button
+     * numbers that mean nothing here. See src/steam/pad.js, which the Steam
+     * edition had first; this is its way of doing it. */
+    const gp = input.firstGamepad();
+    const ex = padExtras(gp);
+    const lx = ex.gamepad ? gp.axes[0] || 0 : 0;
+    const ly = ex.gamepad ? gp.axes[1] || 0 : 0;
+    nav.up = nav.up || ex.up || ly < -NAV_DEFLECT;
+    nav.down = nav.down || ex.down || ly > NAV_DEFLECT;
+    nav.left = nav.left || ex.left || lx < -NAV_DEFLECT;
+    nav.right = nav.right || ex.right || lx > NAV_DEFLECT;
+    nav.calm = nav.calm && Math.abs(lx) < PAD_CALM && Math.abs(ly) < PAD_CALM;
+    nav.gamepad = Boolean(ex.gamepad);
+    /* The D-pad on its own, which walks the screens whose sticks are busy
+     * (STICKS_BUSY in src/ui/ui.js), and it or the left stick, which are the
+     * arrow keys on all the others. */
+    nav.dpad = { up: ex.up, down: ex.down, left: ex.left, right: ex.right };
+    nav.arrows = { left: ex.left || lx < -NAV_DEFLECT, right: ex.right || lx > NAV_DEFLECT };
+    return nav;
+  }
+
+  /* Start pauses a flight or a game and carries it on, the way it does in
+   * every game played on a pad. An edge, so a held button does one thing.
+   * Not under a page that has the pad: a room's sheet, a question, a film
+   * (which has Start for its own Pause), a loading screen, the Controls page
+   * (where every button is only being tried). */
+  let padStartWas = false;
+  function padStartTick() {
+    const down = padExtras(input.firstGamepad()).start;
+    const edge = down && !padStartWas;
+    padStartWas = down;
+    if (!edge || (career && career.wantsPad()) || (together && together.wantsPad()) || offerOpen()
+      || !ui.nameDialog.hidden || swapInFlight || (loading.visible && !loading.failed)
+      || document.body.classList.contains('is-film') || document.querySelector('.ct')) {
+      return;
+    }
+    if (mode === 'flight' && ui.screen === 'flight') {
+      pauseGame();
+      /* A filming round that is over: the pad's next A is its table. */
+      if (filmRoundHud()) {
+        const at = ui.items().findIndex((r) => r.action === 'fight-results');
+        if (at > 0) {
+          ui.setCursor(at);
+        }
+      }
+    } else if (mode === 'paused' && ui.screen === 'paused') {
+      ui.act('resume');
+    }
+  }
+
+  function padNavRaw() {
     const btn = input.padMenuButtons();
     /*
      * mapUsable rather than map.stored. A pilot who never opened the wizard
@@ -11900,6 +12350,27 @@ export async function boot({ loading, bootStart, mapId }) {
       up: raw.up, down: raw.down, right: false, left: false, select: btn.select, back: btn.back, calm: raw.dev < PAD_CALM,
     };
   }
+
+  setPadSource(padNav);
+
+  /* Whether what is up over the game is the game's own to answer: nothing of
+   * the shell's, a room's, or a question over it. */
+  const gamePageUp = () => mode === 'flight' && ui.screen === 'flight' && ui.nameDialog.hidden && !offerOpen()
+    && !(together && together.wantsPad()) && !(career && career.wantsPad()) && !swapInFlight && !(loading.visible && !loading.failed);
+  const pauseGame = () => {
+    ui.act('pause');
+    ui.show('paused');
+  };
+  /* What the set up page and the results of a game ask of the shell. Leave is
+   * the pause's own last row, by way of the pause, so there is one way out
+   * and it lands in one place. */
+  pageShell.pause = pauseGame;
+  pageShell.sound = (kind) => ui.onUiSound(kind);
+  pageShell.room = () => Boolean(together && together.room && together.room());
+  pageShell.leave = () => {
+    pauseGame();
+    ui.act(pageShell.room() ? 'room-title' : 'title');
+  };
 
   /* Any real key or pointer press is the user gesture browsers require
    * before audio can start. */
@@ -11955,11 +12426,53 @@ export async function boot({ loading, bootStart, mapId }) {
     applyMix(ui.settings);
   }
 
-  input.onKey = (code, repeat) => {
+  input.onKey = (code, repeat, shift) => {
     wakeAudio();
     /* Here and on pointerdown, never inside wakeAudio, which a link's
      * timer also calls: the voice is opened by a gesture or not at all. */
     lapVoice.prime();
+    /* A page that lies over a game, its set up or its results, has the keys
+     * while it is up, as it has the pad (pollPadRow): before the room's own
+     * keys, whose Enter and Tab are lit buttons here, and before the pause. */
+    if (gamePageUp() && padRowKey(code, repeat, shift)) {
+      return 'page';
+    }
+    /* On a bike in a room, the ride's own keys come first: V is its cameras
+     * and Q its whip. And B is on or off the bike, for anybody on a course
+     * with one to get on, alone as well as in a room, as the pause's rows and
+     * the line under the takeoff have always said it is. */
+    const inRoom = Boolean(together && together.room && together.room());
+    if (view && view.downhill && mode === 'flight' && ui.screen === 'flight' && !(together && together.sheetUp && together.sheetUp())) {
+      /* (unless a rider or a driver has put something of their own on it) */
+      if (code === 'KeyB' && !repeat && rideOffered() && rideKey() && !(rideGame && rideGame.rig && rideGame.rig.mine(code, true))) {
+        if (rideGame) {
+          rideStop();
+        } else {
+          rideStart();
+        }
+        return;
+      }
+      if (inRoom && rideGame && /^(Key[RVCMXQEWASDOF]|Arrow\w+|Space|Minus|Equal)$/.test(code)) {
+        if (!repeat) {
+          rideGame.key(code);
+        }
+        return;
+      }
+    }
+    /* A key a driver has put something of the car's on is the car's
+     * (src/input/rig.js), whatever the shell has it for. In a room only the
+     * ones put there by hand: the keys that came with it go by the list
+     * above, and G is the room's. On a bike and on a board it is only those
+     * alone as well: the keys they came with go round by the shell, below, as
+     * they did before any could be moved. */
+    if (rideGame && rideGame.rig && mode === 'flight' && ui.screen === 'flight' && code !== 'Escape'
+      && rideGame.rig.mine(code, !rideGame.rig.drives || Boolean(together && together.room && together.room()))
+      && !(together && together.sheetUp && together.sheetUp())) {
+      if (!repeat) {
+        rideGame.key(code);
+      }
+      return;
+    }
     /* A room's sheets, while one is up, and its few keys in flight
      * (src/net/together.js): 1 to 7, Q, Tab, Enter and G. */
     if (together && together.handleKey(code, repeat)) {
@@ -11991,6 +12504,17 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     if (repeat) {
+      return;
+    }
+    /* On a bike: R is the top of the hill, V the camera, and no key of the
+     * quad's reaches the quad that is parked. */
+    if (rideGame) {
+      rideGame.key(code);
+      return;
+    }
+    /* F opens the table of a filming round that is over, and puts it away. */
+    if (code === 'KeyF' && ui.screen === 'flight' && filmRoundHud()) {
+      filmRoundHud().toggleResults();
       return;
     }
     /* Flight only keys. */
@@ -12389,6 +12913,669 @@ export async function boot({ loading, bootStart, mapId }) {
   let prevWall = performance.now();
   /* Harness camera override, six numbers: position then look at target. */
   let camOverride = null;
+  /*
+   * THE RIDE MODE of the two downhill courses (src/game/ride.js): the pilot
+   * on a bike instead of a quad. The plant is held as seated (poseLock) and
+   * the lens is the ride's, so flight costs nothing for it: off a ride this
+   * is one null check a frame. The module is fetched on the first ride.
+   */
+  const RIDE_NEAR = 0.1;
+  let rideGame = null;
+  let rideView = null;
+  /* A film being watched stands where the ride does and is flown by the same
+   * calls (reel.js). Its mark is `film: true` and nothing looser: the race
+   * car has a film() of its own and the surfer keeps their take in one, and
+   * read as a film those two were never sent to the friends in the room. */
+  const rideFilmed = (r) => Boolean(r) && r.film === true;
+  const rideFilm = () => rideFilmed(rideGame);
+  let rideGas = false;
+  let rideLoading = false;
+  /* When the loading screen began to wait for a ride, or 0, and the longest
+   * it does: a module that never comes leaves the quad, not a cover. */
+  let rideCoverAt = 0;
+  const RIDE_COVER_MS = 15000;
+  /*
+   * THE LISTS ON THE RESULTS of every game on the ground: the board's times
+   * and marks (src/share/rides.js), handed over by the game's own page. Null
+   * in the Steam game, which goes to the board only where its player said
+   * so and has Steam's own lists for this.
+   */
+  const gameBoard = STEAM_EDITION ? null : (panel) => import('./share/rides.js').then((m) => m.mountRideBoard({
+    ...panel,
+    auto: Boolean(ui.settings.autoPost),
+    ask: (why) => ui.askName({ title: why ? 'Pick another name' : 'Your name', detail: why || 'A place on the public board needs a name. It stays in this browser.' }),
+  })).catch((e) => console.warn('ride: the board did not load', e));
+  /* Whether there is anything here to get on. Not where another game has the
+   * map: a room of Goats or Quad Ball on a circuit was told to press B, and
+   * one press took a player out of the match and into a car. */
+  function rideOffered() {
+    const room = together && together.room ? together.room() : null;
+    if (room) {
+      return !room.game || room.game === 'drift';
+    }
+    return !fightGame || fightKind === 'drift';
+  }
+  /* A result whose Post was pressed with the board away goes up at the next
+   * boot, before anybody flies. Nothing is loaded when there is none. */
+  try {
+    if (!STEAM_EDITION && localStorage.getItem('webfpv.ride.owed.v1')) {
+      import('./share/rides.js').then((m) => m.sendOwed()).catch(() => {});
+    }
+  } catch (e) {
+    /* no storage: nothing is owed */
+  }
+  function rideStop() {
+    if (!rideGame) {
+      return;
+    }
+    const was = rideGame;
+    if (rideView && rideView.post && rideView.post.flatPen) {
+      rideView.post.flatPen(false);
+    }
+    rideGame = null;
+    rideView = null;
+    forgetSlowPicture();
+    /* off and on again before GO is a new place at the gate */
+    rideRoundN = '';
+    poseLock = false;
+    camOverride = null;
+    ui.riding = false;
+    /* a page of its own over the pause goes with it, or a pad has no menu */
+    ui.overPage = false;
+    input.driving = false;
+    document.body.classList.remove('is-riding');
+    /* The pedal is the throttle the moment they are off, and a key or a
+     * trigger still held fired the quad off the deck. The keys are let go as
+     * a reset lets them go, and a stick or a trigger, which nothing here can
+     * move, is no takeoff until it has been seen down (rideGas). */
+    input.keys.clear();
+    input.drain();
+    input.resetKeyboardSticks();
+    rideGas = !rideFilmed(was);
+    was.dispose();
+  }
+  /* A game that broke, or a part of one that never came: said, with a way on
+   * from it. Until 2026-12-23 the first was a still picture and the second a
+   * quad on the deck, and neither said a word. */
+  function rideBroke() {
+    try {
+      rideStop();
+    } catch (e2) {
+      /* half of it went with it: what is the shell's was given back first */
+      console.error('ride: it did not go quietly', e2);
+      document.body.classList.remove('is-gt', 'is-driving', 'is-surfing');
+    }
+    if (mode === 'title') {
+      return;
+    }
+    reset();
+    ui.askConfirm({
+      title: 'The game stopped',
+      detail: 'Something in it broke, and that is ours to fix. Your quad and the menus still work, and Report bug tells us what happened.',
+      yes: 'Back to the menu',
+      no: 'Fly your quad',
+      guard: true,
+    }).then((v) => {
+      if (v) {
+        ui.act('title');
+      }
+    });
+  }
+  /* A browser keeps a module that failed for the life of the page (seatWorld
+   * in ui.js), so trying again is a fresh page, asked for by the link that
+   * ends up in the game and not beside it. */
+  function rideMissed(id, wheels, stay = false) {
+    ui.rideAsk = false;
+    ui.rideWheels = '';
+    const room = together && together.room ? together.room() : null;
+    ui.askConfirm({
+      title: `${mapById(id).name} did not load`,
+      detail: 'Part of the game did not arrive. Check your connection and try again.',
+      yes: 'Try again',
+      no: 'Back',
+      guard: true,
+    }).then((v) => {
+      if (v === true) {
+        const u = new URL(window.location.href);
+        const q = { map: id, craft: ui.settings.airframe, ...(room ? { mp: '1', room: room.code } : { fly: '1', ride: wheels || '1' }) };
+        for (const [k, w] of Object.entries(q)) {
+          u.searchParams.set(k, w);
+        }
+        window.location.assign(u.href);
+      } else if (v === false && !stay && mode !== 'title') {
+        ui.act('title');
+      }
+    });
+  }
+  /* The loading screen stays up until the bike or the car somebody asked for
+   * from the menu is there to be got on: without it the map's menu and then
+   * a quad they did not ask for were on the screen first. So the fly that
+   * leads to it goes under the cover too (flyIfLinked, which without this
+   * waits for the loading screen to go). A ride that does not come lets go
+   * of the screen by itself, and the time is there for the one that never
+   * says so. */
+  let rideHeld = 0;
+  function rideHolds() {
+    if (!(ui.rideAsk || rideLoading) || !view || !view.downhill) {
+      rideHeld = 0;
+      return false;
+    }
+    if (!rideHeld) {
+      rideHeld = performance.now();
+      flyIfLinked();
+    }
+    return performance.now() - rideHeld < 15000;
+  }
+  let rideAgain = false;
+  /* Another circuit, picked on the set up page of either kind of car: its map
+   * is built as a card's would be, and the driver is in the car again when it
+   * is up. */
+  function toTrack(id, wheels = '') {
+    rideStop();
+    ui.mode = 'freestyle';
+    ui.seatMap(id);
+    ui.rideAsk = true;
+    ui.rideWheels = wheels;
+    /* the race was asked for in the garage: it is not asked again there */
+    rideAgain = true;
+    ui.onFlySeated();
+  }
+  /* `from` is the ride this one takes the place of: it stays where it is until
+   * the other has come, so what is between two cars is never a quad. */
+  function rideStart(from = null) {
+    if (rideGame !== from || rideLoading || !view || !view.downhill) {
+      return;
+    }
+    /* A race is on and this page came in after the lights: it films from its
+     * quad, and the car waits for the round to end. */
+    if (!from && together && together.roundWatch && together.roundWatch()) {
+      mpSay(rideFilmSays(), 4500);
+      return;
+    }
+    rideLoading = true;
+    const at = view;
+    const wheels = at.downhill.wheels || '';
+    /* one that has said nothing for as long as the cover waits is asked about,
+     * and is still welcome if it comes while the question stands */
+    let asked = false;
+    const late = setTimeout(() => {
+      if (view === at && mode !== 'title' && rideGame === from) {
+        asked = true;
+        rideMissed(at.id, wheels, Boolean(from));
+      }
+    }, RIDE_COVER_MS);
+    /* What there is to get on is the map's to say: `play` gives the game's
+     * class (the cars of src/game/gt/), and without one it is the bike. */
+    (at.downhill.play ? at.downhill.play() : import('./game/ride.js').then((m) => m.Ride)).then((Ride) => {
+      if (view !== at || mode === 'title' || rideGame !== from) {
+        return;
+      }
+      if (!Ride) {
+        /* no car fits on this map: the line that says so, on the quad */
+        mpSay(at.downhill.why, 5000);
+        return;
+      }
+      if (asked) {
+        ui.closeNameDialog(null);
+      }
+      if (from) {
+        rideStop();
+      }
+      reset();
+      rideView = at;
+      /* What was late in the air says nothing about the road. */
+      forgetSlowPicture();
+      rideGame = new Ride(at.downhill, ui.root, {
+        audio,
+        root: ui.root,
+        canvas: shell.renderer.domElement,
+        scene: at.scene,
+        wear: at.wearLight,
+        /* on the same map as a moment ago, built again */
+        again: rideAgain,
+        /* what the game has made, sent and linked now and not mid run */
+        warm: (only = null) => {
+          const p = at.post;
+          return warmScene(shell.renderer, at.scene, shell.camera, p ? (p.rtScene || (p.composer && p.composer.renderTarget1) || null) : null, only);
+        },
+        keys: () => input.keys,
+        keyboard: () => input.source === 'the keyboard',
+        pause: () => {
+          if (mode === 'flight' && ui.screen === 'flight') {
+            ui.act('pause');
+            ui.show('paused');
+          }
+        },
+        /* a page asked for on the pause that is late is not wanted once the
+         * pause has gone */
+        onPause: () => ui.screen === 'paused',
+        /* a rim's or a joystick's own buttons on the pause */
+        menu: (code) => {
+          if (ui.screen !== 'flight' && !ui.overPage) {
+            ui.handleKey(code, false);
+          }
+        },
+        onFilm: () => {
+          ui.filmFrom();
+          rideStop();
+        },
+        /* another kind of car on the same road: this one is got out of and
+         * the other is there to be set up */
+        swap: (wheels) => {
+          at.downhill.wheels = wheels;
+          rideStart(rideGame);
+        },
+        toTrack,
+        pickTrack: (game, ask) => ui.trackOver(game, ask),
+        room: () => Boolean(together && together.room && together.room()),
+        /* who this page is in it, which are bots, and the host's Start */
+        seat: () => {
+          const who = together && together.room && together.room() ? together.ribbonWho() : null;
+          const bots = who ? together.roomBots() : null;
+          return who && { room: together.room().code, you: who.you, host: who.host, hostId: mpHostId, bots: bots ? bots.seats() : [] };
+        },
+        /* false: there is nothing to start, or nobody to start it with, and
+         * the button is this player's own */
+        begin: () => { const did = together && together.driftStart(); return Boolean(did) && did !== 'alone'; },
+        /* the friends surfing or driving with this page, and what each has
+         * been given; `all` is also whoever has got out and is filming */
+        mates: (all = false) => {
+          const out = [];
+          for (const id of all && together ? together.markedPilots() : mpRiders) {
+            const m = together && together.surfMark(id);
+            const p = m && together.pilotOf(id);
+            if (p) {
+              out.push({ id, name: p.handle, marks: m.marks });
+            }
+          }
+          return out;
+        },
+        /* every word of a friend's since it was last asked, [{ by, marks }] */
+        heardMarks: () => together && together.takeMarks(),
+        tellMarks: (marks, kit) => together && together.sendDrift({ t: 'drMark', marks, kit }),
+        clear: at.downhill.clear,
+        busy: () => !ui.nameDialog.hidden || document.body.classList.contains('is-lists'),
+        board: gameBoard,
+      });
+      /* a road seen from a metre up asks for a pen of its own */
+      if (at.post && at.post.flatPen) {
+        at.post.flatPen(true);
+      }
+      ui.riding = true;
+      /* its panel on the Mini games page, where Leave lands */
+      ui.ridingCard = { gt: 'mg-gtring', drift: 'mg-drive', surf: 'mg-surf' }[rideGame.rig && rideGame.rig.game] || (onWave(ui.settings.map) ? 'mg-surf' : 'mg-dhsteps');
+      document.body.classList.add('is-riding');
+      /* at the wheel of a car, a wheel is not also the quad's sticks */
+      input.driving = document.body.classList.contains('is-gt') || document.body.classList.contains('is-driving');
+      /* The page before the ride, on the way in, alone and with friends: a
+       * round counted in takes it down by itself (gate). Not over a round that
+       * is being counted or is on, and not when the same rider is put back on
+       * the same hill after a graphics setting. */
+      const st = roomRound();
+      if (rideGame.setUp && !rideAgain && !(st && (st.phase === 'count' || st.phase === 'live'))) {
+        rideGame.setUp();
+      }
+      rideAgain = false;
+    }).catch((e) => {
+      console.warn('ride: the mode did not load', e);
+      if (!asked && view === at && mode !== 'title') {
+        /* made and then broke on its first breath, or never came at all */
+        if (rideGame && rideGame !== from) {
+          rideBroke();
+        } else {
+          rideMissed(at.id, wheels, Boolean(from));
+        }
+      }
+    }).finally(() => {
+      clearTimeout(late);
+      rideLoading = false;
+    });
+  }
+  /*
+   * THE PILOT'S OWN FILM (src/game/reel.js) on the downhill courses. The
+   * tape is made with the round and runs while the judge's take does: one
+   * copy of a couple of hundred numbers a frame, sixty times a second at
+   * most, after the camera is where it will be drawn from. Watching it is a
+   * ride with no rider: the craft is held as seated and the lens is the
+   * film's.
+   */
+  let filmTape = null;
+  let filmLib = null;
+  let filmWas = null;
+  function filmTick(clock) {
+    const game = view.filmGame;
+    if (!filmLib) {
+      filmLib = {};
+      import('./game/reel.js').then((m) => {
+        filmLib = m;
+      }).catch((e) => console.warn('film: nothing will be kept', e));
+    }
+    if (!filmLib.Tape || rideGame) {
+      return;
+    }
+    if (!filmTape || filmTape.bikes !== view.downhill.bikes) {
+      filmTape = new filmLib.Tape(view.downhill.bikes, game.film.longestMs);
+    }
+    const on = game.film.running && !(fightGame && fightGame.over);
+    if (on && !filmWas) {
+      filmTape.clear();
+    }
+    filmWas = on;
+    if (on && mode === 'flight' && ui.screen === 'flight') {
+      filmTape.put(clock, shell.camera);
+    }
+  }
+  function reelStart() {
+    if (rideGame || !filmLib || !filmLib.Reel || !filmTape || filmTape.n < 10 || !view || !view.downhill) {
+      return;
+    }
+    const pts = view.filmGame.film.summary;
+    reset({ keepRound: true });
+    rideView = view;
+    rideGame = new filmLib.Reel(filmTape, view.downhill, ui.root, {
+      audio,
+      canvas: shell.renderer.domElement,
+      line: pts && pts.score > 0 ? `${pts.score} points` : '',
+      close: () => {
+        rideStop();
+        /* back to the table, with its whole wait to run again */
+        if (fightGame && fightGame.over) {
+          fightGame.overAtMs = fightGame.clockMs;
+        }
+      },
+    });
+  }
+  /* The filming round's table, while there is one to open. */
+  function filmRoundHud() {
+    return fightKind === 'drift' && fightGame && fightHud && fightHud.isOver && fightHud.isOver(fightGame) ? fightHud : null;
+  }
+  /* What the pause says of it: the line, and whether there is a film. */
+  ui.onFilmNow = () => {
+    const hud = filmRoundHud();
+    const sum = hud && hud.summary(fightGame);
+    return sum ? { line: sum.line, film: Boolean(fightExtra.film && fightExtra.film()) } : null;
+  };
+  ui.onFilm = (what) => {
+    if (what === 'film') {
+      reelStart();
+    } else if (filmRoundHud()) {
+      filmRoundHud().openResults();
+    }
+  };
+  ui.onRide = (what, picked = null) => {
+    if (what === 'start') {
+      rideStart();
+    } else if (what === 'stop') {
+      rideStop();
+    } else if (rideGame && what === 'restart') {
+      rideGame.restart();
+    } else if (rideGame && what === 'garage') {
+      if (rideGame.setUp) {
+        rideGame.setUp();
+      } else if (rideGame.garage) {
+        rideGame.garage();
+      }
+    } else if (rideGame && what === 'track' && rideGame.changeTrack) {
+      rideGame.changeTrack(picked);
+    } else if (rideGame && what === 'cam') {
+      rideGame.toggleCam();
+    } else if (rideGame && what === 'controls' && rideGame.controls) {
+      /* over the pause, which waits under it with the pad and the keys taken */
+      ui.overPage = true;
+      rideGame.controls(() => {
+        ui.overPage = false;
+        if (ui.screen === 'paused') {
+          ui.renderMenu();
+        }
+      });
+    } else if (rideGame && what === 'laps' && rideGame.bestLaps) {
+      ui.overPage = true;
+      rideGame.bestLaps((go) => {
+        ui.overPage = false;
+        if (go) {
+          /* a bend was picked there to practise, and the car is before it */
+          ui.act('resume');
+        } else {
+          ui.renderMenu();
+        }
+      });
+    } else if (rideGame && what === 'assists' && rideGame.toggleAssists) {
+      rideGame.toggleAssists();
+    } else if (rideGame && (what === 'abs' || what === 'tc') && rideGame.toggleSet) {
+      rideGame.toggleSet(what);
+    } else if (rideGame && what === 'mode') {
+      rideGame.toggleMode();
+    } else if (rideGame && what === 'steady') {
+      rideGame.toggleSteady();
+    } else if (rideGame && what === 'ghost') {
+      rideGame.toggleGhost();
+    } else if (rideGame && what === 'setup' && rideGame.setUp) {
+      rideGame.setUp();
+    } else if (rideGame && what === 'size' && rideGame.nextSize) {
+      rideGame.nextSize();
+    }
+  };
+  /* What each of those is set to now, for the pause to say. A film played
+   * back is a ride too, with nothing to set. */
+  ui.onRideNow = () => rideGame && {
+    ...(rideGame.pauseValues ? rideGame.pauseValues() : null),
+    /* the letters its lines name, where they have been moved */
+    on: rideGame.rig ? rideGame.rig.pauseKeys() : null,
+    /* on the set up page both of these lead to the page that is already up,
+     * or nowhere at all, and on the surf Start again towed off a heat */
+    'ride-garage': (rideGame.setUp || rideGame.garage) && !(rideGame.onSetUp && rideGame.onSetUp()) ? '' : false,
+    'ride-restart': rideGame.onSetUp && rideGame.onSetUp() ? false : '',
+    /* Change track, where there is another to go to: not on a player's own
+     * road or in a cup, and a room's is the host's (together.js). */
+    'ride-track': rideGame.canChangeTrack && rideGame.canChangeTrack() ? '' : false,
+  };
+  /* A bot's quad this page flies, to the ride as one more camera: its lens
+   * is its nose, so a turn from its forward and up is all there is. */
+  const rideBotM = new THREE.Matrix4();
+  const rideBotQ = new THREE.Quaternion();
+  const rideBotX = new THREE.Vector3();
+  const rideBotY = new THREE.Vector3();
+  const rideBotZ = new THREE.Vector3();
+  const rideFilmBot = (id, x, y, z, fx, fy, fz, ux, uy, uz) => {
+    rideBotZ.set(-fx, -fy, -fz);
+    rideBotY.set(ux, uy, uz);
+    rideBotX.crossVectors(rideBotY, rideBotZ);
+    rideBotQ.setFromRotationMatrix(rideBotM.makeBasis(rideBotX, rideBotY, rideBotZ));
+    const p = together.pilotOf(id);
+    rideGame.filmer(id, p ? p.handle : 'A bot', true, x, y, z, rideBotQ.x, rideBotQ.y, rideBotQ.z, rideBotQ.w, ovNow);
+  };
+  /* A room's rounds, for a rider: back to the top when one is counted in,
+   * and the gate drops at GO. And, once a room, how to get on a bike. */
+  const roomSea = () => {
+    const b = view && view.downhill && view.downhill.brk;
+    return ((performance.now() - together.boardToLocal(0)) / 1000) % (b && b.set ? 60 * b.period * b.set.length : 5400);
+  };
+  /* The round this rider has been counted into: the room, the round's number
+   * and its GO. The number alone was not enough: every room starts at one,
+   * and so does a room the board has rebuilt, so the first race of the next
+   * room looked like one this page had been in. */
+  let rideRoundN = '';
+  /* The board's round, in a room whose game is one a rider is in; or null. */
+  const roomRound = () => (fightGame && fightGame.room && fightKind === 'drift' ? fightGame.state : null);
+  const roundKey = (room, st) => `${room.code}|${st.n}|${st.goAt}`;
+  /* Whether this page's rider is still to come home in the round that is on. */
+  function rideOut() {
+    const room = together && together.room ? together.room() : null;
+    const st = roomRound();
+    return Boolean(room && st && rideGame && !rideFilm() && rideRoundN === roundKey(room, st) && stillOut(rideGame));
+  }
+  /*
+   * WHERE A FRIEND LANDS. A room opened from a game's card is people driving,
+   * surfing or riding, and whoever joined it was put down beside them on a
+   * quad, told how to take off. They land in the game now, on its set up page,
+   * where Film it is one of the buttons. On the drift cars' own maps
+   * a room is as often a film shoot, so there it is the host who says: a host
+   * at the wheel, or everybody stays on their quads. Whoever has taken off is
+   * left alone, and a room that moves to another track takes each of its
+   * people as they were (`as`, together.js moved).
+   */
+  let rideLand = null;
+  function rideLanding(room) {
+    rideLand = together.takeLanding() || rideLand;
+    if (!rideLand) {
+      return;
+    }
+    if (rideGame || rideLand.code !== room.code || rideLand.as === 'quad' || room.game !== 'drift') {
+      rideLand = null;
+      return;
+    }
+    if (mode !== 'flight' || ui.screen !== 'flight') {
+      return;
+    }
+    const now = performance.now();
+    rideLand.until = rideLand.until || now + 12000;
+    if (!landed || now > rideLand.until) {
+      rideLand = null;
+    } else if (rideLand.as || view.downhill.kind !== 'drift' || mpRiders.has(mpHostId) || together.surfMark(mpHostId)) {
+      ui.rideWheels = rideLand.as === 'drift' ? 'drift' : '';
+      ui.rideAsk = true;
+      rideLand = null;
+    }
+  }
+  /* A race that is on without this pilot is said once, a moment after they
+   * can see it: to whoever has just come in, and to a filmer who gets in a car
+   * in the middle of it. */
+  let rideLateN = '';
+  let rideLateAt = 0;
+  function rideLate(room, st) {
+    const round = roundKey(room, st);
+    if (st.phase !== 'live' || st.kind === 'film' || onHill(view.id) || rideLateN === round || rideRoundN === round || mode !== 'flight' || ui.screen !== 'flight') {
+      rideLateAt = 0;
+      return;
+    }
+    const who = together.ribbonWho();
+    if (!rideGame && who && (st.rows || []).some((q) => q.id === who.you)) {
+      return;
+    }
+    rideLateAt = rideLateAt || performance.now() + 4500;
+    if (performance.now() > rideLateAt) {
+      rideLateAt = 0;
+      rideLateN = round;
+      together.raceOn();
+    }
+  }
+  let rideToldRoom = '';
+  /* Said once a round to a page that came in after the lights. */
+  let rideToldFilm = false;
+  /* What is on, for a page that came in on it, and that it is over: in the
+   * words of the game it is. */
+  const RIDE_FILM = {
+    car: ['A race is on.\nFilm it from your quad: B gets you a car when it is over.', 'That race is over.\nPress B to drive in the next one.'],
+    drift: ['A round is on.\nFilm it from your quad: B gets you a car when it is over.', 'That round is over.\nPress B to drive in the next one.'],
+    bike: ['A race is on.\nFilm it from your quad: B gets you a bike when it is over.', 'That race is over.\nPress B to ride in the next one.'],
+    surf: ['A heat is on.\nFilm it from your quad: B gets you a board when it is over.', 'That heat is over.\nPress B to surf in the next one.'],
+  };
+  const rideFilmSays = (over = 0) => RIDE_FILM[onHill(view.id) ? 'bike' : onWave(view.id) ? 'surf' : view.downhill.kind === 'drift' ? 'drift' : 'car'][over];
+  let rideFilmAt = 0;
+  let rideTellAt = 0;
+  function rideRoom() {
+    const room = together && together.room ? together.room() : null;
+    /* A sea is the same sea for everybody in the room: seconds on the board's
+     * clock, going round every sixty sets of the spot, about an hour and a
+     * half: a whole number of them, or the wave under everybody is another. */
+    if (view && view.downhill && view.downhill.clock) {
+      view.downhill.clock.share = room ? roomSea : null;
+    }
+    if (!room || !view || !view.downhill) {
+      rideRoundN = '';
+      return;
+    }
+    rideLanding(room);
+    if (rideGame && rideToldRoom !== room.code) {
+      rideToldRoom = room.code;
+    }
+    const watch = Boolean(together.roundWatch && together.roundWatch());
+    if (!watch) {
+      /* and the way in, once it is over: nothing said it */
+      if (rideToldFilm && !rideGame && mode === 'flight' && ui.screen === 'flight') {
+        mpSay(rideFilmSays(1), 6000);
+      }
+      rideToldFilm = false;
+      rideFilmAt = 0;
+    } else if (!rideToldFilm && !rideGame && mode === 'flight' && ui.screen === 'flight') {
+      /* after the room's own welcome, which lies over this line */
+      rideFilmAt = rideFilmAt || performance.now() + 5000;
+      rideToldRoom = room.code;
+      if (performance.now() > rideFilmAt) {
+        rideToldFilm = true;
+        mpSay(rideFilmSays(), 6000);
+      }
+    }
+    if (!watch && rideToldRoom !== room.code && !rideLand && !ui.rideAsk && !rideLoading && rideOffered() && mode === 'flight' && ui.screen === 'flight') {
+      /* After the room's own welcome, which lies over this line. */
+      rideTellAt = rideTellAt || performance.now() + 9000;
+      if (performance.now() > rideTellAt) {
+        rideToldRoom = room.code;
+        rideTellAt = 0;
+        if (view.downhill.quiet) {
+          return;
+        }
+        mpSay(view.downhill.words || view.downhill.rideTip || 'Film the rider, or press B to ride.\nOne on the track at a time: you take turns.', 7000);
+      }
+    }
+    const st = roomRound();
+    if (!st) {
+      return;
+    }
+    rideLate(room, st);
+    if (rideGame && st.phase === 'count' && rideRoundN !== roundKey(room, st)) {
+      rideRoundN = roundKey(room, st);
+      rideGame.gate(together.boardToLocal(st.goAt), st.n, st.rows);
+    }
+  }
+  /* What the pause calls getting in here, or in the car what the car is. */
+  function driveCarsHere() {
+    const dh = view && view.downhill;
+    if (!dh || (dh.kind !== 'drift' && !dh.own)) {
+      return '';
+    }
+    return dh.own && !rideGame ? 'own' : dh.kind;
+  }
+  /* Whether B gets in or out now, where there is something to get into
+   * (rideOffered). On a track a pilot made only from the ground: a lap is not
+   * lost to a wrong key. */
+  function rideKey() {
+    if (rideGame) {
+      return !rideGame.busy();
+    }
+    return view.downhill.quiet ? landed : true;
+  }
+  function rideTick(dt) {
+    if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && view.downhill) {
+      ui.rideAsk = false;
+      if (view.downhill.wheels !== undefined) {
+        view.downhill.wheels = ui.rideWheels || '';
+      }
+      ui.rideWheels = '';
+      rideStart();
+    } else if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && !view.downhill) {
+      /* backed out of on the way, and flying somewhere else: forgotten */
+      ui.rideAsk = false;
+      ui.rideWheels = '';
+    }
+    if (!rideGame) {
+      return;
+    }
+    if (view !== rideView || mode === 'title') {
+      /* the same hill built again, for a graphics setting changed on pause:
+       * the rider is a rider still, back at the top of it */
+      const again = mode !== 'title' && !rideFilm() && view && view.downhill && view.id === rideView.id;
+      ui.rideWheels = again ? rideView.downhill.wheels || '' : '';
+      rideStop();
+      ui.rideAsk = Boolean(again);
+      rideAgain = Boolean(again);
+      return;
+    }
+    poseLock = true;
+    introMs = -1;
+    rideGame.frame(dt, input.channels, mode !== 'flight' || ui.screen !== 'flight');
+    camOverride = rideGame.cam;
+  }
   const camLookAt = new THREE.Vector3();
 
   /*
@@ -12821,12 +14008,20 @@ export async function boot({ loading, bootStart, mapId }) {
     } catch (e) {
       if (!frameFault) {
         frameFault = e;
+        const inGame = rideGame;
         const message = (e && e.message) ? e.message : String(e);
         /* Recorded for the bug report, which is the one path that carries a
          * fault off this machine. */
         window.__frameFault = { message, stack: e && e.stack ? String(e.stack) : '', atMs: Math.round(performance.now()) };
         console.error('frame fault', e);
         try {
+          if (inGame) {
+            /* the game goes and the quad and the menus stay; if it was never
+             * the game's, the next frame's fault says so itself */
+            rideBroke();
+            prevWall = nowWall;
+            return;
+          }
           ui.setBanner(`The simulator hit a fault and stopped flying.\nPress R to reset, or F8 to report it.\n${message}`, true);
         } catch (inner) {
           /* The shell itself is the thing that broke. Nothing left to say
@@ -12837,6 +14032,8 @@ export async function boot({ loading, bootStart, mapId }) {
        * by however long the pilot spent reading the banner. */
       prevWall = nowWall;
     }
+    /* what was pressed since the frame before has had its look */
+    forgetPads();
   }
 
   function frameBody(nowWall) {
@@ -12903,6 +14100,10 @@ export async function boot({ loading, bootStart, mapId }) {
       supportPrompt.remove();
       supportPrompt = null;
       supportPromptScreen = null;
+    }
+    if (supportHeld && ui.screen === 'title' && !onGamesPage() && !ui.supportPromptBlocked()) {
+      supportHeld = false;
+      offerSupport('exit');
     }
 
     /* The seated world's note, released on the first frame of a flight and
@@ -13033,15 +14234,27 @@ export async function boot({ loading, bootStart, mapId }) {
     if (together && together.wantsPad()) {
       together.pollPad(padNav(), nowWall);
     } else if (career && career.wantsPad()) {
+      /* (the press that shuts it is not the menu's too: a pad's B went back two pages, to the cover) */
+      ui.padRearm = true;
       career.pollPad(padNav(), nowWall);
     } else if (swapInFlight || (loading.visible && !loading.failed)) {
       /* Nothing under a loading screen, as for keys (input.onKey), and
        * the first poll after it learns where the pad is, acting on nothing,
        * so a button held through the load is not a press when it ends. */
       ui.padRearm = true;
+    } else if (offerOpen()) {
+      /* The Steam edition's page is over whatever is up, and its row is its
+       * own (src/share/steamlock.js). The press that shuts it is not one on
+       * the page under it. */
+      ui.padRearm = true;
+      pollPadRow(nowWall);
     } else if (ui.isModal()) {
       ui.pollPad(padNav());
+    } else {
+      /* the results of a game on the ground, which are over the flight */
+      pollPadRow(nowWall);
     }
+    padStartTick();
 
     /*
      * A replay has no pilot, so no stick takes its craft off. It never steps
@@ -13050,11 +14263,14 @@ export async function boot({ loading, bootStart, mapId }) {
      * replay leaves at 0; the frame after parks the craft again. A held
      * throttle sent the ghost back to the start of its lap and held it
      * there, and counted the capture as a flight. beginLaunchStaging keeps L
-     * out of a replay the same way.
+     * out of a replay the same way. A ride is the same: W is the pedal there
+     * and the throttle here, and the quad left at the top took off, sounded
+     * it, and was counted as a flight without leaving the deck.
      */
-    if (mode === 'flight' && landed && !replayMode) {
+    if (mode === 'flight' && landed && !replayMode && !rideGame && !dunk) {
       const thr = samples.length ? samples[samples.length - 1].throttle : input.channels.throttle;
-      if (landed && liftThrottle(thr) > TAKEOFF_THROTTLE) {
+      rideGas = rideGas && liftThrottle(thr) > TAKEOFF_THROTTLE;
+      if (landed && !rideGas && liftThrottle(thr) > TAKEOFF_THROTTLE) {
         if (turtleRecover) {
           /* Recover owns the stick. Throttle is not takeoff until they
            * centre, or the leftover punch flies them out of turtle. */
@@ -13266,7 +14482,7 @@ export async function boot({ loading, bootStart, mapId }) {
             sim.step(steps - 1);
             statePrev = readState();
             if (trafficOn) {
-              readVehicles(sim, carPrev);
+              readCars(simTimeMs + steps - 1, carPrev);
             }
           } else {
             statePrev = stateCurr;
@@ -13696,6 +14912,16 @@ export async function boot({ loading, bootStart, mapId }) {
         qPrev.multiply(qPad);
       }
     }
+    if (dunk && !dunkTick(dt)) {
+      /* Just put back: this frame is the pad's. */
+      poseFromState(stateCurr, pCurr);
+      qPrev.copy(qSpawn);
+      groundY = startY;
+      pCurr.y = groundY + restW();
+    }
+    if (view.splash) {
+      view.splash.step(Math.min(dt, 100) / 1000);
+    }
     shell.quad.position.copy(pCurr);
     shell.quad.quaternion.copy(qPrev);
 
@@ -13878,6 +15104,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     /* After the turtle has had its look: see STUCK IS A RESET. */
     stuckTick();
+    wetTick(dt);
 
     /* Race logic runs on the rendered world position, timed on the sim
      * clock at that state: gate crossings are swept over the frame's
@@ -14098,7 +15325,7 @@ export async function boot({ loading, bootStart, mapId }) {
     for (let m = 0; m < 4; m += 1) {
       const vis = titleSpin
         ? 0.38 + input.channels.throttle * 0.42
-        : stateCurr[14 + m] * 1e-4 + (shell.quad.visible ? 0.10 : 0);
+        : (stateCurr[14 + m] * 1e-4 + (shell.quad.visible ? 0.10 : 0)) * (dunk ? dunk.spin : 1);
       shell.discs[m].rotation.y += vis;
       if (shell.blades) {
         const dir = shell.propSpin ? shell.propSpin[m] : 1;
@@ -14125,7 +15352,7 @@ export async function boot({ loading, bootStart, mapId }) {
       const camFloor = view.height(fpvPos.x, fpvPos.z, fpvPos.y - SURFACE_BIAS, fpvPos.y)
         + fpvLensClear(camFwd.y, camUp.y);
       floorRaise = 0;
-      if (fpvPos.y < camFloor) {
+      if (fpvPos.y < camFloor && !dunk) {
         floorRaise = camFloor - fpvPos.y;
         fpvPos.y = camFloor;
       }
@@ -14536,6 +15763,18 @@ export async function boot({ loading, bootStart, mapId }) {
         shell.quad.visible = true;
       }
     }
+    ui.driveCars = driveCarsHere();
+    ui.driveOwn = Boolean(view && view.downhill && view.downhill.own && !view.downhill.films);
+    if (view && view.downhill) {
+      rideRoom();
+      if (view.downhill.past) {
+        /* the cars that are filmed, heard as they go by (src/car/passing.js) */
+        view.downhill.past.hear(audio, dt, shell.camera, Boolean(rideGame) || mode !== 'flight' || ui.screen !== 'flight');
+      }
+    }
+    if (rideGame || ui.rideAsk) {
+      rideTick(dt);
+    }
     if (camOverride) {
       shell.camera.position.set(camOverride[0], camOverride[1], camOverride[2]);
       shell.camera.up.set(0, 1, 0);
@@ -14543,6 +15782,12 @@ export async function boot({ loading, bootStart, mapId }) {
       /* The harness camera obeys the lens's rule too, so a capture put
        * against a wall photographs the wall rather than what is behind it. */
       setCameraNear(fpvNear(shell.camera.position));
+      if (rideGame) {
+        rideGame.aim(shell.camera);
+        if (rideGame.useQuat) {
+          setCameraNear(RIDE_NEAR);
+        }
+      }
     }
 
     /* Attract clock and scenery only while this context is actually
@@ -14785,19 +16030,44 @@ export async function boot({ loading, bootStart, mapId }) {
       timerYield.pause();
     }
     timerJudging = judging;
+    /* (said on the canvas, for whoever means to keep a picture of this frame:
+     * one that is not drawn leaves the one before it there: ui/runpage.js) */
+    shell.canvas.missed = !(worldLive && drawThis);
     if (worldLive && drawThis) {
       placePropView();
       /* The pilot's fisheye, on their own lens only (live, held on the
        * impact frame, or a replay seen through it), never the intro, the
        * finish camera or a chase camera. A uniform, set only when one of
        * its inputs moved: see src/render/fisheye.js. */
-      setFisheye(view.post, fpvLens || (replayMode && replayCamera === 'fpv') ? ui.settings.fisheye : 0,
+      setFisheye(view.post, fpvLens || rideFilm() || (replayMode && replayCamera === 'fpv') ? ui.settings.fisheye : 0,
         shell.camera.fov, shell.camera.aspect);
       if (view.nearBands) {
         setNearBands(shell.camera);
       }
       view.post.render();
+      /* and what the water does to the lens, over it: nothing, and no draw, but
+       * for a quad that is in it or has just been put back */
+      if (view.splash) {
+        /* (a surfer's, too, for the second the picture goes down with them) */
+        const over = rideGame && typeof rideGame.lensLevel === 'number' ? rideGame.lensLevel : null;
+        if (over !== null && !view.splash.in) {
+          view.splash.under(1.2);
+        } else if (over === null && view.splash.in) {
+          view.splash.dry();
+        }
+        if (over !== null || ((fpvLens || rideGame) && (dunk || view.splash.running))) {
+          view.splash.drawLens(shell.renderer, shell.camera, over !== null ? over : (dunk ? dunk.level : null), over !== null ? rideGame.lensSees : null);
+        }
+      }
       gpuGate.submitted(performance.now());
+      if (drawn.tell !== null) {
+        drawn.tell();
+      }
+      /* The pilot's film keeps what was just drawn, after it was handed to
+       * the GPU, so keeping it never holds a frame up. */
+      if (view.downhill && fightGame && fightKind === 'drift') {
+        filmTick(simTimeMs - 1 + a);
+      }
       timerDraws += 1;
       if (timerJudging) {
         timerYield.noteDraw(renderStart);
@@ -15036,6 +16306,11 @@ export async function boot({ loading, bootStart, mapId }) {
         ui.chaseMeter(chase.view());
         ui.chaseEvents(chaseEvents);
       }
+    }
+    /* The quad's own instruments, on a quad. A game on the ground hides every
+     * one of them and has its own, and working them out under it was a
+     * twentieth of the game's script (the review of 2026-12-23). */
+    if (mode === 'flight' && !rideGame) {
       /* THE HOUSE MAPS READ AS A 1S WHOOP. Nick's and Heads' house are drawn
        * as the whoop and built at S times life size (`hudScale` in
        * ./maps/registry.js), flown on whichever plant is chosen, so the OSD
@@ -15065,6 +16340,7 @@ export async function boot({ loading, bootStart, mapId }) {
       const life = hudLifeScale();
       setLifeScale(life);
       const p = shell.quad.position;
+      const waterTop = waterUnder(p);
       const nextGt = view.gates && view.gates[race.nextSceneIndex()];
       ui.setOsd({
         mode: view.mode,
@@ -15095,7 +16371,8 @@ export async function boot({ loading, bootStart, mapId }) {
          * craft's own height finds the deck the quad is UNDER rather than
          * the road it is over, and the readout prints a negative altitude
          * under the overbridge. See SURFACE_BIAS. */
-        altitude: (p.y - view.height(p.x, p.z, p.y - SURFACE_BIAS, p.y)) / life,
+        altitude: dunk ? 0 : (p.y - Math.max(view.height(p.x, p.z, p.y - SURFACE_BIAS, p.y), waterTop)) / life,
+        overWater: Boolean(dunk) || waterTop > -Infinity,
         /* Null on an airframe whose OSD has no speed, and the readout goes.
          * See osdSpeed in configs/airframes.js: it went because the whoop's
          * plant is the five inch's and the number was the plant's. Flown
@@ -15103,7 +16380,7 @@ export async function boot({ loading, bootStart, mapId }) {
          * number is the world's, through the scale, so it is the real one
          * and it shows, as it does in the houses. */
         speedKph: life !== 1 || WORLD_SCALE !== 1 || airframeById(runAirframe).osdSpeed
-          ? simLenToWorld(speed) * 3.6 / life : null,
+          ? simLenToWorld(dunk ? dunk.speed : speed) * 3.6 / life : null,
         throttle: input.channels.throttle,
         flightMode: (turtleWait || turtleFlip.active) ? 'turtle' : (angleModeOn ? 'angle' : 'acro'),
         /* No damage model, so nothing to count down. How much this run has
@@ -15137,7 +16414,7 @@ export async function boot({ loading, bootStart, mapId }) {
        * back: the slider fades while it is true and the card retires when
        * it goes false. A radio or gamepad moving the sticks in the air is
        * the pilot answering the card without a pointer. */
-      const aloft = !landed && !launchStaging && !poseLock && !turtleWait && !turtleFlip.active;
+      const aloft = Boolean(dunk) || (!landed && !launchStaging && !poseLock && !turtleWait && !turtleFlip.active);
       ui.setAirSlider(true, aloft, {
         airMs: airtimeMs,
         padFlying: aloft && !input.isKeyboardPrimary()
@@ -15226,6 +16503,7 @@ export async function boot({ loading, bootStart, mapId }) {
      * so calling it in a condition and again in the body would consume it. */
     const guidedText = (
       ui.guided
+      && !rideGame
       /* Steam edition: career. A lesson has its own coach. */
       && !(career && career.owns())
       /* Quad Ball has its own words (the banner and the count) and the
@@ -15292,7 +16570,14 @@ export async function boot({ loading, bootStart, mapId }) {
         ? { text: `Auto reset switch: ${padSum.autoReset}.\nA switch sets it on or off; a button toggles it.`, untilMs: nowWall + 3600 }
         : { text: `Auto reset switch: ${padSum.autoReset}, until you reload.\nThis browser would not keep it.`, untilMs: nowWall + 4800 };
     }
-    const queuedPick = input.takePadPickQueue();
+    /* Not over a car: which of the things plugged in is the quad's is nothing
+     * to a driver, whose own Controls page has them all. It is asked once they
+     * are out of it. Nor on the way into one, which waits for the flight
+     * screen and would have waited behind the question. Only the question the
+     * page asks by itself waits: one asked for by hand always opens. */
+    const pickWaits = /^(boot|hotplug|missing)$/.test(input.padPickQueued || '')
+      && (rideGame ? rideGame.rig && rideGame.rig.drives : ui.rideAsk || rideLoading);
+    const queuedPick = pickWaits ? null : input.takePadPickQueue();
     if (queuedPick) {
       openPadPick(queuedPick);
     }
@@ -15403,6 +16688,19 @@ export async function boot({ loading, bootStart, mapId }) {
          * (syncScoreVisible in src/ui/ui.js, Infected's points are the
          * game's strip), so it promises no count it will not show. */
         second = '\nNo clock and no gates. Fly the whole school.';
+      } else if (race.freestyle && view.downhill && view.downhill.flyTip && !ui.filmingGame()) {
+        second = `\n${view.downhill.flyTip(Boolean(touch) && !input.firstGamepad())}`;
+      } else if (race.freestyle && (ui.filmingGame() || (view.downhill && view.filmGame && ui.groundHere()))) {
+        /* Out of the seat to film a ground game, or flown to one from a link
+         * or the list of maps: there is somebody to chase, and how to get in
+         * is in the words the pause has. It was the freestyle promise of no
+         * clock and no gates over a race track, and only the surf said. */
+        second = `\n${{
+          gt: 'Chase the cars, or pause and pick Race it yourself.',
+          drift: 'Chase the cars, or pause and pick Drive it yourself.',
+          bike: 'Chase the riders, or pause and pick Ride it yourself.',
+          surf: 'Chase the surfers, or pause and pick Surf it yourself.',
+        }[ui.filmingGame() || ui.groundHere()]}`;
       } else if (race.freestyle) {
         /* The counter counts the lines in every position (decision 2), so
          * even Lines only has something to promise now. With Manga and
@@ -15430,14 +16728,16 @@ export async function boot({ loading, bootStart, mapId }) {
         fightExtra.start = start;
         ui.setBanner('');
       } else {
-        ui.setBanner(`${start}${second}`);
+        ui.setBanner(`${start}${second}`, false, Boolean(race.freestyle && view.filmGame && view.downhill));
       }
       if (guidedStart && !onGrid) {
         ui.noteGuideShown();
       }
     } else if (guidedText) {
       ui.noteGuideShown();
-      ui.setBanner(guidedText);
+      /* on their own card too, small: in the shell's amber it was a third of
+       * the picture, over whoever was in it */
+      ui.setBanner(guidedText, false, Boolean(race.freestyle && view.filmGame && view.downhill));
     } else if (lapFlash) {
       ui.setBanner(lapFlash);
     } else {
@@ -15592,16 +16892,36 @@ export async function boot({ loading, bootStart, mapId }) {
     if (firstFrameMs < 0) {
       firstFrameMs = performance.now() - BOOT_START;
     }
-    if (finishLoadingOnFrame) {
+    /* A frame the cap or the guard held back drew nothing, and the canvas
+     * still has what was there before: a race came out from under its cover
+     * with the parked quad in the middle of it. */
+    const undrawn = worldLive && !drawThis && !harnessNoDraw;
+    if (finishLoadingOnFrame && !rideHolds() && !undrawn) {
       /* The last stage is the first frame, and this IS the first frame: the
        * world is on screen behind the loading screen at the moment it goes.
        * Marking it done anywhere earlier would be a bar that reaches the end
        * before the thing it measures has happened. */
       finishLoadingOnFrame = false;
-      loading.done('frame');
-      loading.finish();
+      /* On the way to a ride the first picture a player should see is the
+       * ride's: its module comes over the wire after the world does, and the
+       * quad stood there with its own instruments until it had. */
+      const riding = Boolean(ui.rideAsk && view && view.downhill);
+      if (!riding) {
+        loading.done('frame');
+        loading.finish();
+      }
       flyIfLinked();
       ui.adoptLinkedTune();
+      linkedOffer();
+      rideCoverAt = riding ? performance.now() : 0;
+    } else if (rideCoverAt > 0 && !(rideGame && undrawn) && (rideGame || !(ui.rideAsk || rideLoading)
+      || (ui.screen !== 'flight' && !linkFlying)
+      || performance.now() - rideCoverAt > RIDE_COVER_MS)) {
+      /* the title is passed through on the way (flyIfLinked), and a pilot who
+       * is stopped on it, or on a question, is not left behind a cover */
+      rideCoverAt = 0;
+      loading.done('frame');
+      loading.finish();
     }
   }
   /* The course a track card asked flyIfLinked for, beside the map in
@@ -15622,6 +16942,34 @@ export async function boot({ loading, bootStart, mapId }) {
    * exactly the one a press gives. wakeAudio first: the browser may hold
    * the context until the first key or click, and start() resumes it then.
    */
+  let linkFlying = false; /* on its way off the title */
+  /*
+   * A LINK TO A TRACK THE STEAM EDITION HAS, from the board or a friend, on
+   * the web: the map it names is not in this copy, so the page came up as if
+   * it had named none. It says why, once, over the menu. A room's link has
+   * its own words for it (src/net/together.js).
+   */
+  let linkedPlace = (() => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      return q.get('room') ? null : lockedPlace(q.get('map'));
+    } catch (e) {
+      return null;
+    }
+  })();
+  function linkedOffer() {
+    const at = linkedPlace;
+    linkedPlace = null;
+    if (at) {
+      offer({ game: at.game, track: at.track.id }).then((v) => {
+        if (v === 'free') {
+          ui.gameDoor({
+            car: 'mg-gtring', drift: 'mg-drive', bike: 'mg-dhsteps', surf: 'mg-surf',
+          }[at.game]);
+        }
+      });
+    }
+  }
   function flyIfLinked() {
     const wanted = ui.flyOnLoad;
     const course = flyOnLoadCourse;
@@ -15635,7 +16983,9 @@ export async function boot({ loading, bootStart, mapId }) {
     if (course != null && loadedCourseKey(view) !== course) {
       return;
     }
+    linkFlying = true;
     setTimeout(() => {
+      linkFlying = false;
       if (ui.screen !== 'title' || view.id !== wanted) {
         return;
       }
@@ -15743,6 +17093,7 @@ export async function boot({ loading, bootStart, mapId }) {
       if (ui.settings.sound) {
         audio.wake();
       }
+      audio.hush(false);
       /* The experimental timer loop was stopped below when the page hid;
        * back on screen it resumes, and its first frame reads the same
        * capped dt an rAF return does, because prevWall was left alone. */
@@ -15768,6 +17119,7 @@ export async function boot({ loading, bootStart, mapId }) {
     audioRpm[2] = 0;
     audioRpm[3] = 0;
     audio.update(audioRpm, 0);
+    audio.hush(true);
     /*
      * A HIDDEN TAB PAUSES, THE WAY EVERY OTHER GAME DOES.
      *
@@ -15806,7 +17158,9 @@ export async function boot({ loading, bootStart, mapId }) {
     perfOffered = true;
     const s = ui.settings;
     const offer = perfPasses < PERF_MAX_PASSES && readPerfVisits(perfStorage()) < PERF_MAX_VISITS
-      ? suggestFor(normalizeGraphics(s.graphics), Boolean(s.graphicsAuto), s.renderScale, GRAPHICS_IDS, RENDER_SCALES)
+      /* On a ride, a drive or a wave it is only ever the Render scale: another
+       * preset builds the map again, and the run would end with it. */
+      ? suggestFor(rideGame ? GRAPHICS_IDS[0] : normalizeGraphics(s.graphics), Boolean(s.graphicsAuto), s.renderScale, GRAPHICS_IDS, RENDER_SCALES, s.pictureSize)
       : null;
     ui.perfOffer = offer ? { offer, ...perfWords(perfWatch.state.verdict, offer, graphicsLabel) } : null;
   }
@@ -15831,7 +17185,9 @@ export async function boot({ loading, bootStart, mapId }) {
   }
   ui.onPerfOffer = () => {
     const { offer } = ui.perfOffer;
-    if (offer.kind === 'preset') {
+    if (offer.kind === 'size') {
+      ui.settings.pictureSize = offer.to;
+    } else if (offer.kind === 'preset') {
       /* As the Graphics row does: only a pilot off Auto is offered this. */
       ui.settings.graphics = offer.to;
     } else {
@@ -16080,6 +17436,8 @@ export async function boot({ loading, bootStart, mapId }) {
     rest: REST_HEIGHT,
     hits: lastGroundHits,
   });
+  window.__ride = () => rideGame;
+  window.__downhill = () => (view && view.downhill ? view.downhill : null);
   window.__setCam = (a, b, c, d, e, f) => {
     camOverride = a == null ? null : [a, b, c, d, e, f];
   };
@@ -17107,6 +18465,8 @@ export async function boot({ loading, bootStart, mapId }) {
     if (code !== SIM_OK) {
       return { ok: false, code };
     }
+    dunk = null;
+    wetOver = false;
     sim.rest();
     setCrashflip(false);
     turtleRecover = false;
@@ -17891,6 +19251,13 @@ export async function boot({ loading, bootStart, mapId }) {
    * measure, which is the only way a scale error gets caught by a check
    * rather than by a reviewer's eye. Harness only. */
   window.__mapScene = () => view.scene;
+  window.__water = () => view.water;
+  /* The quad while water has it, and what that has made of it. */
+  window.__dunk = () => (dunk ? {
+    t: dunk.t, level: dunk.level, y: pCurr.y, speed: dunk.speed, spin: dunk.spin, E: dunk.hit.E, size: dunk.hit.size, wet: dunk.wetAt >= 0,
+  } : null);
+  window.__wetLevel = (x, y, z) => (view.water ? wetLevel(x, y, z) : -Infinity);
+  window.__dryNear = (x, y, z) => (dryNear(x, y, z) ? { ...restSpot } : null);
   /* Dan's ear, on a RaceGOW room (src/maps/dan/), or null. Harness only. */
   window.__judge = () => view.judge ?? null;
   /* The three.js namespace, so a measurement in the page can build a Box3
@@ -18804,7 +20171,7 @@ export async function boot({ loading, bootStart, mapId }) {
     r.up.x = careerVec.x;
     r.up.y = careerVec.y;
     r.up.z = careerVec.z;
-    r.landed = landed;
+    r.landed = landed && !dunk;
     /*
      * ON THE GROUND WITH THE MOTORS TURNING, which `landed` is not: the perch
      * parks a craft only once the throttle is back under the takeoff latch,

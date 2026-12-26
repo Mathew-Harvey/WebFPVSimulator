@@ -45,6 +45,7 @@ import * as PARK from './park.js';
 import * as ARCTIC from './arctic.js';
 import * as NORTHPOLE from './northpole.js';
 import * as SQUAD from './squad.js';
+import * as DOWNHILL from './downhill.js';
 import * as DOCK from './dock.js';
 import * as FACTORY from './factory.js';
 import * as ALPINE from './alpine.js';
@@ -71,7 +72,7 @@ import {
 } from './industrial.js';
 import {
   bridgeLayout, bridgeDraw, billboardLayout, billboardDraw, poleLayout, poleDraw, lampLayout, lampDraw,
-  vendingLayout, vendingDraw, carLayout, carDraw, treeLayout, treeDraw,
+  vendingLayout, vendingDraw, carLayout, carDraw, driftCarLayout, driftCarDraw, treeLayout, treeDraw,
 } from './street.js';
 import { windmillLayout, windmillDraw } from './windmill.js';
 import {
@@ -101,6 +102,7 @@ const CODE = {
   lamp: [lampLayout, lampDraw],
   vending: [vendingLayout, vendingDraw],
   car: [carLayout, carDraw],
+  driftCar: [driftCarLayout, driftCarDraw],
   rail: [railLayout, railDraw],
   ledge: [ledgeLayout, ledgeDraw],
   stairs: [stairsLayout, stairsDraw],
@@ -172,6 +174,7 @@ const FAMILIES = {
   arctic: ARCTIC,
   northpole: NORTHPOLE,
   squad: SQUAD,
+  downhill: DOWNHILL,
   fest: FEST,
   haikyo: HAIKYO,
   yume: YUME,

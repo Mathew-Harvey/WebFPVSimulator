@@ -246,6 +246,26 @@ export class MotorAudio {
     this.liveT = -1;
   }
 
+  /*
+   * THE GAMES' SOUND, OFF WHILE THE TAB IS AWAY.
+   *
+   * Every one of them is set once a frame, and a hidden page has no frames: a
+   * race car left at full throttle held its note at -33 dBFS for as long as
+   * its driver was in another tab. The quad's own mix is taken down by one
+   * last update there; this is the same for whatever comes in by preMaster.
+   * It comes back a moment after the page does, when the first frame has said
+   * what each of them is to be, so a game that is paused comes back silent.
+   */
+  hush(on) {
+    if (!this.preMaster) {
+      return;
+    }
+    const t = this.ctx.currentTime;
+    const g = this.preMaster.gain;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(on ? 0 : 1, on ? t : t + 0.4, 0.04);
+  }
+
   /* P12: steady state AudioNode count. */
   nodeCount() {
     return this.nodes.length;
@@ -470,7 +490,12 @@ export class MotorAudio {
     shaper.connect(master);
     master.connect(out);
     this.master = master;
-    this.preMaster = shaper;
+    /* What everything that is not the quad comes in by: the cars, bikes and
+     * waves of the games on the ground, and the cars going by a quad
+     * (src/car/carsound.js, src/game/ridesound.js). One gain for the lot, so
+     * a page put away is quiet in one place: see hush. */
+    this.preMaster = keep(ctx.createGain());
+    this.preMaster.connect(shaper);
 
     /* Stem buses. Everything a setting can move lands on one of these. */
     /*
@@ -821,6 +846,39 @@ export class MotorAudio {
        * them hard: a crash is the one moment the player must not miss. */
       this.duckFlight(t, 0.28, 0.5);
       this.music.duckNow(t, 0.25, 0.55);
+      return;
+    }
+    if (kind === 'splash') {
+      /*
+       * Into the water: the slap of it, open at the top and shutting as the
+       * water shuts over it, and under that the gulp, which goes down and comes
+       * up again. On the crash's own two voices, and what is left of the motors
+       * goes with it.
+       */
+      const g = this.crashGain.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(0.0001, t);
+      g.exponentialRampToValueAtTime(1.9 * lv * fx, t + 0.012);
+      g.exponentialRampToValueAtTime(0.5 * lv * fx, t + 0.16);
+      g.exponentialRampToValueAtTime(0.0001, t + 0.7 + 0.6 * lv);
+      const f = this.crashLp.frequency;
+      f.cancelScheduledValues(t);
+      f.setValueAtTime(1500 + 2600 * lv, t);
+      f.exponentialRampToValueAtTime(420, t + 0.3);
+      f.exponentialRampToValueAtTime(140, t + 1.1);
+      this.crashLp.Q.cancelScheduledValues(t);
+      this.crashLp.Q.setValueAtTime(0.7, t);
+      const bf = this.cueOsc.frequency;
+      bf.cancelScheduledValues(t);
+      bf.setValueAtTime(150, t);
+      bf.exponentialRampToValueAtTime(52, t + 0.16);
+      bf.exponentialRampToValueAtTime(120, t + 0.42);
+      const bg = this.cueGain.gain;
+      bg.cancelScheduledValues(t);
+      bg.setValueAtTime(0.0001, t);
+      bg.exponentialRampToValueAtTime(0.7 * lv * fx, t + 0.03);
+      bg.exponentialRampToValueAtTime(0.0001, t + 0.5);
+      this.duckFlight(t, 0.15, 0.6);
       return;
     }
     if (kind === 'gate' || kind === 'clip') {

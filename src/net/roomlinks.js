@@ -51,6 +51,20 @@ const INVITE_RE = /^[A-Za-z0-9_-]{16}$/;
 export const JOIN_TOKEN_MS = 60 * 1000;
 const JOIN_TOKEN_KEY = 'webfpv.together.join';
 
+/* A whole invite link pasted into a box for a code, which holds seven and
+ * would keep "https:/" of it: the code out of the link goes in instead. */
+export function takePastedLink(input) {
+  input.addEventListener('paste', (e) => {
+    const m = /[?&]room=([A-Za-z0-9]+)/.exec((e.clipboardData && e.clipboardData.getData('text')) || '');
+    const code = m ? normaliseCode(m[1]) : '';
+    if (code) {
+      e.preventDefault();
+      input.value = code;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+}
+
 /* The sim's link parameters a room address replaces, so an address that
  * was on one world and is now on another does not carry both. */
 const WORLD_PARAMS = ['map', 'share', 'mapshare', 'craft', 'fly', 'room', 'i'];
@@ -213,11 +227,17 @@ function ownRoomOf(raw) {
 }
 
 /* A pilot's press, carried across the reload it causes. `own`: the room
- * when it is the one the pilot is in already, and going back to. */
-export function writeJoinToken(storage, { code, invite = '', own = null }, now) {
+ * when it is the one the pilot is in already, and going back to. `map`: the
+ * world the reload is for, so a page that comes up on another one knows it
+ * has been sent already and is not sent again (travel in together.js).
+ * `as`: what they were in when the room moved, for a room whose map is a
+ * game on the ground, 'ride', 'drift' (the drift cars on a circuit) or 'quad'. */
+export function writeJoinToken(storage, {
+  code, invite = '', own = null, map = '', as = '',
+}, now) {
   try {
     storage.setItem(JOIN_TOKEN_KEY, JSON.stringify({
-      code, invite, at: now, ...(ownRoomOf(own) ? { own: ownRoomOf(own) } : {}),
+      code, invite, at: now, ...(ownRoomOf(own) ? { own: ownRoomOf(own) } : {}), ...(map ? { map } : {}), ...(as ? { as } : {}),
     }));
     return true;
   } catch (e) {
@@ -242,5 +262,11 @@ export function takeJoinToken(storage, code, now) {
   if (age < 0 || age > JOIN_TOKEN_MS) {
     return null;
   }
-  return { code, invite: INVITE_RE.test(t.invite || '') ? t.invite : '', own: ownRoomOf(t.own) };
+  return {
+    code,
+    invite: INVITE_RE.test(t.invite || '') ? t.invite : '',
+    own: ownRoomOf(t.own),
+    ...(typeof t.map === 'string' && t.map ? { map: t.map.slice(0, 64) } : {}),
+    ...(['ride', 'drift', 'quad'].includes(t.as) ? { as: t.as } : {}),
+  };
 }

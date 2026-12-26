@@ -51,7 +51,7 @@ const seed = `try {
   }
 } catch (e) { /* the check then fails on what it finds */ }`;
 
-const page = await openPage({
+let page = await openPage({
   root: ROOT, width: 1280, height: 720, url: '/index.html', seed: [seed],
 });
 const ev = (s) => page.evaluate(s);
@@ -154,6 +154,27 @@ try {
 
   const errors = page.errors.filter((e) => !/Failed to load resource|net::ERR_/.test(e));
   check('the page threw nothing', !errors.length, errors.join(' | ').slice(0, 400));
+
+  /* On a bike, above Low: another preset would build the hill again and end
+   * the run, so the Render scale is what is offered, and the run stands. */
+  await page.close();
+  page = await openPage({
+    root: ROOT, width: 1280, height: 720, url: '/index.html?map=dhsteps', seed: [seed],
+  });
+  await ready('dhsteps');
+  await fly();
+  check('the quad on a hill is offered a preset', await overload() && await ev("window.__ui.perfOffer.offer.kind === 'preset'"));
+  await ev("window.__ui.onRide('start'), 1");
+  await page.until("!!window.__ride() && !!document.querySelector('.gs.is-setup')", 60000);
+  check('getting on the bike drops it', await ev('window.__ui.perfOffer === null'));
+  check('a late ride is offered a smaller picture', await overload() && await ev("window.__ui.perfOffer.offer.kind === 'scale'"));
+  await ev('window.__was = window.__ride(), 1');
+  await pause();
+  check('on its own pause page, under Resume', (await rows())[1] === 'perf-take');
+  await ev("window.__ui.act('perf-take'), 1");
+  await new Promise((f) => { setTimeout(f, 1500); });
+  check('and taking it leaves the ride where it was', await ev("window.__ride() === window.__was && window.__map().ready && window.__ui.settings.graphics === 'medium' && window.__ui.settings.renderScale < 100"));
+  check('with no error', !page.errors.filter((e) => !/Failed to load resource|net::ERR_/.test(e)).length);
 } finally {
   await page.close();
 }

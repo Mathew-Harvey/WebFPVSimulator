@@ -49,7 +49,7 @@ import {
   LETTER_DEFAULT, layoutLetter, letterOf, nearestOpening, openingCount, primaryOpening,
 } from '../props/letters.js';
 import {
-  styleOf as propStyleOf, clampDim, fitDims, gapPointsOf, styleDims, GAP_POINTS, CAR_STYLES, tiltOf,
+  styleOf as propStyleOf, DRIFT_CAR_STYLES, DRIFT_LIVERIES, clampDim, fitDims, gapPointsOf, styleDims, GAP_POINTS, CAR_STYLES, tiltOf,
 } from '../props/types.js';
 import { isRoomType, ROOM_SIZE_MIN, ROOM_SIZE_MAX } from '../props/room.js';
 
@@ -524,6 +524,11 @@ export function createElement(doc, type, position, yaw = 0) {
   }
   if (def.flagSide) {
     el.flagSide = def.flagSide;
+  }
+  if (type === 'trackCar') {
+    /* Which of the driving game's cars, and which of its four liveries. */
+    el.style = DRIFT_CAR_STYLES[0];
+    el.livery = 1;
   }
   if (def.kind === KIND.STRUCTURE || def.kind === KIND.ZONE) {
     /* A freestyle asset: its look, and the size that look starts at. */
@@ -1555,6 +1560,11 @@ export function normalize(raw) {
         repairs.push(`${id}: style "${String(rawEl.style).slice(0, 40)}" is not a dress this build knows, so it wears the usual one.`);
       }
     }
+    /* A drift car: which car and which livery, a car this build does not know being the first. */
+    if (type === 'trackCar') {
+      el.style = DRIFT_CAR_STYLES.includes(rawEl.style) ? rawEl.style : DRIFT_CAR_STYLES[0];
+      el.livery = int(rawEl.livery, 1, 1, DRIFT_LIVERIES);
+    }
     doc.elements.push(el);
   }
 
@@ -1875,6 +1885,10 @@ export function toPlain(doc) {
         if (GATE_STYLES.includes(el.style) && !letter) {
           out.style = el.style;
         }
+      }
+      if (el.type === 'trackCar') {
+        out.style = DRIFT_CAR_STYLES.includes(el.style) ? el.style : DRIFT_CAR_STYLES[0];
+        out.livery = int(el.livery, 1, 1, DRIFT_LIVERIES);
       }
       return out;
     }),

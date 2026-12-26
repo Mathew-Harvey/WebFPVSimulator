@@ -787,4 +787,8 @@ function buildPlant(ctx, m) {
 }
 
 export const POOL_SITE = SITE;
+/* What a quad in it is told: ../../../game/water.js. */
+export const POOL_WATER = {
+  ring: [[WATER.x0, WATER.z0], [WATER.x1, WATER.z0], [WATER.x1, WATER.z1], [WATER.x0, WATER.z1]], y: GROUND + WATER.surface, hue: 0x7fc4d8,
+};
 export const POOL_LANDMARK = { x: (HALL.x0 + HALL.x1) / 2, z: (HALL.z0 + HALL.z1) / 2, top: GROUND + HALL.parapet };

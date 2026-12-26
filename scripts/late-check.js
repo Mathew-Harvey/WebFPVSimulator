@@ -146,7 +146,7 @@ async function one(game, at, press, way, quick = false) {
 }
 
 for (const game of arg('game', 'surf,gt,drift,bike').split(',')) {
-  for (const at of arg('at', 'cards,tracks,setup,pause,done').split(',')) {
+  for (const at of arg('at', 'cards,tracks,setup,pause,done,quad').split(',').filter((a) => a !== 'quad')) {
     const { all } = await one(game, at);
     console.log(`late: ${game}, ${at}: ${all.join(' | ')}`);
     for (const way of OUT[at]) {
@@ -170,6 +170,54 @@ for (const game of arg('game', 'surf,gt,drift,bike').split(',')) {
       await Promise.all([run(), run()]);
     }
   }
+}
+/* What is asked for outside a game's own pages: a seat asked for from a quad
+ * and then the pause, and the Browser or Steam page and then the next menu. */
+if (arg('at', 'cards,tracks,setup,pause,done,quad').split(',').includes('quad')) {
+  const slow = async (page) => {
+    await page.cdp.send('Network.enable', {}, page.sessionId);
+    await page.cdp.send('Network.emulateNetworkConditions', { offline: false, latency: LATE_MS, downloadThroughput: -1, uploadThroughput: -1 }, page.sessionId);
+  };
+  const low = ["localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false, airframe: '5inch', airframeAsked: true })); window.open = () => null;"];
+  console.log('late: from a quad, and from the menu');
+  for (const game of arg('game', 'surf,gt,drift,bike').split(',')) {
+    const page = await openPage({ root: ROOT, width: 960, height: 540, url: `/index.html?map=${GAMES[game][0]}&fly=1&craft=5inch&unlock=1`, seed: low });
+    try {
+      await page.until("window.__shellReady && (window.__ui.screen === 'flight' || !document.querySelector('.name-dialog').hidden)", 150000);
+      for (let i = 0; i < 5 && await page.evaluate("window.__ui.screen !== 'flight'"); i += 1) {
+        await sleep(900);
+        await page.tap('Enter');
+      }
+      await page.until("window.__ui.screen === 'flight' && getComputedStyle(document.getElementById('loading')).display === 'none'", 60000);
+      await sleep(1500);
+      await slow(page);
+      await page.tap('KeyB');
+      await page.tap('Escape');
+      const first = await page.evaluate(SEEN);
+      await sleep(9000);
+      const held = await page.evaluate(SEEN);
+      check(`${game}: a seat asked for, then Escape, is the pause and stays it`, first.startsWith('paused') && held.startsWith('paused') && !/ \./.test(held), `${first}, then ${held}`);
+      await page.evaluate("window.__ui.act('resume')");
+      await page.until("document.querySelector('.gs.is-setup')", 45000).catch(() => {});
+      check(`${game}: and Resume comes to the set up page`, /^flight in .gs.is-setup$/.test(await page.evaluate(SEEN)), await page.evaluate(SEEN));
+      check(`${game}: with no error`, !page.errors.filter((e) => !/api\/|ERR_|Failed to load resource|WebSocket/.test(e)).length, page.errors.slice(0, 2).join(' | '));
+    } catch (e) {
+      check(`${game}: ran to its end`, false, e.message.slice(0, 300));
+    } finally {
+      await page.close();
+    }
+  }
+  const page = await openPage({ root: ROOT, width: 960, height: 540, url: '/index.html?unlock=1', seed: low });
+  await page.until("window.__shellReady && window.__ui.screen === 'title'", 120000);
+  await slow(page);
+  await page.evaluate("(() => { const u = window.__ui; u.openSteamPage('title'); u.act('gate-games'); return 1; })()");
+  await sleep(5000);
+  const on = await page.evaluate('[window.__ui.gatePageNow(), Boolean(window.__ui.steamPage && window.__ui.steamPage.steamPageOpen())].join()');
+  check('Browser or Steam, then Mini games, is Mini games', on === 'games,false', on);
+  await page.evaluate("window.__ui.openSteamPage('title')");
+  await sleep(2500);
+  check('and Browser or Steam by itself still opens', await page.evaluate('window.__ui.steamPage.steamPageOpen()'));
+  await page.close();
 }
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);

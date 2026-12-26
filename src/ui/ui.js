@@ -9753,7 +9753,7 @@ export class Ui {
       return;
     }
     dropLinkParam('tune');
-    this.withTunes((m) => m.openTuneLoad(this, { code }));
+    this.withTunes((m) => m.openTuneLoad(this, { code }), true);
   }
 
   /* The Tracks and Maps rooms' Rate action: one rating dialog for either. */
@@ -9768,10 +9768,17 @@ export class Ui {
    * told, through main.js's notice, as the rooms are when they will not
    * load.
    */
-  withTunes(open) {
+  withTunes(open, always = false) {
+    /* and one that comes when the pilot is somewhere else by then is not
+     * wanted there, but for a link's, which was never asked from a screen */
+    const { screen } = this;
     /* The fetch's failure only: an error in the dialog itself is a bug
      * and stays loud. */
-    tunesDialog().then(open, (e) => {
+    tunesDialog().then((m) => {
+      if (always || this.screen === screen) {
+        open(m);
+      }
+    }, (e) => {
       console.warn('tunes dialog did not load', e);
       if (this.onNotice) {
         this.onNotice('That did not open. Check the connection, then reload the page.');
@@ -26331,11 +26338,20 @@ export class Ui {
     if (!wishlistAllowed()) {
       return;
     }
+    /* A page that comes late, on a slow line, is not wanted by a pilot who
+     * has gone on: pressed in the pause and then Resume, it stood over a
+     * quad in the air. */
+    const { screen, gatePage } = this;
+    const gone = () => this.screen !== screen || (this.onGate() && this.gatePage !== gatePage);
     import('../share/steampage.js').then((m) => {
       this.steamPage = m;
-      m.openSteamPage(from);
+      if (!gone()) {
+        m.openSteamPage(from);
+      }
     }).catch(() => {
-      openWishlist(from);
+      if (!gone()) {
+        openWishlist(from);
+      }
     });
   }
 

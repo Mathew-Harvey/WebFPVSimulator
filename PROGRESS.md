@@ -88699,3 +88699,15 @@ and to the same pair on a quick line. It found, and these are mended:
 
 `ride-monkey --film=1` presses at random while a quad films, and `together-shots --only=roommonkey` does it with two players
 and two bots in one room. Latency: none, nothing here runs in a frame; the pages are fetched as before.
+
+## 2026-12-26, the Browser or Steam page and the tune windows too, and a tester for a whole sitting
+
+Two more pages that opened late over what came next: Browser or Steam (pressed on the front page or in About, then another
+menu, it stood over that one) and the tune and rating windows (src/ui/ui.js `openSteamPage`, `withTunes`; a tune's link still
+opens its own, as nobody pressed anything for it). `check:late --at=quad` holds the first, red on the code before. The same
+part asks for a seat from a quad on a slow line and presses Escape: the pause stays up, and Resume comes to the set up page,
+in all four games, as it was.
+
+`ride-monkey --legs=N` goes from game to game by the menu in one sitting, now and then with a quad, and `--slow=N` is a
+computer that many times slower. The two runs with a quad that looked stuck in Settings were the tester's: Graphics and
+Shadows build the world again under the loading page, which holds the keys on purpose. Latency: none.

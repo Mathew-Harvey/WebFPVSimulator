@@ -6193,7 +6193,7 @@ async function sceneRoomMonkey(map, mapName) {
       await wait(120);
     }
   };
-  const wrong = (page) => page.evaluate("(() => { const f = window.__frameFault; const r = window.__ride && window.__ride(); const odd = r ? Object.keys(r).filter((k) => r[k] !== r[k]) : []; return f ? f.message + ' ' + (f.stack || '').split('\\n').slice(0, 5).join(' ') : odd.length ? 'not a number any more: ' + odd.join(' ') : !window.__together().inRoom && !window.__walked ? 'out of the room' : ''; })()");
+  const wrong = (page) => page.evaluate("(() => { const f = window.__frameFault; const r = window.__ride && window.__ride(); const odd = r ? Object.keys(r).filter((k) => r[k] !== r[k]) : []; return f ? f.message + ' ' + (f.stack || '').split('\\n').slice(0, 5).join(' ') : odd.length ? 'not a number any more: ' + odd.join(' ') : !window.__together().inRoom && !window.__walked && !/retrying|connecting/.test(window.__together().link) ? 'out of the room: ' + JSON.stringify([window.__together().link, window.__together().sheet, document.querySelector('#tg').textContent.slice(0, 120)]) : ''; })()");
   const faults = (page) => page.errors.filter((e) => !/api\/|thumbs\/|ERR_|Failed to load resource/.test(e));
   const round = (page) => page.evaluate("(() => { const g = window.__dogfight && window.__dogfight(); return g && g.state ? `${g.state.phase} ${g.state.n}` : 'none'; })()");
   try {

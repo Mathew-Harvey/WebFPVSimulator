@@ -32,6 +32,7 @@
 
 import { counting, eventsUrl } from './stats.js';
 import { wishlistAllowed } from '../steam/edition.js';
+import { PHONE_LABEL, isPhoneLike } from './steamfit.js';
 import { chooseLanguage, LANGUAGES } from '../i18n/i18n.js';
 
 /* The public page. Same address in the landing config and the board app. */
@@ -269,8 +270,8 @@ export function openTip() {
  * says where the button stood (the board's steam_click, a total per day per
  * place and nothing about the pilot). Never called from the flight loop.
  */
-export function steamUrl(placement) {
-  return `${STEAM_URL}?utm_source=sim&utm_campaign=${placement}`;
+export function steamUrl(placement, variant = '') {
+  return `${STEAM_URL}?utm_source=sim&utm_campaign=${placement}${variant ? `&utm_content=${variant}` : ''}`;
 }
 
 /* Count one press. Not sendEvent, for the reason openSupport gives.
@@ -310,7 +311,7 @@ export function openWishlist(placement = 'about') {
  * on the link, so a middle click or "open in new tab" still reaches the
  * store, and that press is not counted, because nobody has left yet.
  */
-export function wishlistAnchor(placement = 'title', extra = '', onPress = null) {
+export function wishlistAnchor(placement = 'title', extra = '', onPress = null, variant = '') {
   if (!wishlistAllowed()) {
     return null;
   }
@@ -319,12 +320,12 @@ export function wishlistAnchor(placement = 'title', extra = '', onPress = null) 
   const note = typeof onPress === 'function' ? STEAM_PAGE_NOTE : STEAM_NOTE;
   a.title = note;
   a.setAttribute('aria-label', note);
-  a.href = steamUrl(placement);
+  a.href = steamUrl(placement, variant);
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
   const word = document.createElement('span');
   word.className = 'steam-wishlist-word';
-  word.textContent = STEAM_LABEL;
+  word.textContent = placement === 'title' && !extra && isPhoneLike() ? PHONE_LABEL : STEAM_LABEL;
   /* The title's own sticker (no extra class: the Browser or Steam page's
    * button carries the title's placement too, and stays in English), in
    * the pilot's own language where Steam has it. */

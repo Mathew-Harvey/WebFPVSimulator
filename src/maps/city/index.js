@@ -82,6 +82,10 @@ import { yieldToPaint } from '../../ui/loading.js';
 import { qualityFor } from '../../render/quality.js';
 import { makeShadowRate } from '../../render/shadowrate.js';
 import { warmPrograms } from '../../render/warm.js';
+import { sunWorld } from '../../render/sunworld.js';
+import { SUN_TOWN, paintSun, paintSunPost } from '../../render/sunlooks.js';
+import { coloursOf, drawWorld } from '../../render/drawn.js';
+import { drawInView, setAside, skyInView, skyLast } from '../../render/inview.js';
 
 /*
  * Where a run starts. On the road south of the level crossing, facing north
@@ -2383,7 +2387,11 @@ export async function buildMap(shell, onProgress, options) {
    * key, one strong cool bounce carrying the shadow side, a weak underside
    * bounce, and a hemisphere so nothing in shadow goes black. Directions are
    * the town's own. Without the planet there is no local surface frame to
-   * seat them in, so they are plain offsets from the shadow target. */
+   * seat them in, so they are plain offsets from the shadow target.
+   *
+   * With the pilot's New art style row on, one low warm sun and the sky and
+   * nothing else: see SUN_TOWN in src/render/sunlooks.js. */
+  const sunLook = q.newArt === true ? SUN_TOWN : null;
   const sun = new THREE.DirectionalLight(PAL.sun, 2.25);
   sun.castShadow = q.shadows;
   const shadowMap = q.city.shadowMap || 2048;
@@ -2398,6 +2406,9 @@ export async function buildMap(shell, onProgress, options) {
    * texel, so contact shadows under the craft get CRISPER as well as cheaper.
    * What it costs is a cast shadow from a building the pilot is about to
    * reach, which at 25 m/s is under a second of warning.
+   *
+   * In the new art style the buildings are in a map of their own that is
+   * kept (src/render/sunworld.js) and this one holds only what moves.
    */
   sun.shadow.camera.left = -half;
   sun.shadow.camera.right = half;
@@ -2411,16 +2422,23 @@ export async function buildMap(shell, onProgress, options) {
   scene.add(sun.target);
 
   const fill = new THREE.DirectionalLight(PAL.fill, 1.08);
-  scene.add(fill);
-  scene.add(fill.target);
   const bounce = new THREE.DirectionalLight(0xd8cbe8, 0.34);
-  scene.add(bounce);
-  scene.add(bounce.target);
-  scene.add(new THREE.HemisphereLight(PAL.hemiSky, PAL.hemiGround, 1.12));
+  if (!sunLook) {
+    scene.add(fill);
+    scene.add(fill.target);
+    scene.add(bounce);
+    scene.add(bounce.target);
+  }
+  const hemi = new THREE.HemisphereLight(PAL.hemiSky, PAL.hemiGround, 1.12);
+  scene.add(hemi);
 
   const SUN_OFFSET = new THREE.Vector3(-52, 62, 56);
   const FILL_OFFSET = new THREE.Vector3(48, 26, -44);
   const BOUNCE_OFFSET = new THREE.Vector3(10, -18, 40);
+  if (sunLook) {
+    paintSun({ sun, hemi }, sunLook);
+    SUN_OFFSET.set(...sunLook.dir).setLength(98);
+  }
 
   progress(0.04);
   const sky = buildSky(scene, 500);
@@ -2738,16 +2756,82 @@ export async function buildMap(shell, onProgress, options) {
   pipeline.enabled.fxaa = q.city.fxaa;
   /* High's contact shade: see src/render/shade.js. The same rule. */
   if (q.city.shade === true) {
-    shadePipeline(pipeline);
+    shadePipeline(pipeline, { texel: sunLook !== null });
   }
   /* High's light wrap: see src/render/glow.js. Never built on Low or
    * Medium, whose pipeline is then exactly what it was. */
   if (q.city.glow === true) {
-    glowPipeline(pipeline, GLOW_DAY);
+    glowPipeline(pipeline, sunLook ? { ...GLOW_DAY, rays: { ...sunLook.rays, dir: sunLook.dir } } : GLOW_DAY);
+  }
+  if (sunLook) {
+    paintSunPost(pipeline, sunLook);
   }
   const d = shell.resize();
   pipeline.setSize(d.w, d.h);
 
+  /*
+   * The light, the air and the kept shadows: see src/render/sunworld.js.
+   * Everything the bake froze that casts goes into the kept maps, the shadow
+   * proxies first of all, and the scene's own copies of those are then never
+   * wanted. `still` is freezeStill's mark, so what counts as moving is the
+   * bake's measurement and not a second list: the train, the crossing's
+   * booms and the shop's door go on casting into the moving map.
+   */
+  /* Before anything below reads a geometry: this puts its triangles in
+   * another order. See src/render/inview.js. */
+  const inView = sunLook
+    ? drawInView(renderer, world.root, { fogCut: q.city.fogBands === true })
+    : null;
+  let sunlight = null;
+  if (sunLook) {
+    const still = [];
+    if (q.shadows) {
+      world.root.traverse((o) => {
+        if (o.isMesh && o.castShadow && o.userData.still) {
+          still.push(o);
+        }
+      });
+    }
+    if (q.shadows && renderer.capabilities.isWebGL2) {
+      /* The box stays as wide as it was, so a passing train's shadow is not
+       * cut off short, on a map that holds a few hundred triangles of it. */
+      const size = q.id === 'high' ? 1536 : 768;
+      sun.shadow.mapSize.set(size, size);
+    }
+    sunlight = sunWorld(renderer, {
+      look: sunLook,
+      sun,
+      dome: sky.dome,
+      fog: scene.fog.color,
+      casters: q.shadows ? still : null,
+      shadow: q.shadows ? {
+        size: q.city.sunTown,
+        span: q.id === 'high'
+          ? { half: [42, 34], reach: [30, 22], top: 12 }
+          : { half: [34, 27], reach: [24, 17], top: 12 },
+        bias: 0.05,
+        normalBias: 0.035,
+      } : null,
+    });
+  }
+  const keptShadows = Boolean(sunlight && sunlight.kept);
+  /* And what everything that stands still is made of: src/render/drawn.js. */
+  let drawnOn = null;
+  if (sunLook) {
+    const still = [];
+    world.root.traverse((o) => {
+      if (o.userData.still) {
+        still.push(o);
+      }
+    });
+    skyInView(renderer, sky.clouds);
+    skyLast(sky);
+    drawnOn = drawWorld(renderer, still, {
+      size: q.city.drawn,
+      sharp: q.id === 'high' ? 4 : 1,
+      surfaceOf: coloursOf(Object.entries(PAL)),
+    });
+  }
   scene.add(shell.quad);
   /* Every program the street draws, linked now and against the pipeline's
    * scene target instead of one at a time as the pilot first sees each: see
@@ -2779,6 +2863,22 @@ export async function buildMap(shell, onProgress, options) {
    * every frame and P8 forbids allocating in that path.
    */
   const proxyMeshes = baked.proxies ? baked.proxies.meshes : [];
+  if (keptShadows) {
+    for (const m of proxyMeshes) {
+      m.visible = false;
+    }
+  }
+  /* The last thing done to the tree: see src/render/inview.js. */
+  const aside = sunLook ? setAside(world.root, cull.cells) : null;
+  /* And the train, near five hundred nodes that turn, is not placed while it
+   * is out of sight, which is most of the time. The frame that shows it does. */
+  const animate = sunLook
+    ? (step) => {
+      anim.update(step);
+      const { group } = world.train;
+      group.matrixWorldAutoUpdate = group.visible;
+    }
+    : anim.update;
   /* quality.js owns this number; there used to be a SHADOW_PROXY_CELL
    * constant here holding a second copy of the same 24. The `||` rather
    * than `??` is deliberate and narrow: the lowest tier sets
@@ -2791,7 +2891,7 @@ export async function buildMap(shell, onProgress, options) {
   const proxyUp = new THREE.Vector3(0, 1, 0);
   const proxyAt = new THREE.Vector3();
   function gateProxies(target) {
-    if (!proxyMeshes.length) {
+    if (!proxyMeshes.length || keptShadows) {
       return;
     }
     /* A proxy paints nothing, but the colour pass draws it all the same, so
@@ -2831,9 +2931,14 @@ export async function buildMap(shell, onProgress, options) {
       Math.round(target.z * 2) / 2,
     );
     seat(sun, SUN_OFFSET, shadowTarget);
-    seat(fill, FILL_OFFSET, shadowTarget);
-    seat(bounce, BOUNCE_OFFSET, shadowTarget);
+    if (!sunLook) {
+      seat(fill, FILL_OFFSET, shadowTarget);
+      seat(bounce, BOUNCE_OFFSET, shadowTarget);
+    }
     shadowRate.step(shadowTarget);
+    if (sunlight) {
+      sunlight.step(target);
+    }
     /* The dome is centred on the flat origin, so it has to trail the camera
      * or a quad flying 200 m out flies out of its own sky. */
     sky.dome.position.copy(camera.position);
@@ -2915,6 +3020,13 @@ export async function buildMap(shell, onProgress, options) {
     mode: 'freestyle',
     graphics: q.id,
     scene,
+    /* Which of its two looks it wears. */
+    newArt: Boolean(sunLook),
+    /* The new one drawn near first in bands: see nearBandsSort in src/main.js. High only.
+     * It trades material switches, which are the CPU's, for pixels not shaded
+     * twice, and a machine on Low or Medium is as likely short of the one as
+     * the other: there three's own order stays, so they take no hit. */
+    nearBands: Boolean(sunLook) && q.id === 'high',
     post: pipeline,
     colliders,
     /* No gates, no racing line, no lap. */
@@ -2981,12 +3093,12 @@ export async function buildMap(shell, onProgress, options) {
       ? (step) => {
         const dt = Math.max(0, Math.min(0.25, (step - placeStep) * 0.001));
         placeStep = step;
-        anim.update(step);
+        animate(step);
         for (const fn of places.updaters) {
           fn(dt);
         }
       }
-      : anim.update,
+      : animate,
     references,
     setCullRadius,
     world,
@@ -3026,6 +3138,12 @@ export async function buildMap(shell, onProgress, options) {
        * it still does: see freezeStill in ./bake.js. */
       frozen,
       shadowExtent: half,
+      /* null but in the new art style, on Medium and High: see
+       * src/render/sunworld.js. */
+      keptShadow: sunlight ? sunlight.stats() : null,
+      drawn: drawnOn ? drawnOn.stats() : null,
+      inView: inView ? inView.stats() : null,
+      aside: aside ? aside.stats() : null,
       pipelineScale: pipeline.scale,
       pipelineSize: { x: pipeline.size.x, y: pipeline.size.y },
       /* Whether Stage F's edit found its lines: see src/render/manga.js. */
@@ -3033,6 +3151,9 @@ export async function buildMap(shell, onProgress, options) {
       ...anim.stats(),
     }),
     dispose() {
+      if (aside) {
+        aside.back();
+      }
       /* The works road's blossom owns three instanced meshes with dynamic
        * buffers and a geometry the three share. `disposeSceneGraph` would
        * find them anyway, since they are in this scene; this frees the shared
@@ -3047,6 +3168,12 @@ export async function buildMap(shell, onProgress, options) {
        * scene whenever one is on screen. The shell keeps the register. */
       shell.evictSessionRoots(scene);
       pipeline.dispose();
+      if (sunlight) {
+        sunlight.dispose();
+      }
+      if (drawnOn) {
+        drawnOn.dispose();
+      }
       disposeSceneGraph(scene, SESSION_TEXTURES);
       /* A near canopy set shows its blob or its twin (passes 15 and 24),
        * and the walk above freed only the one each set showed last, so a

@@ -3312,6 +3312,7 @@ export default {
 "rmp7r0": "Ton pilote",
 "j30rqe": "Ton visage, ton nom et tes couleurs, tels que le salon les voit.",
 "1ch7ihv": "Commence ici",
+"d8gtr0": "Nouveau ? Commence ici",
 "c56qef": "Jamais volé ? Une compétence par leçon, un coach dans l'oreille et des médailles à décrocher.",
 "194k1wp": "Des circuits à portes contre le chrono. Chaque tour terminé peut aller sur le tableau public.",
 "e7e3o6": "Un tout petit quad caréné sur un circuit qui tient dans un salon.",

@@ -2015,6 +2015,13 @@ const DEFAULTS = {
    */
   shadowsOff: false,
   /*
+   * The new art style, off until the owner says otherwise (2026-12-22: "Push
+   * the art style to main, put it on a toggle default to off"). So far it is
+   * one low sun, its shadows and its air, on The town and Hibari Yard:
+   * src/render/sunworld.js. Changing it on one of those rebuilds the world.
+   */
+  newArt: false,
+  /*
    * Race time: 'track' flies a five inch race at the time its author chose,
    * 'day' and 'night' override it on every track (the owner's ask of
    * 2026-11-03). A string so loadSettings' typeof gate accepts it; anything
@@ -6986,6 +6993,9 @@ export class Ui {
     this.airHintDone = false;
     /* The same for flight feel tuning's card: see setAirSlider. */
     this.tuneHintDone = false;
+    /* The smoother picture offer and what takes it: see items(). */
+    this.perfOffer = null;
+    this.onPerfOffer = null;
     /*
      * THE INVITATION TO HELP TUNE FLIGHT FEEL (src/ui/tuneinvite.js). What
      * the page has stored is read here, once, and kept: the frame loop never
@@ -10940,7 +10950,23 @@ export class Ui {
    * repeated section headings and Back, which do.
    */
   items() {
-    return stampIds(this.buildItems(), this.screen);
+    const rows = this.buildItems();
+    /*
+     * THE SMOOTHER PICTURE OFFER (src/render/perfwatch.js), on the pause and
+     * results pages, the calm moments, and never mid flight. Under the first
+     * row, so the cursor still lands on Resume or Fly again. One row, and on
+     * the solo pause it takes the Flight feel form's place while it is up:
+     * that list has no height to spare at 1280 by 720, and a row more pushed
+     * Quit to title under the command bar.
+     */
+    if (this.perfOffer && (this.screen === 'paused' || this.screen === 'results')) {
+      const feel = this.screen === 'paused' ? rows.findIndex((r) => r.action === 'feel') : -1;
+      if (feel > 0) {
+        rows.splice(feel, 1);
+      }
+      rows.splice(1, 0, { label: this.perfOffer.title, action: 'perf-take', note: this.perfOffer.note });
+    }
+    return stampIds(rows, this.screen);
   }
 
   buildItems() {
@@ -11051,7 +11077,14 @@ export class Ui {
               card: c.id,
               art: c.art,
               burst: c.burst,
-              kicker: c.kicker,
+              /* A browser that has never flown is told which door is its
+               * first (the owner's pick of 2026-12-22, item 4 of the
+               * whole-game review): the Fly solo panel's kicker reads
+               * "New? Start here" until the flight screen has come up
+               * once, which is when firstRun goes false. The Career
+               * panel behind it says "Start here" too, so the label
+               * leads somewhere that agrees with it. */
+              kicker: c.id === 'solo' && this.firstRun ? 'New? Start here' : c.kicker,
               caption: (c.id === 'mp-host' && hostLine) || (c.id === 'mp-find' && findLine) || c.caption,
               sticker: c.sticker,
               action: c.action,
@@ -12288,6 +12321,14 @@ export class Ui {
               : 'On: the sun casts shadows, at this preset\'s detail. Turn it off if the picture is slow or the shadow edges bother you. Changing this rebuilds the world.',
           normalizeGraphics(s.graphics) !== 'low' && !s.shadowsOff,
           (v) => { if (normalizeGraphics(s.graphics) !== 'low') { s.shadowsOff = !v; } },
+        ),
+        toggle(
+          'New art style',
+          s.newArt
+            ? 'On: every map in the new look, with one low warm sun, long shadows, leaves on the trees and wear on the walls and roads. A night race and a whoop room keep their own light. An early look. Changing this rebuilds the world.'
+            : 'Off: every map as you know it. On is an early look at a new style for all of them, with one low warm sun, long shadows, leaves on the trees and wear on the walls and roads. Changing this rebuilds the world.',
+          Boolean(s.newArt),
+          (v) => { s.newArt = Boolean(v); },
         ),
         choice(
           'Race time',
@@ -25390,6 +25431,14 @@ export class Ui {
     /* While the Browser or Steam page is up, a pad's press belongs to it
      * and not to the row behind it. */
     if (this.steamPage && this.steamPage.steamPageOpen()) {
+      return;
+    }
+    /* The smoother picture offer's row: see items(). */
+    if (action === 'perf-take') {
+      if (this.onPerfOffer && this.perfOffer) {
+        this.cursor = 0;
+        this.onPerfOffer();
+      }
       return;
     }
     /* A dogfight's pause rows. */

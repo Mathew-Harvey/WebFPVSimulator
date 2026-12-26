@@ -1809,6 +1809,48 @@ const SEED = [`try {
       localStorage.setItem(${JSON.stringify(LIBRARY_KEY)}, ${JSON.stringify(JSON.stringify(LIBRARY))});
     } catch (e) { /* Storage refused. The room then lists none, and says so. */ }`];
 
+/*
+ * WHERE A PAGE OF CARDS KEEPS ITS LIST. The menu under the cards holds only
+ * the rows after the last one, so on a page forty maps long it starts
+ * thousands of pixels down with nothing wrong, and the walk's measurement of
+ * it said 0 of 45 rows were visible over a window full of maps. The question
+ * is the same, is the list in sight on arrival, and here it is asked of the
+ * cards. Not inside the walk, because the cards arrive after the page does.
+ */
+const CARDS_SEEN = `(() => {
+  const ui = window.__ui;
+  const cards = Array.from(ui.root.querySelectorAll('.room-picker .wp-card'))
+    .map((n) => n.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
+  return JSON.stringify({
+    belowFold: cards.length ? Math.max(0, Math.round(Math.min(...cards.map((b) => b.bottom)) - window.innerHeight)) : 9999,
+    rowsSeen: cards.filter((b) => b.top >= 0 && b.bottom <= window.innerHeight).length,
+  });
+})()`;
+
+/*
+ * WHAT A PHONE ON ITS SIDE CAN PRESS. The chosen card's buttons are one line
+ * under 480 px of height, and the quad's badge, added to that line later,
+ * pushed Fly this off the right of a 667 wide phone for six weeks: the page
+ * does not scroll sideways, so the one button it exists for could not be
+ * pressed. Every button of the caption has to be wholly inside its own
+ * panel, at the narrow windows a phone on its side gives.
+ */
+const PICKER_SIZES = [[568, 320], [667, 375], [740, 360], [844, 390], [390, 844]];
+const PICKER_ROOMS = ['freestyle', 'courses'];
+const PICKER_ACTS = `(() => {
+  const ui = window.__ui;
+  const hero = Array.from(ui.root.querySelectorAll('.room-picker .wp-hero')).find((n) => n.getBoundingClientRect().width > 0);
+  if (!hero) { return JSON.stringify({ acts: 0, out: ['no chosen card on the page'] }); }
+  const h = hero.getBoundingClientRect();
+  const acts = Array.from(hero.querySelectorAll('.wp-act'));
+  const out = acts.filter((n) => {
+    const b = n.getBoundingClientRect();
+    return b.left < h.left - 1 || b.right > h.right + 1 || b.right > window.innerWidth
+      || b.top < 0 || b.bottom > window.innerHeight;
+  }).map((n) => { const b = n.getBoundingClientRect(); return n.textContent + ' at ' + Math.round(b.left) + ' to ' + Math.round(b.right); });
+  return JSON.stringify({ acts: acts.length, primary: Boolean(hero.querySelector('.is-primary')), out, panel: Math.round(h.left) + ' to ' + Math.round(h.right) });
+})()`;
+
 /* One window of the fold pass, in a page of its own. The 1600 by 900 one
  * reuses the main page. */
 async function foldAt(page) {
@@ -1840,6 +1882,12 @@ async function main() {
     await page.until('!!window.__ui', 10000);
 
     const walk = JSON.parse(await page.evaluate(WALK));
+    for (const room of PICKER_ROOMS) {
+      await page.evaluate(`window.__ui.show('title'); window.__ui.show('${room}')`);
+      await page.until("Boolean(document.querySelector('.room-picker .wp-hero .wp-act.is-primary'))", 15000);
+      await page.sleep(300);
+      Object.assign(walk[room], JSON.parse(await page.evaluate(CARDS_SEEN)));
+    }
     const escape = JSON.parse(await page.evaluate(ESCAPE));
     const fcTabs = JSON.parse(await page.evaluate(FC_TABS));
     const behaviour = JSON.parse(await page.evaluate(BEHAVIOUR));
@@ -1870,6 +1918,32 @@ async function main() {
         failures = failures.concat(real.map((m) => `console at ${key}: ${m}`));
       } finally {
         await other.close();
+      }
+    }
+
+    for (const [w, h] of PICKER_SIZES) {
+      const phone = await openPage({ root, width: w, height: h, touch: true, seed: SEED });
+      try {
+        await phone.until('window.__shellReady === true', 90000);
+        await phone.until('!!window.__ui', 10000);
+        await phone.evaluate(`(() => { const ui = window.__ui; ${PAST_GATE} })()`);
+        for (const room of PICKER_ROOMS) {
+          await phone.evaluate(`window.__ui.show('${room}')`);
+          await phone.until("Boolean(document.querySelector('.room-picker .wp-hero .wp-act.is-primary'))", 15000);
+          await phone.sleep(300);
+          const r = JSON.parse(await phone.evaluate(PICKER_ACTS));
+          if (!r.primary) {
+            failures.push(`${room} at ${w}x${h}: the chosen card has no main button`);
+          }
+          for (const line of r.out) {
+            failures.push(`${room} at ${w}x${h}: ${line} is outside its panel, ${r.panel || 'none'}`);
+          }
+          if (r.primary && !r.out.length) {
+            notes.push(`${room} at ${w}x${h}: all ${r.acts} buttons of the chosen card are inside its panel`);
+          }
+        }
+      } finally {
+        await phone.close();
       }
     }
 

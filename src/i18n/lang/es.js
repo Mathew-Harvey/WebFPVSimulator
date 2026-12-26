@@ -3312,6 +3312,7 @@ export default {
 "rmp7r0": "Tu piloto",
 "j30rqe": "Tu cara, tu nombre y tus colores, tal como los ve la sala.",
 "1ch7ihv": "Empieza aquí",
+"d8gtr0": "¿Nuevo? Empieza aquí",
 "c56qef": "¿Nunca has volado? Una habilidad por lección, un entrenador al oído y medallas que perseguir.",
 "194k1wp": "Circuitos con puertas contra el reloj. Cada vuelta que termines puede ir al tablero público.",
 "e7e3o6": "Un quad diminuto con ductos por un circuito que cabe en un salón.",

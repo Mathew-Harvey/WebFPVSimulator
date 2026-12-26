@@ -419,7 +419,10 @@ export async function buildMap(shell, onProgress, options) {
   };
   const doc = shiokazeDocument();
   const map = await buildBuilt(shell, onProgress, {
-    ...(options || {}), inkFacets: false, document: doc, extra, sponsorMarks: false, markSpots: shiokazeMarkSpots(),
+    /* The new look's sun is behind the pilot here. On the side it stands on
+     * at other golden maps it was behind the hotels, and the start was in their
+     * shadow with every balcony dark. */
+    ...(options || {}), sunLook: { dir: [46, 40, -56] }, inkFacets: false, document: doc, extra, sponsorMarks: false, markSpots: shiokazeMarkSpots(),
   });
   map.id = 'shiokaze';
   map.source = 'shiokaze';
@@ -458,7 +461,11 @@ export async function buildMap(shell, onProgress, options) {
       o.visible = false;
     }
   }
-  map.scene.add(groundMesh(T, plot ? plot.material.clone() : null));
+  const land = groundMesh(T, plot ? plot.material.clone() : null);
+  /* It never moves: the new art style draws on it and keeps its shadow
+   * (`dress` in ../built/index.js). */
+  land.userData.still = 'ground';
+  map.scene.add(land);
   const sea = seaMesh(SEA);
   map.scene.add(sea.mesh);
   const atlas = paintSigns(T.signs);

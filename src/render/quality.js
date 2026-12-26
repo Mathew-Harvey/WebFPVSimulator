@@ -141,6 +141,13 @@ const PRESETS = {
       shadowMap: 0,
       shadowHalf: 22,
       shadowProxyCell: 0,
+      /* See High's. None: Low has no shadows to replace, so any are a cost
+       * that was not there. Tried in Hibari Yard, drawn once at the load with
+       * one read a pixel, and timed about a tenth slower a frame than Low
+       * without (PROGRESS.md, 2026-12-22). The owner: Low takes no hit. */
+      sunTown: 0,
+      sunYard: 0,
+      drawn: 256,
       foliageKeep: 0.22,
       /* The town's canopy blobs near the eye drawn at eighty faces, or as
        * clumps with leafClumps, rather than twenty, within this many metres
@@ -203,6 +210,11 @@ const PRESETS = {
       shadowHalf: 18,
       shadowEvery: 3,
       shadowProxyCell: 24,
+      /* See High's. Sized so that these maps and the small one for what moves
+       * take what the one 1024 colour and depth map took: about 8 MB. */
+      sunTown: 1216,
+      sunYard: 1920,
+      drawn: 512,
       foliageKeep: 0.30,
       leafRound: 25,
       leafClumps: true,
@@ -266,6 +278,16 @@ const PRESETS = {
       shadowMap: 2048,
       shadowHalf: 22,
       shadowProxyCell: 24,
+      /* The shadows that are drawn once and kept, on the maps lit by the one
+       * low sun (src/render/sunworld.js), in texels across: the town keeps
+       * two maps this wide and a yard one of its whole plot. On High the
+       * two or three depth maps come to a few megabytes more than the one
+       * colour and depth map they replace. */
+      sunTown: 2560,
+      sunYard: 4096,
+      /* The drawn surfaces of the new art style (src/render/drawn.js): how
+       * many texels a tile is across. One byte each, fifteen tiles. */
+      drawn: 1024,
       foliageKeep: 0.48,
       leafRound: 25,
       leafClumps: true,
@@ -341,9 +363,27 @@ export function withoutShadows(id) {
   return NO_SHADOWS[key];
 }
 
+/*
+ * The New art style row's On: the same numbers, marked for the maps that have
+ * a look of that kind (sunlooks.js) to be lit by it. A mark and not a preset,
+ * because it goes with any of them, Shadows off too. With the row off, which
+ * is how it ships (the owner, 2026-12-22: "put it on a toggle default to
+ * off"), a world is handed exactly what it was handed before there was one.
+ * Cached for the same reason as the above.
+ */
+const NEW_ART = new Map();
+export function withNewArt(quality) {
+  const p = qualityFor(quality);
+  if (!NEW_ART.has(p)) {
+    NEW_ART.set(p, Object.freeze({ ...p, newArt: true }));
+  }
+  return NEW_ART.get(p);
+}
+
 /* What a world is built from, given the pilot's settings. */
 export function qualityOf(settings) {
-  return settings.shadowsOff ? withoutShadows(settings.graphics) : normalizeGraphics(settings.graphics);
+  const q = settings.shadowsOff ? withoutShadows(settings.graphics) : normalizeGraphics(settings.graphics);
+  return settings.newArt === true ? withNewArt(q) : q;
 }
 
 export function graphicsLabel(id) {

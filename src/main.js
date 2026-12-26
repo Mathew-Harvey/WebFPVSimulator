@@ -47,12 +47,13 @@
 import * as THREE from 'three';
 import { buildShell } from './render/shell.js';
 import { applyLook } from './render/look.js';
-import { applyPixelRatio, autoMinPixels, bootGuessGraphics, detectDefaultGraphics, graphicsLabel, inkLinesOn, internalScale, normalizeGraphics, pixelRatioFor, qualityFor, qualityOf, setInkLines } from './render/quality.js';
+import { applyPixelRatio, autoMinPixels, bootGuessGraphics, detectDefaultGraphics, GRAPHICS_IDS, graphicsLabel, inkLinesOn, internalScale, normalizeGraphics, pixelRatioFor, qualityFor, qualityOf, setInkLines } from './render/quality.js';
 import { readGpuInfo } from './render/gpuinfo.js';
 import { makeAttractCamera } from './render/attract.js';
 import { MangaLayer } from './render/manga.js';
 import { measureBudget } from './render/budget.js';
 import { createFlightPerf } from './render/flightperf.js';
+import { createPerfWatch, PERF_MAX_PASSES, PERF_MAX_VISITS, perfWords, readPerfVisits, suggestFor, writePerfVisits } from './render/perfwatch.js';
 import { estimateSceneBytes } from './render/vram.js';
 import { createGpuGate } from './render/gpugate.js';
 import { AUTO_FLOOR, autoPresetMove, autoWatch, createAutoScale } from './render/autoscale.js';
@@ -92,7 +93,7 @@ import { uploadWorld, setWorldFrame, setMover, setBoxHeight, kindOf, setVehicleC
 import { Chase, CHASE_EVERY, pays } from './game/chase.js';
 import { sincos } from './props/trig.js';
 import { setCraftAirframe, CRAFT_R, CRAFT_WORLD_R, CRAFT_V_UP, CRAFT_V_DOWN, craftVerticalHalf, craftVerticalOffset, canPerch, heldStill, stuckClockStep, STUCK_SPEED, STUCK_RATE, shouldScorePass, shouldEnterTurtle, uprightPlantQuat, turtleFlipEase, turtleFlipLift, turtleSlerpQuat, TURTLE_STICK_MIN, TURTLE_SPEED, TURTLE_RATE, TURTLE_FLIP_MS, TURTLE_INVERT_UPZ, TURTLE_EXIT_UPZ, turtleClearance, findRestSpot, PROP_PLANE_MAX_UP_DOT, GRAZE_SPEED_MAX, BOUNCE_SPEED_MAX, BOUNCE_COOLDOWN_MS, LAND_DESCENT_MAX, LAND_HORIZONTAL_MAX, LAND_TILT_MAX_DEG, LAND_TILT_HARD_DEG, LAND_TIP_SPEED_MAX, GROUND_MU, GROUND_E, CLIP_SPAWN_GRACE_MS, CrashJudge, putDullBounce, DULL_OUT_MAX, STUCK_LEAN_UPZ, emptyWorldReport, foldWorldReport } from './game/collide.js';
-import { Ui, formatTime, WEIGHT_STOCK, clampWeight, gravityScaleFor, loadSettings, pacingTimerOn, realPhysicsFor, realPhysicsDefault, setRealPhysics, physicsForced } from './ui/ui.js';
+import { Ui, formatTime, RENDER_SCALES, WEIGHT_STOCK, clampWeight, gravityScaleFor, loadSettings, pacingTimerOn, realPhysicsFor, realPhysicsDefault, setRealPhysics, physicsForced } from './ui/ui.js';
 import { TAKEOFF, guideKind, stepOf, textOf } from './ui/firstflight.js';
 import {
   AIR_GRIP_STOCK,
@@ -135,6 +136,7 @@ import {
   writeShareImport,
 } from './share/session.js';
 import { showSupportPrompt } from './share/supportprompt.js';
+import { recordFlown } from './share/steamfit.js';
 import { recordMyLap, trackTimesKey } from './share/mytimes.js';
 import { clubsRacing, postClubLap, clubLapRefusal } from './share/clubs.js';
 import { STEAM_EDITION } from './steam/edition.js';
@@ -663,10 +665,15 @@ async function loadMap(shell, id, loading, options) {
     await modelIn;
   }
   const map = await mod.buildMap(shell, (f) => loading.progress('world', f), options);
+  /* The new art style's pass over the finished map, for the reason given at
+   * `dress` in ./maps/built/index.js. Nothing with the row off. */
+  if (map.newArt && typeof map.dress === 'function') {
+    await map.dress();
+  }
   /* Near first on a world that asks for it (`nearFirst`, the house maps),
    * three's own order everywhere else: see nearFirstSort. */
   if (typeof shell.renderer.setOpaqueSort === 'function') {
-    shell.renderer.setOpaqueSort(map.nearFirst ? nearFirstSort : null);
+    shell.renderer.setOpaqueSort(map.nearFirst ? nearFirstSort : (map.nearBands ? nearBandsSort : null));
   }
   map.graphics = normalizeGraphics(options && options.quality);
   /* The Gem look, once a world is built: colours and vertex tones only, nothing per frame (look.js). */
@@ -709,6 +716,55 @@ function nearFirstSort(a, b) {
   }
   if (a.renderOrder !== b.renderOrder) {
     return a.renderOrder - b.renderOrder;
+  }
+  if (a.z !== b.z) {
+    return a.z - b.z;
+  }
+  return a.id - b.id;
+}
+
+/*
+ * NEAR BANDS, between the two, for the town (the owner, 2026-12-22: "only
+ * render what the quad is looking at"). What stands within 10 m is drawn
+ * first, then 25, then 50, then the rest, and inside a band in three's own
+ * order. Counted that day over four views of the street (headless, a proxy
+ * as above): three's order shades a pixel 2.29 times on average with 260
+ * changes of material, near first 1.76 times with 400, this 1.86 times with
+ * 309. So most of the saving for a third of the switches, and in the one
+ * view looking down the long street it beats near first, which orders by an
+ * object's middle and draws the road late.
+ *
+ * `z` in three's list is the depth the projection gives, not metres, so the
+ * edges are worked out in it, once a frame, from the lens.
+ */
+const BANDS = [10, 25, 50];
+const bandZ = [0, 0, 0];
+function setNearBands(camera) {
+  const n = camera.near;
+  const f = camera.far;
+  for (let i = 0; i < BANDS.length; i += 1) {
+    bandZ[i] = (f + n - (2 * f * n) / BANDS[i]) / (f - n);
+  }
+}
+function bandOf(z) {
+  if (z <= bandZ[1]) {
+    return z <= bandZ[0] ? 0 : 1;
+  }
+  return z <= bandZ[2] ? 2 : 3;
+}
+function nearBandsSort(a, b) {
+  if (a.groupOrder !== b.groupOrder) {
+    return a.groupOrder - b.groupOrder;
+  }
+  if (a.renderOrder !== b.renderOrder) {
+    return a.renderOrder - b.renderOrder;
+  }
+  const n = bandOf(a.z) - bandOf(b.z);
+  if (n !== 0) {
+    return n;
+  }
+  if (a.material.id !== b.material.id) {
+    return a.material.id - b.material.id;
   }
   if (a.z !== b.z) {
     return a.z - b.z;
@@ -926,6 +982,9 @@ export async function boot({ loading, bootStart, mapId }) {
    * sticks", and the board has no business knowing which radio.
    */
   const flightStats = createFlightStats({
+    /* Whether this browser had never flown before this page load, read
+     * now because ui.firstRun goes false when the flight screen opens. */
+    fresh: ui.firstRun,
     describe: () => ({
       craft: ui.settings.airframe === 'whoop65' ? 'whoop65' : '5inch',
       map: ui.settings.map,
@@ -941,6 +1000,9 @@ export async function boot({ loading, bootStart, mapId }) {
     }),
   });
   
+  if (!replayMode) {
+    flightStats.step('open');
+  }
   /*
    * THE PROMPT ON SCREEN, and the screen it was shown on. It goes the
    * moment that screen is left: "never during a run", and a pilot on a
@@ -973,7 +1035,19 @@ export async function boot({ loading, bootStart, mapId }) {
   };
   /* Once per exit from a flight to the title, called by Ui.act after
    * onAction has run (fullscreen left, the run reset). */
-  ui.onFlightExit = () => offerSupport('exit');
+  let flownRecorded = 0;
+  ui.onFlightExit = () => {
+    /* Once, on leaving: what this visit has flown since last time and how,
+     * for the Steam line's choice of words. Nothing runs in a frame. */
+    try {
+      const flown = flightStats.flownSeconds();
+      recordFlown(flown - flownRecorded, flightStats.inputKind());
+      flownRecorded = flown;
+    } catch (e) {
+      /* The words stay generic. */
+    }
+    offerSupport('exit');
+  };
   /* Escape or pad Back on the title closes the prompt and nothing else. */
   ui.closeSupportPrompt = () => {
     if (!supportPrompt) {
@@ -1007,6 +1081,12 @@ export async function boot({ loading, bootStart, mapId }) {
    * an iPad, read once from the user agent: Auto's headroom watch under the
    * timer leaves that Low alone (autoWatch in autoscale.js). */
   const deviceLowByDefault = detectDefaultGraphics() === 'low';
+  /* Declared here, far above the frame loop, because applySettings runs at
+   * boot and reads them: see perfwatch.js. */
+  const perfWatch = createPerfWatch();
+  let perfOffered = false;
+  let perfPasses = 0;
+  let perfSeenKey = '';
   const autoWatchArg = { timer: false, forced: false, pacing: 'auto', graphics: 'low', deviceLow: false };
   /* Whether the browser granted the short path to the glass, for the Low
    * latency view row's note: it is a request, and not every platform can
@@ -8900,6 +8980,8 @@ export async function boot({ loading, bootStart, mapId }) {
       && wantId === view.id
       && wantQ === view.graphics
       && Boolean(ui.settings.shadowsOff) === Boolean(view.shadowsOff)
+      /* Only a map that has a new look says which one it wears. */
+      && (view.newArt === undefined || Boolean(ui.settings.newArt) === view.newArt)
       /* Only a race track reads Race time, so only one is rebuilt for it. */
       && (wantId !== 'custom' || view.raceTime === 'n/a' || raceTimeOf(ui.settings) === view.raceTime)
       && wantedCourseKey(wantId) === loadedCourseKey(view);
@@ -8941,6 +9023,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* A new world, so Auto starts over before it is built: at full
      * resolution, with no evidence from the old one. See autoForget. */
     autoForget();
+    forgetSlowPicture();
     if (!keepPlace) {
       mode = 'title';
       if (!pickerRoomOpen()) {
@@ -8956,6 +9039,7 @@ export async function boot({ loading, bootStart, mapId }) {
     const previous = view.id;
     const previousGraphics = view.graphics;
     const previousShadowsOff = Boolean(view.shadowsOff);
+    const previousNewArt = view.newArt;
     /*
      * The published map each side of the swap flies, when it is the built
      * world. The failure below names the one that would not build by its
@@ -9005,6 +9089,9 @@ export async function boot({ loading, bootStart, mapId }) {
       ui.settings.map = previous;
       ui.settings.graphics = previousGraphics;
       ui.settings.shadowsOff = previousShadowsOff;
+      if (previousNewArt !== undefined) {
+        ui.settings.newArt = previousNewArt;
+      }
       sharedMap = previousShared;
       ui.setSharedMap(sharedMap);
       try {
@@ -9704,6 +9791,14 @@ export async function boot({ loading, bootStart, mapId }) {
   }
 
   function applySettings(s) {
+    /* A new preset or resolution is a new picture: the slow picture watch
+     * starts over, because the frames after a change are the change. Only
+     * those three settings: every menu press comes through here. */
+    const perfKey = `${normalizeGraphics(s.graphics)}|${s.graphicsAuto ? 1 : 0}|${s.renderScale}`;
+    if (perfKey !== perfSeenKey) {
+      perfSeenKey = perfKey;
+      forgetSlowPicture();
+    }
     /* Which clock draws the frames, from the Frame pacing row and the
      * graphics preset together (pacingTimerOn in ui.js), unless the ?loop=
      * URL is forcing one for the session. Every route a preset changes by
@@ -11554,6 +11649,9 @@ export async function boot({ loading, bootStart, mapId }) {
     if (s) {
       applySettings(s);
     }
+    if (action === 'resume' || action === 'restart' || action === 'fly' || action === 'title') {
+      passOverOffer();
+    }
     /* Before anything waits: the press is the gesture fullscreen needs. */
     if (action === 'fly' || action === 'restart' || action === 'resume') {
       enterFlightFullscreen();
@@ -12796,6 +12894,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     if (!replayMode) {
       flightStats.tick(nowWall, {
+        onFlight: ui.screen === 'flight',
         started: flownThisRun,
         /* Airborne, and not on the grass upside down: a minute spent in
          * crashflip waiting to be righted is not a minute of flying, and the
@@ -13829,6 +13928,7 @@ export async function boot({ loading, bootStart, mapId }) {
             }
           }
           if (res.passed != null) {
+            flightStats.noteGate();
             view.setNextGate(race.nextSceneIndex(), race.followSceneIndex());
             if (typeof audio.event === 'function') {
               audio.event('gate');
@@ -14698,6 +14798,9 @@ export async function boot({ loading, bootStart, mapId }) {
        * its inputs moved: see src/render/fisheye.js. */
       setFisheye(view.post, fpvLens || (replayMode && replayCamera === 'fpv') ? ui.settings.fisheye : 0,
         shell.camera.fov, shell.camera.aspect);
+      if (view.nearBands) {
+        setNearBands(shell.camera);
+      }
       view.post.render();
       gpuGate.submitted(performance.now());
       timerDraws += 1;
@@ -15398,6 +15501,17 @@ export async function boot({ loading, bootStart, mapId }) {
     if (mode === 'flight' && ui.screen === 'flight' && !replayMode) {
       flightPerf.note(dt, blockMs);
     }
+    /* The slow picture watch, every game mode: see perfwatch.js. The offer is
+     * built once, when the verdict lands, and shown only on the pause and
+     * results pages. */
+    if (mode === 'flight' && ui.screen === 'flight' && !replayMode && worldLive && !swapInFlight && !capturing) {
+      perfWatch.note(dt, latency.displayPeriodMs(), capHz, drawThis, blockMs - renderMs);
+      if (perfWatch.state.verdict && !perfOffered) {
+        offerSmootherPicture();
+      }
+    } else {
+      perfWatch.rest();
+    }
     /* The Show FPS readout counts the frames that were DRAWN, here, where
      * the draw's condition is known, and not the callbacks: see notePerf
      * and the note above PERF_TEXT_MS in ui.js. Off is this one test. */
@@ -15684,6 +15798,55 @@ export async function boot({ loading, bootStart, mapId }) {
   const renderStats = { calls: 0, triangles: 0 };
   /* The flight's own frame record, for the bug report: see flightperf.js. */
   const flightPerf = createFlightPerf();
+  /* A picture that keeps running late, noticed in any game mode and offered
+   * one step down on the pause and results pages: see perfwatch.js. */
+  function perfStorage() {
+    try {
+      return window.localStorage;
+    } catch (e) {
+      return null;
+    }
+  }
+  function offerSmootherPicture() {
+    perfOffered = true;
+    const s = ui.settings;
+    const offer = perfPasses < PERF_MAX_PASSES && readPerfVisits(perfStorage()) < PERF_MAX_VISITS
+      ? suggestFor(normalizeGraphics(s.graphics), Boolean(s.graphicsAuto), s.renderScale, GRAPHICS_IDS, RENDER_SCALES)
+      : null;
+    ui.perfOffer = offer ? { offer, ...perfWords(perfWatch.state.verdict, offer, graphicsLabel) } : null;
+  }
+  /* The evidence and the offer describe one world at one preset and one
+   * resolution. */
+  function forgetSlowPicture() {
+    perfWatch.reset();
+    perfOffered = false;
+    ui.perfOffer = null;
+  }
+  /* The pilot left the page the offer was on without taking it. The screen is
+   * still that page here: the action comes before the next show(). */
+  function passOverOffer() {
+    if (!ui.perfOffer || (ui.screen !== 'paused' && ui.screen !== 'results')) {
+      return;
+    }
+    perfPasses += 1;
+    if (perfPasses >= PERF_MAX_PASSES) {
+      ui.perfOffer = null;
+      writePerfVisits(perfStorage(), readPerfVisits(perfStorage()) + 1);
+    }
+  }
+  ui.onPerfOffer = () => {
+    const { offer } = ui.perfOffer;
+    if (offer.kind === 'preset') {
+      /* As the Graphics row does: only a pilot off Auto is offered this. */
+      ui.settings.graphics = offer.to;
+    } else {
+      ui.settings.renderScale = offer.to;
+    }
+    ui.persistSettings();
+    applySettings(ui.settings);
+    ui.renderMenu();
+  };
+  document.addEventListener('visibilitychange', () => perfWatch.rest());
   /* Input to screen and the refresh rate, for Settings and the report: see
    * latency.js. */
   const latency = createLatencyMeter();
@@ -15788,6 +15951,8 @@ export async function boot({ loading, bootStart, mapId }) {
   /* Handles the screenshot harness uses to reach a screen that would
    * otherwise need a flown lap. Nothing in the shell reads them. */
   window.__ui = ui;
+  /* The slow picture watch, for scripts/perfoffer-check.js. */
+  window.__perfWatch = perfWatch;
   /* The input layer, for the same reason: the radio dead ends cannot be
    * exercised from the shell alone, because the thing that is broken is
    * what a gamepad reports, and headless Chromium has no gamepad. The
@@ -17165,6 +17330,8 @@ export async function boot({ loading, bootStart, mapId }) {
     /* The Shadows row, because Medium with it Off is a lighter machine than
      * the report's graphics field says. */
     shadowsOff: Boolean(ui.settings.shadowsOff),
+    /* The New art style row: other light and other shaders on its maps. */
+    newArt: Boolean(ui.settings.newArt),
     /* Auto graphics: its resolution factor now, and whether it moved the
      * preset this session. Null when the pilot fixed a preset by hand. */
     auto: ui.settings.graphicsAuto
@@ -17671,6 +17838,8 @@ export async function boot({ loading, bootStart, mapId }) {
     mode: view.mode,
     graphics: view.graphics,
     shadowsOff: Boolean(view.shadowsOff),
+    nearBands: Boolean(view.nearBands),
+    newArt: view.newArt ?? null,
     gates: view.gates.length,
     sponsorsPainted: view.sponsorsPainted ?? 0,
     spawn: { x: startX, y: startY, z: startZ, yaw: startYaw },

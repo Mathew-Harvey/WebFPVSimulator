@@ -3312,6 +3312,7 @@ export default {
 "rmp7r0": "Dein Pilot",
 "j30rqe": "Dein Gesicht, dein Name und deine Farben, so wie der Raum sie sieht.",
 "1ch7ihv": "Hier anfangen",
+"d8gtr0": "Neu hier? Hier anfangen",
 "c56qef": "Noch nie geflogen? Eine Fähigkeit pro Lektion, ein Coach im Ohr und Medaillen zum Jagen.",
 "194k1wp": "Strecken mit Toren gegen die Uhr. Jede Runde, die du beendest, kann aufs öffentliche Board.",
 "e7e3o6": "Ein winziger Quad mit Propellerschutz auf einer Strecke, die in ein Wohnzimmer passt.",

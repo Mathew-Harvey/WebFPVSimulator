@@ -684,6 +684,32 @@ function firefoxRadio(gp) {
   return Boolean(m && RADIO_NAME.test(m[1]));
 }
 
+/*
+ * A RADIO SAYS SO IN ITS NAME, IN EVERY BROWSER'S ID, and the layout does
+ * not. bug-436697d9 and bug-3f82b5fd: Auto's deadzone promises a radio "the
+ * tiny one it has always had", and gamepadLike gave the thumb stick's
+ * rescaled 0.05 band to every radio that arrived in a layout a gamepad also
+ * arrives in. Chrome on Android hands a radio over in its unknown pad layout
+ * (androidExtraAxesPad, "OpenTX TX16SMK3 Joystick (Vendor: 1209 Product:
+ * 4f54)", eight axes, no mapping), Safari on an iPhone as an Extended
+ * Gamepad ("ExpressLRS Joystick Extended Gamepad", standard, four axes), and
+ * Firefox on Android as a standard pad with no vendor prefix ("OpenTX
+ * RadioMaster TX15 Joystick"), and only Firefox's desktop format was read
+ * for the name. On the board 29 tickets were radios flown on Auto in one of
+ * those shapes, and pilots on Android had moved to Small by hand.
+ *
+ * The name is the radio's own USB product string (EdgeTX and OpenTX say
+ * "Joystick", as do ExpressLRS, BETAFPV, TBS and DJI's virtual one), which
+ * every browser keeps inside its id whatever it puts around it, and it is
+ * RADIO_NAME, the same test firefoxRadio reads. Only the deadzone and the
+ * trigger throttle ask it, through gamepadLike; the axis guesses are
+ * unchanged. A thumb stick pad whose name says Joystick gets the radio's
+ * floor here, as it already does wherever its browser leaves it unmapped.
+ */
+function namedRadio(gp) {
+  return Boolean(gp && RADIO_NAME.test(String(gp.id || '')));
+}
+
 function firefoxRadioGuessMap() {
   const map = cloneMap({ ...DEFAULT_MAP, stored: false });
   map.yaw = { ...DEFAULT_MAP.yaw, axis: 2 };
@@ -5366,17 +5392,17 @@ export class InputManager {
 
   /*
    * Whether this pad is a thumb stick gamepad rather than a radio, for the
-   * 'auto' deadzone. A standard gamepad that is not a radio by name
-   * (firefoxRadio) or by behaviour (radioAsGamepad), or the Android layout
-   * for an unknown pad. The name test is a regex, so it is kept per id
-   * rather than run on every 2 ms poll.
+   * 'auto' deadzone. A standard gamepad, or the Android layout for an
+   * unknown pad, that is not a radio by name (namedRadio, in any browser's
+   * id) or by behaviour (radioAsGamepad). The name test is a regex, so it is
+   * kept per id rather than run on every 2 ms poll.
    */
   gamepadLike(gp) {
     if (gp.id !== this.padKindId) {
       this.padKindId = gp.id;
       const standard = gp.mapping === 'standard';
-      this.padKindPad = standard ? !firefoxRadio(gp)
-        : Boolean(this.androidChrome && androidExtraAxesPad(gp));
+      this.padKindPad = !namedRadio(gp)
+        && (standard || Boolean(this.androidChrome && androidExtraAxesPad(gp)));
     }
     return this.padKindPad && !(gp.mapping === 'standard' && this.radioAsGamepad);
   }

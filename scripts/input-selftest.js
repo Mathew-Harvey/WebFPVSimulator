@@ -3356,6 +3356,52 @@ section('a gamepad at rest does not drift, and full stick is still full (CORE-1)
     }
     rig.ax(0, 0);
   }
+  /*
+   * bug-436697d9 and bug-3f82b5fd: a radio that its browser hands over in a
+   * gamepad's layout is still a radio on Auto. Each is the id, mapping and
+   * axis count a ticket carried, read through the guess that shape gets, so
+   * roll is axis 0 on Android's layout and axis 2 on the standard one. And
+   * the gamepads in the same layouts keep their band, so the fix is the
+   * name and not the layout.
+   */
+  const shapes = [
+    ['an OpenTX radio on Chrome for Android', 'OpenTX TX16SMK3 Joystick (Vendor: 1209 Product: 4f54)', '', 8, true, 0, true],
+    ['an ExpressLRS radio on Chrome for Android', 'ExpressLRS Joystick (Vendor: e502 Product: bbab)', '', 7, true, 0, true],
+    ['an ExpressLRS radio on Safari on an iPhone', 'ExpressLRS Joystick Extended Gamepad', 'standard', 4, false, 2, true],
+    ['an OpenTX radio on Firefox for Android', 'OpenTX RadioMaster TX15 Joystick', 'standard', 4, false, 2, true],
+    ['a radio on Firefox on a computer', '1209-4f54-EdgeTX Radiomaster Pocket Joystick', 'standard', 8, false, 0, true],
+    ['an Xbox pad on Chrome', 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', 'standard', 4, false, 2, false],
+    ['a DualSense on Safari', 'DualSense Wireless Controller Extended Gamepad', 'standard', 4, false, 2, false],
+    ['an unknown pad on Chrome for Android', 'Gamepad (Vendor: 2dc8 Product: 6006)', '', 6, true, 0, false],
+  ];
+  for (const [what, id, mapping, n, android, rollAxis, radio] of shapes) {
+    const axes = new Array(n).fill(0);
+    const rig = new Rig({ ...makePad(axes, 17, id), mapping });
+    const im = rig.im;
+    im.androidChrome = android;
+    const read = [];
+    for (const v of [0.011, 0.013, 0.04, 0.5, 1]) {
+      rig.ax(rollAxis, v); rig.step();
+      read.push(im.channels.roll);
+    }
+    if (radio) {
+      check(`${what} on auto has the radio's floor, bit for bit`, read.join() === [0, 0.013, 0.04, 0.5, 1].join(),
+        JSON.stringify(read));
+    } else {
+      check(`${what} on auto keeps the gamepad's band`, read[2] === 0 && near(read[3], 0.45 / 0.95) && read[4] === 1,
+        JSON.stringify(read));
+    }
+  }
+  /* The trigger throttle asks the same question: a radio Safari lists as an
+   * Extended Gamepad has a switch or a channel at button 7, not a trigger. */
+  {
+    const ipad = { ...makePad([0, 0, 0, 0], 17, 'ExpressLRS Joystick Extended Gamepad'), mapping: 'standard' };
+    const rig = new Rig(ipad);
+    rig.im.setPadThrottle('trigger');
+    ipad.buttons[7] = { pressed: true, value: 1 }; ipad.timestamp += 1; rig.step();
+    check('that radio on Right trigger does not fly button 7 as its throttle', rig.im.channels.throttle !== 1,
+      JSON.stringify(rig.im.channels));
+  }
 }
 
 section('a gamepad throttle can be the whole stick or the right trigger, and defaults to the upper half (CORE-9)');

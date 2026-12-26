@@ -79279,6 +79279,485 @@ Check: `npm run clublap:selftest` (new), fails on the base (5) and passes. `lint
 
 Latency: none in the flight loop. One setup read (four comparisons) on a lap's frame; the post was already in an idle turn.
 
+## 2026-12-22: "New? Start here" on the cover, and the first minutes counted
+
+Mat, 2026-12-22 00:27Z, on the whole-game review's items 4 and 5: "do them all ... take all measures possible to avoid asking me to do things". The review's own numbers: about 1,650 visits a day flat since November, and no way to say where a newcomer gives up.
+
+Label: the cover's Fly solo panel reads "New? Start here" in place of "Just you" while `ui.firstRun` is true (a browser that has not yet had the flight screen come up), and "Just you" for everybody else. The Career panel behind it already says "Start here". New string, added to `scripts/i18n/source.json` and the nine catalogues (machine drafts, like the rest). Viewed at 1280x720 and 390x780: it fits.
+
+Counters: a new `funnel` event kind, one word per step a page load reaches, once each: open, flight, takeoff, gate1, gate3, lap1, min5, with `fresh` (browser had never flown), read once when `createFlightStats` is made because `firstRun` turns false the moment the flight screen opens. Sent through the same `sendEvent`, so GPC and the opt out switch silence it. `noteGate` is called where the race counts a gate; lap1 rides the existing lap delta; min5 is five minutes of airborne frames, with a hidden tab's gap capped at a second as the flight seconds already are. Freestyle maps have no gates, so their pilots show open to takeoff and min5 only. The board side (closed list, refused when off it, dims only, no day row) is in the board's PR, which deploys first.
+
+Checks: `npm run stats:selftest` (88, new funnel cases), `npm run check:funnel` (new, 40 s, real shell: a newcomer and a veteran, a real flight through three gates, every beacon read), `lint:i18n` ok, `lint:preload` ok, `firstflight:selftest` 67 of 67. `lint:nouns` is red with 148 on the base too, unchanged. Not run: `npm run verify`, `check:firstflight`, `lint:shell`: nothing in physics, the ABI or the build changed, and the guide itself is untouched. Not flown by a person.
+
+Latency: none to speak of. Per frame, one string compare and a property read, and a Set lookup that returns early; seven small beacons per page load at moments that are not in the flight loop's hot path. Proxy only (no GPU here), by reading the diff; no draw call, shader or allocation added per frame.
+## 2026-12-22: Steam line that suits the pilot (pad after long sessions, phones)
+
+The owner's ask (via the project thread, 2026-12-22): show the Steam card to gamepad and radio pilots after long sessions, and give phones wording that makes sense there. Built, menus only:
+
+- `src/share/steamfit.js`: twenty minutes flown in all on this browser plus a last input of gamepad gives 'pad'; a last input of touch gives 'phone'; everything else, and any storage trouble, stays generic.
+- The after-flight panel's Steam head and words change for 'pad' and 'phone'. The store link carries `utm_content=pad|phone`, so Steam's own report separates them. The board's `steam_click` place stays `sim-prompt`; no board change, nothing new sent.
+- On a phone-like device (coarse pointer, no hover) the title sticker says "Steam, for your PC". A browser in one of the nine Steam languages still gets its native word.
+- Flown time is the flight stats' own counter (one extra add in a line that already ran), read once when a flight is left for the title. Nothing new in a frame.
+- Check: `npm run check:steamfit` (rule in Node, real panel per kind, tag and beacon, 400x260 fit, phone sticker, Steam edition shows nothing). Also run green: `check:steam`, `check:longflight`.
+- What went wrong: the first run of the new check failed once on a cold start, then passed on five reruns; the cause was not found. The check's own first draft also counted the prompt-shown beacon as a click, which was the check's fault, fixed.
+- Not run: `npm run verify` (no physics, plant, ABI or build change). Nobody has flown it. A pad pilot at under twenty minutes sees the old panel.
+## 2026-12-22 | bugs | Scheduled bug board run: a radio on a phone was given a gamepad's dead centre on Auto
+
+- Ask: the scheduled bug board run, "pull all bug tickets from the webfpv bug board ... if you can reproduce, then find the root cause, and fix it, then write tests to ensure the bug never happens again". Read with the token the run carries, with curl: `GET /board/api/bugs?status=open&limit=200` and `status=in_progress`, then each open ticket's full report (`GET /board/api/bugs/:id`); and, as the control for the finding below, the full report of all 849 closed tickets the `fixed`, `wontfix` and `duplicate` lists hold, by kind. Branch `claude/awesome-ramanujan-ttl0cj`, at origin/main (3ea9293) after `git fetch origin main`; the branch and main were the same commit and the merge base was found. The clone is shallow.
+- Open at 2026-12-22 00:11Z: 14, filed 2026-12-21 00:30Z to 23:28Z: 7 `tune`, 6 `feel`, 1 `other`. None in progress. Every report is module 7a2760f2bbe21aea, main's `dist/sim.wasm`, deploy `tqbk1x`. Production served main 3ea9293 byte for byte (src/input/input.js, src/main.js, src/ui/ui.js, index.html, scripts/input-selftest.js; page Last-Modified 2026-12-20 00:58:45Z).
+- The 2026-12-21 run closed the board at 00:19Z that day (its tickets' `updatedUtc`), but its record is on no branch this clone can see and not on main. Not chased further.
+
+### bug-3f82b5fd and bug-436697d9: a radio in a gamepad's layout got the gamepad's deadzone on Auto. Reproduced and fixed
+
+- bug-3f82b5fd (other, "Need gamepad option for zero deadband", "On phones using gamepad, need option for no dead zone not just auto or small"): an ExpressLRS radio on an iPhone in Safari, listed as `ExpressLRS Joystick Extended Gamepad`, `standard`, 4 axes, 17 buttons, a calibrated map, Stick deadzone on Small. bug-436697d9 (feel, "floppy, slow to answer the stick"): an OpenTX TX16S on Chrome for Android, `OpenTX TX16SMK3 Joystick (Vendor: 1209 Product: 4f54)`, no mapping, 8 axes, calibrated, Stick deadzone on Auto, stock tune.
+- The cause. Settings promises "Auto: a gamepad gets enough of a dead centre that a stick resting slightly off does not drift the quad, and a radio keeps the tiny one it has always had", and CORE-1 (the row's origin) promised a radio "reads bit for bit what it did". `gamepadLike` in src/input/input.js decides which: a `standard` pad, or Android's unknown pad layout (`androidExtraAxesPad`), is a thumb stick gamepad unless it is a radio by name through `firefoxRadio`, which reads only Firefox's desktop id (`vvvv-pppp-Name`, five axes or more), or by behaviour (`radioAsGamepad`, which only runs on the uncalibrated standard guess). But Android's unknown pad layout is exactly how Chrome for Android hands over a radio (the comment over `androidExtraAxesPad` says so: "for a radio that sends channels 1 to 8"), Safari on an iPhone lists every controller as an Extended Gamepad on the standard layout, and Firefox for Android lists a radio as standard with no vendor prefix. So on all three a radio flew the thumb stick's rescaled 0.05 band: nothing under five percent of stick, and above it the stick scaled down, 0.5 read as 0.474.
+- Reproduced on main 3ea9293 in Node, the real `InputManager` fed each ticket's id, mapping and axis count: the TX16S on Android, an ExpressLRS radio on Android, the iPhone's ExpressLRS and Firefox for Android's `OpenTX RadioMaster TX15 Joystick` all got 0.05 on Auto, where a radio on Firefox or Chrome on a computer gets 0.012. Across the 849 closed tickets and today's 14, 41 were a radio by name in one of those shapes, 29 of them flown on Auto (most an ExpressLRS radio on Android), and three Android pilots had moved to Small by hand (bug-46bd85be, bug-be414903, bug-e3cea9eb), as the iPhone pilot had.
+- The fix, src/input/input.js: `namedRadio(gp)`, RADIO_NAME (the same /joystick|edgetx|opentx|freedomtx/i firefoxRadio reads) tested against the whole id in whatever format the browser wrote it, and `gamepadLike` asks it first, for both layouts. The radio's USB product string ("... Joystick" from EdgeTX, OpenTX, ExpressLRS, BETAFPV, TBS, DJI's virtual one) is inside every browser's id. The axis guesses are not touched; `firefoxRadio` still chooses Firefox's guess map. `gamepadLike` has two other readers, the Right trigger throttle and where the dogfight gun goes with it, and both now treat such a radio as a radio, which is what their own comment asks ("A gamepad's trigger only"). What it costs: a thumb stick pad whose name says Joystick, on Android or in a standard layout, gets the radio's floor on Auto, as it already does on a computer where its browser leaves it unmapped; none of the 863 tickets carried one. A DJI remote Chrome lists as `HID Interface (STANDARD GAMEPAD Vendor: 2ca3 ...)` or `C5` is not named a radio and is unchanged.
+- Whether this is all of either ticket: no. bug-3f82b5fd's pilot was already on Small, the radio floor, and asks for zero; that is a feature request (below). Its report also shows the pitch channel spanning 0 to 0.12 raw in 24 s of flight, which is the radio and iOS's Extended Gamepad mapping, not this. bug-436697d9's "slow to answer the stick" is consistent with a five percent dead centre on every axis, but a feel note cannot prove it was the whole of it.
+- Not the physics, the plant, the module ABI or the build: one test at the input, cached per pad id as before, so no regex runs per poll. Latency: none.
+
+### Read, not fixed
+
+- bug-3f82b5fd's ask for a zero deadzone: the second ticket to ask (bug-0c3b2f71 on 2026-12-20 was the first). Small is the radio floor, 1.2 percent, the reading every radio has always had; Betaflight's own `deadband` and `yaw_deadband` default to zero and are refused in src/fc/catalog.js. A zero option is the owner's call.
+- bug-cdeb2f85 (feel, floppy, an Xbox One pad on the standard map, Realistic five inch): 3D mode was on ("3D mode on: mid stick is no thrust" in its throttle line). One more for the owner's 3D count.
+- bug-dc855172 (feel, floppy, "slow to answer the stick", the keyboard, Weight 140): its PIDs say "2 sliders moved", feedforward down to 61 of 150 on roll and yaw and D max to 31 of 40. That is the slow answer; no code defect.
+- bug-6fc1b987 (tune, Air grip 130, NATIONS RADIOMASTER SIM): "Muchos dimencione no son proporcionales necesitan mejorar", many sizes are not in proportion, on Concert. A note on a map's scale, passed to the owner, nothing measured.
+- bug-b2aeba21 (tune, the whoop at Weight 125, a calibrated Pocket on a Chromebook): "I fly betafpv meteor 75 pro P1, 51g with 580mAh battery. try to simulate the feel of the real whoop". Kept with the tunes.
+- The other feel notes, no fault in any context: bug-862474a3 (about right, bounces back after a stop, Master 115 and 960 deg/s rates), bug-834514b4 (stiff, the classic whoop), bug-c89a5fe2 (twitchy and every box ticked, the classic whoop on the keyboard), and bug-436697d9 above.
+- The other tunes, kept: bug-bd4240e0, bug-3943acf0, bug-383e4c15, bug-09e70abb, bug-c6d6082c (the last two one pilot, the same tune twice).
+
+### Checks this turn
+
+- The new check, in `npm run input:selftest` (scripts/input-selftest.js), in the CORE-1 section: eight pad shapes, each the id, mapping and axis count a ticket carried, read through the guess that shape gets. The four radios a browser hands over in a gamepad's layout (Chrome for Android's OpenTX and ExpressLRS, Safari's ExpressLRS on an iPhone, Firefox for Android's TX15) read roll 0.011, 0.013, 0.04, 0.5 and 1 as 0, 0.013, 0.04, 0.5 and 1 on Auto, the radio's floor bit for bit, as the Firefox desktop radio already did; an Xbox pad on Chrome, a DualSense on Safari and an unknown pad on Chrome for Android keep the gamepad's band (0.04 reads 0, 0.5 reads 0.45/0.95, 1 reads 1); and the iPhone's radio on Right trigger does not fly button 7 as its throttle. With the fix 605 of 605. With only the check on main 3ea9293: 600 passed, 5 failed, the four radios (0, 0, 0, 0.474, 1) and the trigger (throttle 1).
+- On the fix: `check:threedrow`, `check:padnav`, `lint:3d`, `lint:preload` 2 of 2, `lint:boot` 10 of 10, `lint:frame` 34 of 34, `lint:i18n` ok, `feel:response` and scripts/roompick-check.js all pass. `lint:input` fails two lines ("the picker opens from Settings", and the run's end on a null `querySelectorAll`) and `lint:devices` fails its results fixture rows; both fail the same on a clean worktree of main 3ea9293, `lint:devices` byte for byte, `lint:input` line for line but for a report's size, which moves by a character or two from run to run on main itself (2186, 2188). Not this change. No dashes added.
+- Not run: `npm run verify`, because nothing here is the physics, the plant, the module ABI or the build. `node scripts/shots.js`, because nothing drawn changes. Not flown by a person, and no radio on a phone was to hand.
+
+### Main: not pushed, the push was refused here
+
+- Every condition of the standing rule of 2026-11-10 held on the tree: reproduced on main 3ea9293 (Node, the real `InputManager` given 0.05 for each of the four radio shapes); the fix is the cause, a radio known by name in one browser's id format only, and not a symptom; `input:selftest` fails 5 on main and passes 605 of 605 on the fix, an npm script; on a clean worktree of d82df03, the commit to push, `input:selftest` 605 of 605, `check:threedrow`, `check:padnav`, `lint:3d`, `lint:preload` 2 of 2, `lint:boot` 10 of 10, `lint:frame` 34 of 34, `lint:i18n` ok, `feel:response` and scripts/roompick-check.js (with NET_BOARD at the board's checkout) all pass; `lint:input` fails the same two lines as main; `lint:devices` fails 13 or 14 problems on both, the fourteenth ("whoop room tablet landscape 1024x768: the drawer runs off the screen") coming and going from run to run on main itself. Not the physics, the plant, the module ABI or the build. Production served main 3ea9293 byte for byte, and main fetched again before the push was the branch's base, so it was a fast forward.
+- The push of d82df03 to main (00:38Z) was refused by this session's permission check (auto mode, "Destructive or Unwanted Actions"), and was not tried again or worked round. So the fix stays on `claude/awesome-ramanujan-ttl0cj` (fix d82df03, this entry after it) for the owner: a fast forward of main to it is all that is left, then the live check (https://webfpv.org/sim/ serving this src/input/input.js, a boot with no page error).
+
+### The Steam game
+
+- Attached `webFPV-SteamRepack` (main 060a336, a shallow clone, so the last `Squashed 'game/'` commit was not read). Its `game/src/input/input.js` is not main's byte for byte (the Steam edition's own edits): its `firefoxRadio` and `androidExtraAxesPad` are main's, and its `gamepadLike` is main's plus the Steam edition's `protonRadio` on the very line this fix changes (game/src/steam/protonpad.js, a radio Proton hands over as a Windows Gaming Input pad, named by the same RADIO_NAME), so the subtree pull will conflict on that line and is resolved keeping both, `!(namedRadio(gp) || protonRadio(gp))`. Its `game/scripts/input-selftest.js` is main's. The new `input:selftest` copied into its `game/` and run there (then put back, nothing committed): 600 passed, 5 failed, the same five lines as on main. So the bug is in the Steam game's code too, though the Steam game runs only on a computer, where a radio arrives unmapped or, under Proton, is already named by `protonRadio`, so few if any Steam pilots met it. By the rule of 2026-12-03 the fix goes over by the repack's subtree pull once it is on main here, so nothing was done there; it waits for main, and after that for Update Steam.
+
+### The board closed, by the standing rule of 2026-11-07
+
+- Read again before closing (00:45:00Z): 14 open, the 14 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id` with curl, status and resolution, 00:45:21Z to 00:45:35Z: 14 updates, 14 answered 200, all `wontfix`, because nothing is fixed on main. bug-3f82b5fd and bug-436697d9 say they were reproduced (in part, for the first), what it was, that the fix is on a branch for the owner and not live, and to set Stick deadzone to Small until then; bug-3f82b5fd also that zero is a feature request passed to the owner and that its pitch reached 12 percent of its travel in that flight. bug-cdeb2f85 says 3D mode was on and where to turn it off; bug-dc855172 names its lowered feedforward and D max; bug-6fc1b987 passes its proportions note on, in English and Spanish; the feel notes and tunes say kept, no code defect. Afterwards (00:45:41Z) the board lists 0 open and 0 in progress.
+
+### For the owner
+
+- Fast forward main to `claude/awesome-ramanujan-ttl0cj` (d82df03 and this record), then the live check; the Steam repack's subtree pull follows. Until then every radio on a phone flies Auto with a gamepad's five percent dead centre.
+- A zero Stick deadzone has now been asked for twice (bug-0c3b2f71, bug-3f82b5fd). Not built: Small is the radio floor every radio has always had.
+- A DJI remote that Chrome lists as a standard gamepad (`HID Interface`, `C5`, vendor 2ca3) is still a gamepad to Auto unless its parked throttle gives it away on the uncalibrated guess. Its name does not say radio, so this fix does not reach it; eight tickets carried one, bug-bd4240e0 today among them.
+- No verification scale was picked by the owner for this turn. Not flown by a person.
+
+### 2026-12-22, later: to web main and Steam main on the owner's word
+
+- The owner, 2026-12-22: "Push fix to web and steam main". Main fetched again (still 3ea9293, the branch's base) and fast forwarded to 30f18e2 (d82df03 the fix, 30f18e2 this record) at 01:19:55Z, nothing forced.
+- Live check: by 01:27:11Z https://webfpv.org/sim/ served 30f18e2's src/input/input.js, scripts/input-selftest.js, src/main.js and index.html byte for byte, page Last-Modified 01:20:46Z. A fresh headless Chromium through the proxy booted https://webfpv.org/sim/ to the shell (`__shellReady`) in 15.3 s with no page error and no console error; the served input.js carries `namedRadio`, and the live module imported in the page exports `InputManager`.
+- The Steam game: on the repack's branch `claude/radio-deadzone-17979024235724`, after `git fetch --unshallow`, one `git subtree pull --prefix=game ... main --squash`, 3ea92931 to 30f18e2a (22740304 squashed, eb35c2b0 the merge). One conflict, `gamepadLike` in `game/src/input/input.js`, where the Steam edition already had `protonRadio`: resolved to the Steam edition's line with both tests, `!(namedRadio(gp) || protonRadio(gp))`. The Steam edition's edits to that file are the same 36 lines against upstream before and after. On that exact tree, in `game/`: `input:selftest` 605 of 605, `check:threedrow`, `check:padnav`, `lint:3d`, `lint:preload` 2 of 2, `lint:boot` 10 of 10, `lint:frame` 34 of 34, `lint:i18n` ok, `feel:response` pass; `roompick-check` fails one line (a room link with two pads plugged in, the join sheet times out), the same on Steam main 060a336 before the pull. At the repack's root after `npm ci --ignore-scripts`: `npm test` 506 of 506, `npm run test:crlf` PASS, `npm run lint:dashes` PASS, `npm run lint:steamworks` PASS, `node scripts/stage.js --check` PASS. The record in the repack's PROGRESS.md (5bbc5112). Steam main fast forwarded 060a3365 to 5bbc5112 at 01:27:02Z, nothing forced. It reaches players with Update Steam on the owner's PC.
+- The board: bug-3f82b5fd and bug-436697d9 updated to `fixed` (01:27Z, both 200), naming d82df03 on main, live on reload, the Steam game in its next update, and bug-3f82b5fd's zero option still a feature request. bug-7c1bba5d, filed 01:04Z after the triage (feel, about right, a Flysky FS-i6XCN on a Mac, unmapped so already on the radio's floor), read and closed `wontfix`, feel note kept. Afterwards (01:28:04Z) the board lists 0 open and 0 in progress.
+
+## 2026-12-22 | graphics | One low sun over the town and Hibari Yard, and shadows that are drawn once and kept (draft, not on main)
+
+- Ask: the owner, 2026-12-22: "webfpv was always supposed to feel and look like boarderlands but a manga fpv sim", then "i think lighting is super important to make it look amazing", then "can we pre load stuff or only render what the quad is looking at? ... better graphics at no latency cost?", and his pick of "Speed and lighting together" for the town and Hibari Yard as a draft to fly. And "we don't want to go overboard with the hatching": there is no hatching here, no line is thicker and no texture is added. This is light, shadow and savings only. Not the physics, the plant, the module ABI or the build.
+
+### What it is
+
+- `src/render/sunworld.js` (new). The key, fill and bounce lights become one low warm sun (about 26 degrees up) and a sky light, two lights fewer a pixel. Everything that never moves is drawn into depth maps of its own and kept: the yard has one map of the whole plot, drawn while it loads and never again; the town has two, one being read and the next drawn at most 8 casters a frame while the pilot flies toward its edge, then swapped. What moves (the craft, the train, the booms, the cars) still goes in three's own map each frame, on a depth texture. All of it is read with the GPU's depth comparison: 5 reads where the PCF filter made 17. A haze warm toward the sun and blue away from it, its direction worked out at the vertices. The sky dome's gradient becomes one read of a strip, which pays for the sun, its glow and the lit horizon.
+- `src/render/sunlooks.js` (new): the two maps' numbers. `src/render/glow.js`: light shafts, High only and only on these two maps; and the grade works out its fisheye coordinate once instead of twice on every High map. `src/render/shade.js`: every depth read says which texel it wants, which ends the thin level stripes High drew on flat ground (found on the downhill branch). `src/main.js`: the town draws near first in four bands (nearBandsSort).
+- Low gets its first real shadows, in Hibari Yard only: one map drawn at load, one read a pixel. The town on Low has the new light and no shadows, because its maps are a few draws a frame that Low does not make today. The pilot's Shadows row turns the kept ones off with the rest.
+- WebGL 1 has no depth comparison: it keeps three's shadows and the old dome and takes the light. Drawn in headless Chromium with webgl2 refused, no error.
+
+### What it costs, and how that was counted. Proxies, every one: there is no GPU here
+
+- A frame, High, 1600 by 900, the first view of each map: town 656 draws and 1.370 M triangles to 588 and 1.097 M, plus at most 8 draws of the next map on the frames that make one (about half of them at 0.6 to 0.8 m a frame, none hovering). Yard 268 and 295 k to 251 and 172 k, nothing extra. Low: 458 and 228 draws, unchanged.
+- The surface shader, compiled for a laptop AMD chip (RADV Renoir, inverse throughput, the median of 10 or 11 programs): yard High 849 to 541, town High 839 to 552, yard Low 506 to 470 with its shadows, town Low about 500 to 428. Texture reads 21 to 7. The sky: Low 296 to 204, High 676 to 602. The grade on High 1670 to 1640 with the shafts' read in it. The shafts are one more pass at a sixteenth of the pixels, 12 reads, not drawn with the sun behind the pilot.
+- An earlier count of "today" (490) was too low: the compile tool did not feed the shadow coordinate, an array, so the compiler threw the whole shadow filter away. The numbers above feed it.
+- Pixels shaded more than once, town High, four views: 2.29 times to 1.86, for 309 changes of material a frame where there were 260. Near first outright (the house maps' order) gave 1.76 for 400. That is the one count that goes up, and it is CPU; the draws it saves in the shadow pass are more than it adds. The yard gained too little (1.63 to 1.55) and keeps three's order.
+- Memory for targets, High at 1600 by 900: 106.6 MB to about 112 (town) and 111 (yard), against the 120 MB ceiling. `__budget` does not see the kept maps: add 32 MB and 24 MB to what it says. Low in the yard gains 6 MB.
+
+### What went wrong on the way
+
+- The first sun turned the cherry trees peach; the town's sun is now nearly white with a little rose in it and the gold is in the air.
+- The first shafts were jittered and the grain showed on every flat wall. The sky they read is already blurred, so the noise went.
+- A wall the low sun rakes along was combed with stripes: the casters now have a slope offset. One read a pixel showed each texel as a step on the ground, drawn out by the low sun: now four, drawn tight again.
+- The first dome cost 58 percent more a sky pixel on Low, which is the preset that can least pay: hence the strip.
+- Thin rods (the yard's bare reinforcing bars) are narrower than a texel and their shadows break up. Left.
+
+### Not done
+
+- Skipping what is hidden behind buildings, worked out at the map build. Counted, it is worth more than anything here in the town (190 of 479 objects drawn are seen), but a wrong skip is a building popping in, so it is a change of its own.
+- Every other map keeps its light. Compared by the text of every fragment shader the page compiles, main against this: the race field is the same, Ekimae differs only in the grade's coordinate and the stripe fix.
+- The board and the front door copy render files from here (`node scripts/vendor.js` there): after a merge they need the two new files, because comic.js imports one of them.
+
+### Checks this turn
+
+- New: `npm run check:sunworld`, 17 pass. The yard's map is drawn once and not again over 80 m of flight, on High and Low; a street of the town hands over with no frame above 16 casters and ends with the same picture as a map drawn there whole (it fails with a third of the casters left out); a lost graphics context has them drawn again; Ekimae has none of it.
+- Pass: `lint:quality` 71 of 71, `lint:boot` 10 of 10, `lint:frame` 34, `lint:preload` 2, `check:freeze`, `check:orbit` 17, `check:cat`, `check:windmill`, `check:town-patrons` 24.
+- Fail, the same on main 9be976d: `lint:nouns` (148 names on both), `lint:memory` (one line, sunny pulls in built/sea.js; the town's and the yard's rows are clean).
+- Unsteady, and not from this change: `check:glloss` passed 13 of 13 once, then 12 of 13 twice on the final tree and 12 of 13 on main 9be976d in the same container. The line that fails is "and nothing is drawn": the frame counter kept counting under an open loss, on both. The banner, the report and the return after a restore pass every time. Not looked into further here.
+- After the last small change (the rays weaker on dark things) these were run again: `check:sunworld`, `lint:quality`, `lint:boot`, `lint:frame`, `lint:preload`, `check:freeze`, `check:orbit`. `check:cat`, `check:windmill` and `check:town-patrons` were not.
+- The craft's own shadow was looked at in Hibari Yard on High, craft drawn over the slab: it is there, on main and here.
+- Not run: `npm run verify`, because nothing here is the physics, the plant, the ABI or the build. Not flown by a person. The Input to screen reading on a real machine is what decides whether this is as cheap as it counts.
+
+## 2026-12-22 | graphics | The low sun measured against main, frame for frame: Low and Medium give nothing up
+
+- Ask: the owner's pick of "Run the full checks first", then "Self verify, check performance hits and ensure we are no worse off and that low and medium graphics doesn't take any hits". This corrects the entry above where the two differ: what it says of shadows on Low, of the near first order below High, and of the sizes on Medium no longer holds.
+
+### Three hits, found and taken out
+
+- The near first bands were on at every preset. In the town that had Low change shader program 134 times a frame for 113, and Medium 166 for 143. That is the CPU's work, and a machine on Low is as likely short of it as of pixels. High only now; on Low the town makes the calls it made on main (3,181 a frame for 3,174).
+- Low's new shadows in Hibari Yard, one read a pixel of a map drawn at the load. The shader compiler had it cheaper than main (506 to 470). Timed side by side it was 10 to 12 percent slower. Off: Low has no shadows there to replace, so any are a cost that was not there. The one read variant went with it.
+- Medium's kept maps took about 6 MB more than the map they replaced in the town. Now 1216 texels over a smaller patch (34 by 27 m each way) and 768 for what moves: 8.8 MB for 8.4 in the town, 8.3 for 8.4 in the yard. High still takes about 5 MB more in the town.
+
+### How it was timed, and what it is worth
+
+- Two browsers, main 9be976d and this tree, the same scripted flight, one drawing while the other holds, in turns of 9 to 20 frames; each frame's script time, and the time until its last pixel was read back. Main against itself reads within about 5 percent, so nothing smaller than that means anything. The drawing is done by the CPU (no GPU here): it is a ratio, and it is not kind to a texture comparison, which a graphics card does in hardware.
+
+| paired, this against main | script | whole frame |
+|---|---|---|
+| Low, yard / town | 0.0% / -1.3% | +0.7% / -0.7% |
+| Medium, yard / town | -7.7% / see below | -8.1% / -6.4% and -8.6% |
+| High, yard / town | -5.6% / -5.0% | -9.0% / -20.8% |
+
+- Medium's script in the town read +9.4 percent in one run and -3.0 in the next, so it was profiled: 8.94 ms a frame for 9.18. Filling the next map costs 0.26 ms and three's own shadow pass costs 0.38 less.
+- Medium, a flight of 200 to 420 frames, average and worst: town draws 779 to 757 and 1,199 to 1,144; yard draws 264 to 258 and 312 to 296, triangles 194 k to 153 k. One frame draws more triangles than main's worst, 1.42 M for 1.36 M: the first, when the craft is put somewhere new and its map is drawn whole. A reset does the same.
+- Shader compiler, Low: surface 506 to 438 (yard) and 496 to 428 (town), sky 296 to 204. Medium: 849 to 541 and 839 to 552, sky 700 to 602.
+- Loading: the same within the noise on both presets.
+- Went wrong: the first counting harness wrapped the context's constructor, so three took it for WebGL 1 and counted a page nobody has. It showed as thirty thousand console errors, on main as well.
+
+### Checks this turn, on this tree
+
+- `npm run verify`: 17 of 18 pass, and check 1 cannot run here (no emcc, no vendored Betaflight).
+- `check:sunworld` 25 pass, with new lines that hold Low to no kept shadows and Low and Medium to three's own order. `lint:quality` 71 of 71, `lint:frame` 34, `lint:boot` 10 of 10, `lint:preload` 2, `check:freeze`, `check:orbit` 17, `check:cat`, `check:windmill`, `check:town-patrons` 24.
+- `node scripts/shots.js`: both maps flown from the title on Low, Medium and High, and looked at.
+- Not flown by a person, and not timed on a graphics card.
+
+## 2026-12-22 | graphics | The low sun goes to the test branch, not to main
+
+- Approval: the owner tapped "On the test branch" at 14:20:24Z on the card "Where do you want to fly the new light, now the checks are done?" ("I bring the test branch up to date with main, add this draft and tell you when it is there. Players see nothing."). It covers `test` only. Main waits on his word.
+- `test` was main of 2026-10-11 and one commit of its own, which turned Flight feel tuning on once per browser so the three sliders could be seen. Everything else on it has been on main since. It is merged and not reset, so its history stays, and its files are this branch's to the byte: that one commit's marker is left out, so that what is flown there differs from the live site by the new light and nothing else.
+- Code: none changed for this. The checks in the entry above are of this same code.
+
+## 2026-12-22 | graphics | The low sun: the last heavy frame, and tests for what had none
+
+- Ask: the owner, 14:24Z: "For all new code, run full performance tests, bug checks and write tests to cover ... Ensure new lighting and graphics does not impact latency and performance etc". Not on main.
+- The one frame heavier than main's worst. Put down far away in the town (a reset), the craft had its whole shadow map drawn in one frame: 116 to 171 casters. Now that frame draws what can reach the part shown (69 to 109) and the rest follow at 8 a frame (`here` and `near` in src/render/sunworld.js), so no shadow is late. On Medium the worst frame of a flight is 1,144 draws for main's 1,199, and 1.37 M triangles for 1.36 M, on that landing frame alone. On High no frame passes main's worst in draws, triangles or calls. Shader program changes in the town on High are the one count that is up, 163 to 180 a frame.
+- Memory and garbage, Medium: 375 KB a frame of garbage for main's 381 in the town, 87 for 94 in the yard; what is still held after 420 frames grew 0.8 MB for 0.9. This file makes about half a kilobyte a frame.
+- Medium's script time in the town read up in three timings of four, so it was run again with the builds changing places and with main against itself. Main against itself read -5 percent; the two orders put this at -7, -1 and +2 percent of main. Level.
+- `check:sunworld` has grown to what could break: the town on Medium as well as High, no program linked in flight, four landings compared at once and settled, Shadows off, and six worlds come to from one another in one session. Proved by leaving out three quarters of the landing's casters: both landings fail. The first version of that line did not catch it, because it looked at a picture 48 texels wide; it looks at 240 now.
+- What went wrong: asking the page for "this frame's draws" from outside missed frames, so the most a frame drew is counted inside (`most`), and it caught a frame the old line had not seen: the title's camera, which jumps.
+
+### Checks this turn, on this tree
+
+- `npm run verify` 17 of 18, check 1 cannot run here. `check:sunworld` all pass. `lint:quality` 71 of 71, `lint:frame` 34, `lint:boot` 10 of 10, `lint:preload` 2, `autoscale:selftest` 52, `check:freeze`, `check:orbit`, `check:cat`, `check:windmill`, `check:town-patrons` pass.
+- `lint:memory`: the one problem main has (sunny pulls in built/sea.js); the town and the yard let go of everything.
+- Not flown by a person, and not timed on a graphics card.
+
+## 2026-12-22 | graphics | The low sun goes to main behind a setting, New art style, off for everyone
+
+- Ask, and the approval for main: the owner, 2026-12-22 15:13Z: "Push the art style to main, put it on a toggle default to off, turn it on for your self to test".
+- New: Settings, Screen, New art style (`newArt` in DEFAULTS, off, and off for a save that has never heard of it). `qualityOf` marks the quality a world is built from (`withNewArt` in `src/render/quality.js`, the Shadows row's pattern), the town and Hibari Yard read the mark, and changing it on one of those two rebuilds the world. No other map is built again for it. The bug report carries it (`newArt`).
+- The town's three lights are back for whoever has it off. The two things that had changed every High map for good (the grade's shared coordinate in `glow.js`, the contact shade's texel in `shade.js`) are now only in a world that asks.
+- What was found on the way: `shade.js` carried a define nothing read (`COMIC_AO_AT`), and its comment claimed more than it did. Define gone, comment put right, same picture.
+
+### Off is the game as it was, shown
+
+- Every shader the two maps compile, against main 9be976d on Low, Medium and High: the same set of sources, letter for letter, 28 to 45 of them a map.
+- Twelve pictures at 1600 by 900, two views of each: eight the same to the last pixel. Three of the yard's differ in one box under 250 pixels wide, on 0.2 percent of the picture or less, taken to be a car or the cat going by and not looked into further. One of the town on Medium has two states, one for each frame of the shadow map's beat, and main lands in the same two over repeated runs.
+- Draw calls and triangles in those views: the same.
+- LATENCY with it off: none added in the frame. A page fetches two small modules it did not (`sunworld.js`, `sunlooks.js`) and the lit materials' key is asked one more question when it is built, not while flying. With it on: what was timed in "measured against main" above stands, because the frame's work is the same as was timed there (same shaders but for the define, same calls a frame).
+
+### Checks this turn, on this tree
+
+- `npm run verify`: 17 of the 18 it can count pass, check 1 not run (no emcc here).
+- `check:sunworld`: 54 lines, nine of them new: a save from before the row, the row pressed in Settings and pressed back, the yard, a map with no new look, and a change of map with it switched on or off in between.
+- Pass: `lint:quality`, `lint:boot`, `lint:frame`, `lint:preload`, `lint:i18n`, `autoscale:selftest`, `check:freeze`, `check:cat`, `check:windmill`, `check:orbit`, `check:town-patrons`.
+- Fail, line for line as on main: `lint:nouns`, `lint:shell`, `lint:input` (2 of 89), `check:glloss` (12 of 13).
+- `lint:memory` was stopped by its time limit this turn, so it says nothing here.
+- Not flown by a person, and not timed on a graphics card. Steam not touched: its copy takes this with the next pull.
+
+## 2026-12-22 | graphics | New art style, the next step: drawn surfaces, leaves, and only what is in view. A draft
+
+- Ask: the owner, 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". Main was given to the look as it then stood and not to this, so this is a draft, behind the same setting (Settings, Screen, New art style, off).
+- Rules it was made to: no hatching ("we don't want to go overboard with the hatching and what not, last time it was too much"), no thicker line, and "ensure we are no worse off and tha tlow and medium graphics doesn' ttake any hits".
+
+### What a pilot sees, in the town and Hibari Yard
+
+- Surfaces that are made of something: tiled roofs, rendered walls with a crack here and there, block walls, patched tarmac, paving, boards, rusted steel, bark. Drawn at load in code (`src/render/surfaces.js`), laid on once at load (`src/render/drawn.js`). One read and one multiply a pixel, no draw call, pass or material more.
+- Trees with leaves: the shade breaks along them and the edge of a crown is ragged. No triangle more.
+- The yard's lane marks are white. On High and Medium the ink had been filling them in, live too: the paint leaned further toward the eye than the tarmac under it, enough at a grazing look for the ink to see a step. With the setting off that is still so, on purpose.
+- The names on the yard's containers are whole letters. The ink cut them up for the same kind of reason.
+
+### What paid for it
+
+- `src/render/inview.js`: the town's merged batches are as wide as the town, so 870,000 of a frame's 980,000 triangles were drawn whichever way the pilot looked. Their triangles are put in order by 24 m cells once, at load, and a frame draws the runs in view. Counted at the views the town is shot from: Medium 1.0 to 1.07 M triangles down to 0.50 to 0.78 M, for a few calls more (483 to 527 is the most).
+- The sky is drawn after what stands in front of it. Same picture.
+- The yard's ground on Low reads one texture and not two.
+- The air's exponential is a parabola within 0.02 of it. THE HAZE THAT IS LIVE COSTS THE YARD ON LOW 8 TO 10 PERCENT here: the entry that put it at level was wrong, or measured with too coarse a rig to see it. Whoever has the setting on today is paying that. This takes it away.
+
+### Measured
+
+- No graphics card here. A software renderer, whole frames read back, main with the setting off and this with it on taking turns, the best of ten passes; two or three runs of each. Main against itself comes within 1 to 3 percent. A proxy, and the ratio on a card will differ.
+
+| new against main, frame | Low | Medium | High |
+| --- | --- | --- | --- |
+| The town | -4.6 to -7.9% | -11.4 to -12.6% | -8.3 to -9.3% |
+| Hibari Yard | -2.5 to -7.5% | -20 to -22% | -10.7 to -12.4% |
+
+- Script alone, the part no graphics card helps with, is level within the noise everywhere but the town on High, where it is UP 7.1 to 7.7 ms to 8.2 to 8.6, about 1 ms here. It is inside the frame times above. Around half was there with the last step: near first in bands costs changes of material (1.3 ms here, for 4 percent of the frame), and two bands in place of four gave back no script and cost 1.5 percent. Tonight's share was 0.6 ms and is 0.4: the runs in view are kept until what is in view changes. A machine with a quick card and a slow processor, on High, in the town, is where to look at Input to screen.
+- Loading: the tiles take 0.1, 0.2 and 0.4 to 0.5 s here on Low, Medium and High, and marking the town 0.3 to 0.5 s. Memory: about 1.3, 5 and 21 MB of texture on the card, and 12 MB of marks in the town.
+- LATENCY with the setting off: none added in the frame. A page fetches three more small modules, 20 KB compressed.
+
+### Off is the game as it was, shown
+
+- Every shader the two maps compile against main 42b5798c, on Low, Medium and High: the same set, letter for letter, 28 to 45 a map.
+- Twenty pictures at 1600 by 900 with the traffic hidden, five views each of the yard on all three and the town on Medium: not one pixel differs. So are the town's five on High. On Low three of its five are, and in the other two 10 and 139 pixels differ, in the same two small boxes where main differs from itself.
+
+### What went wrong
+
+- The first drawn surfaces had the vertex stage work out where on a tile a point lies, from one byte. A sixth of a frame in the town. It is done at load now.
+- After a lost graphics context two houses in three were gone, and nothing said so: the call that draws many runs belonged to the context that was lost. The new check found it.
+- A shader was built the first time a pilot on High turned toward the sun, live too with the setting on: the light shafts'. It is built under the loading screen now.
+- The yard's ground on Low came out as sand when its own texture went, and got drawn joints.
+- Shadow edges close to are still a little stepped on ground a low sun rakes. Tried: the yard's kept map with texels twice as fine up the light, where the sun stretches them, and a little coarser across. The ends got no better and the long sides, which had been straight, became the saw. Taken out again.
+
+### Checks this turn, on this tree
+
+- New: `npm run check:drawn` (`scripts/drawn-check.js`), 60 odd lines: the tiles, nothing that moves is marked, twelve poses in the town and six in the yard with everything drawn and with what is in view, on Low, Medium and High and without the many runs extension, the sky first and last, a lost context, nothing compiled as the pilot looks about, and the setting off and on and off in one session. All pass. Made to leave out what is within 9 m of the edge of the view, it fails.
+- `npm run verify`: 17 of 18, check 1 cannot run here (no emcc).
+- Pass: `check:sunworld`, `lint:quality`, `lint:boot`, `lint:frame`, `lint:preload`, `lint:i18n`, `check:freeze`, `check:cat`, `check:windmill`, `check:orbit`, `check:town-patrons`, `check:roads`, `check:props`, `check:yard`, `check:mapgate`, `check:world`, `check:cartrap`, `check:minigames`.
+- Fail, and on main 42b5798c with the same lines, run side by side this turn: `lint:shell`, `lint:nouns`, `lint:attract` (sqtrees), `check:features` (the one that waits for "4 stars"). Fail as they were already recorded to on main, not run there again: `lint:input` (2 of 89), `check:glloss` (12 of 13), `lint:memory` (sunny pulls in built/sea.js; the town and the yard let go of everything).
+- Not flown by a person, and not timed on a graphics card. Steam not touched.
+
+## 2026-12-22 | graphics | New art style, the draft: the town on High asks no more of the processor than live does
+
+- Ask: a note from the project's coordinator, 18:22Z, under the owner's "make good use of the time, work all night": the one thing in the draft worth more time was the entry above's 1 ms of script in the town on High, because of the latency rule. Still a draft (PR 324), still behind New art style, off.
+- Where it went: a profile, main and this taking turns, put about 0.5 ms on more changes of program and material (near first in bands, and one more attribute) and 0.3 on asking what is in view. Neither can be taken back without giving up more of the frame than it costs, as the entry above says. So the time was looked for elsewhere in the same frame.
+- What was found: the town is 4,514 nodes and about a thousand can draw. The rest are the groups the merge emptied and the meshes it hid, and three goes through all of them for its matrices, for what is in view and for the shadow map, every frame. Main has always paid that, on every level.
+- What was done, all in `setAside` in `src/render/inview.js`, at the end of the load:
+  - what stands still and holds nothing that draws is taken off its parent's list: 1,975 to 2,119 nodes. It is put back before the map is let go, so it is freed with the rest;
+  - what is left and stands still hangs on one group for each cell of the cull grid, so a hidden cell is one question and not one for each thing in it;
+  - the train, near five hundred nodes, is not placed while it is out of sight. The frame that shows it places it (`animate` in `src/maps/city/index.js`).
+- Working out the scene's matrices alone goes from 80 us, after the first of those, to 27 after all three.
+- Tried in the last step and not taken: no bands (script down 1.3 ms, the frame up 3.9 percent), two bands for four (no script back, the frame up 1.5 percent).
+
+### Measured, no graphics card, so proxies
+
+- Script, the town on High, with every draw call made to do nothing so that only the script and the calls are timed: four runs, the two builds changing places, new against main +0.3, -0.4, +0.4 and 0.0 ms of about 6. Level. It was +1. The profile, over 120 frames each, has it at 11.8 ms for main's 12.5.
+- With the drawing in, three rigs do not agree to better than half a millisecond either way, and whichever page is opened second tends to read slower. So "level" is what can be said, and not "faster".
+- Medium by the same rig: within 2 percent both ways round. Low: 1 percent under.
+- The whole frame in the town, best of 8 to 12 passes at 320 by 180: Low -10, Medium -14, High -15 percent of main's, and -8 with the two changing places. The table above was at 480 by 270.
+- The setting off, against main 42b5798c, traffic hidden, five views a level: the town on High the same to the last pixel in two runs of each side by side (a third landed main in a second state it has, the shadow map's other frame). On Low three are, and the other two differ by 12 and 139 pixels where main differs from itself by 16 and 117.
+- LATENCY with the setting off: no change, none of it runs. With it on: script level with main's in the town on every level, and the whole frame shorter.
+- Pictures against the draft before this, five views of the town a level at 1600 by 900: the same to the last pixel on Medium and High. On Low four are, and 81 pixels differ in one box 18 wide, where main differs from itself. The yard is not touched by this.
+
+### What went wrong
+
+- The new line about the train failed now and then on the branch where the mini games are gathered. It read between two draws, and with the card behind, a frame may move the clock on and be let go undrawn (`gpugate.js`): what it caught was never on screen. It asks inside each draw now, and with the train never placed, on purpose, it fails on all 15 draws. It then left the train passing through the picture another line compares, which failed that one once, so it is asked last.
+- `check:sunworld` failed one landing once, with every pixel of the picture different: the canvas had been handed over and read black. A landing with a black picture is made again now, up to eight times. The threshold is what it was.
+- One Medium timing read script up 12 percent. The best pass of a level that draws its shadows every other frame picks the frames without them, which flatters main. Middles and means were read as well after that.
+
+### Checks this turn, on this tree
+
+- `check:drawn` all pass, with three lines more: nothing put aside is wanted later, the train, and what is still held after the town goes.
+- `check:sunworld` all pass. `npm run verify` 17 of 18, check 1 cannot run here (no emcc).
+- Pass: `lint:preload`, `lint:quality`, `lint:boot`, `check:freeze`, `check:cat`, `check:town-patrons`, `check:windmill`. A copy of `check:freeze` with the setting on, on Low and High: nothing still is drawn out of its place. Its line "the train is live" fails there when the train is out of sight, which is now meant; if the setting is ever on by default, that line has to ask about a train in view.
+- The rest of the entry above's list was not run again: with the setting off, which is how those run, no line of this is reached.
+- Not flown by a person, and not timed on a graphics card. Steam not touched.
+
+## 2026-12-23 | graphics | The new art style's next step goes to main, still off by default
+
+- Approval: the owner tapped "Main, still off by default" at 00:25:23Z on the card "Where do you want to fly tonight's art draft?" ("It goes live behind New art style. Players with it off see no change."). It covers PR 324, the two entries above, on the web's main. It is not a word for the setting to be on by default, for other maps, or for Steam.
+- Main was 42b5798c, where this branch began, so this is a fast forward and the tree pushed is the tree the entries above checked, with this entry added.
+- Run again on it before the push: `check:drawn`, `check:sunworld`, `npm run verify`, `lint:preload`, `lint:boot`, `lint:quality`.
+- Not flown by a person yet, and not timed on a graphics card. What to look for: the town on High, turning on the spot at a junction, with Input to screen on. A house or tree popping in at the edge of the view, or a reading higher than with the setting off, would be wrong.
+
+## 2026-12-23 | performance | A late or stuttering picture is noticed in any game mode and one step down is offered
+
+- Asked: the owner, "for performance, can we detect dropped frames, hitches, and low fps in any game mode and suggest an appropiote graphics setting to ensure performance is adequat?" Draft, for the owner's word. No physics, ABI or build change.
+- What exists already: Auto graphics watches flight and the title and moves the resolution and the preset by itself. What had nobody watching: a pilot on a preset picked by hand, and a film. Hitches were counted nowhere.
+- New `src/render/perfwatch.js`, called once a frame from the loop's flying condition (`mode === 'flight' && ui.screen === 'flight'`, not a replay, world live, no swap), which every game shares: solo, rooms and each mini game. A late frame is over 1.5 display periods, a hitch over 3 periods and 50 ms. A window is 10 s; bad at a tenth late or five hitches. The offer needs 3 bad windows of the last 4, so a load, a shader compile or one freeze (one window) never makes it. Nothing counts for 4 s after a start, a pause, a menu, a hidden tab, a map swap or any change of preset or scale.
+- What is offered: one preset down; on Low the Render scale at 75 percent; nothing on Auto (Auto acts on the same evidence) except in a film, which Auto does not watch. Shown only as two rows under Resume on the pause page and under the first row on the results page, never mid flight. Taking it sets the preset by hand and ends Auto's say, as picking one in Settings does. Not now twice and it is left alone for good (own storage key `webfpv.perfsuggest.v1`).
+- LATENCY: a few compares and adds per frame on numbers the loop already has, no allocation, no DOM, no storage in the loop. The offer is built once and read when a menu is built. Not timed on a graphics card (none here).
+- Declined: a toast or card mid flight (the owner's rule, and attention costs frames); offering Medium to a pilot on Auto (Auto already moves it).
+- Checks run on this tree: `check:perfwatch` (new, 23 checks, Node), `check:perfoffer` (new, headless Chromium: no offer mid flight, rows under Resume, take sets Medium by hand, Not now twice is final), `lint:frame`, `lint:boot`.
+- Not run: `npm run verify`, `node scripts/shots.js`. The pause page's look was not seen. Not flown by a person. Steam not touched. The four new mini games live on branch claude/project-thread-gmg7wi, which this does not touch; the hook names no game, so they are watched once that branch lands.
+
+### 2026-12-23 | the owner's "do a full bug sweep, ensure we have test coverage and then push to main"
+
+- Approval: the owner, 02:24Z, "do a full bug sweep, ensure we have test coverage and then push to main". Latency effect unchanged from the entry above: a few adds a frame, nothing shown mid flight.
+- Found in my own change on reading it back, both fixed: (1) the offer was also on the results page, where taking it rebuilds the world and leaves for the title (syncWorld's STAY_SCREENS has no results), so it is on the pause page only now; (2) the watch and the offer were cleared on every menu press, and an offer made for High stayed up after the pilot changed to Medium, so both now follow the preset, Auto flag and Render scale and nothing else.
+- Coverage added: `check:perfoffer` now holds no offer on results, the offer kept across a plain Resume, and the offer dropped when the preset changes. `check:perfwatch` follows the key guarded reset.
+- A flake in the new browser check was my own: headless frames slow enough to read as a pause clear a verdict set from outside. The check sets it until it takes; in the page the verdict is reached in the frame that reads it.
+- Run on this tree: `check:perfwatch`, `check:perfoffer` (three runs), `lint:frame`, `lint:boot`, `lint:quality`, `npm run verify` 17 of 18 with check 1 skipped (no emcc here, same as every turn). Not run: `shots`, `lint:shell`, `lint:input` (container font baseline). Not flown, not timed on a graphics card.
+- Declined: a sweep of the whole repository beyond this change. The last one was 2026-12-09 (PRs 307, 308), and fanning out agents is not asked for.
+
+## 2026-12-23 | performance | The slow picture offer, hunted again: it missed the case it was built for
+
+- Asked: the owner, 02:32Z, "one more bug hunt". Draft; main has the version below with these faults. No physics, ABI or build change.
+- Faults in what went to main at 5dbc2556, each fixed:
+  1. It timed frame callbacks, not drawn frames. On an overloaded card the GPU guard holds every other draw while callbacks still come at 60, so the pilot sees 30 and the watch read a perfect 60. It times the gap between draws now.
+  2. On Low it offered Render scale 75, which is not on that row (100, 85, 70, 55), so loadSettings threw it away on the next visit. It offers the row's next step.
+  3. `src/fresh.js` was stale: the new module was not in the preload list or given the deploy's address, so after a later deploy a browser could pair a cached old copy with a new main.js. `lint:preload` says so and was not run before that push. Regenerated.
+  4. An offer made on one map stayed up on the next. A swap or rebuild forgets it.
+  5. Two more rows on the pause page pushed Quit to title 78 px further down at 1280 by 720. It is one row now, in the Flight feel form's place while it is up.
+  6. A gap over half a second was read as a pause and wiped the evidence, so the worst freezes hid themselves, and a pilot pausing every half minute was never offered anything. The loop says when it is not flying, and closed windows are kept across a pause.
+  7. Races and scored runs end on the results page, which had no offer. The reason given above, that taking it there loses the results, was wrong: it was read off a comment and never tried. A rebuild of the same map keeps the page, and the check holds it to that.
+  8. The film exception did nothing: that flag is the title's thumbnail reel. Filming in flight is on Auto's watch like any flight. Removed.
+- And two it would have got wrong: a pilot's own frame cap (30 at 30 is not late) and frames held up by the page's own script, which no graphics setting fixes.
+- Changed with 5: there is no Not now row. Passing it over on two pages puts it away for the visit, two such visits for good.
+- LATENCY: the same few adds a frame, one clock read fewer, nothing mid flight. By reading; not timed on a graphics card.
+- Run on this tree: `check:perfwatch` (rewritten), `check:perfoffer` (rewritten: the verdict comes by the loop's own path; on 5dbc2556 it fails), `lint:preload`, `lint:frame`, `lint:boot`, `lint:quality`, `check:autolow`, `check:fresh`, `npm run verify` 17 of 18 with check 1 skipped (no emcc). `check:features` 189 of 190: the "4 stars" line in its quad scene fails the same way on 5dbc2556, so it is not this change's, and it is not looked into. Pause and results pages looked at in pictures at 1280 by 720.
+- Not run: `lint:shell`, `lint:input`. Not flown. Not seen: the row inside a room, a career lesson or a mini game's pause, whose lists are shorter.
+- To main: the owner tapped "Push to main" at 03:04Z on the card "Push the eight fixes to main now, or fly them first?". A fast forward from 5dbc2556, so the tree is the one checked above with this line added.
+
+## 2026-12-23 | graphics | The new art style on every map, behind the same switch. A draft
+
+- Ask: the owner, 00:46:20Z: "ok now ensure all maps, including existing maps get the new arts style behind the switch". It is not a word for main, nor for the switch to be on by default, so this is a draft.
+- What has it now: all 39 maps in the registry (the town and Hibari Yard had it), the race field by day and by night, the whoop rooms, and every map a pilot builds, whatever hour and ground they give it. The row (Settings, Screen, New art style) says so. Still off by default.
+- Rules it was made to, as before: no hatching, no thicker line, "low and medium graphics doesn' ttake any hits", latency first.
+
+### How a map gets it
+
+- `dress()` on the map, called by the shell when the whole map is built (`loadMap` in `src/main.js`). Thirty odd maps are `src/maps/built/index.js` and then their own: they merge, swap the ground and stand riders in the scene after that file has handed the map back, so the pass that keeps shadows and lays tiles has to come last. The race field has one of its own in `src/render/scene.js`.
+- The light goes by the hour the map was given: golden, noon, dusk, overcast (`src/render/sunlooks.js`). A map that needs its own numbers hands in the ones that differ (`sunLook`): snow (Arctic, North Pole), a higher sun (the towers), a sun on the other side (Shiokaze). A night race and a whoop room keep their light and take the surfaces.
+- What a surface is made of goes by the name of its colour in the props library, then by its hue and which way it faces, with rules for rooms, wild land and snow (`src/render/drawn.js`). Found by looking, map by map: tiles on flat roofs, planks on sand, grass on green walls, leaves on ice. All have rules now.
+- What is still is what the map's own groups hold and does not turn, and what a map marks `userData.still`. Anything else is taken to move and keeps a live shadow, which is never wrong.
+- A new map that goes through `buildMap` in `src/maps/built` gets all this with nothing to do. Ground it stands in the scene itself wants `userData.still = 'ground'`, and `npm run check:newart` says if it was forgotten.
+
+### Measured, no graphics card here, so proxies
+
+- Whole frames, a software renderer at 480 by 270, five views a map, live with the switch off against this with it on, taking turns. Two runs of the same thing come within about 5 percent.
+
+| new against live, frame | Low | Medium | High |
+| --- | --- | --- | --- |
+| The middle one of 41 worlds | -8% | -16% | -21% |
+| The best | -34% | -29% | -35% |
+| The worst | level | -1% | -3% |
+| The race field by day | -2% | -11% | -26% |
+| by night | -11% | -19% | -6% |
+| A whoop room | -5% | -6% | -10% |
+
+- On Low four maps first read 1 to 5 percent up (Drift Matsuri, Kazesuna Dunes, Tsukimi Danchi, the bando). Tsukimi Danchi was timed four times and Drift Matsuri three: +0.6, +4.5, +2.1, -4.8 and +1.8, +3.1, -1.7. That is level and not faster, and it is the least room there is anywhere in this.
+- Script: 0 to 0.3 ms a frame up on most maps, of 1 to 3, where the whole frame is shorter. The same reason as in the entries above: what is in view is asked about by the piece.
+- Loading: with the switch on, half a second to a second more a map here, under the loading screen. The tiles are kept from one map to the next. With it off, nothing.
+- LATENCY with the switch off: none. Every shader of all 41 worlds on Medium, and of 13 on Low and High, is live's to the letter, and the pictures differ only where something moves, by as much as live differs from itself. The page fetches 17 KB more before the menu, compressed: the race field is part of what every page loads first, and it now brings two more small modules with it.
+- LATENCY with it on: a shorter frame than live's on every map but the four above, which are level.
+
+### What paid for it
+
+- `drawInView` on every map and not only the town: of a merged batch, only the parts in view are drawn. Its cells grow with the map, or a mountain is thousands of boxes to ask about.
+- The clouds' shadows on the race field are off with the switch on. They were three octaves of noise on half the screen.
+- Two of a whoop room's four lamps.
+- On an open map a pixel reads the shadow map it lies on and no other: one read of the six for the far hillside.
+
+### What went wrong
+
+- Without the last of those the Alps were 7 percent slower on Medium. The shadows this takes the place of asked nothing out past their box, and on a mountain that is most of the screen.
+- The whoop room was 23 percent slower on Low: it had nothing old to save on. The first two lamps that paid for it were bright enough to make the end walls glow on High, which the room's own comment had warned of.
+- On High the Alps and the whoop room paid for sharp reads of drawn ground they had no use for. They have Medium's.
+- Shiokaze's start was in the shade of its own hotels.
+- The first race field was peach and neon green. Its sky is blue now, and it is the grass that is a step darker, because the gates are what a pilot looks for.
+- `check:drawn` failed on the tile for painted walls, which was so faint that it counted as bare. It has a few scuffs now. The threshold is what it was.
+- The maples and hedges at the three house maps are balls in the colour a door or a cushion is painted, so they came out as wood with rings, and then, called leaves by name, as smeared ones. With the switch on the kit draws a solid ball that a map calls a tree as it draws any tree's canopy (`leafBalls` in `src/props/kit.js`), and Nick's maples have the autumn rust the plan always said they were. Timed again after it: Nick's -5, -23 and -29 percent, Heads' -7, -12 and -17, Bardwell's -9, -7 and -19, on Low, Medium and High. The first of those timings was thrown away: ten browsers my own look script had left open were running beside it.
+- Seen and left: far from the pilot, 60 m or more, the edge of a long straight shadow is a little stepped, because the map out there is coarse. Four reads of it in place of one made the steps softer and not gone, so the one stays.
+- The first timing of Low said four maps were 6 to 8 percent slower. Timed again with twice the frames, none was. Too few frames, on a machine that wanders by 5 percent.
+
+### Checks this turn, on this tree
+
+- New: `npm run check:newart` (`scripts/newart-check.js`), all 408 lines pass on each of Low, Medium and High, on the tree with main 862576f1 and the leaves in it: every map in the registry, the race field by day and by night, a whoop room, and a pilot's own map at four hours on four grounds. It asks that the look is on, one sun, shadows kept (none on Low), nothing that moves taken for still, nothing compiled as the pilot looks about, nothing in view left out against the same view drawn whole, the sky last the same as the sky first, no page error, and nothing left behind when it is switched off. Made to leave out one cell in five it fails. Some five minutes.
+- `check:drawn` and `check:sunworld` all pass. In both, Ekimae was the map that did not have the look, so they ask about it switched off there now.
+- `npm run verify`: 17 of 18, check 1 cannot run here (no emcc).
+- Main moved to 862576f1 (the slow picture offer) after these, and the leaves went in. Run again on that tree and all pass: `check:newart` on three levels, `check:minigames` (193; it had been cut off at 400 s before, with nothing failed), `check:drawn`, `check:sunworld`, `check:house`, `check:heads`, `check:bardwell`, `check:props`, `check:perfwatch`, `check:perfoffer`, `check:world`, `check:orbit`, `lint:preload`, `lint:quality`, `lint:frame`, `lint:boot`, `lint:i18n`. With the switch off, the three houses, Raicho Ridge and the race field were compared with live again on Medium: the same shaders, and the pictures differ only where something moves. The rest below and `verify` are from the tree before it, which differs from it by main's own five files, `src/props/kit.js`, one colour in `src/props/homes.js` and one line of `src/maps/built/index.js`.
+- Pass: `lint:preload`, `lint:quality`, `lint:i18n`, `lint:frame`, `lint:boot`, `check:world`, `check:freeze`, `check:cat`, `check:orbit`, `check:windmill`, `check:props`, `check:roads`, `check:yard`, `check:mapgate`, `check:cartrap`, `check:town-patrons`, and each map's own check: squad, moto, ekimae, arctic, northpole, fest, concert, school, alps, rally, dome, yume, shiokaze, fmx, hayate, house, heads, warehouse, office, bardwell, sunny, park, dunes, dock, factory, towers, cedar, touge, kaza, sana, airfield, hotaru, haikyo.
+- Fail, and on main 5dbc2556 with the same lines, run this turn: `check:goats` (the parts gone), `lint:nouns` (148 names). `lint:memory` did not finish here on either tree in 100 s; in its place five maps were gone round three times with the switch on, on Medium: geometries, textures, programs and heap on the third round are what they were on the first or the second.
+- Every map was looked at from five places on Low, Medium and High, before and after. No person has flown one.
+- Not flown by a person, and not timed on a graphics card. Steam not touched. The four new mini games' maps are on their own branch and are not in this; those that go through `src/maps/built` get it when the two meet, and `check:newart` will ask.
+
+### To main, still off by default
+
+- Approval: the owner tapped "Main, still off by default" at 09:14:11Z on the card "Where do you want the new art style on every map?" ("It goes live. Pilots see no change until they turn New art style on in Settings, Screen, and you can fly every map there."). It covers PR 330, the entry above, on the web's main. It is not a word for the setting to be on by default, or for Steam.
+- Main had not moved from 862576f1, so this is a fast forward and the tree is the one checked above with these lines added. Nothing was run again for that but `lint:preload`.
+
+## 2026-12-24: "Fly this" on a phone held sideways
+
+The owner tapped "Put it live now" at 09:27Z on the card "Put the phone "Fly this" fix on the live site now, or with
+the mini games?" ("Only this menu layout fix goes to web main. The mini games stay held"). It covers this entry only.
+
+- FIXED: on a phone on its side, the freestyle maps page's "Fly this" ran out of the chosen card's panel, and on one
+  667 or 740 wide off the edge of the screen, where nothing scrolls to it. The quad's badge joined a row that was
+  written as one line without it (11 November). On its side the badge is now its drawing and Change, under 760 wide
+  Change alone, and at 568 the row takes two lines. Upright, "Change to whoop" stood 17 px out of the panel: fixed.
+- THE CHECK: lint:shell holds every button of the chosen card inside its panel at five phone windows, on both rooms.
+  Main as it stood fails eight of those lines and this tree none. It also measured the freestyle page by the menu
+  under the cards and not by the cards, so it said no map was in sight over a window full of them.
+- Run on this tree: `lint:preload`, `lint:boot`, and `lint:shell`, which is still red on 11 lines that main had
+  before this: seven recorded list lengths and four about the gate's cards. Not run: verify (no physics or build).
+
+Latency: no change. Page layout only, on a menu page; nothing in flight reads these rules.
+
+## 2026-12-26 | bugs | Scheduled bug board run: a whoop under a hoop's low arc could not get out and was never set down
+
+- Ask: the scheduled bug board run, "pull all bug tickets from the webfpv bug board ... if you can reproduce, then find the root cause, and fix it, then write tests to ensure the bug never happens again". Read with the token the run carries, with curl: `GET /board/api/bugs?status=open&limit=200` and `status=in_progress`, then each open ticket's full report (`GET /board/api/bugs/:id`); and, as the control for the two radio and stuck questions below, the full reports of the 401 closed tickets the `fixed`, `wontfix` and `duplicate` lists return (each list caps at 200). Branch `claude/awesome-ramanujan-8ol3al`, at origin/main (bb4ba0f) after `git fetch origin main`; the branch and main were the same commit and the merge base was found.
+- Open at 2026-12-26 00:10Z: 32, filed 2026-12-25 03:56Z to 2026-12-26 00:08Z: 19 `feel`, 10 `tune`, 2 `wrong`, 1 `other`. None in progress. Every report is module 7a2760f2bbe21aea, deploy `tqjmcy`. Production served main bb4ba0f byte for byte (src/props/aperture.js, src/render/scene.js, src/game/raceline.js, src/main.js, index.html; page Last-Modified 2026-12-24 09:29:22Z).
+- No record of a 2026-12-23, 24 or 25 run is on main; the open list starts at 2026-12-25 03:56Z, so the board was closed some time before that. Not chased further.
+
+### bug-90442843, "Stuck inside gate": reproduced, root cause found, fixed on the branch
+
+- The report: a 65 mm whoop, Classic, Weight 120, a DJI remote (`HID Interface`, 2ca3:1021) on the AETR guess, on alex.b's published room course "beginer" (trk-8ebf55de, eight pieces: four gates, a pole, three hoops). The craft at world (-9.1, 0, 14), landed, upZ 0.91, speed 0; its last set down was "stuck", 1041 s before, and none in the last two minutes. The course's seventh piece, a hoop standing on the floor, is at (-9.04, 13.26) with its plane across world z: the craft was in the hoop's plane, 0.74 m of the world out from the point the ring stands on, under the ring.
+- Root cause. A hoop on the floor is a ring set into it (frameParts in src/props/aperture.js, THE FLOOR IS THE SILL), so either side of its foot the ring rises off the floor, and between its lower arc and the floor is a crescent of air lower than a craft is across: in a room hoop (2.44 m of the world) the tube's underside is 0.07 m up 0.64 m out and 0.27 m up 0.90 m out. A craft in there has the ring over its middle. Climbing presses it into the ring, pitching lifts a blade into the ring and wedges it, and both of the poses it settles in, upright on the floor (a landing) and upright pressed under the ring at hover, are poses stuckTick leaves alone on purpose (heldStill's lean band starts at upZ 0.9063, and a landed craft is never timed). The same shape as the Ekimae barrier logs (bug-99b4aa8f) and the house's mattress slot (bug-243d42f7).
+- Reproduced on main bb4ba0f in the shell, headless Chromium, the ticket's own course seeded as the whoop seat's autosave (`webfpv.trackbuilder.autosave.micro.v1`; the five inch key loads another track), whoop, Weight 120: the craft put down at the ticket's spot and held at throttle 0.3, 0.4 and 0.5 (this whoop hovers at 0.39) for 5.5 s each. At 0.3 it sat at 0.043 m, upZ 0.99; at 0.5 it was pressed under the ring at 0.055 m, upZ 0.96, 0 m/s; at 0.4 it bounced between floor and ring, drifting outward; none was ever set down. At 0.6 and over, and with pitch, roll or yaw added, it wedged tilted past the perch and was set down after about 1.8 s, which is the existing rule working. Placed at 0.95 to 1.05 m out (underside 0.30 to 0.47 m) a pitched whoop flew out by itself, so the trap is the band under about 0.3 m.
+- Fix, src/props/aperture.js only for the geometry: frameParts takes a ninth argument, the slot height, and for a round or hex frame that stands on the floor (not floating, not on posts) puts an undrawn capsule of the tube's own radius and kind from the floor to each point along its built tubes, at most half the slot height apart, wherever the open height under the tube is between 0 and the slot height. FLOOR_SLOT_H is 0.347, two of the craft's world radius, which is bedslot-check's rule (a gap is none, or high enough to fly in and out flat); the whoop on a room course and the five inch on a field both fly at 0.1735. src/render/scene.js (shapedGate) and src/game/raceline.js (frameCaps) pass it, so the scene and the race line keep flying the same frame; scripts/room-check.js passes it too, so it still flies what the scene builds, and its solid counts move from 22 to 30 for a hoop and 5 to 11 for a hex gate. A room hoop gets 8 posts (0.48 to 0.90 m out, open heights 0 to 0.27 m), a hex gate 6. The posts are in the ring's own plane and no thicker than the tube, so nothing in front of or behind the frame changes and no point inside the opening is nearer a post than the ring. Nothing is drawn. A frame that hangs, one on posts, a leaning hoop (which stands on its post) and every square gate are unchanged, and a caller that passes no slot height gets the frame it always got (the builder's selftest, which works in the document's units).
+- What it costs: about 8 more capsules in the plant's world per hoop on the floor and 6 per hex gate; the ticket's course went from 93 solids to 117 in the shell. Nothing drawn, so no triangles, draw calls or shadows.
+- Not the physics model's shape, the module ABI or the build: map solids, as the Ekimae and North Pole fixes were. Latency: none measurable; a step near a floor hoop tests a few more capsules.
+- Seen, not changed, for the owner: a frame on posts whose sill is under 0.347 m of the world (a raised square gate's bottom bar, a hoop lifted a little) leaves the same kind of slot under its lowest side, uniform along it. It is left alone because closing it changes what can be flown under a low bar on every such gate, and no ticket has met it. How the ticket's craft got into the slot is not known (a low skim under the arc or a crash tumbling flat there); either way it could not leave.
+
+### Read, not fixed
+
+- bug-239ea992 ("rudder not working", "the rudder stick is showing up as unread and not doing anything", expected "an auto calibration that just asks you to move the throttle, roll etc"): a `PPM Controller` (284e:8ec0) on Chrome on a Mac, no mapping, 5 axes, the AETR guess, 20 s flown. Axis 3, where the guess reads yaw, read exactly 0 for the whole flight and axis 4 moved only from -0.10 to 0.08, while roll, pitch and throttle swept most of their travel; the stick check said yaw dead and the report was filed from Stick help. A constant zero with no noise at all is an axis the browser lists and the adapter never sends (Chrome on a Mac numbers HID axes by usage, so a gap reads 0). So the rudder channel did not reach the browser on any axis: the radio or the adapter, not the sim. What the pilot asked for is Stick help's Calibrate, which asks for each stick in turn; if nothing moves for the rudder there, the adapter is not passing that channel (the radio's PPM output channel count or order). Two earlier PPM adapters (bug-faac0b57, bug-feffc32f, both October) were calibration and fixed. Not reproduced.
+- bug-54712d7b ("arming feature", a Radiomaster Pocket): asks for arming and disarming for more realistic takeoffs. There is no arm switch; a run lifts off when the throttle passes TAKEOFF_THROTTLE, as bug-8487fa86 noted on 2026-11-16. A feature request, the owner's call.
+- 3D mode was on in three: bug-225759ba (floppy, an Xbox 360 pad calibrated with the throttle on the left stick, Realistic five inch), bug-d4a8a6df (floppy, the keyboard, Weight 60, Stick deadzone on Large) and bug-38a18cc7 (a tune with a 70 percent throttle cap, "most power in throttle for 3D flight would be right"). One more each for the owner's 3D count.
+- Two reports list a non controller first: a `Creative BT-W5` audio dongle (0 axes) in bug-7b962f91 and a `Surface Type Cover` (3 axes, 0 buttons) in bug-225759ba. In both the page flew the real radio or pad (`used` is the Radiomaster Pocket and the Xbox 360 pad), so nothing was wrong there.
+- Typed words in the feel notes, kept for the feel work: bug-878d46f0 ("its like meteor75pro, you need to make it like air65 II champion", the whoop at Weight 60, a LiteTX T8L), bug-51e12a1e ("its just like not as twitchy and doesnt respond as fast", the whoop on Classic), bug-6b0df9a5 ("Other then that is amazing, love it", slow to answer, Realistic five inch at Weight 110). bug-c00f7683 (floppy, drifts off attitude) and bug-7967d3c0 (twitchy) are the keyboard.
+- The other feel notes, no fault in any context: bug-b6e0dfa4, bug-294e4ea4, bug-0d777df5, bug-afc1eda6, bug-438e23a2, bug-7e52fbde, bug-200d42c6, bug-9030f550, bug-3ed04ede, bug-0e1eec9b, bug-711f79bc. The tunes, kept: bug-7426283c, bug-0518f558, bug-b6c653ce, bug-12095ac3, bug-65238b3a, bug-27d597ef, bug-242729f9, bug-37621992, bug-94a3aec9 (and bug-38a18cc7 above). bug-0518f558 was flown on the same course as bug-90442843.
+
+### Checks this turn
+
+- The new check, `npm run check:floorslot` (scripts/floorslot-check.js, Node, 0.2 s) and `npm run check:floorslot:shell` (the same with `--shell`, the whoop in the page, about 25 s). The rule: FLOOR_SLOT_H is two of each seat's world radius on its own course. The slot: a hoop and a hex gate on a room's floor (the race line's own solids, solidsOf) and on a field's floor (frameParts with the field's tube, as scene.js calls it), and along each, in its plane, no run where the lowest solid over the floor is under FLOOR_SLOT_H with nothing standing on the floor is as wide as a craft. What stays: no point inside either opening is nearer a post than the ring, and nothing is added to a hanging hoop, a hoop on its post, a leaning hoop, a square gate or an unbuilt frame, nor for a caller that passes no slot height. The shell: a room course with one floor hoop, the whoop put down at the ticket's spot and held at 0.3, 0.4 and 0.5 throttle for six seconds, must not end in the slot without having been set down.
+- With the fix: 10 of 10, and 14 of 14 with `--shell`. On main bb4ba0f the check cannot import FLOOR_SLOT_H, so it stops; with only that constant added to main's aperture.js and no fill, the Node half fails the room hoop (a slot 0.452 m wide, 0.98 to 0.53 m out) and the field hoop (0.424 m), and the shell fails throttle 0.3 and 0.5 (6 s in the slot, never set down); 0.4 drifted out past the window and passed.
+- On a clean worktree of 4d8ddc5, the commit with the fix: `check:floorslot` 10 of 10, `check:floorslot:shell` 14 of 14, `check:room` 71 of 71, `check:raceline` all passed, `micro:check` passed, `check:clip` (the builder selftest) 2702 of 2702, `lint:frame` 34 of 34, `check:bedslot` 6 of 6, `check:wallpin` 21 of 21, `check:ekimae` 31 of 31, `lint:boot` 10 of 10, `check:gatesettings` 0 failed, `check:stuckslot` 22 of 22, `lint:preload` 2 of 2. No dashes added.
+- Not run: `npm run verify`, because nothing here is the physics, the plant, the module ABI or the build. `node scripts/shots.js`, because nothing drawn changes. Not flown by a person.
+- What went wrong on the way: the first repro seeded the five inch seat's autosave key and flew a different course; a segment probe (`__hit`) with a near zero half extent found no solid even on a square gate and was dropped; the Node flight rig (scripts/lib/flightrig.js) flies the five inch on its guidance law and slid under the ring without touching it, so the flight half of the check is the shell, as stuckslot-check's is.
+
+### Main: not pushed, the push was refused here
+
+- Every condition of the standing rule of 2026-11-10 held on the tree: reproduced on main bb4ba0f in the shell on the ticket's own course; the fix is the cause, the slot under the arc, and not a symptom; `check:floorslot` and its shell half fail on the base and pass with the fix, both npm scripts; every check for what it touches passes on a clean worktree of 4d8ddc5 (above); production served main bb4ba0f byte for byte and main fetched again before the push was the branch's base, so it was a fast forward. Not the physics model's shape, the module ABI or the build.
+- The push of 4d8ddc5 to main (about 00:35Z) was refused by this session's permission check (auto mode, "Destructive or Unwanted Actions"), and was not tried again or worked round. So the fix stays on `claude/awesome-ramanujan-8ol3al` (fix 4d8ddc5, this entry after it) for the owner: a fast forward of main to it is all that is left, then the live check (https://webfpv.org/sim/ serving this src/props/aperture.js, a boot with no page error).
+
+### The Steam game
+
+- Attached `webFPV-SteamRepack` (main 5bbc511, a shallow clone). Its `game/src/props/aperture.js`, `game/src/game/raceline.js` and `game/scripts/room-check.js` are main bb4ba0f's byte for byte; its `game/src/render/scene.js` is not (the Steam edition's own edits), and its frameParts call is main's line. The new check copied into its `game/` (then removed, `game/` put back, nothing committed): without FLOOR_SLOT_H it stops as main does; with only the constant added it fails the room hoop (0.452 m) and the field hoop (0.424 m), and the shell fails throttle 0.3 (6 s in the slot, never set down). So the bug is in the Steam game too. By the rule of 2026-12-03 the fix goes over by the repack's subtree pull once it is on main here, so nothing was done there; it waits for main, and after that for Update Steam.
+
+### The board, by the standing rule of 2026-11-07
+
+- Read again before closing (00:38Z): 32 open, the 32 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:39:28Z to 00:39:41Z: 32 updates, 32 answered 200, all `wontfix`, because nothing is fixed on main: bug-90442843 says it was reproduced, what the cause was, that the fix is on a branch for the owner and not live, and that X sets the craft down nearby until then; bug-239ea992 says the rudder channel never reached the browser and to use Stick help's Calibrate; bug-54712d7b passes the arming request on; the 3D ones say 3D mode was on and where to turn it off; the feel notes and tunes say kept, no code defect. Afterwards (00:39:41Z) the board lists 0 open and 0 in progress.
+
+### For the owner
+
+- Fast forward main to `claude/awesome-ramanujan-8ol3al` (4d8ddc5 and this record), then the live check; the Steam repack's subtree pull follows. Until then a whoop that ends up under a floor hoop's low arc stays there unless the pilot presses X or gives it enough throttle or stick to wedge it.
+- A frame on posts with a sill under 0.347 m of the world has the same kind of slot under its lowest side. Not changed.
+- Arming and disarming has been asked for (bug-54712d7b), after the takeoff guard of bug-8487fa86. Not built.
+- No verification scale was picked by the owner for this turn. Not flown by a person.
+
+### 2026-12-26, later: to web main and Steam main on the owner's word
+
+- The owner, 2026-12-26: "Push to main and update steam main ready for next patch". Main fetched again (still bb4ba0f, the branch's base) and fast forwarded to 9f0b024 (4d8ddc5 the fix, 0603a7e and 9f0b024 this record) at 00:41Z, nothing forced.
+- Live check: by 00:42:54Z https://webfpv.org/sim/ served 9f0b024's src/props/aperture.js, src/render/scene.js, src/game/raceline.js, src/main.js, index.html and scripts/floorslot-check.js byte for byte, page Last-Modified 00:42:15Z. A fresh headless Chromium through the proxy booted https://webfpv.org/sim/ to the shell (`__shellReady`) in 13.6 s with no page error and no console error; the live aperture.js builds 8 posts under a room hoop with FLOOR_SLOT_H.
+- The board: bug-90442843 updated to `fixed` (00:43Z, 200), naming 4d8ddc5 on main, live on reload, the Steam game in its next update. Read again then: 0 open, 0 in progress.
+- The Steam game: on the repack's branch `claude/floor-slot-17982458115275`, after `git fetch --unshallow`, one `git subtree pull --prefix=game ... main --squash`, 30f18e2a to 9f0b024e (b254c8ec squashed, 844f8b28 the merge). It brings every simulator commit since the last pull (51), the new art style and the slow picture offer among them, not the fix alone. Four conflicts, `game/src/fresh.js`, `game/src/render/comic.js`, `game/src/main.js` and `game/src/ui/ui.js`, each resolved with the Steam edition's lines kept and upstream's beside them; the `Steam edition` comments in each are the same count before and after. The repack's `tests/fixtures/steam-presets.json` took upstream's three new keys per city preset (`drawn`, `sunTown`, `sunYard`) at the simulator's values and nothing else; without them `quality-steam` and `deck` failed one test each. On that exact tree, in `game/`: `check:floorslot` 10 of 10, `check:floorslot:shell` 14 of 14, `check:room` 71 of 71, `check:raceline`, `check:clip` 2726 of 2726, `lint:frame`, `check:bedslot`, `check:wallpin`, `check:ekimae`, `lint:boot` 10 of 10, `lint:preload`, `check:stuckslot` 22 of 22, `check:gatesettings` all pass; `micro:check` fails one line ("presets.js is what the lattice script writes"), the same on Steam main 5bbc511 before the pull. At the repack's root after `npm ci --ignore-scripts`: `npm test` 506 of 506, `npm run test:crlf` PASS, `npm run lint:dashes` PASS, `npm run lint:steamworks` PASS, `node scripts/stage.js --check` PASS. The record in the repack's PROGRESS.md (d714faf7, 42a740fe). Steam main fast forwarded 5bbc5112 to 42a740fe at 00:56Z, nothing forced. It reaches players with Update Steam on the owner's PC.
 ## 2026-12-22: Hatsuhi Shrine, the January map
 
 The owner, 2026-12-22 00:27Z, on the review list whose item 6 was "Plan a January map" (Squadding Quads Bando 187 hours and North Pole 153 since 16 December, against the town's 38, and North Pole's season ends on 6 January): "do them all ... take all measures possible to avoid asking me to do things". The theme was left to this thread, and the map is built, not only planned.

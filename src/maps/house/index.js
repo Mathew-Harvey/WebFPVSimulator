@@ -372,7 +372,7 @@ export async function buildMap(shell, onProgress, options) {
    * spots off: it sees the yard and not the house. */
   const markSpots = placeSupporters(L.parts, CHUNK).filter(Boolean);
   const map = await buildBuilt(shell, onProgress, {
-    ...(options || {}), document: doc, extra, sponsorMarks: false, markSpots,
+    ...(options || {}), indoor: 'home', document: doc, extra, sponsorMarks: false, markSpots,
   });
   /* Its own world, not Your map: the shell keys the world, the results and
    * the board's refusal by this id (src/main.js, src/ui/ui.js), and `source`

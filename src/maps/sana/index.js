@@ -258,7 +258,7 @@ export async function buildMap(shell, onProgress, options) {
     chunkOf: (x, z, p) => cellOf(p, x, z),
   };
   const map = await buildBuilt(shell, onProgress, {
-    ...(options || {}), inkFacets: false, document: sanaDocument(), extra, sponsorMarks: false, markSpots: sanaMarkSpots(),
+    ...(options || {}), indoor: 'works', inkFacets: false, document: sanaDocument(), extra, sponsorMarks: false, markSpots: sanaMarkSpots(),
     /* The lawns have gone to meadow: dry patches and lush ones on the
      * plot's own vertices, no triangle and no batch (../built/ground.js). */
     plotTone: meadowTone(0x5a7a),

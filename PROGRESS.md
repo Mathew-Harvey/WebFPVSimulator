@@ -80713,3 +80713,28 @@ permanent on our earth and allow other pilots to discover and fly it in addition
   set it; it is set where that is done now (`addExtra`).
 - Latency: nothing in flight. A pointer move in the builder's 3D view on Earth costs about 10 ms in this container, and only there. The start of a map with
   pieces on roofs makes each of those squares once more behind the loading screen, not timed.
+
+### 26 December, 12:58 PM (Perth): the hunt through the new world, round one
+
+Mat, 04:32Z: "now start an extensive bug and uiux logic issue hunt and fix through all the new stuff and how it works with the user, the old
+systems and the current build". The globe, the builder on Earth, flying a place and pilots' maps on Earth were each walked in a browser.
+
+- **A place was High Street under another name.** It had High Street's id, so its stars, hours, best and board runs went to Fremantle, a room hosted there
+  sent everybody else to Fremantle, and the picker lost High Street. A place is its own map now (`place`, registry.js, there only when the address
+  asks for one): not rated, not timed, no room, a best for each spot, a link that goes there. `?map=earth` is High Street and only that.
+- **The results offered a post the board refuses** on High Street and on both Squadding Quads maps, which were never put on the list of maps that are off. The
+  rule is the other way round now: the town is on, and everything else is off.
+- **The globe**: towns waited for a sleeping board, and a board that had failed was never asked again; a late answer opened the list over a card, or wiped
+  what a search had found; the South Pole opened in Fremantle; Escape could not stop the dive; coming back forgot where you were; the warning about
+  who will see a map was cut off on a phone; more pilots' maps than the islands hold were left out. All mended, and the arrow keys walk the list.
+- **Back to the globe** on the pause and the results of a flight that came from it.
+- **The builder**: a map already on the canvas can be put on Earth, moved there and taken off (Put it on Earth, under Plot); before, only a new map could. Undo to before
+  the streets had come lost the way they lie, so the map could have swung round.
+- **A map's cat** hung in the air over a hill. It walks the hill now.
+- **Rooms**: a pilot more than 655 m out (327 on a whoop) was drawn hanging at the edge of what a pose can say. They are out of sight, and are told.
+- The credit for the map data ran under the stick display in flight. In the air it is the first name only, and whole on every page over it.
+- New: `npm run check:world-walk` and `npm run check:earth-build`.
+- **What went wrong:** the first world-walk run failed on a fault I had not seen by reading, the wiped search. `lint:shell` has 11 faults here and the same 11 on main.
+- Latency: nothing in a frame. One class is set on the page when a flight starts and ends; a cat on Earth costs one ground lookup a frame.
+- Pass: world-walk, earth-build, builder selftest 2706, live, earth, world-globe, lint:boot, lint:preload, lint:i18n, net:selftest, check:cat (31), flown, copylink, seat,
+  mapboard, mapgate, roompick, room 71, dogroom, link. check:rooms 236 and 2 that expected a cover without The world; the check was changed for it. Not run: verify. Not flown.

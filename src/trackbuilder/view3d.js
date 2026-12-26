@@ -1054,7 +1054,7 @@ export class View3D {
     if (docModeOf(doc) === 'freestyle') {
       /* a new map on Earth opens on the street it was asked for */
       const near = placeOf(doc) && !doc.elements.length;
-      this.focusDoc({ x: f.width / 2, y: f.depth / 2, z: 0 }, near ? 110 : Math.max(f.width, f.depth) * 1.15);
+      this.focusDoc({ x: f.width / 2, y: f.depth / 2, z: 0 }, near ? 110 * Math.max(1, 1.2 / (this.camera.aspect || 1)) : Math.max(f.width, f.depth) * 1.15);
       return;
     }
     if (!this.angled) {

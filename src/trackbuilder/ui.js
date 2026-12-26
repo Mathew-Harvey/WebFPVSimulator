@@ -2634,10 +2634,11 @@ export class Panels {
     } else {
       host.append(el('p', 'tb-help', 'The streets and houses are already there, so build round them and on their roofs. Your pieces stand on the hills when you fly. Roads and moving cars are left out on Earth, where there are streets already.'));
     }
-    host.append(button('Move it on the globe', 'tb-btn', () => this.host.toGlobe(), 'Pick another spot for this map'));
-    host.append(button('Take it off Earth', 'tb-btn', () => {
+    const row = el('div', 'tb-row-btns');
+    row.append(button('Move it on the globe', 'tb-btn', () => this.host.toGlobe(), 'Pick another spot for this map'), button('Take it off Earth', 'tb-btn', () => {
       this.host.edit('place', (d) => { delete d.place; });
     }, 'Keep every piece, on a plot of its own'));
+    host.append(row);
   }
 
   /* ---------------- sequence ---------------- */

@@ -80565,3 +80565,11 @@ rainforest, the primids the red sea , hawaii".
   new in one flight each. High there draws 974k a frame, inside 1.0 to 1.37 million. Elsewhere 1 in 100.
 - Seen: Havana, Istanbul, Perth, Cairo, Lisbon, San Francisco, Valparaiso, New Orleans, London, Moscow, Varanasi, Kyoto, Amsterdam.
 - check:live (two new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 8:30 AM (Perth): paved to the wall
+
+- A green strip ran between the footpath and the shops in most city streets. Where a fifth of the ground is house, a street is paved
+  to the walls (groundOf, make.js). No more triangles to speak of: Papeete 405 to 408k, Amsterdam 834 to 835k, Midtown 527 to 525k.
+- Flown by the rig on Low, 25 s past Kwinana: no hole, 99th tick 0.5 ms. Seen: Papeete, Amsterdam, New Orleans, Zurich, Kwinana,
+  Rockingham, Mandurah, Kiruna, Ulaanbaatar, Cusco.
+- check:live, check:earth, lint:boot, lint:preload pass. No new check line for this one. Not run: verify. Nobody has flown it.

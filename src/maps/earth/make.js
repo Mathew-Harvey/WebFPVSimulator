@@ -496,6 +496,9 @@ function groundOf(world, level, x0, y0) {
     /* a street for walking is paved from house to house */
     if (level < 2) {
       layers.push(['ewPave', ribbons(world.find('paths', wide).filter((w) => w.w > 5 && world.built(...w.line[w.line.length >> 1]) > 0.12).map((w) => ({ ...w, w: w.w + 6 })))]);
+      /* and in a street of shops no grass grows between the footpath and
+       * the wall */
+      layers.push(['ewPave', ribbons(ways.filter((w) => w.w > 4.5 && !w.bays && !['track', 'motorway', 'trunk'].includes(w.cls) && world.built(...w.line[w.line.length >> 1]) > 0.2), 11)]);
     }
     layers.push(['ewPath', ribbons(world.find('paths', wide)).filter((q) => patch.up((q[0][0] + q[q.length - 1][0]) / 2, (q[0][1] + q[q.length - 1][1]) / 2)[1] > 0.7)]);
     layers.push(['ewPave', world.blocksOf(wide).flatMap((b) => b.lots.drives).filter((q) => q.some(([x, y]) => x > wide[0] && x < wide[2] && y > wide[1] && y < wide[3])).flatMap(whole)]);

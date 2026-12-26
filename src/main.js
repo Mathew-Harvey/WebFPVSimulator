@@ -15272,6 +15272,8 @@ export async function boot({ loading, bootStart, mapId }) {
       }
       touch.setVisible(touchOn);
       uiRoot.classList.toggle('touch-fly-on', touchOn);
+      /* for what is outside the ui: a real place's credit (index.html) */
+      document.body.classList.toggle('thumbs-up', touchOn);
       touch.paint();
     }
     uiRoot.classList.toggle('turtle-on', crashflipOn || turtleRecover);

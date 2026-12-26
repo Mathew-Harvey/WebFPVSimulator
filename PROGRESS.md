@@ -80770,3 +80770,4 @@ bugs, then write tests to lock down what you are sure is solid code".
   net, seat and link selftests, lint:boot, lint:preload, lint:i18n, lint:quality, lint:board. `lint:shell` has the 11 faults main has, and `lint:memory` the one main has
   (sunny pulls sea.js). A random player pressed everything in the game, on a map, on the globe and in the builder, twelve times at 85 s: none of the twelve threw.
 - `check:earth-build` failed two runs in seven on its own proxy answering for a file after the page had gone; that line is left out, as world-walk leaves it out.
+- Joined to `test` (c0dd76ce) on the owner's word of 5:58 PM. The credit's `body:has()` rule, which costs every frame, is a class on the body now, here as there.

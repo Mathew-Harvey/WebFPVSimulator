@@ -9623,7 +9623,10 @@ export async function boot({ loading, bootStart, mapId }) {
       }
       view.dispose();
     } catch (e) {
-      /* Already gone, or the last swap never produced a world. */
+      /* Already gone, or the last swap never produced a world. Or a fault in
+       * the giving back itself, which leaves the rest of that world on the
+       * card and says nothing: said here, for scripts/leave-check.js. */
+      console.warn('world: not all of the last one was given back', e);
     }
     /* three.js keeps the lists it draws from, a scene's things in a row, and
      * never empties the end of a row that got shorter: the map before this

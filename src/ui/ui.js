@@ -251,7 +251,7 @@ import {
   detectDefaultGraphics,
   graphicsLabel,
   graphicsNote,
-  normalizeGraphics, PICTURE_SIZES,
+  normalizeGraphics, PICTURE_SIZES, pictureSizeOf, pictureSizesFor,
 } from '../render/quality.js';
 import {
   CAMERA_FOVS,
@@ -1840,9 +1840,9 @@ const DEFAULTS = {
   /*
    * Picture size, the owner's ask of 2026-12-24 ("you are only using a
    * quarter of my 4k screen"). 'standard' keeps every preset's pixel ceiling,
-   * which is what the latency rule wants by default; 'sharp' lifts it to
-   * 1440p and 'full' to the screen's own pixels. See PICTURE_SIZES in
-   * src/render/quality.js.
+   * which is what the latency rule wants by default, a number is that many
+   * lines and 'full' the screen's own pixels: Settings, Resolution. See
+   * PICTURE_SIZES in src/render/quality.js.
    */
   pictureSize: 'standard',
   renderScale: 100,
@@ -2429,6 +2429,7 @@ export function loadSettings() {
     s.airframe = s.seatedFor;
   }
   s.hangar = hangarOf(s);
+  s.pictureSize = pictureSizeOf(s.pictureSize);
   for (const [key, allowed] of [
     ['tune', tuneChoices(s.airframe)],
     ['link', Object.keys(LINK_PRESETS)],
@@ -6061,6 +6062,32 @@ function languageItem() {
     pick: (v) => set(v),
     adjust: (d) => set(cycle(shipped.map((l) => l.code), cur, d)),
   };
+}
+
+/*
+ * THE RESOLUTION, right under the preset, as every other game has it. The
+ * owner, 2026-12-26: "in graphics i should be able to set the resolution as
+ * well as graphics pre set". It was a row called Picture size, further down,
+ * whose three words nobody took for one. What each costs is said, because more
+ * of it is stick to screen delay on a card that is short of power.
+ */
+function resolutionItem(s) {
+  const r = Math.min(2, Math.max(1, globalThis.devicePixelRatio || 1));
+  const own = globalThis.screen ? [Math.max(screen.width, innerWidth) * r, Math.max(screen.height, innerHeight) * r].map(Math.round) : [1920, 1080];
+  const now = pictureSizeOf(s.pictureSize);
+  const some = pictureSizesFor(Math.min(...own));
+  return choice(
+    'Resolution',
+    now === 'full'
+      ? `Native: every pixel your screen has, ${own[0]} x ${own[1]}. The sharpest picture. If it runs slow, pick a smaller one: a frame drawn late is delay between your stick and the screen.`
+      : now === 'standard'
+        ? `Auto: about as many pixels as 1080p, or fewer on Low, stretched to fit your screen. The least delay. Your screen has ${own[0]} x ${own[1]}, so a bigger one is sharper and takes longer to draw.`
+        : 'The picture is drawn at this many lines and stretched to fit your screen. Fewer draws faster, more is sharper. Text and menus stay sharp either way.',
+    some.includes(now) ? some : [...some, now],
+    now,
+    (v) => ({ standard: 'Auto', full: 'Native', 2160: '4K' }[v] || `${v}p`),
+    (v) => { s.pictureSize = v; },
+  );
 }
 
 function graphicsItem(s, scaleNow) {
@@ -12639,6 +12666,7 @@ export class Ui {
         ...(STEAM_EDITION ? [languageItem()] : []),
         { label: 'Screen', section: true },
         graphicsItem(s, this.autoScaleNow),
+        resolutionItem(s),
         toggle(
           'Shadows',
           normalizeGraphics(s.graphics) === 'low'
@@ -12656,18 +12684,6 @@ export class Ui {
             : 'Off: every map as you know it. On is an early look at a new style for all of them, with one low warm sun, long shadows, leaves on the trees and wear on the walls and roads. Changing this rebuilds the world.',
           Boolean(s.newArt),
           (v) => { s.newArt = Boolean(v); },
-        ),
-        choice(
-          'Picture size',
-          s.pictureSize === 'full'
-            ? 'Full size: the picture is drawn at every pixel your screen has, 8.3 million on a 4K screen against about 2 million at Standard size. The sharpest picture, and the heaviest: a slower graphics card draws each frame later, and a frame drawn later is stick to screen delay. Render scale and Auto graphics still lower it.'
-            : s.pictureSize === 'sharp'
-              ? 'Sharper: at least 1440p, 3.7 million pixels, on a screen bigger than that. Sharper than Standard size for roughly twice its drawing, so a frame can take up to twice as long on a card that is short of power.'
-              : 'Standard size: the picture is drawn at about 2 million pixels, whatever size the screen is, then stretched to fit. The lowest delay, and soft on a 4K screen. Sharper and Full size draw more, which costs frame time and so delay. Text and menus stay sharp either way.',
-          PICTURE_SIZES,
-          s.pictureSize,
-          (v) => ({ standard: 'Standard size', sharp: 'Sharper', full: 'Full size' }[v]),
-          (v) => { s.pictureSize = v; },
         ),
         choice(
           'Race time',

@@ -506,8 +506,10 @@ export function attachDrive(map, { traffic, look, carSet, doc, quality, low = nu
       return { voice: s.voice, redline: s.redline };
     }, level),
     past: null,
+    /* `dh` and not `this`: src/game/anywhere/attach.js keeps this and calls it
+     * by itself, and one that threw here left the whole map on the card. */
     dispose() {
-      this.past.dispose();
+      dh.past.dispose();
       guests.dispose();
     },
   };

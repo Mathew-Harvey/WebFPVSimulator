@@ -117,6 +117,21 @@ async function flight() {
   const off = spots.at.slice(1).map(([x, z, h]) => h - truly(x, z));
   say(off.every((d) => Math.abs(d) < 3), 'and the hills round it are the hills that are there', off);
 
+  /* The drawing on every wall costs one read of a texture, and the steps of
+   * light, worked out and not read, pay for it. */
+  const reads = await page.ev(`(async () => {
+    const p = window.__ahead().pages;
+    const { gl } = p;
+    const draw = p.draw;
+    let prog = null;
+    p.draw = function look(...a) { if (!a[3]) prog = gl.getParameter(gl.CURRENT_PROGRAM); return draw.apply(this, a); };
+    for (let i = 0; i < 40 && !prog; i += 1) await new Promise((r) => setTimeout(r, 100));
+    delete p.draw;
+    const n = prog ? gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS) : 0;
+    return Array.from({ length: n }, (_, i) => gl.getActiveUniform(prog, i).name).filter((s) => /tile|map/i.test(s));
+  })()`);
+  say(reads.includes('uDrawnTile') && !reads.some((s) => /gradient/i.test(s)), 'every wall is drawn on, and pays for its drawing', reads);
+
   /* five kilometres off, where the land is another height */
   await page.ev('window.__placeCraft(3200, 900, 3600); 1');
   await page.sleep(1000);

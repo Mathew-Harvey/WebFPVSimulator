@@ -58,6 +58,7 @@ import { treesOf } from '../src/maps/earth/trees.js';
 import { deflateSync, gzipSync } from 'node:zlib';
 import { CELL, Relief, fetched } from '../src/maps/earth/land.js';
 import { MATERIALS } from '../src/props/earth.js';
+import { drawnOn } from '../src/maps/earth/drawing.js';
 import { layer } from '../tests/lib/earthstand.js';
 
 let failed = 0;
@@ -224,6 +225,11 @@ const w = town([40.6, 14.5]);
   const [n, cast] = near.reduce(([x, y], [, t]) => [x + t.n, y + t.cast], [0, 0]);
   const tight = near.every(([, t]) => t.cast % 3 === 0 && t.cast > 0 && t.cast <= t.n);
   say(near.length > 0 && tight && cast < n && cast > n * 0.3, 'window frames throw no shadow and the rest does', `${cast / 3} of ${n / 3} triangles`);
+  /* A paint nobody gave a drawing to is a flat toy's wall. These are flat on
+   * purpose: glass, water, iron, signs, lines and what glows. */
+  const flat = /^ew(Dark|Iron|Glass|Shine|Shade|Sign|Kerb|Line|Water|Shoal|Lava)/;
+  const bare = Object.keys(MATERIALS).filter((m) => !flat.test(m) && [0, 0.5, 1].some((up) => !drawnOn(m, up)));
+  say(bare.length === 0, 'every paint of the world has its drawing, on a wall, a slope and the flat', bare.join(' ') || 'all');
 }
 /* The same square, however the pilot came to it. */
 {

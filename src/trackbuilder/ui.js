@@ -3843,6 +3843,11 @@ export class Panels {
       return;
     }
     card.style.visibility = '';
+    /* A card taller than the room above the lap bar scrolls inside itself. It
+     * used to hang over the bar on a tablet, where its buttons are a finger
+     * tall, and a tap on a pass there pressed Copy. */
+    const room = Math.max(180, rect.height - (this.barH || 90) - 62);
+    card.style.maxHeight = `${room.toFixed(0)}px`;
     if (this.applyCardPin(card)) {
       return;
     }

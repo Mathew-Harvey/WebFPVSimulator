@@ -61,7 +61,9 @@ export class EarthGround {
     }
     const reach = Math.min(REACH[1], Math.max(REACH[0], Math.ceil((Math.max(doc.field.width, doc.field.depth) / 2 + 40) / 120) * 120));
     const key = `${place.lat},${place.lon},${reach}`;
-    if (key === this.key) {
+    /* another map of the same spot can lie the other way round */
+    const asLaid = !this.got || place.turn === undefined || Math.abs(place.turn - this.got.turn) < 0.002;
+    if (key === this.key && asLaid) {
       return;
     }
     this.stop();
@@ -89,6 +91,17 @@ export class EarthGround {
     };
     worker.onerror = () => done(null);
     worker.postMessage({ plan: { ...place, reach } });
+  }
+
+  /* The way the streets lie, kept on a map that does not say. Also after an
+   * Undo to before they had been read. True when it was written. */
+  keepTurn(doc) {
+    const place = placeOf(doc);
+    if (!this.got || !place || place.turn !== undefined) {
+      return false;
+    }
+    doc.place = placeOf({ mode: doc.mode, place: { ...place, turn: this.got.turn } });
+    return true;
   }
 
   /* Asked again after it could not be had. */

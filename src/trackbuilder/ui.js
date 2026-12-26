@@ -2563,6 +2563,10 @@ export class Panels {
     const place = placeOf(doc);
     if (place) {
       this.renderPlace(host, place);
+    } else {
+      host.append(el('h3', null, 'On Earth'));
+      host.append(el('p', 'tb-help', 'A map can stand at a real place, among its streets and houses, and pilots find it there on the globe.'));
+      host.append(button('Put it on Earth', 'tb-btn', () => this.host.toGlobe(), 'Pick the spot on the globe'));
     }
     const choose = (heading, values, labels, current, set) => {
       host.append(el('h3', null, heading));
@@ -2618,7 +2622,7 @@ export class Panels {
   /* Where on Earth the map stands, and the way off it. */
   renderPlace(host, place) {
     host.append(el('h3', null, 'On Earth'));
-    host.append(el('p', 'tb-help', `${place.name || 'This map'} is under the middle of the plot. Everybody who finds a published map sees exactly where it is.`));
+    host.append(el('p', 'tb-help', `${place.name || 'This map'} is under the middle of the plot. Everybody who finds it published, or is sent its link or its file, sees exactly where that is.`));
     const { state } = this.host.earth;
     if (state === 'waiting') {
       host.append(el('p', 'tb-help', 'Fetching the streets and houses...'));
@@ -2630,6 +2634,7 @@ export class Panels {
     } else {
       host.append(el('p', 'tb-help', 'The streets and houses are already there, so build round them and on their roofs. Your pieces stand on the hills when you fly. Roads and moving cars are left out on Earth, where there are streets already.'));
     }
+    host.append(button('Move it on the globe', 'tb-btn', () => this.host.toGlobe(), 'Pick another spot for this map'));
     host.append(button('Take it off Earth', 'tb-btn', () => {
       this.host.edit('place', (d) => { delete d.place; });
     }, 'Keep every piece, on a plot of its own'));

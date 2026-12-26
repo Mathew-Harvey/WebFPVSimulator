@@ -50,6 +50,9 @@ function letter(el, words, px, fill, maxW) {
   el.replaceChildren(c);
 }
 
+/* sent by the builder to pick where the map on its canvas stands */
+const putting = new URLSearchParams(window.location.search).get('put') === '1';
+
 async function start() {
   /* the Steam edition's language; nothing in a browser (src/i18n/i18n.js) */
   await initLanguage();
@@ -70,7 +73,11 @@ async function start() {
   const sky = $('#sky');
   const globe = new Globe(sky, data);
   const homes = homesOf([...MAPS, ...(window.__moreMaps || [])]);
-  letter($('h1'), 'The world', 44, '#ffd45c');
+  letter($('h1'), putting ? 'Pick a spot for your map' : 'The world', 44, '#ffd45c');
+  if (putting) {
+    $('.back').textContent = tr('Back to the builder');
+    $('.back').href = `./src/trackbuilder/index.html?${carried(new URLSearchParams({ mode: 'freestyle' }))}`;
+  }
 
   /* THE PINS. The first of a crowd wears its picture and the rest are
    * dots until there is room for them. */
@@ -377,12 +384,12 @@ async function start() {
     letter($('h2', card), home.name, 30, '#e8a8b8', 320);
     $('.where', card).textContent = home.where;
     $('.note', card).textContent = home.note;
-    $('.fly', card).hidden = !home.id && !home.found;
+    $('.fly', card).hidden = putting || (!home.id && !home.found);
     /* any place that is not a map already, and a pilot's map to add to */
     warned = false;
     const mine = home.link && home.link.mapshare;
-    $('.build', card).hidden = !(home.found || mine);
-    $('.build', card).textContent = mine ? tr('Add to it') : tr('Build here');
+    $('.build', card).hidden = !(home.found || (mine && !putting));
+    $('.build', card).textContent = mine ? tr('Add to it') : putting ? tr('Put my map here') : tr('Build here');
     touched = performance.now();
     globe.go(home.lat, home.lon, Math.min(globe.want.far, 1.85));
     neighbours(home);
@@ -403,12 +410,12 @@ async function start() {
     if (home.found && !warned) {
       warned = true;
       $('.note', card).textContent = tr('When you publish a map here, everybody can see exactly where it is. Do not build at a home unless the people who live there are happy for the whole world to find it.');
-      $('.build', card).textContent = tr('Yes, build here');
+      $('.build', card).textContent = putting ? tr('Yes, put it here') : tr('Yes, build here');
       return;
     }
     remember(home);
     const q = new URLSearchParams(home.found
-      ? { mode: 'freestyle', at: `${home.lat.toFixed(5)},${home.lon.toFixed(5)}`, place: home.name.slice(0, 60) }
+      ? { mode: 'freestyle', at: `${home.lat.toFixed(5)},${home.lon.toFixed(5)}`, place: home.name.slice(0, 60), ...(putting ? { put: '1' } : {}) }
       : { mode: 'freestyle', mapshare: home.link.mapshare });
     window.location.href = `./src/trackbuilder/index.html?${carried(q)}`;
   });
@@ -597,7 +604,7 @@ async function start() {
     b.addEventListener('click', () => {
       go();
       /* the row that was pressed is gone, so the keyboard goes to the card */
-      $('.fly', card).focus({ preventScroll: true });
+      $(putting ? '.build' : '.fly', card).focus({ preventScroll: true });
     });
     b.addEventListener('keydown', (e) => {
       const to = { ArrowDown: li.nextElementSibling, ArrowUp: li.previousElementSibling }[e.key];
@@ -778,7 +785,7 @@ async function start() {
   const back = new URLSearchParams(window.location.search);
   const [lat, lon] = (back.get('at') || '').split(',').map(Number);
   if (back.get('lost') && Math.abs(lat) <= 84 && Math.abs(lon) <= 180) {
-    window.history.replaceState(null, '', `./world.html?${carried(new URLSearchParams())}`.replace(/\?$/, ''));
+    window.history.replaceState(null, '', `./world.html?${carried(new URLSearchParams(putting ? { put: '1' } : {}))}`.replace(/\?$/, ''));
     stick({ lat, lon, look: back.get('look') ? back.get('look').split(',') : undefined, name: (back.get('place') || 'Somewhere on Earth').slice(0, 60), where: 'Somewhere on Earth', note: 'This place did not load. Check your connection, or give it a minute, then press Fly here again.' });
   } else {
     let last = null;

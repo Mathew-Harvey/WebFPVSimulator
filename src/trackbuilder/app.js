@@ -760,9 +760,7 @@ export class App {
     /* The real streets under a map that has a place on Earth. The turn they
      * lie at is kept the first time they are read: see placeOf. */
     this.earth = new EarthGround((got) => {
-      const place = placeOf(this.doc);
-      if (got && place && place.turn === undefined) {
-        this.doc.place = { ...place, turn: got.turn };
+      if (this.earth.keepTurn(this.doc)) {
         this.autosaver.schedule(this.doc);
       }
       if (!got) {
@@ -1195,6 +1193,18 @@ export class App {
     this.explainOfficial((theirs && theirs.name) || doc.name, { note });
   }
 
+  /* To the globe, to pick where this map stands (adoptPlace takes the
+   * answer). The canvas is written down first, because this page is left. */
+  toGlobe() {
+    this.autosaver.flush();
+    if (!writeAutosave(this.doc)) {
+      this.toast('The map could not be kept while you pick, because local storage is unavailable or full. Export it from More first.');
+      return;
+    }
+    const board = new URLSearchParams(window.location.search).get('board');
+    window.location.href = `../../world.html?${new URLSearchParams({ put: '1', ...(board ? { board } : {}) })}`;
+  }
+
   /*
    * BUILD HERE, from the globe: ?at=latitude,longitude and ?place=its name
    * start a map that stands there (placeOf in ./model.js), and what was on
@@ -1209,7 +1219,14 @@ export class App {
     if (!place) {
       return;
     }
-    dropUrlParams('at', 'place');
+    dropUrlParams('at', 'place', 'put');
+    /* a map that is on the canvas already, sent to the globe from its Plot
+     * panel to be put somewhere: every piece keeps its place on the plot */
+    if (q.get('put') && docModeOf(this.doc) === 'freestyle' && !isEmptyCanvas(this.doc)) {
+      this.edit('place', (d) => { d.place = place; });
+      this.toast(`"${this.doc.name}" stands at ${place.name || 'this place'} now. The streets are on their way. Undo takes it off again.`);
+      return;
+    }
     fresh.place = place;
     fresh.field.width = 240;
     fresh.field.depth = 240;
@@ -1534,6 +1551,7 @@ export class App {
      * only what it says, whether the line is painted on the canvas.
      */
     this.earth.seat(this.doc);
+    this.earth.keepTurn(this.doc);
     this.rebuildPath();
     this.panels.renderAll();
     this.updateTopBar();

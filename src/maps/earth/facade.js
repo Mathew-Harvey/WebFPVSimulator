@@ -145,17 +145,33 @@ export class Wall {
   }
 
   /* A box standing out of the face from o0 to o1, without its back. */
-  box(m, s0, s1, y0, y1, o0, o1) {
+  box(m, s0, s1, y0, y1, o0, o1, slim = 0) {
     const A = (s, y, o) => this.at(s, y, o);
     const S = this.S;
     S.quad(m, A(s0, y0, o1), A(s1, y0, o1), A(s1, y1, o1), A(s0, y1, o1));
     if (S.lod === 'ff' && o1 - o0 < 0.3) {
       return;
     }
-    S.quad(m, A(s0, y1, o1), A(s1, y1, o1), A(s1, y1, o0), A(s0, y1, o0));
-    S.quad(m, A(s0, y0, o0), A(s1, y0, o0), A(s1, y0, o1), A(s0, y0, o1));
-    S.quad(m, A(s0, y0, o0), A(s0, y0, o1), A(s0, y1, o1), A(s0, y1, o0));
-    S.quad(m, A(s1, y0, o1), A(s1, y0, o0), A(s1, y1, o0), A(s1, y1, o1));
+    const flat = () => {
+      S.quad(m, A(s0, y1, o1), A(s1, y1, o1), A(s1, y1, o0), A(s0, y1, o0));
+      S.quad(m, A(s0, y0, o0), A(s1, y0, o0), A(s1, y0, o1), A(s0, y0, o1));
+    };
+    const ends = () => {
+      S.quad(m, A(s0, y0, o0), A(s0, y0, o1), A(s0, y1, o1), A(s0, y1, o0));
+      S.quad(m, A(s1, y0, o1), A(s1, y0, o0), A(s1, y1, o0), A(s1, y1, o1));
+    };
+    /* the edges of a shutter and the ends of a sill are a finger wide: there
+     * near the camera, and never on Low */
+    if (slim > 1) {
+      S.detail(flat);
+    } else {
+      flat();
+    }
+    if (slim) {
+      S.detail(ends);
+    } else {
+      ends();
+    }
   }
 
   /* The same with a back, for what is seen from behind. */
@@ -327,11 +343,11 @@ function dress(W, h, m, w = 0.18, out = 0.09) {
   if (h.shut) {
     for (const k of [-1, 1]) {
       const a = h.s + k * (h.w / 2 + w + h.w * 0.24);
-      W.box(h.shut, a - h.w * 0.23, a + h.w * 0.23, h.y, h.y + h.h, 0, 0.07);
+      W.box(h.shut, a - h.w * 0.23, a + h.w * 0.23, h.y, h.y + h.h, 0, 0.07, 2);
     }
   }
   if (h.y > 0.4) {
-    W.box(m, h.s - h.w / 2 - w, h.s + h.w / 2 + w, h.y - 0.16, h.y, 0, out + 0.07);
+    W.box(m, h.s - h.w / 2 - w, h.s + h.w / 2 + w, h.y - 0.16, h.y, 0, out + 0.07, 1);
   }
   if (h.key) {
     const y = h.y + h.h;

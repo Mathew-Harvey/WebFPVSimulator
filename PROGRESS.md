@@ -80573,3 +80573,15 @@ rainforest, the primids the red sea , hawaii".
 - Flown by the rig on Low, 25 s past Kwinana: no hole, 99th tick 0.5 ms. Seen: Papeete, Amsterdam, New Orleans, Zurich, Kwinana,
   Rockingham, Mandurah, Kiruna, Ulaanbaatar, Cusco.
 - check:live, check:earth, lint:boot, lint:preload pass. No new check line for this one. Not run: verify. Nobody has flown it.
+
+### 26 December, 8:48 AM (Perth): shutters without their edges
+
+- Mat at 8:36 AM: "Let's keep going then". Speed first, since old towns draw more than they did.
+- A shutter is 7 cm thick and had four edges drawn as far as the walls are drawn in the round. They, and a sill's ends, are with
+  the glazing bars now (`box`, facade.js): there near the camera on Medium and High, never on Low. That near half of what is built falls from 1125
+  to 914k triangles in Venice and 789 to 684k in Rome over sixteen squares.
+- By proxy, on Low in Venice from two spots: 297.6 to 292.9k and 270.9 to 266.8k a frame, 1.5 in a hundred, since Low draws in the
+  round only 38 m out. High would not settle in the container, so its saving in a frame is not known.
+- High on a built in card: Auto already takes such a card off High (quality.js, `integrated`), and a pilot who picks it is offered
+  one down. So nothing was cut from High for it.
+- check:live, check:earth, lint:boot, lint:preload pass. Not run: verify.

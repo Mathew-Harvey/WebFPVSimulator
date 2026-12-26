@@ -558,13 +558,17 @@ function groundOf(world, level, x0, y0) {
 function paintOf(world, ways, box, wide) {
   const out = [];
   const mine = (x, y) => x >= box[0] && x < box[2] && y >= box[1] && y < box[3];
+  /* none where the four pads and START are painted already */
+  const pads = world.spawn;
+  const clear = (x, y) => !pads || Math.hypot(pads.x - x, pads.y - y) > 7;
   for (const w of ways.filter((v) => v.w >= 8 && v.cls !== 'track')) {
     for (let i = 0; i + 1 < w.line.length; i += 1) {
       const [a, b] = [w.line[i], w.line[i + 1]];
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
       for (let k = 1; k + 2 < l; k += 6) {
-        if (mine(a[0] + d[0] * (k + 1), a[1] + d[1] * (k + 1))) {
+        const at = [a[0] + d[0] * (k + 1), a[1] + d[1] * (k + 1)];
+        if (mine(...at) && clear(...at)) {
           out.push(...ribbon([[a[0] + d[0] * k, a[1] + d[1] * k], [a[0] + d[0] * (k + 2), a[1] + d[1] * (k + 2)]], 0.16));
         }
       }
@@ -597,9 +601,7 @@ function paintOf(world, ways, box, wide) {
       }
     }
   }
-  /* none where the four pads and START are painted already */
   const spots = [];
-  const pads = world.spawn;
   const roads = ways.filter((w) => w.w >= 6.5 && w.cls !== 'motorway');
   for (const f of world.find('paths', wide)) {
     for (let i = 0; i + 1 < f.line.length; i += 1) {
@@ -616,7 +618,7 @@ function paintOf(world, ways, box, wide) {
           const t = ((a[0] - p[0]) * vy - (a[1] - p[1]) * vx) / det;
           const v = ((a[0] - p[0]) * uy - (a[1] - p[1]) * ux) / det;
           const [x, y] = [p[0] + ux * t, p[1] + uy * t];
-          if (t < 0 || t > 1 || v < 0 || v > 1 || !mine(x, y) || (pads && Math.hypot(pads.x - x, pads.y - y) < 7) || spots.some((z) => Math.hypot(z[0] - x, z[1] - y) < 5)) {
+          if (t < 0 || t > 1 || v < 0 || v > 1 || !mine(x, y) || !clear(x, y) || spots.some((z) => Math.hypot(z[0] - x, z[1] - y) < 5)) {
             continue;
           }
           spots.push([x, y]);

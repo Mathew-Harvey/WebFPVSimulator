@@ -448,6 +448,8 @@ const FAMED = [
   [-33.9205, 18.4145, 0.0025, 0.003, BRIGHTS], [12.105, -68.935, 0.008, 0.012, BRIGHTS], [18.466, -66.115, 0.005, 0.01, BRIGHTS], [10.425, -75.549, 0.007, 0.007, WARMS], [32.3, -64.78, 0.12, 0.15, ['ewPink', 'ewYellow', 'ewWhite', 'ewMint', 'ewBlush'], { lid: 'ewWhite' }],
   /* Izamal, Guanajuato, Salvador, Valparaiso, La Boca */
   [20.932, -89.018, 0.012, 0.012, ['ewYellow']], [21.017, -101.255, 0.014, 0.018, BRIGHTS], [-12.972, -38.509, 0.005, 0.005, BRIGHTS], [-33.045, -71.625, 0.014, 0.022, BRIGHTS], [-34.6385, -58.3625, 0.003, 0.003, BRIGHTS],
+  /* the French Quarter: iron lace on two floors, over the pavement */
+  [29.9585, -90.0645, 0.007, 0.008, ['ewYellow', 'ewPink', 'ewClay', 'ewMint', 'ewCream', 'ewBlush', 'ewBlue', 'ewRed'], { lace: true }],
   /* Miami Beach; Santa Fe and Taos in mud brick */
   [25.782, -80.132, 0.014, 0.006, ['ewWhite', 'ewMint', 'ewPink', 'ewYellow', 'ewBlush', 'ewWhite']], [35.68, -105.95, 0.06, 0.08, ['ewSandWall', 'ewMud', 'ewMud', 'ewBuff'], { flat: true }], [36.407, -105.573, 0.03, 0.03, ['ewSandWall', 'ewMud'], { flat: true }],
 ];
@@ -637,7 +639,7 @@ export function bookFor(place) {
     if (fame && !tall && !full.work && !isle && !['church', 'mosque', 'temple', 'mandir', 'store'].includes(full.use) && r(45) < 0.97) {
       const [, , , , walls, more = {}] = fame;
       /* over a stone ground floor too, where a book gives one */
-      Object.assign(R, { wall: pick(walls, r(46)), floors: R.floors.map((f) => ({ ...f, wall: null })) }, more.lid ? { cover: more.lid } : null, more.flat ? { roof: 'flat', eaves: 0, parapet: { h: 0.7 } } : null);
+      Object.assign(R, { wall: pick(walls, r(46)), floors: R.floors.map((f) => ({ ...f, wall: null })) }, more.lid ? { cover: more.lid } : null, more.flat ? { roof: 'flat', eaves: 0, parapet: { h: 0.7 } } : null, more.lace && r(47) < 0.7 ? { porch: { floors: 2, d: 1.7, post: 'ewIron', iron: 'ewIron', roof: 'ewSlate' }, awning: null, sign: null } : null);
     }
     if (b.low) {
       R.floors = R.floors.map(() => R.floors[Math.min(1, R.floors.length - 1)]).map((f) => ({ ...f, wall: null, rep: f.rep.filter((x) => !(x.holes ?? [])[0]?.door) }));
@@ -676,6 +678,11 @@ export function bookFor(place) {
         R.floors.forEach((f) => { f.rep = []; });
       }
       R.floors = R.floors.map((f) => ({ ...f, h: f.h * k }));
+    }
+    if (R.porch?.floors === 2) {
+      /* its deck is the first floor's, and its roof is over that */
+      const [one, two] = R.floors;
+      R.porch = two ? { ...R.porch, deck: one.h, top: one.h + two.h - 0.2 } : { ...R.porch, floors: 1, deck: one.h - 0.4 };
     }
     return R;
   };

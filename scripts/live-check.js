@@ -1094,6 +1094,22 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(out < s.h * 0.2 && top > s.h * 0.9, 'it is solid to its top and no wider than its outline', [out, top, s.h].map((v) => v.toFixed(1)).join());
 }
 
+/* a wall with a neighbour against some of it, and a house on two streets */
+{
+  const { layout } = await import('../src/maps/earth/plan.js');
+  const at = [23.139, -82.353];
+  const home = (id, x0, y0, x1, y1, h = 9) => ({ id, p: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], h });
+  const built = (buildings, land = () => 0) => layout({ live: true, at, high: 0, buildings, spawn: { x: 0, y: 0 }, sea: 0, land: { at: land }, road: [[[[-60, -8], [60, -8], [60, 0.5], [-60, 0.5]]], [[[-60, 13.5], [60, 13.5], [60, 22], [-60, 22]]]], trees: [], lamps: [], fences: [], sheds: [], yards: 0, chunk: () => 'ew', fine: () => 'nn' }, {});
+  const panes = (r, x0, x1) => [...r.S.bins.values()].reduce((t, b) => { for (let i = 0; b.mat === 'ewGlass' && i < b.pos.length; i += 9) { t += b.pos[i] > x0 && b.pos[i] < x1 && b.pos[i + 2] > -1.8 && b.pos[i + 2] < -0.9 ? 1 : 0; } return t; }, 0);
+  const alone = built([home('a', 0, 1, 40, 13)]);
+  const half = built([home('a', 0, 1, 40, 13), home('b', 14, -7, 41, 0.6)]);
+  say(panes(alone, 0, 12) > 0 && panes(half, 0, 12) > 0 && panes(half, 16, 38) < panes(alone, 16, 38) / 2, 'a wall half behind a neighbour has its windows on the other half', [panes(alone, 0, 12), panes(half, 0, 12), panes(alone, 16, 38), panes(half, 16, 38)].join());
+  /* a street at the back two metres higher than the one in front */
+  const hill = built([home('a', 0, 1, 40, 13)], (x, y) => (y > 12 ? 2 : y < 2 ? 0 : 1));
+  const low = [...hill.S.bins.values()].filter((b) => b.mat === 'ewGlass').reduce((t, b) => { for (let i = 0; i < b.pos.length; i += 3) { t = Math.min(t, b.pos[i + 2] < -12 ? b.pos[i + 1] : t); } return t; }, 99);
+  say(low > 1.3 && low < 99, 'no door or shop is half in the ground on the higher of two streets', low.toFixed(1));
+}
+
 /* the mountains of fire, and what a machine takes for a roof on one */
 {
   const at = (lat, lon, tall, seen) => {

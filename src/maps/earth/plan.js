@@ -662,9 +662,36 @@ function gridOf(list, boxOf) {
 const NOBODY = [];
 const boxOfRing = (p) => [Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1]))];
 
-function facing(b, loop, i, near, roads, steps) {
-  const p = loop[i];
-  const q = loop[(i + 1) % loop.length];
+/* A long wall in pieces, where a neighbour stands against some of it: the
+ * ends of each, from 0 to 1. Asked of three points and called one thing, a
+ * wall forty metres long was blank for a house against half of it. */
+function piecesOf(b, p, q, near) {
+  const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  if (len < 9) {
+    return WHOLE;
+  }
+  const n = [(q[1] - p[1]) / len, -(q[0] - p[0]) / len];
+  const k = Math.min(16, Math.round(len / 2.5));
+  const hid = Array.from({ length: k }, (_, i) => {
+    const t = (i + 0.5) / k;
+    return [0.4, 1.2, 2.2].some((d) => {
+      const [x, y] = [p[0] + (q[0] - p[0]) * t + n[0] * d, p[1] + (q[1] - p[1]) * t + n[1] * d];
+      return near(x, y).some((o) => o !== b && x > o.box[0] && x < o.box[2] && y > o.box[1] && y < o.box[3] && within(o.p, x, y) && o.y < b.y + 1 && o.y + o.H > b.y + 0.5);
+    });
+  });
+  const cuts = [0];
+  for (let i = 1; i < k; i += 1) {
+    const at = i / k;
+    /* a piece worth a window, and room for one on the rest of it */
+    if (hid[i] !== hid[i - 1] && (at - cuts[cuts.length - 1]) * len > 4 && (1 - at) * len > 4) {
+      cuts.push(at);
+    }
+  }
+  return cuts.length > 1 ? cuts.map((t, i) => [t, cuts[i + 1] ?? 1]) : WHOLE;
+}
+const WHOLE = [[0, 1]];
+
+function facing(b, p, q, near, roads, steps) {
   const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
   const n = [(q[1] - p[1]) / len, -(q[0] - p[0]) / len];
   let party = 0;
@@ -727,27 +754,33 @@ function lifted(S, I, y, fn) {
 
 /*
  * Where a building's ground floor is on a slope: level with the street at
- * the middle of its longest street wall, and never more than BURIED under
- * the ground at its back. Under it, down to the lowest ground it touches
+ * the middle of its longest street wall, no more than a knee under its
+ * highest one, or a door there is half in the ground, and never more than
+ * BURIED under the ground at its back. Under it, down to the lowest ground it touches
  * (`foot`, from the floor), it stands on a wall of stone.
  */
 const BURIED = 3;
+const KNEE = 0.6;
 function footing(b, land, roads) {
   const G = b.p.map((p) => land.at(...p));
+  let high = -Infinity;
   let [long, y] = [0, G.reduce((t, g) => t + g, 0) / G.length];
   b.p.forEach((p, i) => {
     const q = b.p[(i + 1) % b.p.length];
     const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
     const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     const n = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l];
-    if (l > long && [2, 4.5, 7.5, 11].some((d) => {
+    if (l > 4 && [2, 4.5, 7.5, 11].some((d) => {
       const [x, z] = [m[0] + n[0] * d, m[1] + n[1] * d];
       return roads(x, z).some((a) => inArea(a, x, z));
     })) {
-      [long, y] = [l, land.at(...m)];
+      high = Math.max(high, land.at(...m));
+      if (l > long) {
+        [long, y] = [l, land.at(...m)];
+      }
     }
   });
-  b.y = Math.max(y, Math.max(...G) - BURIED);
+  b.y = Math.max(y, high - KNEE, Math.max(...G) - BURIED);
   b.foot = Math.min(0, Math.min(...G) - b.y);
 }
 
@@ -818,9 +851,13 @@ export function layout(place, looks, only = null) {
     S.chunk = chunkName(cx, cz);
     const layers = [];
     const loops = [b.p, ...(b.holes || []).map((h) => (areaOf(h) > 0 ? [...h].reverse() : h))];
-    loops.forEach((loop) => loop.forEach((p, i) => {
+    const walls = loops.flatMap((loop) => loop.flatMap((p, i) => {
       const q = loop[(i + 1) % loop.length];
-      const f = facing(b, loop, i, near, roads, steps);
+      const at = (t) => (t === 0 ? p : t === 1 ? q : [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      return place.live && !R.work && !R.asis ? piecesOf(b, p, q, near).map(([a, e]) => [at(a), at(e)]) : [[p, q]];
+    }));
+    walls.forEach(([p, q]) => {
+      const f = facing(b, p, q, near, roads, steps);
       const from = b.home || b.front;
       if (from && f.kind !== 'party' && f.len > 0.4) {
         const out = ((p[1] - q[1]) * from[0] + (q[0] - p[0]) * from[1]) / f.len;
@@ -947,7 +984,7 @@ export function layout(place, looks, only = null) {
           I.cap('ewWhite', [c[0], 0, c[2]], [c[0], t.y, c[2]], 0.42, { kind: 'wall', name: 'column', seg: 12 });
         }
       }
-    }));
+    });
     if (b.low) {
       /* it stands clear of the ground, and is seen from under */
       for (const [q0, q1, q2] of earsOf(b.p, b.holes)) {

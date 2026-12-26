@@ -80552,3 +80552,16 @@ rainforest, the primids the red sea , hawaii".
 - Latency, by proxy: about 80 to 96k triangles a frame and 27 to 30 calls on High among the rocks, which is far less than a
   town. A few point in ring tests a tree in the worker, nothing a frame.
 - check:live (three new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 8:26 AM (Perth): blank walls, sunk doors and iron lace
+
+- A wall forty metres long in Havana, beside the take off, had no window: a wall is asked at three points what it looks at, and a
+  neighbour against half of it answered for all of it. A wall is in pieces now where a neighbour begins or ends (`piecesOf`,
+  plan.js). One in a hundred more triangles in Havana, Perth, Istanbul, Midtown and London.
+- In Cairo a door was half in the ground: a house on two streets stood level with the longer one only. Its floor is no more than
+  60 cm under the higher now, and it stands on stone on the lower.
+- No lane line runs through START and the pads. The French Quarter has its iron galleries on two floors.
+- Latency, by proxy on Low: the French Quarter 814 to 1016k triangles built over sixteen squares, the 99th tick 1.9 and 1.4 ms old and
+  new in one flight each. High there draws 974k a frame, inside 1.0 to 1.37 million. Elsewhere 1 in 100.
+- Seen: Havana, Istanbul, Perth, Cairo, Lisbon, San Francisco, Valparaiso, New Orleans, London, Moscow, Varanasi, Kyoto, Amsterdam.
+- check:live (two new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.

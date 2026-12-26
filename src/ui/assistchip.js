@@ -51,6 +51,17 @@ const CSS = `
 /* a finger wants more to press; and there Pause has two buttons beside it */
 @media (pointer: coarse) { .ac { top: 66px; right: max(12px, env(safe-area-inset-right)); } .ac button { min-width: 44px; min-height: 44px; } .ac button em { font-size: 22px; } .ac small { display: none; } }
 @media (max-height: 480px) { .ac { padding: 3px 6px 4px; } .ac .ac-all { font-size: 12px; padding: 3px 6px; } .ac b { min-width: 78px; font-size: 13px; } }
+/* on a phone, or any glass held upright, there is no room for two rows: the
+ * switch stands between the two buttons, with how much of it there is along
+ * its foot. It lay over the start lights, the tips and the gap to the best. */
+@media (pointer: coarse) and (max-height: 480px), (pointer: coarse) and (orientation: portrait) {
+  .ac { padding: 3px 6px 4px; }
+  .ac .ac-all { grid-area: 1 / 2; align-items: flex-start; min-width: 104px; padding: 6px 7px 0; font-size: 13px; }
+  .ac .ac-all + button { grid-area: 1 / 1; }
+  .ac .ac-all ~ div { grid-area: 1 / 2; align-self: end; padding-bottom: 6px; }
+  .ac .ac-all ~ div + button { grid-area: 1 / 3; }
+  .ac b { display: none; }
+}
 /* in a room the room's chip has this corner (src/net/together.js): under it */
 .has-roomchip .ac { top: 152px; }
 /* a narrow window beside something else: over the dial, clear of the score */

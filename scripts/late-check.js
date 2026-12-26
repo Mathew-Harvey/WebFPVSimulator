@@ -141,7 +141,7 @@ async function one(game, at, press, way, quick = false) {
       await page.cdp.send('Network.enable', {}, page.sessionId);
       await page.cdp.send('Network.emulateNetworkConditions', { offline: GONE, latency: GONE ? 0 : LATE_MS, downloadThroughput: -1, uploadThroughput: -1 }, page.sessionId);
     }
-    const did = await ev(`const a = ${press === '(nothing)' ? 'true' : PRESS(press)}; ${quick || GONE ? 'await new Promise((r) => { setTimeout(r, 900); });' : ''} const b = ${PRESS(out)}; return [a, b];`);
+    const did = await ev(`const a = ${press === '(nothing)' ? 'true' : PRESS(press)}; ${quick || GONE ? 'await new Promise((r) => { setTimeout(r, 900); });' : ''} const b = ${way === '(stay)' ? 'true' : PRESS(out)}; return [a, b];`);
     await sleep(GONE ? 1500 : 5000);
     const errors = page.errors.filter((e) => !/api\/|ERR_CONNECTION_REFUSED|ERR_FAILED|Failed to load resource|WebSocket/.test(e));
     return { did, seen: await page.evaluate(SEEN), errors };
@@ -154,15 +154,23 @@ for (const game of arg('game', 'surf,gt,drift,bike').split(',')) {
   for (const at of arg('at', 'cards,tracks,setup,pause,done,quad').split(',').filter((a) => a !== 'quad')) {
     const { all } = await one(game, at);
     console.log(`late: ${game}, ${at}: ${all.join(' | ')}`);
-    for (const way of OUT[at]) {
-      const alone = await one(game, at, '(nothing)', way);
-      check(`${way} by itself leads somewhere`, alone.did[1], alone.seen);
+    /* and who waits for it gets it, as on a quick line: a guard that is too
+     * eager keeps every page shut, and passed all of the above (2026-12-26) */
+    for (const way of GONE ? OUT[at] : [...OUT[at], '(stay)']) {
+      const stay = way === '(stay)';
+      const alone = stay ? null : await one(game, at, '(nothing)', way);
+      if (alone) {
+        check(`${way} by itself leads somewhere`, alone.did[1], alone.seen);
+      }
       /* (an arrow of a row, and a track on its card, fetch nothing) */
       const todo = [...new Set(all)].filter((b) => b !== way && b.length > 1 && !/Steam|(Easy|Medium|Hard)$/.test(b) && (!ONLY || new RegExp(ONLY).test(b)));
       const run = async () => {
         for (let b = todo.shift(); b !== undefined; b = todo.shift()) {
           const got = await one(game, at, b, way).catch((e) => ({ did: [true, true], seen: `threw ${e.message.slice(0, 200)}`, errors: [] }));
-          if (got.did[0] && got.did[1]) {
+          if (stay) {
+            const quick = await one(game, at, b, way, true).catch(() => got);
+            check(`${b}, and wait`, got.did[0] === quick.did[0] && got.seen === quick.seen && !got.errors.length, `${got.seen}${got.seen === quick.seen ? '' : ` where a quick line has ${quick.seen}`} ${got.errors.slice(0, 1).join('')}`);
+          } else if (got.did[0] && got.did[1]) {
             /* a button that does its own work at once (the garage, another go)
              * leads where the two lead on a quick line */
             const fast = got.seen === alone.seen ? alone : await one(game, at, b, way, true).catch(() => alone);

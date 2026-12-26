@@ -249,6 +249,15 @@ try {
   await ev("const g = document.querySelector('.gl'); if (g) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); } return 1;");
   await mount();
   await ready();
+  /* nor over another go, which puts the results out of sight and keeps them
+   * (2026-12-26); and it does open when it is asked for and waited for */
+  await ev("document.querySelector('.ride-b-all').click(); document.querySelector('#res').style.display = 'none'; return 1;");
+  await new Promise((r) => { setTimeout(r, 1200); });
+  check('nor once another go has put them out of sight', await ev("return !document.querySelector('.gl');"));
+  await ev("document.querySelector('#res').style.display = ''; document.querySelector('.ride-b-all').click(); return 1;");
+  check('and opens for whoever waits for it', await until("return Boolean(document.querySelector('.gl'));", 5000).then(() => true, () => false));
+  await ev("window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); return 1;");
+  await until("return !document.querySelector('.gl');", 5000);
   await shots('results');
   /* a word, then a phone number, then a name */
   await ev("window.__names = ['sh1t pilot', 'Call 0412345678', 'Wren Hart']; const { writePilotName } = await import('/src/share/pilot.js'); const next = window.__names; window.__names = { shift: () => { const n = next.shift(); return n ? writePilotName(n) : null; } }; document.querySelector('.ride-b-post').click(); return 1;");

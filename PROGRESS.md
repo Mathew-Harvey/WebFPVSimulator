@@ -88728,3 +88728,8 @@ line a real visit left, and with no room left to keep anything. Two faults, both
 ride, as the results are only put out of sight then and not taken away (src/share/rides.js). The check had passed the same on
 the surf, since it took a pair that could not be pressed for one that could: it is stricter now. `--gone=1` is a line that is
 dead and not slow. Latency: none.
+
+The first go at that last one kept the Leaderboard and the flag shut on every result: the box it asked for is
+`display: contents` and has no size of its own, and `check:late`, which only asks what is up after a way out, was pleased.
+`check:lists` was not. It asks the tabs now, `check:lists` holds both sides of it, and `check:late` has a third way with
+every button: press it, wait, and it has to come as it does on a quick line.

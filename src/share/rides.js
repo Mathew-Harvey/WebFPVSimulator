@@ -412,8 +412,9 @@ export function mountRideBoard({
   host.classList.add('ride-b-host');
   const gone = () => !host.isConnected;
   /* and off the screen, which it is from the press of another go: a page asked
-   * for just before that and come late lay over the ride */
-  const over = () => gone() || !host.getClientRects().length;
+   * for just before that and come late lay over the ride. (By the tabs: the
+   * host itself is display: contents, which has no box of its own.) */
+  const over = () => gone() || !tabs.getClientRects().length;
   /* as far up as the page's own buttons are tall, however the phone is held */
   const page = host.closest('.gs');
   const acts = page && page.querySelector('.gs-foot');

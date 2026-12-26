@@ -80603,3 +80603,12 @@ rainforest, the primids the red sea , hawaii".
 - A house of many corners had a flat lid: one in five in a Dallas suburb. It has a ridge to each wing (`wings`): ridged 79.6 to 98.1 in 100
   there, Los Angeles 91.7 to 99.0, Auckland 94.8 to 99.7. My first go put wings on a round house, and check:live said so; three walls in four must be square.
 - check:live (five lines new), check:earth, lint:boot, lint:preload pass. Not run: verify. Not flown.
+
+### 26 December, 9:25 AM (Perth): what the PC said of it
+
+- The owner's PC, 1920x1080, c0d75f05 against 90f557c8, each twice in turn. Built in AMD on High: Midtown 23.5 to 20.5 ms, Venice 20.7 to 18.7,
+  Perth 19.8 to 17.4, and the 99th in 100 is 2 to 6 ms lower. RTX 5080 on High: no change. The same triangles and draws, so it is the shadow lookup.
+  Still over the 16.7 ms of a 60 Hz screen: High is not smooth on that card, and Auto takes it off High. Two pictures of Midtown looked the same by eye.
+- Starts on Low on the RTX, three each, 14fbc837 then c0d75f05 then 90f557c8: Venice 6.3, 7.7, 6.3 s; New Orleans 6.6, 7.3, 6.0; Warsaw 6.3, 6.7, 6.1.
+  So the start was 0.4 to 1.4 s slower and not 2 to 4 as the entry above says: the first run of that morning was a cold one.
+- Low in Venice stays 1.17 ms on the RTX from 0.91: its fronts, wanted.

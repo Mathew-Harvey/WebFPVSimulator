@@ -3,7 +3,7 @@
  * thing in their hands. `drive()` is what scripts/gt-check.js asks its
  * questions of; on its own this prints the table.
  *
- *   node scripts/gt-hands.js --map=gtreiho [--on=pad,wheel] [--help=0,1]
+ *   node scripts/gt-hands.js --map=gtreiho [--on=pad,wheel] [--help=0,1] [--heavy=2]
  *
  * EVERY ONE GOES THROUGH THE GAME'S OWN HANDS, src/game/gt/hands.js and
  * src/input/rig.js: a pad here is a stick and two triggers with a dead place
@@ -122,7 +122,7 @@ function deviceOf(on, m) {
 
 /* One of them, round `laps` of the circuit that is up. */
 export function drive({
-  on = 'pad', kind = 'new', help = 0, car = 'shiden', laps = 2, practice = true, bots = 0, level = 0, seed = 4, habit = 0,
+  on = 'pad', kind = 'new', help = 0, car = 'shiden', laps = 2, practice = true, bots = 0, level = 0, seed = 4, habit = 0, heavy = 1,
 }) {
   const R = ring();
   const race = new Race({
@@ -190,10 +190,11 @@ export function drive({
       const k = (2 * Math.sin(clamp(away, -1.2, 1.2))) / Math.max(6, Math.hypot(tx, tz));
       const cap = m.spec.gripF * (9.81 + (0.61 * (m.spec.downF + m.spec.downR) * v * v) / m.spec.mass);
       const ask = clamp((k * v * v) / cap, -1.15, 1.15);
-      /* `habit` is who turns into a bend because it is one, whatever the
+      /* `heavy` is a thumb that does that many times as much as it needs;
+       * `habit` is who turns into a bend because it is one, whatever the
        * help is already doing about it, by that much of all there is */
       const lean = Math.abs(ask) > 0.25 ? ask * habit : 0;
-      steer = clamp((Math.abs(a) < P.near ? 0 : a * P.gain) + lean, -1, 1);
+      steer = clamp((Math.abs(a) < P.near ? 0 : a * P.gain * heavy) + lean, -1, 1);
       if (on === 'keys') {
         const dz = kind === 'new' ? 0.07 : 0.022 + (h.steer * a > 0 ? -0.008 : 0.008);
         steer = Math.abs(a) > dz ? Math.sign(a) : Math.sign(lean) * (rnd() + 0.5 < habit ? 1 : 0);
@@ -287,7 +288,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const help of arg('help', '0,1,2,3').split(',').map(Number)) {
       for (const on of arg('on', DEVICES.join()).split(',')) {
         const L = seeds.map((seed) => drive({
-          on, kind, help, seed, habit: Number(arg('habit', '0')), laps: km > 9 ? 1 : 2, car: arg('car', 'shiden'),
+          on, kind, help, seed, habit: Number(arg('habit', '0')), heavy: Number(arg('heavy', '1')), laps: km > 9 ? 1 : 2, car: arg('car', 'shiden'),
         }));
         const n = L.reduce((q, o) => q + Math.max(1, o.laps.length), 0);
         const per = (k) => (L.reduce((q, o) => q + o[k], 0) / n).toFixed(1);

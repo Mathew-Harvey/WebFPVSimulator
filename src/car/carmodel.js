@@ -55,7 +55,8 @@
  * `rimK`, how that changes for each radian it is turned, which is what lets
  * a wheel be answered between two frames. See feel().
  *
- * SETTABLE at any time: aids { abs, tc, esc, steer } each 0 to 1, `auto`
+ * SETTABLE at any time: aids { abs, tc, esc, steer } each 0 to 1, and `even`
+ * for whoever steers with a stick (hands), `auto`
  * (the gearbox changes for itself), `tow` (what is left of the air ahead,
  * 1 in the clear).
  *
@@ -133,6 +134,9 @@ function curveAt(C, rpm) {
 const NO_BOOST = {
   from: 0, full: 1, rise: 1, share: 0,
 };
+
+/* All of a stick, of the slip the front tyres hold most at. */
+const EVEN = 1.12;
 
 export class CarModel {
   constructor(spec, world = {}) {
@@ -265,6 +269,7 @@ export class CarModel {
     this.accY = 0;
     /* the side force a balance on the back tyres means, over the mass */
     this.held = 0;
+    this.eased = 0;
     /* the side force of each axle and the push along, a step ago */
     this.sideF = 0;
     this.sideR = 0;
@@ -410,8 +415,25 @@ export class CarModel {
        * more of it and winds the wheels on against it */
       const most = input.most || s.steerMost;
       const past = this.slip > most ? this.slip - most : (this.slip < -most ? this.slip + most : 0);
-      const helped = steer * reach * (1 - on) + (free + past * 2.5) * on;
-      want += (helped - want) * k;
+      if (this.aids.even) {
+        /* A STICK IS A SHARE OF WHAT THE FRONT TYRES HAVE. All of it is them a
+         * little past their best, whatever the speed and wherever the axle is
+         * going, and none of it is the wheels run round by the caster, as much
+         * of that as there is help. As an angle it was all they had by six
+         * tenths of the way, and twice that and more at the end of it: so most
+         * of the stick did nothing, and the rest of it did everything. */
+        const own = k * s.caster;
+        /* (on grass what the back tyres hold is another number every step, and
+         * the hands that listened to each of them shook the wheel by thirty
+         * degrees, fifteen times a second) */
+        this.eased += (path - this.eased) * (1 - Math.exp(-dt / 0.07));
+        const share = go * (own + (1 - own) * Math.sqrt(Math.abs(steer))) + steer * s.peakF * EVEN;
+        const calm = ((this.eased - r) * s.steerDamp * more * (1 - 0.8 * hand) + past * 2.5) * k;
+        want += (share + calm - want) * on;
+      } else {
+        const helped = steer * reach * (1 - on) + (free + past * 2.5) * on;
+        want += (helped - want) * k;
+      }
     }
     want = clamp(want, -lock, lock);
     const rate = s.steerRate * dt;

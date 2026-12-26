@@ -49,6 +49,8 @@ import { lapPath, lapRows, lapWrong, tapeWrong } from '../src/share/ridetape.js'
 import { lapOn, tapeOfLap } from '../src/share/rideghosts.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../src/car/specs-gt3.js';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
+import { Arms } from '../src/car/wheelhands.js';
+import { Rig, steerOf } from '../src/input/rig.js';
 import { VOICES } from '../src/car/carsound.js';
 import {
   Race, LEVELS, LEVELS_WERE, inOrder, slotIn, wallsOf, paceFor, stepAt, stepFor, gridOf, ROLL, GRID_GAP,
@@ -60,7 +62,7 @@ import { createRoomBots } from '../src/net/roombots.js';
 import { Driver, DRIVERS, bendOf, habitOf, laned, nothingKnown, rememberedBy, soreOf } from '../src/game/gt/driver.js';
 import { Hands, padFeel } from '../src/game/gt/hands.js';
 import {
-  AIDS, BIAS_MOST, SET, WING_MOST, setCar, winged, HELP_WERE, MANUAL, Nowhere, assist, mind, Wheel, LEAD, FEET,
+  AIDS, BIAS_MOST, SET, WING_MOST, setCar, winged, HELP_WERE, MANUAL, Nowhere, assist, mind, wildOf, Wheel, LEAD, FEET,
 } from '../src/game/gt/help.js';
 import { racePath, speedsFor } from '../src/game/gt/line.js';
 import { ADVICE, Coach } from '../src/game/gt/coach.js';
@@ -961,6 +963,154 @@ async function pad() {
   const wide = most({ steer: 0 }, 0, 0.2, 0.6, 40);
   const easy = most({ abs: 1, steer: 0 }, 0.2, 0, 0, 55);
   check('a locked wheel is in the left trigger, a spinning one in the right, and a front that is going in the light side', stop.left > 0.5 && stop.right === 0 && go.right > 0.3 && go.left === 0 && wide.weak > 0.3 && easy.left + easy.weak + easy.strong === 0, JSON.stringify([stop, go, wide, easy].map((o) => Object.values(o).map((x) => +x.toFixed(2)))));
+}
+
+/*
+ * A STICK WITH NOTHING TO HELP IT (the owner, 2026-12-26: "on controller with
+ * assists turn off the stick has too much expo sensitivy and thte wheel
+ * animaiton turns ttoo fast in a crash , its a bit crazy"). Through the game's
+ * own rig and hands: how much of what the front tyres have is asked for by how
+ * much of the stick, whether a heavy thumb gets round, and how fast the wheel
+ * is turned while nobody is turning it.
+ */
+function stick() {
+  const flat = {
+    ground: (x, z, o) => {
+      o.grip = 1;
+      o.rough = 0;
+      o.drag = 0;
+      o.kind = 'tarmac';
+    },
+  };
+  const { pad: cfg } = new Rig(null, {}).cfg;
+  const R = ring();
+  const held = (car, v, much) => {
+    const m = new CarModel(GT3_CARS[car], flat);
+    Object.assign(m.aids, AIDS[MANUAL]);
+    m.reset({ speed: v });
+    const I = {
+      throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, rim: null,
+    };
+    const W = new Wheel();
+    const c = { at: { i: 0 }, d: 0 };
+    let g = 0;
+    let n = 0;
+    let past = 0;
+    let round = 0;
+    for (let t = 0; t < 2.4; t += CAR_STEP) {
+      I.steer = steerOf(much, false, cfg.dead, cfg.curve);
+      I.throttle = Math.max(0, Math.min(1, (v - m.speed) * 0.6 + 0.2));
+      W.hold('pad', MANUAL, I, m, c, R, CAR_STEP);
+      m.step(CAR_STEP, I);
+      round = Math.max(round, Math.abs(m.slip));
+      if (t > 1.6) {
+        g += Math.abs(m.accY);
+        past += Math.max(Math.abs(m.wheels[0].slipA), Math.abs(m.wheels[1].slipA)) / m.spec.peakF;
+        n += 1;
+      }
+    }
+    return { g: g / n, past: past / n, round };
+  };
+  for (const car of ['tengu', 'raiko']) {
+    for (const kmh of [60, 120, 200]) {
+      const on = [0.25, 0.5, 0.75, 1].map((q) => held(car, kmh / 3.6, q));
+      const top = Math.max(...on.map((o) => o.g));
+      const s = on.map((o) => o.g / top);
+      const said = `${s.map((q) => `${Math.round(q * 100)}%`).join(', ')} of the bend it has, front tyres at ${on[3].past.toFixed(2)} of their best at the end`;
+      check(`${car} at ${kmh}: calm round the middle, and even from there to the end of the stick`, s[0] < 0.3 && s[1] > 0.35 && s[1] < 0.72 && s[2] > s[1] + 0.12 && s[2] < 0.97 && s[3] > 0.97, said);
+      check('and all of it is what the front tyres can use, and nobody is thrown round', on[3].past < 1.45 && on.every((o) => o.round < 0.2), said);
+    }
+  }
+  /* as much again as it needs on the stick, which is most people's thumb */
+  const [a, b] = [1, 2.2].map((heavy) => drive({
+    on: 'pad', kind: 'able', help: MANUAL, heavy, laps: MAP.real ? 1 : 2,
+  }));
+  const [ta, tb] = [a, b].map((o) => Math.min(...o.laps));
+  check('a heavy thumb is round in a tenth more than a light one, on the road', tb < ta * 1.1 && b.spins === 0 && b.off < (R.length / 1000) * 5, `${ta.toFixed(1)} and ${tb.toFixed(1)} s, ${b.off.toFixed(1)} s on the grass`);
+  /* The wheel as it is drawn, in a car thrown at the walls with the stick
+   * going slowly from side to side, and on the grass */
+  let whips = 0;
+  let top = 0;
+  let own = 0;
+  const race = new Race({
+    laps: 2, practice: true, bots: 0, level: 0, seed: 4, player: { car: 'shiden' },
+  });
+  const c = race.player;
+  const m = c.model;
+  const I = {
+    throttle: 0.6, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, rim: null,
+  };
+  const rack = m.rack();
+  Object.assign(m.aids, AIDS[MANUAL]);
+  while (race.phase === 'grid') {
+    race.step(1 / 60, I);
+  }
+  const W = new Wheel();
+  for (let k = 0; k < 12; k += 1) {
+    const i = Math.floor((k * R.n) / 12);
+    const q = Math.atan2(R.hz[i], R.hx[i]) + (k % 2 ? 1 : -1) * [0.35, 0.7, 1.1, 1.5][k % 4];
+    m.reset({
+      x: R.x[i], z: R.z[i], hx: Math.cos(q), hz: Math.sin(q), speed: [30, 45, 60][k % 3],
+    });
+    c.struck = -99;
+    c.wall = 0;
+    const arms = new Arms();
+    let was = 0;
+    let way = 0;
+    let raw = 0;
+    let n = 0;
+    for (let f = 0; f < 240; f += 1) {
+      I.steer = 0.6 * Math.sin(f / 20);
+      W.hold('pad', MANUAL, I, m, c, R, 1 / 60);
+      race.step(1 / 60, I);
+      race.events.length = 0;
+      const wild = wildOf(c, race.clock);
+      const at = arms.turn(m.steerAt * rack, 1 / 60, wild);
+      const v = (at - was) * 60;
+      was = at;
+      if (wild === 1) {
+        top = Math.max(top, Math.abs(v));
+        own = Math.max(own, Math.abs(m.steerAt * rack - raw) * 60);
+      }
+      raw = m.steerAt * rack;
+      const s = Math.abs(v) > 6 ? Math.sign(v) : 0;
+      n += s && way && s !== way ? 1 : 0;
+      way = s || way;
+    }
+    whips = Math.max(whips, n);
+  }
+  check('in a crash the wheel is turned no faster than arms turn one, nor to and fro', top < 9 && own > 30 && whips <= 12, `${((top * 180) / Math.PI).toFixed(0)} degrees a second, where the car's own is ${((own * 180) / Math.PI).toFixed(0)}, and ${whips} times to and fro in four seconds`);
+  const calm = new Arms();
+  let far = 0;
+  for (let f = 0; f < 200; f += 1) {
+    const x = 3 * Math.sin(f * 0.7);
+    far = Math.max(far, Math.abs(calm.turn(x, 1 / 60, 0) - x));
+  }
+  check('and with nothing wrong it is where the car has it, that frame', far === 0);
+  let shook = 0;
+  for (const v of [12, 35]) {
+    const i = 20;
+    const d = R.half[i] + 2.2;
+    m.reset({
+      x: R.x[i] - R.hz[i] * d, z: R.z[i] + R.hx[i] * d, hx: R.hx[i], hz: R.hz[i], speed: v,
+    });
+    let x = 0;
+    let y = 0;
+    let q = 0;
+    for (let f = 0; f < 90; f += 1) {
+      I.steer = 0.15;
+      I.throttle = 0.35;
+      W.hold('pad', MANUAL, I, m, c, R, 1 / 60);
+      race.step(1 / 60, I);
+      race.events.length = 0;
+      const z = (m.steerAt * rack * 180) / Math.PI;
+      q += f > 20 ? (z - 2 * x + y) ** 2 / 69 : 0;
+      y = x;
+      x = z;
+    }
+    shook = Math.max(shook, Math.sqrt(q));
+  }
+  check('on the grass it does not shake', MAP.real || shook < 18, `${shook.toFixed(0)} degrees from one frame to the next`);
 }
 
 /* The rivals and the one person in the race: whoever is gone by wants the place
@@ -3478,7 +3628,7 @@ async function wear() {
 }
 
 const PARTS = {
-  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, learnt, drill, pace, tape, shop, hands, plans, parked, sore, mirror, lit, rolls, settle, astray, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
+  coach, wits, wear, thrown, gravel, tyres, road, place, cars, pad, stick, learnt, drill, pace, tape, shop, hands, plans, parked, sore, mirror, lit, rolls, settle, astray, locks, duel, first, rivals, pack, grip, start, steps, rules, counts, wire, room, film,
 };
 
 if (part) {

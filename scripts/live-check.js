@@ -1176,5 +1176,23 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   say(start('service') === 60 && start('pedestrian') === 0, 'the start is on the street and not in the lane behind it', [start('service'), start('pedestrian')].join());
 }
 
+/* a pilot's own map: it starts at its own pads, and nothing that is made up
+ * stands where something was built */
+{
+  const town = (kept) => {
+    const w = new World(33.51, -112.05);
+    w.tall = (e) => e * 0.05;
+    w.face(0);
+    w.kept = kept;
+    w.tilesOf([-900, -900, 900, 900]).forEach(([i, j]) => w.give(i, j, {}));
+    [...w.tiles.values()].forEach((T) => T.ways.push({ cls: 'minor', w: 6.5, line: [[-150, 0], [150, 0]], box: [-150, -4, 150, 4] }));
+    return w;
+  };
+  const w = town([[-20, -20, 20, 20]]);
+  const s = w.begin(null, { x: 40, y: -12, deg: 90 });
+  say(s.x === 40 && s.y === -12 && s.deg === 90 && Math.abs(w.ground(40, -12)) < 0.3 && w.ground(140, -12) > 3, 'a pilot\'s map starts at its own pads, and the hills are measured from there');
+  say(!w.off(0, 0) && !w.off(19, 19) && w.off(25, 0) && town([]).off(0, 0), 'and nothing is made up where something was built');
+}
+
 console.log(failed ? `${failed} failed` : 'all pass');
 process.exit(failed ? 1 : 0);

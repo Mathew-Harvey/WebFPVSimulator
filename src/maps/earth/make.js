@@ -911,6 +911,18 @@ function stand(world, S, I, inside, level, box) {
   }
 }
 
+/* Does a line from a to b come into a box? Asked every half metre. */
+function crosses([x0, y0, x1, y1], a, b) {
+  const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2) || 1;
+  for (let i = 0; i <= n; i += 1) {
+    const [x, y] = [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n];
+    if (x > x0 && x < x1 && y > y0 && y < y1) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /* A part of a leaf: [whole, flat, fine, solid]. */
 function part(world, box, gfx, flat = Infinity) {
   const mid = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
@@ -944,8 +956,8 @@ function part(world, box, gfx, flat = Infinity) {
     ],
     trees: real ? clear(real).filter(([x, y]) => !cars.some((c) => Math.hypot(c.x - x, c.y - y) < 2.6) && !drives.some((q) => inRing(q, x, y))) : [...woods, ...clear(kerbs.trees), ...clear(blocksHere.flatMap((b) => b.trees))],
     lamps: clear(kerbs.lamps),
-    fences: blocksHere.flatMap((b) => b.fences.filter((f) => inside(...f.a))),
-    sheds: blocksHere.flatMap((b) => b.sheds.filter((s) => inside(...s.p[0]))),
+    fences: blocksHere.flatMap((b) => b.fences.filter((f) => inside(...f.a) && !world.kept.some((k) => crosses(k, f.a, f.b)))),
+    sheds: blocksHere.flatMap((b) => b.sheds.filter((s) => inside(...s.p[0]) && !world.kept.some((k) => s.p.some(([x, y]) => x > k[0] && x < k[2] && y > k[1] && y < k[3])))),
     yards: Infinity,
     chunk: () => 'ew',
     fine: () => 'nn',

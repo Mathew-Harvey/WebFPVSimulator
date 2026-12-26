@@ -765,6 +765,7 @@
     'src/trackbuilder/clone.js',
     'src/trackbuilder/community.js',
     'src/trackbuilder/cube.js',
+    'src/trackbuilder/earthground.js',
     'src/trackbuilder/edit3d.js',
     'src/trackbuilder/elements.js',
     'src/trackbuilder/faces.js',

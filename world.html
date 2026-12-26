@@ -86,6 +86,8 @@
       #card .near { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
       #card .near:empty { display: none; }
       #card .near button { border-width: 2.5px; font-size: 13px; padding: 5px 9px; }
+      #card .near .built { background: var(--mint); }
+      #card .build[hidden] { display: none; }
       #card .row { display: flex; gap: 10px; }
       #card button { border: 4px solid var(--ink); font: inherit; font-weight: 900; padding: 11px 16px; cursor: pointer; background: var(--paper); color: var(--ink); }
       #card .fly { flex: 1; background: var(--mint); font-size: 18px; }
@@ -123,7 +125,7 @@
       <p class="where"></p>
       <p class="note"></p>
       <div class="near" aria-label="Towns close by"></div>
-      <div class="row"><button type="button" class="fly">Fly here</button><button type="button" class="shut">Close</button></div>
+      <div class="row"><button type="button" class="fly">Fly here</button><button type="button" class="build">Build here</button><button type="button" class="shut">Close</button></div>
     </section>
     <footer><a class="back" href="./index.html">Back to the game</a><span id="credit">Map data: Natural Earth</span></footer>
     <canvas id="dive" aria-hidden="true"></canvas>

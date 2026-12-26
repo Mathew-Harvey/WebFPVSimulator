@@ -111,7 +111,7 @@ import { makeStfMark } from '../../art/stf.js';
 import { makePartnerMark, signAspect } from '../../art/partnermark.js';
 import { PARTNERS, MAP_ONLY_PARTNERS, PATRON_MAP_BRANDS, shownOn } from '../../partners/roster.js';
 import {
-  seatDocument, groundUnder, topUnder, indexTops, PLATFORM_REACH, balloonChaseOf,
+  placeDocument, seatDocument, groundUnder, topUnder, indexTops, PLATFORM_REACH, balloonChaseOf,
 } from './place.js';
 import { starterMap } from './starter.js';
 import { lookOf, kitLook, paintLights, paintSky, paintPost, skyLook } from './looks.js';
@@ -1410,6 +1410,12 @@ export async function buildMap(shell, onProgress, options) {
    * Silent, and what is stored is not touched. */
   const chosen = chooseDocument(opts);
   const { doc, repairs } = normalize(chosen.raw);
+  /* A map with a place on Earth is flown there, by the world that is made as
+   * it is flown, which comes back here for what the pilot built. */
+  if (doc.place && !opts.extra) {
+    const { buildPlaced } = await import('../earth/anywhere.js');
+    return buildPlaced(shell, onProgress, options, { doc, source: chosen.source });
+  }
   /* A map with something of its own baked into the simulator (../specials.js,
    * the Infinity Loops stickers) wears it whatever copy of it this is, so it
    * goes in before anything is placed. A sheet that cannot be fetched leaves
@@ -1419,7 +1425,12 @@ export async function buildMap(shell, onProgress, options) {
   } catch (e) {
     console.error('specials: nothing baked in on this map', e);
   }
-  const { placed } = seatDocument(doc);
+  let { placed } = seatDocument(doc);
+  if (opts.lift) {
+    /* on real ground, each piece at the height of what is under it */
+    opts.lift(doc);
+    placed = placeDocument(doc);
+  }
   /* A structure the map brings of its own (src/maps/house/), after the
    * document is seated and before anything reads what was placed. */
   const extra = opts.extra ?? null;

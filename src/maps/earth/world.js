@@ -186,6 +186,9 @@ export class World {
     this.seed = `${lat.toFixed(4)},${lon.toFixed(4)}`;
     this.sea = 0;
     this.spawn = null;
+    /* boxes of the plan a pilot built something in: nothing made up, and no
+     * tree or parked car, stands in one */
+    this.kept = [];
     this.raw = new Map();
     this.tiles = new Map();
     this.chunks = new Map();
@@ -1750,7 +1753,7 @@ export class World {
 
   /* Clear of the start. */
   off(x, y, by = 9) {
-    return !this.spawn || Math.hypot(x - this.spawn.x, y - this.spawn.y) > by;
+    return (!this.spawn || Math.hypot(x - this.spawn.x, y - this.spawn.y) > by) && !this.kept.some((b) => holds(b, x, y));
   }
 
   /*
@@ -1760,7 +1763,13 @@ export class World {
    * nearest famous thing, where no house stands close in front of it. The way
    * round the back of a block is taken only where no street is near.
    */
-  begin(look = null) {
+  begin(look = null, seat = null) {
+    if (seat) {
+      /* a map's own start pads say where */
+      this.sea = this.node(Math.round(seat.x / CELL), Math.round(seat.y / CELL));
+      this.spawn = { x: seat.x, y: seat.y, deg: seat.deg, raft: false };
+      return this.spawn;
+    }
     const box = [-420, -420, 420, 420];
     const about = this.buildings([-190, -190, 190, 190], 60);
     const houses = about.map((b) => grown(b.box, 2));

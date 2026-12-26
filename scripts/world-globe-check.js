@@ -96,6 +96,13 @@ say('a new map moves nobody', later.slice(0, 249).filter((h, i) => h.lat !== pla
 const club = pilotHomes({ tracks: [...Array.from({ length: 12 }, (_, i) => ({ id: `w${i}`, name: `WCMRC Round ${i}`, publishedUtc: `2026-02-${10 + i}` })), { id: 'x', name: 'Another club', publishedUtc: '2026-01-01' }] });
 say('a club\'s courses stand round its field, on land, and nobody else\'s do', club.filter((h) => (h.id === 'x') === (h.where === CLUBS[0].where) || (h.id !== 'x' && (!dry(h.lat, h.lon) || Math.hypot(h.lat - CLUBS[0].at[0], h.lon - CLUBS[0].at[1]) > 1))).map((h) => h.id));
 
+/* and one its pilot put on Earth is there, exactly, and moves no other */
+const put = pilotHomes({ maps: [...made.slice(0, 250), { id: 'here', name: 'My street', publishedUtc: '2020-01-01', place: { lat: 36.742, lon: -5.167, name: 'Ronda' } }], tracks: made.slice(250) });
+const here = put.find((h) => h.id === 'here');
+say('a map its pilot put on Earth is pinned at that very spot, and moves nobody', [
+  ...(here.placed && here.lat === 36.742 && here.lon === -5.167 && here.where === 'Ronda' && here.link.mapshare === 'here' ? [] : ['here']),
+  ...put.filter((h) => h.id !== 'here').filter((h, i) => h.lat !== placed[i].lat || h.lon !== placed[i].lon).map((h) => h.id)]);
+
 /* the towns, read as the page reads them, from the disk */
 globalThis.fetch = async (url) => (existsSync(url) ? { ok: true, json: async () => JSON.parse(readFileSync(url, 'utf8')) } : { ok: false, status: 404 });
 const towns = new Towns();

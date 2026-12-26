@@ -94,7 +94,7 @@ const whole = (q) => {
 };
 
 export class Stream {
-  constructor(lat, lon, level, look = null) {
+  constructor(lat, lon, level, look = null, own = null) {
     this.seen = SEEN[level] || SEEN.high;
     this.worker = new Worker(new URL('./builder.js', import.meta.url), { type: 'module' });
     this.nodes = new Map();
@@ -138,7 +138,7 @@ export class Stream {
       };
       this.worker.onerror = (e) => no(new Error(e.message || 'the world could not be built'));
     });
-    this.worker.postMessage({ start: { lat, lon, look, gfx: level } });
+    this.worker.postMessage({ start: { lat, lon, look, gfx: level, own } });
   }
 
   /* The card's side of it: `look` the maps' one material for coloured

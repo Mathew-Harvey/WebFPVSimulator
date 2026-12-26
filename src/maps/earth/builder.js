@@ -174,7 +174,7 @@ async function ready(box) {
   await Promise.all(jobs);
 }
 
-async function start({ lat, lon, look, gfx: g }) {
+async function start({ lat, lon, look, gfx: g, own = null }) {
   gfx = g;
   began = performance.now();
   world = new World(lat, lon);
@@ -185,15 +185,83 @@ async function start({ lat, lon, look, gfx: g }) {
   opened().catch(() => {});
   [shape] = JSON.parse(new TextDecoder().decode(await fetched(SOURCE))).tiles;
   const first = await Promise.all(world.tilesOf([-480, -480, 480, 480]).map(async ([i, j]) => [i, j, await tile(i, j)]));
-  world.face(world.grainOf(first));
+  /* a pilot's own map keeps the turn it was built at */
+  world.face(own && Number.isFinite(own.turn) ? own.turn : world.grainOf(first));
+  world.kept = own ? own.kept : [];
   first.forEach((t) => world.give(...t));
   await ready([-420, -420, 420, 420]);
-  const spawn = world.begin(look);
+  if (own) {
+    const xs = own.spots.map((p) => p[0]);
+    const ys = own.spots.map((p) => p[1]);
+    await ready([Math.min(-420, ...xs), Math.min(-420, ...ys), Math.max(420, ...xs), Math.max(420, ...ys)]);
+  }
+  const spawn = world.begin(look, own && own.seat);
   const high = world.buildings([-80, -80, 80, 80]).reduce((t, b) => Math.max(t, b.h), 0);
-  return { spawn, turn: world.turn, sea: world.sea, high, snow: world.snow(0, 0), far: landOf(world.at).far, scale: 1 / (world.m * world.n) };
+  return { spawn, turn: world.turn, sea: world.sea, high, snow: world.snow(0, 0), grounds: own ? own.spots.map((p) => world.ground(...p)) : [], far: landOf(world.at).far, scale: 1 / (world.m * world.n) };
+}
+
+/*
+ * FOR THE BUILDER (src/trackbuilder/earthground.js): the ground of one map,
+ * laid flat, since a plan is, with what stands on it as a slow computer flies
+ * it, and the outlines for the drawing from above.
+ */
+async function plan({ lat, lon, turn, reach }) {
+  gfx = 'low';
+  /* nobody is waiting to fly, so what is late is waited for */
+  began = performance.now() + 6000;
+  world = new World(lat, lon);
+  near = { need: async () => {}, forget() {} };
+  world.tall = () => 0;
+  /* nobody takes off here, so nothing is kept clear for them */
+  world.spawn = { x: 1e7, y: 1e7, deg: 0 };
+  opened().catch(() => {});
+  [shape] = JSON.parse(new TextDecoder().decode(await fetched(SOURCE))).tiles;
+  const first = await Promise.all(world.tilesOf([-480, -480, 480, 480]).map(async ([i, j]) => [i, j, await tile(i, j)]));
+  const way = Math.round((Number.isFinite(turn) ? turn : world.grainOf(first)) * 1000) / 1000;
+  world.face(way);
+  first.forEach((t) => world.give(...t));
+  const box = [-reach, -reach, reach, reach];
+  await ready(box);
+  const squares = [];
+  const size = LEAF;
+  const n = Math.ceil(reach / size);
+  for (let i = -n; i < n; i += 1) {
+    for (let j = -n; j < n; j += 1) {
+      const { tiers } = make(world, 0, i, j, gfx);
+      const all = Object.keys(tiers).filter((t) => t === 'g' || t.startsWith('mm')).map((t) => tiers[t]);
+      const one = (name) => {
+        const out = new all[0][name].constructor(all.reduce((sum, t) => sum + t[name].length, 0));
+        let at = 0;
+        for (const t of all) {
+          out.set(t[name], at);
+          at += t[name].length;
+        }
+        return out;
+      };
+      squares.push({ x: i * size, y: j * size, pos: one('pos'), normal: one('normal'), color: one('color') });
+    }
+  }
+  const lines = (kind) => world.find(kind, box).map((w) => ({ line: w.line, w: w.w }));
+  return {
+    turn: way,
+    squares,
+    ways: lines('ways'),
+    paths: lines('paths'),
+    houses: world.buildings(box, 0).filter((b) => !b.low).map((b) => ({ p: b.p, home: Boolean(b.home) })),
+    water: world.find('water', box).map((f) => f.rings),
+  };
 }
 
 self.onmessage = async ({ data }) => {
+  if (data.plan) {
+    try {
+      const got = await plan(data.plan);
+      self.postMessage({ planned: got }, got.squares.flatMap((s) => [s.pos.buffer, s.normal.buffer, s.color.buffer]));
+    } catch (e) {
+      self.postMessage({ failed: String(e && e.message ? e.message : e) });
+    }
+    return;
+  }
   if (data.flying) {
     flying = performance.now();
     self.postMessage({ took, late: late.length });

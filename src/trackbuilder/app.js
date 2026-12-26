@@ -38,7 +38,7 @@ import { LETTER_DEFAULT, letterOf } from '../props/letters.js';
 import { styleOf as propStyleOf, tiltOf } from '../props/types.js';
 import {
   createTrack, createElement, deepClone, deserialize, duplicateTrack,
-  elementById, kindOf, normalize, startPadsOf, touch,
+  elementById, kindOf, normalize, placeOf, startPadsOf, touch,
   aperturesOf, toPlain, logosOf, brandingBytes, newLogoId, dressOrder, setSideBuilt, setPoleBuilt,
   LOGO_SLOTS, BRANDING_MAX_CHARS, expandGroups, letterLayoutOf, setLetter,
 } from './model.js';
@@ -112,6 +112,7 @@ import {
   View2D, boardPlanOf, planShapeOf, snapYaw, turnsOf, offCompass, QUARTER_TURN,
 } from './view2d.js';
 import { View3D } from './view3d.js';
+import { EarthGround } from './earthground.js';
 import { Panels } from './ui.js';
 import { RAD, wrapAngle } from './geometry.js';
 import { isRoomType } from '../props/room.js';
@@ -756,6 +757,21 @@ export class App {
     this.activeNode = null;
     this.roadSaid = new Set();
 
+    /* The real streets under a map that has a place on Earth. The turn they
+     * lie at is kept the first time they are read: see placeOf. */
+    this.earth = new EarthGround((got) => {
+      const place = placeOf(this.doc);
+      if (got && place && place.turn === undefined) {
+        this.doc.place = { ...place, turn: got.turn };
+        this.autosaver.schedule(this.doc);
+      }
+      if (!got) {
+        this.toast('The streets could not be fetched. What you build is still kept at this place. Try again under Plot.');
+      }
+      this.panels.renderAll();
+      this.view3d.markDirty();
+      this.requestDraw();
+    });
     this.view2d = new View2D(nodes.canvas2d, this);
     this.view3d = new View3D(nodes.canvas3d, this);
     this.panels = new Panels(this, nodes);
@@ -1180,6 +1196,33 @@ export class App {
   }
 
   /*
+   * BUILD HERE, from the globe: ?at=latitude,longitude and ?place=its name
+   * start a map that stands there (placeOf in ./model.js), and what was on
+   * the canvas goes into Load. The plot is a few houses across. The two come
+   * out of the address once read, as ?mapshare= does.
+   */
+  adoptPlace() {
+    const q = new URLSearchParams(window.location.search);
+    const [lat, lon] = (q.get('at') || '').split(',').map((v) => (v.trim() ? Number(v) : NaN));
+    const fresh = newMap();
+    const place = placeOf({ mode: 'freestyle', place: { lat, lon, name: q.get('place') || '' } });
+    if (!place) {
+      return;
+    }
+    dropUrlParams('at', 'place');
+    fresh.place = place;
+    fresh.field.width = 240;
+    fresh.field.depth = 240;
+    const seated = this.seatedFor(fresh);
+    const was = placeOf(seated);
+    if (was && was.lat === place.lat && was.lon === place.lon) {
+      this.toast(`You are already building here: "${seated.name}".`);
+      return;
+    }
+    this.startBlank(fresh, `A new map at ${place.name || 'this place'}. The streets are on their way.`);
+  }
+
+  /*
    * A PUBLISHED MAP FROM THE BOARD, as ?mapshare=id: its Remix in the
    * builder, which also carries ?mode=freestyle so restore() has already
    * opened the map canvas.
@@ -1488,6 +1531,7 @@ export class App {
      * is what tells them, so it happens on every edit. pathVisible now means
      * only what it says, whether the line is painted on the canvas.
      */
+    this.earth.seat(this.doc);
     this.rebuildPath();
     this.panels.renderAll();
     this.updateTopBar();
@@ -3935,9 +3979,9 @@ export class App {
    * not be kept nothing changes, and the toast says that instead. Returns
    * whether the blank canvas opened.
    */
-  startBlank() {
-    const map = docModeOf(this.doc) === 'freestyle';
-    const fresh = map ? newMap() : createTrack(undefined, newTrackClass());
+  startBlank(given = null, words = '') {
+    const map = docModeOf(given ?? this.doc) === 'freestyle';
+    const fresh = given ?? (map ? newMap() : createTrack(undefined, newTrackClass()));
     const seated = this.seatedFor(fresh);
     let said = '';
     if (!isEmptyCanvas(seated)) {
@@ -3951,7 +3995,7 @@ export class App {
         : `"${seated.name}" is in Load.`;
     }
     /* Kept already, so loadDocument is told so rather than keeping it twice. */
-    return this.loadDocument(fresh, [map ? `New map, on a ${groundOf('freestyle').words}.` : 'New track.', said].filter(Boolean).join(' '), { ok: true, said: '' });
+    return this.loadDocument(fresh, [words || (map ? `New map, on a ${groundOf('freestyle').words}.` : 'New track.'), said].filter(Boolean).join(' '), { ok: true, said: '' });
   }
 
   newTrack() {
@@ -5560,6 +5604,13 @@ export class App {
       ? 'This map is already on the board. Updating it puts this version up in its place.'
       : 'The public board keeps a copy of this map, sponsor prints included, and draws its card from the pieces on it. Anybody can fly it from there.';
     body.append(help);
+    const place = placeOf(this.doc);
+    if (place) {
+      const warn = document.createElement('p');
+      warn.className = 'tb-help tb-place-warn';
+      warn.textContent = `This map stands on Earth${place.name ? ` at ${place.name}` : ''}. It is pinned to the globe there, and everybody can see exactly where it is. If that is where you or anybody else lives, only publish it if they are happy for the whole world to know. To publish it without a place, take it off Earth under Plot first.`;
+      body.append(warn);
+    }
 
     const field = (label, input) => {
       const row = document.createElement('div');

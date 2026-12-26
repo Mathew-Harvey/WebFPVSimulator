@@ -61,31 +61,35 @@ export function pilotHomes({ maps = [], tracks = [] }, board = '') {
   const all = [...maps.map((m) => ({ ...m, kind: 'map' })), ...tracks.map((t) => ({ ...t, kind: 'track' }))]
     .filter((m) => m && m.id && m.name)
     .sort((a, b) => String(a.publishedUtc).localeCompare(String(b.publishedUtc)) || (a.id < b.id ? -1 : 1));
+  /* where its pilot put it, and only a map can be put anywhere */
+  const placed = (m) => m.kind === 'map' && m.place && Number.isFinite(m.place.lat) && Number.isFinite(m.place.lon);
   const pin = (m, lat, lon, where) => ({
     id: m.id,
     pilot: true,
     name: String(m.name),
     note: `Built by ${m.author || 'a pilot'}.`,
-    thumb: m.hasThumb ? `${board}/api/${m.kind}s/${encodeURIComponent(m.id)}/thumb?v=${encodeURIComponent(m.thumbUtc || '')}` : '',
+    /* its little picture, or the one a link to it shows */
+    thumb: m.hasThumb || m.hasCard ? `${board}/api/${m.kind}s/${encodeURIComponent(m.id)}/${m.hasThumb ? 'thumb' : 'card'}?v=${encodeURIComponent((m.hasThumb ? m.thumbUtc : m.cardUtc) || '')}` : '',
     lat,
     lon,
     where,
     link: m.kind === 'map' ? { map: 'built', mapshare: m.id } : { map: 'custom', share: m.id },
   });
   /* a club's first course is on its field and the rest fan out inland */
-  const club = CLUBS.flatMap((c) => all.filter((m) => clubOf(m) === c).map((m, n) => {
+  const club = CLUBS.flatMap((c) => all.filter((m) => !placed(m) && clubOf(m) === c).map((m, n) => {
     const r = 0.25 * Math.sqrt(n);
     const a = ((n * 0.618) % 1 - 0.5) * 2.6;
     return pin(m, c.at[0] + Math.sin(a) * r, c.at[1] + Math.cos(a) * r, c.where);
   }));
-  const rest = all.filter((m) => !clubOf(m)).slice(0, ISLES.length * EACH).map((m, i) => {
+  const own = all.filter(placed).map((m) => ({ ...pin(m, m.place.lat, m.place.lon, String(m.place.name || '')), placed: true }));
+  const rest = all.filter((m) => !placed(m) && !clubOf(m)).slice(0, ISLES.length * EACH).map((m, i) => {
     const [lat, lon] = ISLES[Math.floor(i / EACH)];
     const n = i % EACH;
     const r = 0.3 * Math.sqrt(n);
     const a = n * 2.39996;
     return pin(m, lat + Math.sin(a) * r, lon + Math.cos(a) * r, NAME);
   });
-  return [...club, ...rest];
+  return [...own, ...club, ...rest];
 }
 
 /* Is a point on one of the islands that are ours? */

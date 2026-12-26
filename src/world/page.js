@@ -141,7 +141,7 @@ async function start() {
       if (!seen) {
         continue;
       }
-      if (near && !p.home.pilot) {
+      if (near && (!p.home.pilot || p.home.placed)) {
         clear(p, dots);
       }
       const small = p !== chosen && kept.some((q) => Math.abs(q.at.x - p.at.x) < 74 && Math.abs(q.at.y - p.at.y) < 66);
@@ -288,14 +288,32 @@ async function start() {
   async function neighbours(home) {
     const row = $('.near', card);
     row.replaceChildren();
-    if (!home.found || home.look) {
+    if (!home.found) {
+      return;
+    }
+    /* what pilots have built close by, first */
+    await askPilots();
+    if (!chosen || chosen.home !== home) {
+      return;
+    }
+    const built = pins.filter((p) => p.home.placed && Math.hypot(p.home.lat - home.lat, (p.home.lon - home.lon) * Math.cos((home.lat * Math.PI) / 180)) < 0.1).slice(0, 4).map((p) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'built';
+      b.dataset.i18n = 'off';
+      b.textContent = p.home.name;
+      b.addEventListener('click', () => pick(p));
+      return b;
+    });
+    row.replaceChildren(...built);
+    if (home.look) {
       return;
     }
     await towns.around(home.lat, home.lon, 1.5);
     if (!chosen || chosen.home !== home) {
       return;
     }
-    row.replaceChildren(...towns.nearest(home.lat, home.lon, 60).filter((t) => t.away < 150 && t.name !== home.name && (t.away > 3 || t.size > 2))
+    row.replaceChildren(...built, ...towns.nearest(home.lat, home.lon, 60).filter((t) => t.away < 150 && t.name !== home.name && (t.away > 3 || t.size > 2))
       .sort((a, b) => a.away / (1 + a.size) - b.away / (1 + b.size)).slice(0, 5).map((t) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -309,6 +327,7 @@ async function start() {
   /* THE CARD. */
   const card = $('#card');
   let searched = false;
+  let warned = false;
   const creditOf = () => ['Map data: Natural Earth.', towns.known || towns.names.size ? 'Towns: GeoNames.' : '', searched ? 'Search: © OpenStreetMap contributors.' : ''].filter(Boolean).join(' ');
   function pick(pin) {
     if (chosen) {
@@ -325,12 +344,17 @@ async function start() {
     const { home } = pin;
     const img = $('img', card);
     img.hidden = !home.id || (home.pilot && !home.thumb);
-    img.src = home.id ? home.thumb || `assets/thumbs/${home.id}.jpg` : '';
+    img.src = home.thumb || (home.id && !home.pilot ? `assets/thumbs/${home.id}.jpg` : '');
     card.hidden = false;
     letter($('h2', card), home.name, 30, '#e8a8b8', 320);
     $('.where', card).textContent = home.where;
     $('.note', card).textContent = home.note;
     $('.fly', card).hidden = !home.id && !home.found;
+    /* any place that is not a map already, and a pilot's map to add to */
+    warned = false;
+    const mine = home.link && home.link.mapshare;
+    $('.build', card).hidden = !(home.found || mine);
+    $('.build', card).textContent = mine ? tr('Add to it') : tr('Build here');
     touched = performance.now();
     globe.go(home.lat, home.lon, Math.min(globe.want.far, 1.85));
     neighbours(home);
@@ -343,6 +367,22 @@ async function start() {
     }
   });
   $('.fly', card).addEventListener('click', () => dive(chosen.home));
+  /* BUILD HERE: the builder, on this very spot. Said first, in the card:
+   * a map there is on the globe for everybody once it is published. A
+   * pilot's map opens as a copy, at the place it stands. */
+  $('.build', card).addEventListener('click', () => {
+    const { home } = chosen;
+    if (home.found && !warned) {
+      warned = true;
+      $('.note', card).textContent = tr('When you publish a map here, everybody can see exactly where it is. Do not build at a home unless the people who live there are happy for the whole world to find it.');
+      $('.build', card).textContent = tr('Yes, build here');
+      return;
+    }
+    const q = new URLSearchParams(home.found
+      ? { mode: 'freestyle', at: `${home.lat.toFixed(5)},${home.lon.toFixed(5)}`, place: home.name.slice(0, 60) }
+      : { mode: 'freestyle', mapshare: home.link.mapshare });
+    window.location.href = `./src/trackbuilder/index.html?${q}`;
+  });
 
   /* THE DIVE: down through the clouds, ink lines closing in, and the paper
    * goes white where the map's own loading screen takes over. */

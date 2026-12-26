@@ -32,6 +32,10 @@ import { indexTops } from '../built/tops.js';
 import { sunOver, sunOffset } from './sun.js';
 import { CREDIT } from './live.js';
 import { RAFT, documentOf } from './start.js';
+import { ELEMENTS } from '../../trackbuilder/elements.js';
+import { startPadsOf } from '../../trackbuilder/model.js';
+import { seatDocument, supportsFor } from '../built/place.js';
+import { placedPartsOf, planBounds } from '../../props/catalog.js';
 import { Stream } from './stream.js';
 
 /* How far the air closes over, metres, and where it starts to. */
@@ -238,18 +242,78 @@ ${at}`);
   }
 }
 
+/* A pilot's map with no pads of its own starts where the world would. */
+function withStart({ doc, seat }, start) {
+  if (seat) {
+    return doc;
+  }
+  const { elements: [pads] } = documentOf('', start);
+  const [hw, hd] = [doc.field.width / 2, doc.field.depth / 2];
+  return { ...doc, elements: [...doc.elements, { ...pads, id: 'el-start-made', position: { x: start.x + hw, y: hd - start.z, z: pads.position.z } }] };
+}
+
 /* At sea a pilot starts from a raft this high off the water. */
 const raftOf = (s) => [s.x - 5, 0, s.z - 5, s.x + 5, RAFT, s.z + 5];
 
-export async function buildAnywhere(shell, onProgress, options, asked) {
+/*
+ * A PILOT'S OWN MAP, AT ITS PLACE (`place`, src/trackbuilder/model.js). The
+ * middle of its field is the middle of this world, and its axes are the
+ * plan's, so a piece stands on the street it was put on in the builder. The
+ * builder's ground is flat and this one is not: each piece is lifted to the
+ * ground under it, and one that stands on another goes up with that one.
+ */
+export async function buildPlaced(shell, onProgress, options, { doc, source }) {
+  const { place } = doc;
+  const own = JSON.parse(JSON.stringify(doc));
+  /* a road is laid flat and would be under one end of a hill */
+  own.elements = own.elements.filter((e) => !['road', 'vehicle'].includes(ELEMENTS[e.type] && ELEMENTS[e.type].kind));
+  own.scene = { ...own.scene, time: 'noon' };
+  const { placed } = seatDocument(own);
+  const under = supportsFor(own, placed);
+  const byId = new Map(own.elements.map((e) => [e.id, e]));
+  const foot = (e) => {
+    let at = e;
+    for (let k = 0; at.position.z > 0.05 && k < own.elements.length; k += 1) {
+      const on = under.under(at.position.x, at.position.y, at.position.z, at.id);
+      if (!on || on.on === at.id || !byId.has(on.on)) {
+        break;
+      }
+      at = byId.get(on.on);
+    }
+    return at;
+  };
+  const [w, d] = [own.field.width / 2, own.field.depth / 2];
+  const pads = startPadsOf(own);
+  const kept = own.elements.filter((e) => ELEMENTS[e.type]).map((e) => {
+    /* the box round it as it is turned; one with no parts is its own spot */
+    const b = planBounds(placedPartsOf(e));
+    const [c, s] = [Math.cos(e.yaw || 0), Math.sin(e.yaw || 0)];
+    const P = [[b.x0, -b.z0], [b.x1, -b.z0], [b.x1, -b.z1], [b.x0, -b.z1]].map(([x, y]) => [e.position.x - w + x * c - y * s, e.position.y - d + x * s + y * c]);
+    const [xs, ys] = [P.map((p) => p[0]), P.map((p) => p[1])];
+    return [Math.min(...xs) - 3, Math.min(...ys) - 3, Math.max(...xs) + 3, Math.max(...ys) + 3];
+  });
+  const map = await buildAnywhere(shell, onProgress, options, { lat: place.lat, lon: place.lon, look: null, name: own.name }, {
+    doc: own,
+    turn: place.turn,
+    seat: pads ? { x: pads.position.x - w, y: pads.position.y - d, deg: ((pads.yaw || 0) * 180) / Math.PI } : null,
+    kept,
+    spots: own.elements.map((e) => { const f = foot(e); return [f.position.x - w, f.position.y - d]; }),
+  });
+  map.id = 'built';
+  map.source = source;
+  map.place = place;
+  return map;
+}
+
+export async function buildAnywhere(shell, onProgress, options, asked, own = null) {
   const level = qualityFor(options && options.quality).id;
-  const stream = new Stream(asked.lat, asked.lon, level, asked.look);
+  const stream = new Stream(asked.lat, asked.lon, level, asked.look, own && { turn: own.turn, seat: own.seat, kept: own.kept, spots: own.spots });
   let began = null;
   try {
     began = await stream.start;
   } catch (e) {
     stream.dispose();
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && !own) {
       console.warn('earth: the place did not load', e);
       return backToGlobe(asked);
     }
@@ -276,7 +340,9 @@ export async function buildAnywhere(shell, onProgress, options, asked) {
     chunkOf: () => 'start',
   };
   const sunAt = sunOffset(afternoon([asked.lat, asked.lon]), began.turn);
-  const map = await buildBuilt(shell, onProgress, { ...(options || {}), document: documentOf(asked.name, start), extra, sunAt, sunLook: { dir: sunAt }, sponsorMarks: false, markSpots: [] });
+  const map = await buildBuilt(shell, onProgress, { ...(options || {}), document: own ? withStart(own, start) : documentOf(asked.name, start), extra, sunAt,
+    ...(own ? { lift: (doc) => { const up = new Map(own.doc.elements.map((e, i) => [e.id, began.grounds[i]])); doc.elements.forEach((e) => { e.position.z += up.get(e.id) || 0; }); } } : {}),
+    sunLook: { dir: sunAt }, sponsorMarks: false, markSpots: [] });
   houseInk(map.post);
   map.id = 'earth';
   map.source = 'earth';
@@ -323,8 +389,8 @@ export async function buildAnywhere(shell, onProgress, options, asked) {
   stream.onFar({ snow: began.snow, far: began.far });
   stream.horizon(far, map.scene);
 
-  const own = indexTops(map.colliders.count ? stream.kept.filter((k) => k[1]).map((k) => ({ box: k.slice(2, 8) })) : []);
-  map.height = (x, z, fromY, cgY) => stream.height(x, z, fromY, cgY, own);
+  const tops = indexTops(map.colliders.count ? stream.kept.filter((k) => k[1]).map((k) => ({ box: k.slice(2, 8) })) : []);
+  map.height = (x, z, fromY, cgY) => stream.height(x, z, fromY, cgY, tops);
   map.solidTurn = () => stream.turn;
   await stream.ready(new THREE.Vector3(start.x, 2, start.z));
   window.__ahead = () => stream;

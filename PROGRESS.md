@@ -80620,3 +80620,26 @@ rainforest, the primids the red sea , hawaii".
 - Flats and shops in Florida and California are rendered too, and few are brick. Paint only: the triangles are the same.
 - **What went wrong:** the first of it left a red parapet round a cream block in Tampa.
 - check:live (two lines new), check:earth, lint:boot, lint:preload pass. Not run: verify. Not flown.
+
+### 26 December, 12:25 PM (Perth): build on Earth
+
+Mat, 04:03Z: "so now have we got great ui for pilots that wan tot build a track or a map or extend a map on earth ujsing the builder that will be
+permanent on our earth and allow other pilots to discover and fly it in addition to the old school map picker?" We had not. His pick, 04:04Z:
+"Exact spot anywhere", after a warning that everybody will see it.
+
+- **A map has a place** (`place`, `placeOf` in model.js). `buildMap` hands one that has to `buildPlaced` (anywhere.js), which lifts every piece
+  to the ground under it, or with what it stands on, and starts at the map's own pads. Made up trees, cars, fences and sheds keep off what was
+  built (`kept`, world.js). It is still map `built`, so ratings, shared links and races work as they did.
+- **The builder shows what is there** (earthground.js): streets and houses under the plan, and standing in 3D, from the same worker that makes
+  the world in flight, laid flat. Only a map with a place asks for it.
+- **The globe**: Build here on any place, with the warning before it opens the builder and again at Publish. A map with a place is pinned there and
+  is offered on the card of any place close by. Add to it opens a copy of a pilot's map. The old picker lists them as it lists any map.
+- **The board** keeps and lists the place: board PR 104, which deploys first. Without it a map publishes and flies, and is pinned on an island.
+- Run through in a browser against a local board: Ronda picked on the globe, built, published in the builder's own dialog, found on the globe,
+  and opened with Fly here as far as the quad picker. The share card drew the real street by itself. Lombard Street was flown past by camera, pieces on the hill.
+- **What went wrong:** the builder's worker had no start and every square failed for it; a pilot's card asked for a picture that was never there;
+  a parked car stood in front of the first gate, so the clear ground round a piece went from one metre to three.
+- **Not done:** a piece cannot stand on a real roof (the builder does not know the roofs, so it goes to the ground). Nothing says so when a piece
+  is put inside a real house. A map's own roads and cars are left out on Earth. The hills do not show in the builder.
+- Latency: nothing on any other map. A pilot's map on Earth is the Earth map and the pieces on it.
+- Pass: builder selftest 2706, check:live, check:earth, check:world-globe, lint:boot 10 of 10, lint:preload, lint:i18n. Not run: verify. Not flown.

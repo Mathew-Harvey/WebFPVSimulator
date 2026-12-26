@@ -333,6 +333,29 @@ export function isNightRace(doc) {
 }
 
 /* Whether a scene is the default one, which is the one toPlain leaves out. */
+/*
+ * A MAP'S PLACE ON EARTH, or null for one that stands on its own plot: the
+ * middle of the field is this latitude and longitude, and the field's +y is
+ * `turn` degrees round from north, against the clock, so that the streets
+ * there run square to the grid. The world round it is made from map data as
+ * it is flown (src/maps/earth/), and only what was built is in the document.
+ * It is missing until the streets have been read once (./earthground.js), and
+ * then it is kept, because the way the streets lie is worked out from that
+ * data, which changes, and a map must not swing round when it does.
+ */
+export function placeOf(doc) {
+  const p = doc && doc.mode === 'freestyle' ? doc.place : null;
+  if (!p || typeof p !== 'object') {
+    return null;
+  }
+  const { lat, lon, turn } = p;
+  if (![lat, lon].every(Number.isFinite) || Math.abs(lat) > 84 || Math.abs(lon) > 180) {
+    return null;
+  }
+  const to = (v, k) => Math.round(v * k) / k + 0;
+  return { lat: to(lat, 1e5), lon: to(lon, 1e5), ...(Number.isFinite(turn) && Math.abs(turn) <= 360 ? { turn: to(turn, 1e3) } : {}), name: str(p.name, '').trim().slice(0, 60) };
+}
+
 export function isDefaultScene(scene) {
   return scene.time === SCENE_DEFAULT.time && scene.ground === SCENE_DEFAULT.ground;
 }
@@ -1161,6 +1184,12 @@ export function normalize(raw) {
      * asked for. No block at all is silent, because that is every map
      * written before scenes existed. */
     doc.scene = sceneOf(src);
+    const place = placeOf(src);
+    if (place) {
+      doc.place = place;
+    } else if (src.place) {
+      repairs.push('its place on Earth was not one, so it stands on its own plot.');
+    }
     if (src.scene !== undefined) {
       const raw = src.scene && typeof src.scene === 'object' ? src.scene : null;
       if (!raw) {
@@ -1723,6 +1752,8 @@ export function toPlain(doc) {
     ...(freestyle ? { mode: 'freestyle' } : {}),
     /* A map's scene, and only once it is not the default: see SCENE_TIMES. */
     ...(freestyle && !isDefaultScene(scene) ? { scene } : {}),
+    /* Where on Earth it stands, written only by a map that has a place. */
+    ...(placeOf(doc) ? { place: placeOf(doc) } : {}),
     /* Written only when it is on, so no track saved before it changes a byte. */
     ...(isNightRace(doc) ? { night: true } : {}),
     field: {

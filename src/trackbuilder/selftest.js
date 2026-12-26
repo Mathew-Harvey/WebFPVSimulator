@@ -4445,6 +4445,15 @@ function suiteFreestyle() {
     const raceRead = normalize(racePlain);
     check('a race track never carries a scene, even a hand written one',
       !('scene' in raceRead.doc) && !serialize(raceRead.doc).includes('"scene"'));
+    /* A map's place on Earth: kept to the metre, only on a map, and a map without one is written as it always was. */
+    const onEarth = createTrack('Ronda', 'full', 'freestyle');
+    check('a map with no place is written without one', !('place' in toPlain(onEarth)));
+    onEarth.place = { lat: 36.7420049, lon: -5.167, turn: 29.5, name: ' Ronda ', extra: 1 };
+    const kept = normalize(toPlain(onEarth)).doc;
+    check('a map keeps its place on Earth', JSON.stringify(kept.place) === '{"lat":36.742,"lon":-5.167,"turn":29.5,"name":"Ronda"}', JSON.stringify(kept.place));
+    const astray = normalize({ ...toPlain(onEarth), place: { lat: 95, lon: 0 } });
+    check('and a place that is not one is dropped and said', !astray.doc.place && astray.repairs.some((r) => /place on Earth/.test(r)));
+    check('a race track has none', !normalize({ ...toPlain(createTrack('T')), place: { lat: 1, lon: 1 } }).doc.place);
     check('and sceneOf a race track is the default', sceneOf(raceRead.doc).time === 'golden' && sceneOf(raceRead.doc).ground === 'concrete');
 
     /* The builder's controls edit through history like any other edit. */

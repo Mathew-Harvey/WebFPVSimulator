@@ -767,6 +767,9 @@ export function paintMaterial(THREE, map) {
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
+  /* nobody outside knows of the ramp, so it goes when its paint goes: the dome
+   * let the paint go by name and left one behind at every visit */
+  mat.addEventListener('dispose', () => ramp.dispose());
   const src = THREE.ShaderChunk[TOON_CHUNK];
   if (src && src.includes(TOON_LINE)) {
     const tint = { value: new THREE.Color(TINT) };

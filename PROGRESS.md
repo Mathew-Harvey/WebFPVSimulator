@@ -89805,3 +89805,17 @@ bugs, then write tests to lock down what you are sure is solid code".
   net, seat and link selftests, lint:boot, lint:preload, lint:i18n, lint:quality, lint:board. `lint:shell` has the 11 faults main has, and `lint:memory` the one main has
   (sunny pulls sea.js). A random player pressed everything in the game, on a map, on the globe and in the builder, twelve times at 85 s: none of the twelve threw.
 - `check:earth-build` failed two runs in seven on its own proxy answering for a file after the page had gone; that line is left out, as world-walk leaves it out.
+
+### 26 December, 6:09 PM (Perth): fly anywhere on Earth joined to the mini games, on `test`
+
+- The owner, 5:58 PM: "ok ready to pull from test and test out the mini games now and the world if its ready". PR 336's branch is merged onto `test`. Main is not touched.
+- Where the two met: both had mended the plan view's fly order and the tablet card, and `test`'s own mends are the ones kept. The board's "keeps no runs" line is `test`'s one rule (`keepsRuns`),
+  with a line of its own for a real place. A circuit's own wire in a room is not asked whether a pilot is out past the other kind's reach.
+- **What went wrong.** The credit on a real place asked the body `:has(.touch-fly-on)`, the very thing `test`'s boot check had found costing 0.35 ms a frame. It is a class on the body now,
+  set when the thumb sticks come and go.
+- The four free mini game places have pictures on their pins, and the cover's check knows the fifth card.
+- **Not done.** On Earth a quad still lands on water. On every other map here it splashes and sinks.
+- **Latency:** no change to the mini games or any map: nothing of Earth's is fetched or run off Earth. Checked by the files each map asks for (`lint:preload`) and by the checks below; not timed on a GPU.
+- Pass, on the joined tree: `npm run verify` (check 1 skips here, no emcc), earth-fly, earth-build, world-globe, world-walk, earth, live, lists, floorslot, minigames-check for menu, tracks,
+  gt, ride, surf, drive, pattern, load, quadswap and film, lint:boot, lint:preload, lint:i18n, lint:quality; the board's `npm test`. Two random players, clean. `check:drawn` fails one line (what the
+  town leaves behind it) and fails the same line on `test` without this. `lint:shell` and `lint:nouns` as they were on `test`.

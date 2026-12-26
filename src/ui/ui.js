@@ -251,7 +251,7 @@ import {
   detectDefaultGraphics,
   graphicsLabel,
   graphicsNote,
-  normalizeGraphics, PICTURE_SIZES,
+  normalizeGraphics, PICTURE_SIZES, pictureSizeOf, pictureSizesFor,
 } from '../render/quality.js';
 import {
   CAMERA_FOVS,
@@ -1840,9 +1840,9 @@ const DEFAULTS = {
   /*
    * Picture size, the owner's ask of 2026-12-24 ("you are only using a
    * quarter of my 4k screen"). 'standard' keeps every preset's pixel ceiling,
-   * which is what the latency rule wants by default; 'sharp' lifts it to
-   * 1440p and 'full' to the screen's own pixels. See PICTURE_SIZES in
-   * src/render/quality.js.
+   * which is what the latency rule wants by default, a number is that many
+   * lines and 'full' the screen's own pixels: Settings, Resolution. See
+   * PICTURE_SIZES in src/render/quality.js.
    */
   pictureSize: 'standard',
   renderScale: 100,
@@ -2429,6 +2429,7 @@ export function loadSettings() {
     s.airframe = s.seatedFor;
   }
   s.hangar = hangarOf(s);
+  s.pictureSize = pictureSizeOf(s.pictureSize);
   for (const [key, allowed] of [
     ['tune', tuneChoices(s.airframe)],
     ['link', Object.keys(LINK_PRESETS)],
@@ -5329,7 +5330,8 @@ const GROUND = {
     again: 'The run again from the line. R does the same.',
     cam: 'Chase, low, bonnet, the driver\'s seat or a bot quad. V does the same.',
     camRoom: 'Chase, low, bonnet, the driver\'s seat, a bot quad, or the camera of a friend who is filming you. V does the same.',
-    mode: ['Assists', 'Assisted holds the slide for you. Manual is you and the car. On the road M is more and N is fewer.'],
+    assists: 'The help with the driving, all of it on or off. X does the same.',
+    mode: ['How much help', 'Assisted holds the slide for you. Halfway brakes for the bends and catches a spin. On the road M is more and N is fewer.'],
     more: [['Gears', 'ride-steady', 'Who changes them. Q and E, or the shoulder buttons, in Manual. L does the same.'], CONTROLS_ROW],
     ghost: 'Your best run drives beside you.',
     setUp: 'Another car, another paint, another way to play.',
@@ -5346,7 +5348,9 @@ const GROUND = {
     againRoom: 'Put back on the road where you left it. R does the same.',
     cam: 'Behind the car, on its bonnet or from the seat. V does the same.',
     camRoom: 'Behind the car, on its bonnet or from the seat, or the camera of a friend who is filming you. V does the same.',
-    mode: ['Assists', 'Full help brakes for the corners. Race car only is you and the car. On the road M is more and N is fewer.'],
+    assists: 'The help with the driving, all of it on or off. X does the same.',
+    mode: ['How much help', 'Full help brakes for the corners. Steering help keeps you on the line. On the road M is more and N is fewer.'],
+    set: [['ABS', 'ride-abs', 'Without it a stamp on the pedal locks the wheels'], ['Traction control', 'ride-tc', 'Less lets the back slide on the power. 1 and 2 on the road.']],
     more: [['Arrows on the road', 'ride-steady', 'The racing line, green to go and red to brake. L does the same.'], CONTROLS_ROW],
     ghost: 'Who drives beside you in practice: your best lap, or a car on a medal\'s time.',
     ghostWord: 'Beside you',
@@ -5358,7 +5362,7 @@ const GROUND = {
 };
 /* The rows of these that only change a setting: the page stays, so the
  * player sees what it is now and can press it again. */
-const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size', 'ride-controls', 'ride-laps']);
+const GROUND_STAYS = new Set(['ride-cam', 'ride-assists', 'ride-abs', 'ride-tc', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size', 'ride-controls', 'ride-laps']);
 
 /* Every map that is one of their tracks: Freestyle lists them after the
  * places made to fly in (src/picker/picker.js). */
@@ -5422,6 +5426,7 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
   const row = (label, action, note) => ({
     label, action, note: line(action, note), ...(now && now[action] ? { value: now[action] } : {}),
   });
+  const cam = row('Camera', 'ride-cam', room ? G.camRoom : G.cam);
   /* What a player pauses for comes first and the way out is with it, over the
    * fold on a phone held sideways; what the rest of the rows set is said by a
    * heading. It was the last of eleven rows, under Elsewhere, and called Back
@@ -5437,8 +5442,11 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
     ...(room ? [] : [row('Change track', 'ride-track', 'Another of this game\'s tracks.')]),
     exit,
     { label: 'While you play', section: true },
-    row('Camera', 'ride-cam', room ? G.camRoom : G.cam),
-    row(G.mode[0], 'ride-mode', G.mode[1]),
+    /* one switch, and what is under it only while there is something to set */
+    ...(G.assists ? [row('Assists', 'ride-assists', G.assists)] : [cam]),
+    ...(!now || now['ride-mode'] !== false ? [row(G.mode[0], 'ride-mode', G.mode[1])] : []),
+    ...(G.set || []).filter((r) => now && now[r[1]]).map((r) => row(...r)),
+    ...(G.assists ? [cam] : []),
     ...[...(room ? [] : G.solo || []), ...G.more].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
     ...(G.laps && now && now['ride-laps'] ? [row('Best laps', 'ride-laps', G.laps)] : []),
@@ -6061,6 +6069,32 @@ function languageItem() {
     pick: (v) => set(v),
     adjust: (d) => set(cycle(shipped.map((l) => l.code), cur, d)),
   };
+}
+
+/*
+ * THE RESOLUTION, right under the preset, as every other game has it. The
+ * owner, 2026-12-26: "in graphics i should be able to set the resolution as
+ * well as graphics pre set". It was a row called Picture size, further down,
+ * whose three words nobody took for one. What each costs is said, because more
+ * of it is stick to screen delay on a card that is short of power.
+ */
+function resolutionItem(s) {
+  const r = Math.min(2, Math.max(1, globalThis.devicePixelRatio || 1));
+  const own = globalThis.screen ? [Math.max(screen.width, innerWidth) * r, Math.max(screen.height, innerHeight) * r].map(Math.round) : [1920, 1080];
+  const now = pictureSizeOf(s.pictureSize);
+  const some = pictureSizesFor(Math.min(...own));
+  return choice(
+    'Resolution',
+    now === 'full'
+      ? `Native: every pixel your screen has, ${own[0]} x ${own[1]}. The sharpest picture. If it runs slow, pick a smaller one: a frame drawn late is delay between your stick and the screen.`
+      : now === 'standard'
+        ? `Auto: about as many pixels as 1080p, or fewer on Low, stretched to fit your screen. The least delay. Your screen has ${own[0]} x ${own[1]}, so a bigger one is sharper and takes longer to draw.`
+        : 'The picture is drawn at this many lines and stretched to fit your screen. Fewer draws faster, more is sharper. Text and menus stay sharp either way.',
+    some.includes(now) ? some : [...some, now],
+    now,
+    (v) => ({ standard: 'Auto', full: 'Native', 2160: '4K' }[v] || `${v}p`),
+    (v) => { s.pictureSize = v; },
+  );
 }
 
 function graphicsItem(s, scaleNow) {
@@ -12639,6 +12673,7 @@ export class Ui {
         ...(STEAM_EDITION ? [languageItem()] : []),
         { label: 'Screen', section: true },
         graphicsItem(s, this.autoScaleNow),
+        resolutionItem(s),
         toggle(
           'Shadows',
           normalizeGraphics(s.graphics) === 'low'
@@ -12656,18 +12691,6 @@ export class Ui {
             : 'Off: every map as you know it. On is an early look at a new style for all of them, with one low warm sun, long shadows, leaves on the trees and wear on the walls and roads. Changing this rebuilds the world.',
           Boolean(s.newArt),
           (v) => { s.newArt = Boolean(v); },
-        ),
-        choice(
-          'Picture size',
-          s.pictureSize === 'full'
-            ? 'Full size: the picture is drawn at every pixel your screen has, 8.3 million on a 4K screen against about 2 million at Standard size. The sharpest picture, and the heaviest: a slower graphics card draws each frame later, and a frame drawn later is stick to screen delay. Render scale and Auto graphics still lower it.'
-            : s.pictureSize === 'sharp'
-              ? 'Sharper: at least 1440p, 3.7 million pixels, on a screen bigger than that. Sharper than Standard size for roughly twice its drawing, so a frame can take up to twice as long on a card that is short of power.'
-              : 'Standard size: the picture is drawn at about 2 million pixels, whatever size the screen is, then stretched to fit. The lowest delay, and soft on a 4K screen. Sharper and Full size draw more, which costs frame time and so delay. Text and menus stay sharp either way.',
-          PICTURE_SIZES,
-          s.pictureSize,
-          (v) => ({ standard: 'Standard size', sharp: 'Sharper', full: 'Full size' }[v]),
-          (v) => { s.pictureSize = v; },
         ),
         choice(
           'Race time',

@@ -88793,3 +88793,82 @@ every button: press it, wait, and it has to come as it does on a quick line.
 - Live check: by 00:42:54Z https://webfpv.org/sim/ served 9f0b024's src/props/aperture.js, src/render/scene.js, src/game/raceline.js, src/main.js, index.html and scripts/floorslot-check.js byte for byte, page Last-Modified 00:42:15Z. A fresh headless Chromium through the proxy booted https://webfpv.org/sim/ to the shell (`__shellReady`) in 13.6 s with no page error and no console error; the live aperture.js builds 8 posts under a room hoop with FLOOR_SLOT_H.
 - The board: bug-90442843 updated to `fixed` (00:43Z, 200), naming 4d8ddc5 on main, live on reload, the Steam game in its next update. Read again then: 0 open, 0 in progress.
 - The Steam game: on the repack's branch `claude/floor-slot-17982458115275`, after `git fetch --unshallow`, one `git subtree pull --prefix=game ... main --squash`, 30f18e2a to 9f0b024e (b254c8ec squashed, 844f8b28 the merge). It brings every simulator commit since the last pull (51), the new art style and the slow picture offer among them, not the fix alone. Four conflicts, `game/src/fresh.js`, `game/src/render/comic.js`, `game/src/main.js` and `game/src/ui/ui.js`, each resolved with the Steam edition's lines kept and upstream's beside them; the `Steam edition` comments in each are the same count before and after. The repack's `tests/fixtures/steam-presets.json` took upstream's three new keys per city preset (`drawn`, `sunTown`, `sunYard`) at the simulator's values and nothing else; without them `quality-steam` and `deck` failed one test each. On that exact tree, in `game/`: `check:floorslot` 10 of 10, `check:floorslot:shell` 14 of 14, `check:room` 71 of 71, `check:raceline`, `check:clip` 2726 of 2726, `lint:frame`, `check:bedslot`, `check:wallpin`, `check:ekimae`, `lint:boot` 10 of 10, `lint:preload`, `check:stuckslot` 22 of 22, `check:gatesettings` all pass; `micro:check` fails one line ("presets.js is what the lattice script writes"), the same on Steam main 5bbc511 before the pull. At the repack's root after `npm ci --ignore-scripts`: `npm test` 506 of 506, `npm run test:crlf` PASS, `npm run lint:dashes` PASS, `npm run lint:steamworks` PASS, `node scripts/stage.js --check` PASS. The record in the repack's PROGRESS.md (d714faf7, 42a740fe). Steam main fast forwarded 5bbc5112 to 42a740fe at 00:56Z, nothing forced. It reaches players with Update Steam on the owner's PC.
+
+## 2026-12-26, evening: what stays behind, and the owner's six notes
+
+**The yard was never given back.** The thread that joined Fly the Earth saw
+`check:drawn` fail its last line on `test` before its join and after. Real, and
+ours: `src/game/drift/attach.js` freed its cars with `this.past.dispose()`, and
+`src/game/anywhere/attach.js` calls that function by itself, so it threw. The
+throw was swallowed in `syncWorld` and everything after it in the yard's clean
+up, all of its shapes and pictures, stayed on the card at every visit. It would
+have been any map of a pilot's with a drift car on it. `dh` and not `this` now,
+and `syncWorld` says so when a clean up throws.
+
+**The quad was lit by the last hill.** `check:leave` (new,
+`scripts/leave-check.js`: every map visited, a little of its game played, left,
+and asked what is still uploaded) found a shadow map of the first visit back on
+the card at the second. The quad's paint goes from map to map, three finds its
+program made and does not call onBeforeCompile again, so what it reads from was
+still the first map's: its sun, its tint and a shadow map that had been let go.
+`lit` in `src/maps/downhill/light.js` hands it the new map's. Seen on the bikes'
+hills; the surf and the circuits wear the same light.
+
+Two things the check got wrong first, and what it does now: a partner's sign
+asks to be told of its own dispose, so it was counted without having been drawn;
+and what the page keeps (the propellers in front of the pilot) is one of a kind
+where a leak is one more each time, so a leak is the same thing left by both of
+two visits.
+
+**The owner, playing `test`, 10:47Z**: "gt - it should be easier to turn the
+driver assists on or off / in graphics i should be able to set the resolution as
+well as graphics pre set / on controller with assists turn off the stick has too
+much expo sensitivy and thte wheel animaiton turns ttoo fast in a crash , its a
+bit crazy. / the tyre squeeling should match what the tyres are acttually doing,
+not just ta default sound / in surfing the surfers arms are crossed up when
+carving / building a drift track if i put normal cars and vans on it, then i
+shoul dbe able to crash into them rather than clip through them".
+
+- **Assists**: one switch, X, the pad's down, a press on the box on the road,
+  the first row of what is set in the pause, and a row of the set up page. It
+  comes back on as much as it was. How much is its own row in the
+  pause while it is on, and under More settings on GT's set up page. On the
+  drift's it pushed How to play off a phone, so there it is on the road and in the pause only. With it off a GT car's pause has ABS and traction control. On the way:
+  1 to 4 changed traction control and the balance in the settings and not on the
+  car being driven, which had them from the next race. The check had put them on
+  the car itself, by hand, and passed; it no longer does.
+- **Resolution** right under Graphics, in place of Picture size four rows
+  further down with three words nobody took for one: Auto, 720p, 900p, 1080p,
+  1440p, 4K, as many as the screen has the lines for, and Native. A number is
+  that many lines on every preset and in every pipeline, down as well as up.
+  Auto is what shipped, to the pixel.
+
+Latency: none by default. A resolution over Auto is more to draw and the row
+says so, one under it is less. The assists switch is a press. The map clean up
+and the light are at the change of a map.
+
+## 2026-12-26 Surf: every surfer's arms and legs were on the wrong side of them
+
+Mat, playing `test`: "in surfing the surfers arms are crossed up when carving". They were crossed all the
+time. `solve` in `src/maps/surf/body.js` put the front arm at the back shoulder and the back arm at the
+front one, and the two legs at each other's hips. The way across a body in there is out to its right, and
+the front arm of somebody with the left foot forward is the left. The thumbs were right, so it was a sign
+and not a plan. Between turns, with both arms down, it passed for a pose; in a carve it is what he saw.
+
+- Each limb is on at its own side, for the player, the rivals, the filmed surfers and friends in a room:
+  they are all the one figure.
+- The drop, the tuck, the lean for speed, the landing and the air were posed to look right on the wrong
+  shoulders, so their hands are placed again.
+- The shoulders take the arms round with them (`carry` in `src/maps/surf/moves.js`). A back hand that was
+  left where it was went through the ribs from one rail to the other.
+- A hand stays on its own side of the chest, and goes round the back there is and not the way the chest leans.
+
+What went wrong: this was here since the figure was jointed on 2026-12-24, through some twenty rounds of
+looking at it, by me. Every check asked where the hands were and none which shoulder they were on.
+
+Checked: three new checks in `scripts/surf-check.js`, whole rides at nine spots, by a bot and thrown from
+rail to rail. On the code before it the arms were on each other in 6607 of 24211 pictures, and all three
+fail; now in 2, and in a carve they are never nearer than 0.24 m. Seen close up from four sides, both
+stances. The figures are only seen in headless pictures here, by nobody in play.
+
+Latency: some thirty multiplications a figure a picture, no draw, no triangle, nothing in the flight loop.

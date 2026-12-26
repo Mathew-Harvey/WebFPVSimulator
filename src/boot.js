@@ -104,6 +104,17 @@ async function start() {
     if (wanted) {
       mapId = wanted;
     }
+    /* A real place is where its address says it is. An address that says
+     * nowhere is sent to the globe, to pick one; a stored setting that
+     * remembers a place has no address, and is the track world below. */
+    const [lat, lon] = (params.get('at') || '').split(',').map(Number);
+    if (wanted === 'place' && !(Math.abs(lat) <= 84 && Math.abs(lon) <= 180)) {
+      window.location.replace('./world.html');
+      return;
+    }
+    if (wanted !== 'place' && mapId === 'place') {
+      mapId = 'custom';
+    }
     /* A published course arrives as ?share=id. That is a custom map, even
      * when the link omits map=, so the loading screen weights the right
      * world and the title lands on the course the board sent. */

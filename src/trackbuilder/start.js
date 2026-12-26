@@ -136,6 +136,7 @@ if (!linked && /(^#|&)track=/.test(window.location.hash)) {
   window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
 }
 await app.adoptIncomingShare();
+app.adoptPlace();
 await app.adoptIncomingMap();
 if (community) {
   app.attachCommunity(community);

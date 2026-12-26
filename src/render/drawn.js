@@ -205,6 +205,13 @@ const NAMED = [
 /* And what those have no word for in the props of all the other maps
  * (../props/). Apart, so the town and the yard are drawn as they were. */
 const NAMED_MORE = [
+  /* the ground of a real place (../props/earth.js): open sand and snow are
+   * clean, and rock is not masonry */
+  [/^ew(Sand|Snow|Blossom)$/, 'none'],
+  [/^ew(Earth|Scrub|Rock|Cliff)$/, 'dirt'],
+  [/^ew(Turf|Meadow|Grass)$/, 'grass'],
+  [/^ew(Pine|Gum)$/, 'leaf'],
+  [/^ewPale$/, 'bark'],
   /* The words above read wrong in a longer name: the ice in arIce is not
    * rice, nor the pink in ymWallPink ink, a shrine's wood is planed and a
    * cedar's trunk is not leaves. */
@@ -491,11 +498,27 @@ function mark(o, surfaceOf) {
  * texture on show holds these bytes anyway, so while a map is up this is not
  * a second copy. */
 let page = null;
-function pageOf(size) {
-  if (!page || page.size !== size) {
-    page = { size, data: drawSurfaces(size) };
+function pageOf(size, list) {
+  if (!page || page.size !== size || page.list !== list) {
+    page = { size, list, data: drawSurfaces(size, list) };
   }
   return page.data;
+}
+
+/* The tiles, as a texture: every map's, or a map's own `list`. */
+export function tileOf(renderer, size, sharp = 1, list = SURFACES) {
+  const tile = new THREE.DataArrayTexture(pageOf(size, list), size, size, list.length);
+  tile.format = THREE.RedFormat;
+  tile.type = THREE.UnsignedByteType;
+  tile.wrapS = THREE.RepeatWrapping;
+  tile.wrapT = THREE.RepeatWrapping;
+  tile.minFilter = sharp > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearMipmapNearestFilter;
+  tile.magFilter = THREE.LinearFilter;
+  tile.anisotropy = Math.min(sharp, renderer.capabilities.getMaxAnisotropy());
+  tile.generateMipmaps = true;
+  tile.unpackAlignment = 1;
+  tile.needsUpdate = true;
+  return tile;
 }
 
 /*
@@ -509,17 +532,7 @@ export function drawWorld(renderer, roots, { size, sharp = 1, surfaceOf = () => 
     return null;
   }
   const t0 = performance.now();
-  const tile = new THREE.DataArrayTexture(pageOf(size), size, size, N);
-  tile.format = THREE.RedFormat;
-  tile.type = THREE.UnsignedByteType;
-  tile.wrapS = THREE.RepeatWrapping;
-  tile.wrapT = THREE.RepeatWrapping;
-  tile.minFilter = sharp > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearMipmapNearestFilter;
-  tile.magFilter = THREE.LinearFilter;
-  tile.anisotropy = Math.min(sharp, renderer.capabilities.getMaxAnisotropy());
-  tile.generateMipmaps = true;
-  tile.unpackAlignment = 1;
-  tile.needsUpdate = true;
+  const tile = tileOf(renderer, size, sharp);
   U.tile.value = tile;
   on = true;
   const t1 = performance.now();

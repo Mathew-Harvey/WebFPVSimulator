@@ -43,7 +43,7 @@
  */
 
 import {
-  MAPS, WORLD_ADDED, inSeason, keepsRuns, mapById, onHill, onRing, onVenue, onWave, saidName, seasonFirst,
+  MAPS, PLACE, WORLD_ADDED, inSeason, keepsRuns, mapById, onHill, onRing, onVenue, onWave, saidName, seasonFirst,
 } from '../maps/registry.js';
 import {
   createFlightClock, flownPost, noteAsked as noteRateAsked, shouldAsk, subjectOf,
@@ -1233,7 +1233,7 @@ const SHORT_NAMES = {
 function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
   const built = !keepsRuns(mapId);
   const own = mapId === 'built' || mapId === 'custom';
-  const where = own ? (fromBoard ? 'this map' : 'Your map') : !built ? 'the town' : (SHORT_NAMES[mapId] || saidName(mapId));
+  const where = own ? (fromBoard ? 'this map' : 'Your map') : !built ? 'the town' : mapId === 'place' ? 'this map' : (SHORT_NAMES[mapId] || saidName(mapId));
   if (mode === 'off') {
     return `${drawn ? '' : `${SCORING_UNDRAWN} `}${scoringOff(where)} ${built ? scoringMoreBuilt(where) : SCORING_MORE}`;
   }
@@ -1268,6 +1268,10 @@ function otherQuadOffBoard(flownOn) {
   return `Flown on the ${flown}, and this board is for the ${home} the map was built for, so the run stays here.`
     + ` Fly the ${home} for a run that can go up.`;
 }
+
+/* A real place, whose name is whatever the player typed. */
+const HERE_OFF_BOARD = 'The board keeps no runs for this map, so a run flown here stays here.'
+  + ' Fly the town for a run that can go up.';
 
 /* And every other place but the ones it does keep runs for. */
 const offBoard = (id) => `The board keeps no runs for ${saidName(id)}, so a run flown there stays here.`
@@ -4597,6 +4601,23 @@ function liveListing(mapId) {
  * the seat it was flown from, and only when that seat holds a map: the
  * starter yard and a map from the board are not on it.
  */
+/*
+ * BACK TO THE GLOBE, on the pause and the results of a flight that was
+ * picked on it: the world is flown by going somewhere, and then somewhere
+ * else. The globe leaves its last spot in this tab (GLOBE_KEY,
+ * src/world/page.js), and opens on it again. Not in a room, which another
+ * page would leave.
+ */
+function globeReturnItem(room) {
+  let from = Boolean(PLACE);
+  try {
+    from = from || Boolean(sessionStorage.getItem('webfpv.globe.v1'));
+  } catch (e) {
+    /* no session storage: a place still says it came from there */
+  }
+  return from && !room ? [{ label: 'Back to the globe', action: 'world', note: 'Pick another place to fly.' }] : [];
+}
+
 function builderReturnItem(s, sharedMap) {
   if (s.map === 'custom') {
     const listing = liveListing('custom');
@@ -10012,7 +10033,13 @@ export class Ui {
     const real = realPhysicsFor(s, s.airframe);
     let href = '';
     try {
-      href = String(window.location.href || '').slice(0, 300);
+      /* Never where on Earth somebody is flying: it may be their own street
+       * (?at= and ?place=, src/maps/earth/live.js). */
+      const clean = new URL(window.location.href);
+      clean.searchParams.delete('at');
+      clean.searchParams.delete('place');
+      clean.searchParams.delete('look');
+      href = String(clean.href).slice(0, 300);
     } catch (e) {
       href = '';
     }
@@ -11396,6 +11423,7 @@ export class Ui {
               label: c.label,
               card: c.id,
               art: c.art,
+              arts: c.arts,
               burst: c.burst,
               /* A browser that has never flown is told which door is its
                * first (the owner's pick of 2026-12-22, item 4 of the
@@ -12059,7 +12087,7 @@ export class Ui {
        * filming score (main.js filmFrame). */
       const miniOnly = !this.mapGamePick && !this.fightPick && !this.hostPick;
       /* A map in its season, the North Pole Workshop over Christmas, leads. */
-      const worlds = seasonFirst(MAPS.filter((x) => x.mode === 'freestyle' && !(miniOnly && (x.id === 'goats' || x.id === 'ball' || x.id === 'school'))));
+      const worlds = seasonFirst(MAPS.filter((x) => x.mode === 'freestyle' && !(miniOnly && (x.id === 'goats' || x.id === 'ball' || x.id === 'school')) && (miniOnly || x.id !== 'place')));
       const cards = worlds.length > 1 || !seatedFreestyleMap(s) ? worlds.map((x) => ({
         label: x.name,
         note: x.note,
@@ -13262,6 +13290,7 @@ export class Ui {
         ...groundStart(groundGame(s.map, this.driveCars)),
         ...(filming ? [trackRowItem(filming), groundExit(filming, false, this.roomsOn)] : []),
         ...(!filming && this.changeMapItem() ? [this.changeMapItem()] : []),
+        ...(this.changeMapItem() && !filming ? globeReturnItem(this.roomInfo) : []),
         ...(builder ? [builder] : []),
         ...this.ghostItems(),
         ...(trouble ? [trouble] : []),
@@ -13372,6 +13401,7 @@ export class Ui {
         return [
           { label: 'Fly again', action: 'restart', primary: true },
           ...(this.changeMapItem() ? [this.changeMapItem()] : []),
+          ...(this.changeMapItem() ? globeReturnItem(this.roomInfo) : []),
           this.runPosted
             ? {
               label: this.runPosted.improved === false ? 'Your best still stands' : 'Run posted',
@@ -13394,7 +13424,7 @@ export class Ui {
               disabled: built || nothing || Boolean(run && run.assisted)
                 || (run && run.timed === false) || Boolean(run && run.weightMixed)
                 || Boolean(run && run.tuned) || Boolean(run && run.otherQuad),
-              note: built ? (map !== 'built' && map !== 'custom' ? offBoard(map)
+              note: built ? (map === 'place' ? HERE_OFF_BOARD : map !== 'built' && map !== 'custom' ? offBoard(map)
                 : (this.sharedMap ? BOARD_MAP_OFF_BOARD : BUILT_OFF_BOARD)) : (nothing
                 ? 'A run with no tricks in it is not a score. Fly one and it appears here.'
                 : (run && run.timed === false
@@ -17610,7 +17640,7 @@ export class Ui {
             id,
             name: it.label,
             note: it.note,
-            thumb: own ? '' : `assets/thumbs/${id === 'built' ? 'yard' : id}.jpg`,
+            thumb: own ? '' : id === 'place' ? 'assets/gate/world-city.jpg' : `assets/thumbs/${id === 'built' ? 'yard' : id}.jpg`,
             /* Its stars, its hours and the day it shipped, so the
              * picker's three orders place it (fetchPopular), and a map in
              * its season first whatever the order, as seasonFirst puts
@@ -17639,7 +17669,7 @@ export class Ui {
          * nothing of the race circuits, the hills and the wave among them. */
         const game = GROUND_NAMES[GROUND_GAME.get(id)] || '';
         out.push({
-          ...e, key: it.action, stamp: own ? 'Yours' : rec ? 'Recommended' : game, stampCls: rec ? 'is-official' : game ? 'is-world' : '', item: it,
+          ...e, ...(id === 'place' ? { unrated: true } : {}), key: it.action, stamp: own ? 'Yours' : rec ? 'Recommended' : game, stampCls: rec ? 'is-official' : game ? 'is-world' : '', item: it,
         });
       } else if (it.boardMap) {
         const m = it.boardMap;
@@ -17763,6 +17793,11 @@ export class Ui {
         return '';
       }
       const here = new URL(window.location.href);
+      if (item.map.id === 'place') {
+        /* where it is, is the whole of it */
+        const q = new URLSearchParams({ map: 'place', at: `${PLACE.lat},${PLACE.lon}`, place: PLACE.name, ...(PLACE.look ? { look: PLACE.look.join() } : {}), fly: '1' });
+        return `${here.origin}${here.pathname}?${q}`;
+      }
       return `${here.origin}${here.pathname}?map=${encodeURIComponent(item.map.id)}&craft=${craftForMap(item.map.id) || '5inch'}&fly=1`;
     }
     return '';
@@ -17793,7 +17828,9 @@ export class Ui {
         ...base, map: t.id, name: t.name || entry.name, way, whoop: way === 'whoop',
       } : null;
     }
-    if (item.map && item.map.id !== 'built' && item.map.id !== 'custom') {
+    /* A place on Earth is nobody else's map: the others would load High
+     * Street. No room there until a room can say where it is. */
+    if (item.map && item.map.id !== 'built' && item.map.id !== 'custom' && item.map.id !== 'place') {
       /* The host's own aircraft: the quad picker lets either fly any world.
        * A map flown on one quad only opens its room on that quad, whatever
        * the host flew last: Midori Gakuen is whoops only (2026-11-08), and
@@ -20314,6 +20351,7 @@ export class Ui {
     this.noteInteraction();
     this.flightClockStep(screen);
     this.screen = screen;
+    document.documentElement.classList.toggle('in-flight', screen === 'flight');
     /* The page's translator is off in the air (src/i18n/i18n.js). A no-op in
      * English and in the browser edition. */
     flightText(screen === 'flight');
@@ -26463,6 +26501,11 @@ export class Ui {
      * pictures. See BUILDER_CARD. */
     if (action === 'builder') {
       window.location.href = 'src/trackbuilder/index.html';
+      return;
+    }
+    /* The globe, a page of its own like the builder (gatepages.js). */
+    if (action === 'world') {
+      window.location.href = 'world.html';
       return;
     }
 

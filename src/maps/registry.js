@@ -54,6 +54,24 @@
 import { MAP_BUILD_MS } from './build-cost.js';
 import { TRACKS_UNLOCKED } from '../steam/edition.js';
 
+/* ?at=lat,lon&place=name, and &look=lat,lon for what to face, or null. */
+export function askedFor(search) {
+  const q = new URLSearchParams(search || '');
+  const [lat, lon] = (q.get('at') || '').split(',').map(Number);
+  if (!q.get('at') || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 84 || Math.abs(lon) > 180) {
+    return null;
+  }
+  const look = (q.get('look') || '').split(',').map(Number);
+  return { lat, lon, look: look.length === 2 && look.every(Number.isFinite) ? look : null, name: (q.get('place') || 'Somewhere on Earth').slice(0, 60) };
+}
+
+/* The place this page was opened at, from the globe (src/world/page.js), or
+ * null. It is the page's for as long as the page is up. */
+export const PLACE = (() => {
+  const search = globalThis.location ? globalThis.location.search : '';
+  return new URLSearchParams(search || '').get('map') === 'place' ? askedFor(search) : null;
+})();
+
 export const MAPS = [
   {
     id: 'custom',
@@ -993,6 +1011,14 @@ export const MAPS = [
    * pen, crowns drawn as the town's clumps.
    */
   {
+    id: 'earth',
+    name: 'High Street, Fremantle',
+    mode: 'freestyle',
+    note: 'A real street, building for building: ride the balconies, thread the arches and drop off the parapets of Fremantle\'s West End.',
+    buildMs: MAP_BUILD_MS.earth,
+    load: () => import('./earth/index.js'),
+  },
+  {
     id: 'sqbando',
     name: 'Squadding Quads Bando',
     mode: 'freestyle',
@@ -1190,6 +1216,7 @@ export const WORLD_ADDED = {
   school: '2026-11-08T10:25:00Z',
   northpole: '2026-12-06T06:01:00Z',
   sqbando: '2026-12-15T09:44:00Z',
+  earth: '2026-12-24T09:00:00Z',
   sqtrees: '2026-12-15T09:44:00Z',
   dhsteps: '2026-12-22T09:00:00Z',
   dhridge: '2026-12-22T09:00:00Z',
@@ -1362,6 +1389,23 @@ export const onVenue = (id) => Boolean(VENUE_DOCS[id]);
 export const RALLY_DOC_ID = 'trk-7a11c0b5';
 /* Hotaru Valley's (src/maps/hotaru/yard.js), the same way. */
 export const HOTARU_DOC_ID = 'trk-f1ef1ae5';
+
+/*
+ * ANY OTHER REAL PLACE, and only on a page that was opened at one. It has an
+ * id of its own and not High Street's: a place is somewhere else for every
+ * pilot who picks one, so nothing filed under a map's id (its stars, its
+ * hours, a run on the board, a room) may be filed under a place's.
+ */
+if (PLACE) {
+  MAPS.push({
+    id: 'place',
+    name: PLACE.name,
+    mode: 'freestyle',
+    note: 'A real place, drawn from its own streets and buildings.',
+    buildMs: MAP_BUILD_MS.place,
+    load: () => import('./earth/index.js').then((m) => ({ buildMap: (shell, onProgress, options) => m.buildAnywhere(shell, onProgress, options, PLACE) })),
+  });
+}
 
 export function mapById(id) {
   return MAPS.find((m) => m.id === id) ?? MAPS[0];

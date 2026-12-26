@@ -40,7 +40,7 @@ import {
 import { LETTERS, openingCount, openingName } from '../props/letters.js';
 import {
   aperturesOf, elementById, entryAnchor, kindOf, isSequenceable, logosOf, logoForDecal, setOpeningSize,
-  SCENE_TIMES, SCENE_GROUNDS, sceneOf, isNightRace,
+  SCENE_TIMES, SCENE_GROUNDS, placeOf, sceneOf, isNightRace,
 } from './model.js';
 import { gateNumbers, gateNumberOf, sequenceLabel, faceLabel, unsequencedElements } from './sequence.js';
 import { labelOf, MAP_TOOLS, WHOOP_TOOLS, FIVE_INCH_TOOLS, partPiecesFor } from './elements.js';
@@ -2602,6 +2602,14 @@ export class Panels {
      * so Undo takes it back and the autosave keeps it.
      */
     const scene = sceneOf(doc);
+    const place = placeOf(doc);
+    if (place) {
+      this.renderPlace(host, place);
+    } else {
+      host.append(el('h3', null, 'On Earth'));
+      host.append(el('p', 'tb-help', 'A map can stand at a real place, among its streets and houses, and pilots find it there on the globe.'));
+      host.append(button('Put it on Earth', 'tb-btn', () => this.host.toGlobe(), 'Pick the spot on the globe'));
+    }
     const choose = (heading, values, labels, current, set) => {
       host.append(el('h3', null, heading));
       const seg = el('div', 'tb-seg');
@@ -2619,19 +2627,31 @@ export class Panels {
       }
       host.append(seg);
     };
-    choose('Time of day', SCENE_TIMES, TIME_LABELS, scene.time, 'time');
-    host.append(el('p', 'tb-help', TIME_HELP[scene.time]));
-    choose('Ground', SCENE_GROUNDS, GROUND_LABELS, scene.ground, 'ground');
-    host.append(el('p', 'tb-help', GROUND_HELP[scene.ground]));
+    /* On Earth the ground is what is there, and the day is that place's. */
+    if (!place) {
+      choose('Time of day', SCENE_TIMES, TIME_LABELS, scene.time, 'time');
+      host.append(el('p', 'tb-help', TIME_HELP[scene.time]));
+      choose('Ground', SCENE_GROUNDS, GROUND_LABELS, scene.ground, 'ground');
+      host.append(el('p', 'tb-help', GROUND_HELP[scene.ground]));
+    }
+    /* A plot on Earth grows about its middle, which is the place, so what
+     * was built on a street stays on it. */
+    const resize = (d, side, axis, val) => {
+      const was = d.field[side];
+      d.field[side] = Math.max(5, val);
+      if (placeOf(d)) {
+        d.elements.forEach((e) => { e.position[axis] += (d.field[side] - was) / 2; });
+      }
+    };
     /* Size, as on the other canvases: the panel's heading is Plot already. */
     host.append(el('h3', null, 'Size'));
     const grid = el('div', 'tb-grid3');
     grid.append(
       this.field('field-w', 'Width', doc.field.width, (val) => {
-        this.host.edit('plot', (d) => { d.field.width = Math.max(5, val); });
+        this.host.edit('plot', (d) => resize(d, 'width', 'x', val));
       }, { suffix: 'm', step: 10 }),
       this.field('field-d', 'Depth', doc.field.depth, (val) => {
-        this.host.edit('plot', (d) => { d.field.depth = Math.max(5, val); });
+        this.host.edit('plot', (d) => resize(d, 'depth', 'y', val));
       }, { suffix: 'm', step: 10 }),
       this.field('field-g', 'Grid', doc.field.gridSize, (val) => {
         this.host.edit('plot', (d) => { d.field.gridSize = Math.max(0.005, val); });
@@ -2639,6 +2659,28 @@ export class Panels {
     );
     host.append(grid);
     host.append(el('p', 'tb-help', 'Everything placed snaps to the grid; hold Alt to place off it.'));
+  }
+
+  /* Where on Earth the map stands, and the way off it. */
+  renderPlace(host, place) {
+    host.append(el('h3', null, 'On Earth'));
+    host.append(el('p', 'tb-help', `${place.name || 'This map'} is under the middle of the plot. Everybody who finds it published, or is sent its link or its file, sees exactly where that is.`));
+    const { state } = this.host.earth;
+    if (state === 'waiting') {
+      host.append(el('p', 'tb-help', 'Fetching the streets and houses...'));
+    } else if (state === 'failed') {
+      host.append(button('Fetch the streets again', 'tb-btn', () => {
+        this.host.earth.again(this.host.doc);
+        this.renderAll();
+      }));
+    } else {
+      host.append(el('p', 'tb-help', 'The streets and houses are already there, so build round them and on their roofs. Your pieces stand on the hills when you fly. Roads and moving cars are left out on Earth, where there are streets already.'));
+    }
+    const row = el('div', 'tb-row-btns');
+    row.append(button('Move it on the globe', 'tb-btn', () => this.host.toGlobe(), 'Pick another spot for this map'), button('Take it off Earth', 'tb-btn', () => {
+      this.host.edit('place', (d) => { delete d.place; });
+    }, 'Keep every piece, on a plot of its own'));
+    host.append(row);
   }
 
   /* ---------------- sequence ---------------- */
@@ -4401,6 +4443,13 @@ export class Panels {
         el('p', null, first('floor')),
         el('p', 'tb-help', 'Or start from a finished RaceGOW track and move a gate.'),
         button('Start from a RaceGOW track', 'tb-btn tb-primary', () => this.host.openLoad(), 'The eight tracks of RaceGOW5, to open and change'),
+      );
+      return;
+    }
+    if (placeOf(doc)) {
+      box.append(
+        el('p', null, first('street')),
+        el('p', 'tb-help', 'The streets and houses that are really there are drawn already. The pilot starts in the street unless you put down start pads.'),
       );
       return;
     }

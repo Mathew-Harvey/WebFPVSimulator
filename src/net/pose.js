@@ -87,7 +87,7 @@ const DROP_MASK = 0x03;
 const RESET_SHIFT = 3;
 const RESET_MASK = 0x18;
 
-const I16_MAX = 32767;
+export const I16_MAX = 32767;
 const QUAT_SCALE = I16_MAX * Math.SQRT2;
 
 function clampI16(v) {
@@ -161,6 +161,9 @@ export function decodePoseAt(view, at, units, out) {
   out.px = view.getInt16(at + 3, true) / units;
   out.py = view.getInt16(at + 5, true) / units;
   out.pz = view.getInt16(at + 7, true) / units;
+  /* held at the edge of what a pose can say: somewhere past it, not there */
+  const edge = I16_MAX / units;
+  out.far = Math.abs(out.px) >= edge || Math.abs(out.py) >= edge || Math.abs(out.pz) >= edge;
   const a = view.getInt16(at + 9, true) / QUAT_SCALE;
   const b = view.getInt16(at + 11, true) / QUAT_SCALE;
   const c = view.getInt16(at + 13, true) / QUAT_SCALE;

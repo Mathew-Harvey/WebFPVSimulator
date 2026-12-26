@@ -62,9 +62,10 @@ export const POST_MAX_S = 3600;
  * The worlds that are not places to rate: the pilot's own map (its seat is
  * a board map when one is seated, which is rated as that map) and the mini
  * games' arenas, which the board's world list leaves out too (NOT_WORLDS
- * in its public/app.js). Their seconds are not counted either.
+ * in its public/app.js). Nor is any other place on Earth (`place`), which
+ * is somewhere else for every pilot. Their seconds are not counted either.
  */
-export const UNRATED_WORLDS = new Set(['built', 'custom', 'goats', 'ball', 'school']);
+export const UNRATED_WORLDS = new Set(['built', 'custom', 'goats', 'ball', 'school', 'place']);
 
 /*
  * What is being flown, as { kind, id, name } or null, from what the menus

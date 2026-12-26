@@ -512,6 +512,54 @@ in words wherever a page says what the control loop is, because that is a
 fact about the code and the attribution the licence asks for. The owner
 keeps the message itself.
 
+## Map data: fly anywhere on Earth
+
+    Files       none: fetched while flying, by src/maps/earth/ (live.js, land.js, traced.js,
+                canopy.js, above.js)
+    Streets     OpenStreetMap contributors, Open Database Licence (ODbL) 1.0,
+                as vector tiles from OpenFreeMap in the OpenMapTiles schema (CC BY 4.0)
+    Buildings   the same, and Overture Maps Foundation's buildings (ODbL 1.0,
+                https://docs.overturemaps.org/attribution), which hold outlines from
+                Microsoft's Global ML Building Footprints (ODbL), Google Open Buildings
+                (CC BY 4.0), Esri Community Maps contributors (CC BY 4.0), BTN 2024
+                from ign.es (CC BY 4.0), Qian Shi and others (CC BY 4.0,
+                doi 10.5281/zenodo.8174931) and the City of Vancouver (Open
+                Government Licence, Vancouver)
+    Heights     Mapterhorn, https://mapterhorn.com/attribution
+    City heights  GHS-BUILT-H R2023A, European Commission, Joint Research Centre
+                (CC BY 4.0), https://registry.opendata.aws/ghs-built-h/: the mean
+                height of a street, for buildings with none noted
+    Trees       High Resolution Canopy Height Maps v2, Meta and the World Resources
+                Institute (CC BY 4.0), from the copy Taylor Geospatial keeps at
+                https://source.coop/tge-labs/meta-chm-v2
+    Colours     no picture is kept or shown (src/maps/earth/above.js): the paint of
+                each roof, how green the ground is and where small trees stand are
+                read from air photographs published for any use, whichever has the place:
+                  U.S. Geological Survey, National Geospatial Program (public domain)
+                  Geospatial Information Authority of Japan, seamless photographs
+                    (Public Data License 1.0), https://maps.gsi.go.jp, processed
+                  Beeldmateriaal Nederland, by PDOK (CC BY 4.0)
+                  Federal Office of Topography swisstopo, SWISSIMAGE (open data)
+                  IGN France, BD ORTHO (Licence Ouverte 2.0)
+                  PNOA, CC BY 4.0 scne.es
+                  basemap.at (CC BY 4.0), https://basemap.at
+                  the rest of Europe's surveys as VersaTiles gathers them, each
+                    with its licence at https://versatiles.org/sources/
+                and elsewhere from Sentinel-2 cloudless 2016, https://s2maps.eu, by
+                EOX IT Services GmbH (contains modified Copernicus Sentinel data
+                2016), CC BY 4.0
+    Changed     yes: simplified, turned, given walls, roofs and gardens, and each
+                crown in the canopy drawn as a tree
+
+The globe page (world.html) has, in files:
+
+    Coasts      Natural Earth, public domain (src/world/land.json, coast.json)
+    Towns       GeoNames, https://www.geonames.org (CC BY 4.0): the populated places,
+                with names, places and rough sizes kept, in assets/towns/
+
+The credit is on screen whenever a place on Earth is flown (`CREDIT` in
+src/maps/earth/live.js).
+
 ## Music, and an open question
 
     Files       assets/music/, fourteen titles as mp3 and webm

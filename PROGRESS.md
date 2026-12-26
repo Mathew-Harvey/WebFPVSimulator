@@ -88793,3 +88793,1015 @@ every button: press it, wait, and it has to come as it does on a quick line.
 - Live check: by 00:42:54Z https://webfpv.org/sim/ served 9f0b024's src/props/aperture.js, src/render/scene.js, src/game/raceline.js, src/main.js, index.html and scripts/floorslot-check.js byte for byte, page Last-Modified 00:42:15Z. A fresh headless Chromium through the proxy booted https://webfpv.org/sim/ to the shell (`__shellReady`) in 13.6 s with no page error and no console error; the live aperture.js builds 8 posts under a room hoop with FLOOR_SLOT_H.
 - The board: bug-90442843 updated to `fixed` (00:43Z, 200), naming 4d8ddc5 on main, live on reload, the Steam game in its next update. Read again then: 0 open, 0 in progress.
 - The Steam game: on the repack's branch `claude/floor-slot-17982458115275`, after `git fetch --unshallow`, one `git subtree pull --prefix=game ... main --squash`, 30f18e2a to 9f0b024e (b254c8ec squashed, 844f8b28 the merge). It brings every simulator commit since the last pull (51), the new art style and the slow picture offer among them, not the fix alone. Four conflicts, `game/src/fresh.js`, `game/src/render/comic.js`, `game/src/main.js` and `game/src/ui/ui.js`, each resolved with the Steam edition's lines kept and upstream's beside them; the `Steam edition` comments in each are the same count before and after. The repack's `tests/fixtures/steam-presets.json` took upstream's three new keys per city preset (`drawn`, `sunTown`, `sunYard`) at the simulator's values and nothing else; without them `quality-steam` and `deck` failed one test each. On that exact tree, in `game/`: `check:floorslot` 10 of 10, `check:floorslot:shell` 14 of 14, `check:room` 71 of 71, `check:raceline`, `check:clip` 2726 of 2726, `lint:frame`, `check:bedslot`, `check:wallpin`, `check:ekimae`, `lint:boot` 10 of 10, `lint:preload`, `check:stuckslot` 22 of 22, `check:gatesettings` all pass; `micro:check` fails one line ("presets.js is what the lattice script writes"), the same on Steam main 5bbc511 before the pull. At the repack's root after `npm ci --ignore-scripts`: `npm test` 506 of 506, `npm run test:crlf` PASS, `npm run lint:dashes` PASS, `npm run lint:steamworks` PASS, `node scripts/stage.js --check` PASS. The record in the repack's PROGRESS.md (d714faf7, 42a740fe). Steam main fast forwarded 5bbc5112 to 42a740fe at 00:56Z, nothing forced. It reaches players with Update Steam on the owner's PC.
+
+## 2026-12-24: fly anywhere on Earth, first place: High Street, Fremantle
+
+The owner, 04:52Z to 06:04Z: type an address or scroll the world, click fly, "everywhere!! like anywhere on earth", new areas as you fly, and "start the fly the earth project, except i change my mind, i want buildings to resemble real life". This is the first step of it: one real place, taken as far as open data goes, on the branch only. No suburb was named, so it is central Fremantle.
+
+- `scripts/earth-place.py` writes a place file from Overture Maps (footprints, heights, storeys, roads) and OpenStreetMap (trees, lamps, grass, pavement edges): 248 buildings, 73 KB. Both are ODbL and need their credit where a pilot can see it before this ships.
+- `src/maps/earth/facade.js` draws a real front from a short recipe (storeys, windows, arches, bands, parapets, verandahs, iron lace); `looks/fremantle.js` is 28 of them, written by looking at Creative Commons photographs. No photograph is in the game or the repository. `styles.js` is the district's book for the other 220, which have the true footprint and height and a front that belongs to the street but is not theirs.
+- `plan.js` turns the place into triangles and solids with no Three and no DOM, so it can run in a worker later, which is what flying on into new streets will need.
+- `sun.js` puts the sun where it stands over that place at that moment.
+- `src/maps/built/index.js` takes one new option, `sunAt`; without it nothing there is different.
+- Measured, 1280 by 720, parked at four places on the street and over it: High with New art style 56 to 74 calls and 0.69 to 0.86 M triangles, High without 93 to 109 and 1.34 to 1.56 M, Medium 44 to 61 and 0.69 to 0.88 M, Low 36 to 55 and 0.49 to 0.70 M. The town is 421 to 666 calls and 1.0 to 1.37 M on High, 214 to 440 and 0.30 to 0.38 M on Low. So calls are far under and Low's triangles are over: Low has work to do. Counts, not a graphics card.
+- LATENCY: none for any other map (nothing of this is fetched until it is picked). On this one, above. Nothing is built or fetched in flight.
+
+What went wrong
+- Google's 3D city was the first idea and is out: its terms forbid storing it, tracing it or making models from it.
+- The sun stood in the south, as on every map here, and the grand side of the street is lit from the north. Hence `sun.js`.
+- 1.39 M triangles in the first picture. The glazing bars, balusters and iron lace are now drawn only near the camera.
+- The new check found a pilot could fly through the top 0.6 m of a party wall, and through the ceiling of a loggia, and that slanted walls stood up to 0.4 m off their solids. All three fixed. A solid step's length now follows how slanted the wall is, which kept the count at 27,675 of 49,152.
+
+Checks this turn, all pass: `npm run check:earth` (new), `lint:preload`, `lint:boot`, `lint:quality`, `lint:frame`, `lint:i18n`. It boots on Low, Medium and High with no page error. `npm run verify` was not run: no physics, module or build change. Not flown by a person.
+
+### Low made cheaper: a front is drawn whole near and flat far
+
+- Every front is now written twice, whole and as flat shapes, and each 110 m cell shows one or the other by distance (30 m on Low, 70 on Medium, 110 on High, `lodSwap` in `src/maps/earth/index.js`). Both are uploaded before take-off. The edges of window mouldings joined the near-only work.
+- Counts at the same four places: Low 50 to 74 calls and 0.35 to 0.38 M triangles (was 36 to 55 and 0.49 to 0.70 M), inside the town's 0.30 to 0.38 M. Medium 58 to 80 and 0.52 to 0.58 M (was 0.69 to 0.88 M). High with New art style 70 to 93 and 0.55 to 0.60 M (was 0.69 to 0.86 M). LATENCY: 14 to 24 more calls for a third to a half fewer triangles; counts only, not timed on a graphics card.
+- `check:earth` looked at every fifth triangle and so missed things by luck. It looks at all 117,238 now, and found five that a quad flew through: the lace under a verandah's roof, the lace at a balcony's ends, the ends of a loggia, its ceiling, and the temple front's beam. All solid now.
+
+### New streets while flying: a first test, then paused
+
+- `src/maps/earth/worker.js` makes one 66 m square off the main thread; `ahead.js` copies it to the card 64 KB a frame into buffers made before take-off. Only with `?ahead` in the address. Not the way in yet.
+- `npm run check:ahead`, Low, one run on this container (no graphics card): 1,044 frames at half a metre each, 59 squares made in flight, 36.8 MB copied. The code added 0.00 ms in the middle frame, 0.40 ms at the 99th in 100 and 8.8 ms in the worst one. No shader was compiled, no square was reached before it was there, and the pool never ran out.
+- ONE LINE OF IT FAILS: "no buffer made in flight" counts 3, of 492, 656 and 360 bytes. The pool's own are far larger, so these look like something else in the map first seen in flight, but that was not traced. The 8.8 ms frame was not traced either. So this is promising and not a pass.
+- Solids: emptying and refilling the plant's world with the 1,456 solids within 100 m took 0.08 ms in the middle and 0.13 at worst, in Node, through the calls it has now. So new streets may need no module change. Not wired in: with `?ahead` the new streets are not solid yet.
+- Not done with `?ahead`: solids, trees, the New art style, and squares fetched over the network (all of this is one place file already loaded).
+- The check took 92 s, over the minute wanted.
+- PAUSED by the owner, 2026-12-24 06:37Z: "Pause all the work on vr and fly the earth while you focus all token on making this great" (the bike and surf games).
+
+Checks on this tree: `check:earth` and `lint:preload` pass, `check:ahead` has the one failing line above. `npm run verify` not run.
+
+## 2026-12-25: new streets in flight, finished as a test, and the globe
+
+The owner, 02:11Z: "lets also start the 'fly the world project' or restart it, I was thinking we should use the globe as the place to located the maps, so give each map a home that you can navigate to , like an open world", with pilots' own maps in the world too, and people adding to what is generated. 02:12Z: "don't dox anyone and i'm thinking the mtb tracks waves and race tracks should be correctly located".
+
+### New streets in flight
+
+- The streets made in flight are solid: `ahead.js` gathers the solids within 100 m into the map's own `Colliders`, at most 300 a frame, and swaps them in, and `src/main.js` hands the plant the same ones between two frames, through the calls it has. No module change.
+- Trees, lamps and columns come with them. The first ring is made behind the loading screen, and the first frame draws every slot so the card makes no buffer later.
+- `npm run check:ahead` on Low passes every line: 59 squares made in 1,046 frames, no buffer made, no shader compiled, none late. In the last run ahead.js added 0.00 ms in the middle frame, 0.90 at the 99th in 100 and 1.8 at worst; over the runs of the day the worst frame was between 1.4 and 10.8 ms, so this machine, whose processor also draws the picture, cannot settle the worst one. A real PC has to.
+- LATENCY: only with `?ahead`, as above. Every other map gains one test of a missing function a frame.
+
+What went wrong
+- Every number passed while every wall was torn. A slot held 8,192 vertices, which is not a whole number of triangles, so all after the first slot was cut in the wrong places. It was seen in the first picture. The check now compares every triangle drawn with those made.
+- "No buffer made in flight" failed by three: the quad's own propeller shadow, made by any map the first time it is in view. The check has it seen first.
+- With `?ahead` there is no New art style yet (its tiles and kept shadows are made for whole maps), and one place file stands in for the network.
+
+### The globe: a home for every map
+
+- `world.html`, a page of its own that nothing links to yet: turn the globe, pick a pin, "Fly here" dives through the clouds and opens that map at the quad picker. `src/world/globe.js` draws it, `src/world/page.js` is the pins, the card, the search and the dive.
+- `src/world/homes.js` gives every map a home. Houses and shops of real people are on Pilot Island, a made up island in the open Pacific, with no region of their own written anywhere. Copies of real circuits, hills and waves are in their true part of the world at a whole degree, under our names; their maps are on the release branch, so their pins appear when the registry has them. `npm run check:world-globe` (new) holds all of that.
+- Land, deserts, ice, mountains and towns are Natural Earth, public domain, made small by `scripts/world-data.py` (172 KB, about 75 KB sent). The pins' pictures are cut small by `scripts/world-pins.py`, 150 KB for all of them, and each is fetched only when its pin has room to show it.
+- Finding: our own maps as it is typed. Anywhere else is asked of OpenStreetMap's own search once, on Find, and gets a pin and a card that says nobody has built it yet. Its rules are for light use, so a busy page needs another service.
+- 7 to 9 draw calls, 0.32 to 0.42 M triangles, 30 frames a second when nobody touches it. Counts, not a graphics card.
+- LATENCY: no change. It is another page, and the game fetches none of it.
+
+What went wrong
+- The first coast ink was twice too thick and turned small islands into black blobs, and the clouds hid the land close up. Thinner pen, and the clouds melt as the eye comes down.
+- `./?map=` is not served by the test server and the builder links to `index.html`, so this does too.
+- Close up the globe is still a drawing of a coast and not a place: going from there to the ground anywhere is the next piece.
+
+Not done: a way to it from the title page, the languages, pilots' own maps on it, building a place nobody has built.
+
+### Any place on Earth, built when it is asked for
+
+- `src/maps/earth/live.js` fetches the one to four OpenFreeMap vector tiles under a point (6 to 404 KB each, no key), reads them with a reader of its own, and hands `plan.js` a place in the shape `fremantle.json` has. Find a town on the globe, press Fly here, and it opens as map `earth` with `?at=lat,lon&place=name`.
+- True: footprints, streets, water, green, and the heights somebody has mapped. Dealt by a seed: fronts, trees, lamps, parked cars. `src/maps/earth/books.js` is an art book per region (Japan, Britain, Europe, North America, Australia and New Zealand, the dry lands, the tropics) and one for tall buildings. Region borders are thick pencil.
+- New in the pen: shutters, balconies, signs with no words, hoardings, domes, roofs that lie the way the house lies, date palms, zebras where a path crosses a road.
+- Each preset has a cap on what a place may hold (`LIVE` in `index.js`), counted from the start outward, because a town can be any size. Counts, not a graphics card, at two or fewer cameras a place: Low, Shibuya 57 to 70 calls and 0.35 to 0.36 M triangles, midtown Manhattan 82 and 0.41 M; High, Shibuya 0.94 to 0.96 M, Montmartre 0.88 to 1.24 M, Manhattan 1.39 to 1.51 M, Dubrovnik 0.34 to 0.37 M. The town is 0.30 to 0.38 M on Low and 1.0 to 1.37 M on High, so Manhattan is over on both and is owed work.
+- The map credit is on screen for as long as a real place is flown, High Street included, which had been owed.
+- LATENCY: none on any other map. On a live place everything is fetched and built behind the loading screen and nothing in flight.
+- A bug report no longer carries `?at=` and `?place=`: the address may be the pilot's own street.
+
+### Pilots' maps on the globe, and houses by state
+
+The owner, 02:44Z: "put pilot tracks in basically the same state as they are in, the internet weill tell you their state". 02:46Z: "if we collection location data on the author, then locate their map at an appropiote place that fits close to the authors location. ensure the tracks and such don't class with the auto generated maps".
+
+- Read as: the real pilots' houses go to their state. Joshua Bardwell's is in the middle of Tennessee (his company is registered there) and Thomas More's shop in the middle of Ontario (he says so in a podcast). No public source was found for Nick Burns or Heads, and none was dug for past a search, so theirs and the goats stay on Pilot Island until the owner says.
+- We hold NO location for authors. The board's `tracks` and `maps` have a name and an author and nothing else, and its countries are totals a day that are nobody's. So none is guessed. All 320 published maps and tracks stand on the Pilot Islands (`src/world/pilots.js`), made up land in open sea, which is also why they cannot clash with a generated place. A pilot choosing a place for their own map is the next step and needs a board change.
+- `check:world-globe` holds that no island is on real land, that a map with no place picked is on one even if a country came with it, and that a new map moves nobody.
+
+What went wrong
+- Flat roofs were strips and the pen drew every seam as speckle. They are cut as triangles now.
+- The first towers were twelve metres to a window and Montmartre's basilica was a grain silo.
+- The picture on a found place's card was a broken image.
+- Paris went past the world's limit on solids. A place too tight now gets rougher solids until it fits, so a slanted wall there can be solid up to a metre from where it is drawn.
+
+Not done: hills (every place is flat), flying on past the edge of a live place, courtyards, bridges, water you splash in, multiplayer in a live place, a real landmark drawn as itself.
+
+### Hills under every place, and homes for the club, Nick and Heads
+
+- `src/maps/earth/land.js`: the ground of a live place is the real one, from Mapterhorn's height tiles (open data, no key, bare earth without the roofs, credited on screen). One lattice answers what is drawn, what is stood on and what is landed on. Roads, lawns and water are cut out of it, so no two sheets lie on each other and nothing flickers. A town with less than 2.5 m from its lowest to its highest stays flat and costs what it did.
+- Houses have their ground floor at the street and a stone foot with windows down the slope. The start is a level pad. Past the town the real mountains stand out to eighteen kilometres, in two flat tones by the sun, with snow by latitude.
+- The owner, 03:10 to 03:11Z: "the west coast multirotor club tracks are at medina WA", "at the soccar club", "you can find it on the website". The club's own site gives Thomas Kelly Pavilion, Kwinana, and the City of Kwinana lists that at the Thomas Oval complex in Medina. Seven published tracks stand round Thomas Oval. The state championship one does not carry the club's initials and is there by guess.
+- The owner, 03:10Z: "not sure what state heads and nick are in, search the internet, if you can otherwise guess". A search found no state either gives in public. A guess at a state would be printed as a fact about a real person, so the guess is the country: both houses and the goats stand mid United States and the card says only that.
+- On a hill the ground costs triangles, so there are fewer houses (`HILLY` in `index.js`), and Low has no kerbs and no footpaths far off. By count at one camera, two for some: Low, Shibuya 0.39 M, San Francisco 0.26 M, against 0.54 to 0.76 M before the trim; High, Shibuya 1.08 to 1.38 M, San Francisco 1.14 to 1.16 M. The town is 0.30 to 0.38 M and 1.0 to 1.37 M, so Shibuya sits at the very top of both. Midtown Manhattan is still over, 0.45 M and 1.48 M, and is owed work. Counts, not a graphics card.
+- LATENCY: none on any other map. Here all of it is fetched and built behind the loading screen, and nothing in flight.
+
+What went wrong
+- The first cut tore the roads to ribbons: each painted dash split the asphalt round it, and Shibuya on Low doubled. Paint now lies 4 cm over the road and cuts nothing, and quads are cut whole instead of as two triangles.
+- The floor that closes the seams was 40 cm down, and the ink found an edge in every pinhole and peppered the pavement with dots. It is 4 to 24 cm down now. `check:live` knew that floor by its 40 cm and failed, so it was taught the new depth; a piece sunk by mistake still shows as ground missing from the sum.
+- The land past 600 m was hidden behind the sky dome, a white band under the mountains. They are drawn just inside the dome.
+
+Seen and left: a faint dotted seam on the open sea off Positano, and a cream sliver on a kiosk roof in Shibuya.
+
+Not done: flying on past the edge of a live place, courtyards, bridges, water you splash in, a pilot choosing where their map stands.
+
+## 2026-12-25, fly anywhere: the land by its climate, courtyards, and streets nobody has mapped
+
+The owner, 05:05Z to 05:20Z: "keep ghoing, for the next 24 hours", "get this feature release ready", "i want to be able to fly anywhere on earth, amazon rainforest, the primids the red sea , hawaii (these are just examples) and the maps should generate in real time", "every town and city on earth", "first generate a list of ALL the locations on earth, then start building them", "i should be able to just fly in one direction and be in an endless map", and "flying sound from fremantle, i should see all the coast line, the kwinana industrial port reagion, rockingham, mandurah etc etc".
+
+- `climate.js`: what grows at a point, from boxes drawn by hand. Against a published climate map (used to compare, not shipped) about 5.5% of land comes out wrong.
+- `trees.js`: gum, acacia, stone pine, fir, cypress and blossom beside the palm and the plane, by where the place is.
+- `yards.js`: where homes are mapped as an area and not one by one, houses grow along the streets, with fences, sheds and pools.
+- `books.js`: five more ways to build (nordic, china, india, latin, africa). A building may have a courtyard, and a part of one may begin above the ground.
+- The list: 237,904 towns and cities (GeoNames, CC BY 4.0) and 9,675 wild places and landmarks (Wikidata, CC0), for the owner, not in the repository yet.
+
+What went wrong: a floor 0.4 m under the pavements drew ink dots in every seam, so it is now millimetres to 0.2 m; an ice box over Greenland took Reykjavik too. A Bamako street still has a fir among its palms.
+
+On the owner's PC (`scripts/place-time.js`, RTX 5080 and the AMD Radeon in the processor), the middle frame on the card, town first, then the dearest of five places: RTX low 0.55 against 0.10 ms, high 1.43 against 0.41 ms. AMD low 4.95 against 3.54 ms, medium 16.78 against 11.51 ms. So a place costs less than the town on both.
+
+check:live and check:earth all pass, lint:preload, lint:boot 10 of 10, lint:i18n ok. Not run: verify. Nobody has flown it.
+
+## 2026-12-25, fly anywhere: one endless world, its landmarks and its sea, and the exact spots
+
+The owner, 05:17Z to 05:20Z: "i should be able to just fly in one direction and be in an endless map, given it would take days to fly around the earth", and flying south from Fremantle "i should see all the coast line, the kwinana industrial port reagion, rockingham, mandurah etc etc". 06:15Z, on a card asking how close famous circuits, waves and hills should be pinned on the globe: "The exact spot".
+
+- `world.js`, `make.js`, `builder.js`, `stream.js`, `anywhere.js`: a live place is no longer a plate 660 m across. The world is cut in squares, made in a worker ahead of the craft at the detail its distance needs, and put into slots that are already on the card. Nothing links a shader in flight.
+- `landmarks.js`: 33 famous things built as themselves (pyramids, towers, great bridges, statues, a ring of stones). The map's own block on the same spot is left out.
+- `spans.js`: bridges with decks, piers and parapets, and jetties. `books.js`: works, tanks and chimneys. Runways are painted.
+- The sea: a shallow and a line of foam follow every shore. Water lies at one height in a harbour, where the survey has humps.
+- The globe: circuits, waves and hills copied from real ones stand where they really are (`src/world/homes.js`), under our names, with only the region on the card. No real name is in a served file. Homes and shops of real people did not move. Two circuits can now be three kilometres apart, so `page.js` steps a dot aside on the screen when another has its point. `check:world-globe` held the old rule, a whole degree, and holds the new one.
+
+What went wrong
+- Pyramids had notches where a rough square met a fine one. A landmark is now always built at one detail.
+- The Golden Gate had the map's own towers and road standing on it.
+- Dotted lines all over the water, from four causes: skirts painted as meadow, an old ground plane under it, a survey that steps four metres in a harbour, and hairline seams.
+- Paris, Rio and Manhattan ran the slots out. Crowded squares now say less of each building, and flat walls at speed.
+- Corcovado's survey rounds off the peak, so the statue stands on the highest point the survey has.
+
+LATENCY: nothing on any other map. In a live place the squares are made off the main thread and copied into buffers already made; on this container, at 45 m/s, the slowest one in a hundred updates took 1.0 to 1.9 ms. That is a proxy, there is no graphics card here, and the endless world has not been timed on one.
+
+For whoever joins this with the mini games: `assets/world/ID.jpg` is wanted for each of their maps, and the globe shows a broken picture until it is there.
+
+Run on this tree: `check:world-globe`, all pass. Not run since the endless world: check:earth, check:live, check:ahead, the lints, verify. Nobody has flown it.
+
+## 2026-12-25 (later still): the wilds, the way in, a bad day at the map service, and the old code gone
+
+The owner's order of the morning: "get this feature release ready", "every town and city on earth", "amazon
+rainforest, the primids the red sea , hawaii".
+
+- **Woods.** A thick wood's trees are a trunk and five lumps and stand as tall as the climate grows them. Crowded
+  squares are made sooner: `boxesOf` puts a wall only in the strips it spans, checked against the old one on 3,000
+  random shapes, and the worst square of the 60 random places went from 1,933 ms to 376 ms in the worker.
+- **The wilds** (`src/maps/earth/wilds.js`): outcrops, rocks, bushes, tufts and cactus by climate, all solid.
+- **Found on the way:** palm fronds were missing wherever no building stood, because the sheet's chunk was never set.
+  A great bridge's whole approach was dropped and its deck ended in mid air; only the part on the great span is cut
+  now. Towers from far off were striped like a zebra; they have ribs or glass.
+- **The way in.** "The world" is the fifth panel of the title page. The globe's search offers famous places before a
+  word is typed (`src/world/famous.js`) and finds them without asking anybody. The page and the panel are in the
+  nine languages of the Steam edition.
+- **A bad day at the map service.** Three faults. A request that hung was waited for without end, and held every
+  square that shares its tile. Heights that did not come were taken for nought, so a square made in that moment stood
+  at sea level among hills. A place that would not start left the pilot on the title page over another map. Now each
+  request has twelve seconds and two more goes, a height that did not come is asked for again, land that is late says
+  so in the credit line, and a place that will not start goes back to the globe with its pin and a word about it.
+  Tried in a browser with the service cut off at the start and in flight.
+- **Retired:** `ahead.js`, `worker.js`, `ahead-check.js` and the first live place's half of `index.js`, `live.js` and
+  `land.js`, about 1,100 lines. `check:live` is rewritten for the endless world: seven regions on a hill, squares meet
+  without a step, the drawn ground is the ground landed on, a square is the same from either way, the pyramid, the
+  sea, and the service on a bad day.
+- **Checks run:** check:live, check:earth, check:world-globe, check:props, lint:preload, lint:boot, lint:quality,
+  lint:i18n all pass. lint:shell (11) and lint:nouns (148) fail with the same lines on the main this branch is from.
+  Not run: verify. Not flown by a person, and the endless stream is not timed on a real card.
+
+### The same day: wires on the sand, trees in the road, and which way a pilot faces
+
+- **Black lines like wires over rolling ground.** The first guess, rounding in the depth buffer, was wrong and is not
+  in the code. The pen was inking the folds of the ground itself. The ground now signs its pixels in the scene's alpha
+  (`groundUninked`, `anywhere.js`) and a fold between two signed pixels is left alone; a crag and a crest keep their
+  line. One compare a pixel, five reads on the few that lie on a line.
+- **Trees and grass grew in the road.** `taken()` added a number to a clearance no road has, and nothing is nearer than
+  NaN. `check:live` now has a check that failed on it (37 plants on the road) and passes.
+- **The start faces the sight:** the nearest landmark, or what a famous place names (`&look=`), from a start with no
+  house in front of it. Checked in `check:live`; all 24 famous starts were looked at. Mount Fuji stands across its
+  lake but is pale, with no snow drawn on it.
+- **Low in a dense city** ran out of room and drew half the street under the craft plain. 220 and 360 slots, from 190
+  and 330: fine underfoot from 73.5 to 94.4 percent over Soho, 0.35 to 0.39 M triangles there, from 0.30 to 0.31 M.
+- **The whole way to Mandurah** by machine, High, 45 m/s for 19 minutes 50: no hole, no square late or missed, ticks
+  0.6 ms at the 99th in 100, 30 ms once at worst on this container.
+
+### 25 December, evening in Perth: the start really faces the sight, the Colosseum, and snow
+
+- **The quad faced a quarter turn away from the sight, on every start.** The entry above says all 24 starts were
+  looked at. They were, through a camera the check placed itself, and never through the quad's. The kit takes a
+  quarter turn off the pads' yaw and so did this map. The start's document is now `start.js`, on its own, so
+  `check:live` can seat it in the kit and ask where the quad looks: it fails on the old turn and passes on this one.
+  Twelve starts looked at again through the game's own start view.
+- **A view was called blocked by a building's box,** and a long house askew has a box far wider than itself. The walls
+  are asked now.
+- **The Colosseum** is a landmark of its own: eighty bays, open arches with a gallery behind, the tall side to the
+  north, steps down to sand, and a way through on the long axis. Nothing grows in the ground a landmark stands on.
+- **Snow on high peaks,** in tongues, and a far peak stands blue out of the haze. The line is as a mountain is
+  pictured, not as it is in August, and keeps clear of a high town such as Lhasa or La Paz. No draw added; a few
+  sums a pixel on the far hills only.
+- **On a phone sized screen** the map's credit sat under the right thumb. It is over the pads there.
+- Medium over Soho: fine underfoot 94.9 percent, no hole, ticks 2.1 ms at the 99th in 100 on this container.
+
+### 25 December, evening: a street somebody lives on
+
+- Mat asked whether a pilot sees their own street and house "reasonably well represented". Twelve suburbs looked at
+  from the kerb: the right streets and outlines, and bare. New `gardens.js`: a drive to each house and a garage door on
+  it, a wall or hedge along the front, letterbox, bins, bushes, back fences, and poles with wires where that part of the
+  world has them. All of it solid, wires too, and all of it told by the house's own name, so it is the same each visit.
+- A building set back from its street is now a house (`home`), whatever its size, and its front faces that street.
+  Large American and Australian houses had come out as brick shops, and a suburb of houses close together as paving.
+- Cost, Low then High, the same view before and after: a Pennsylvania suburb 157 to 163 thousand triangles and 436 to
+  480; a south London one 213 to 224 and 845 to 903. Calls the same to within 8. Flown past at 30 m/s: ticks at the
+  99th in 100 the same (0.8 and 1.1 ms), nothing late.
+
+### 25 December, later: the houses that are really there
+
+- Mat: "we should look at the google earth or equivilent data for any unmapped street to build the map". Google Earth's
+  own terms rule it out. Overture Maps' buildings hold what Microsoft and Google traced from aerial and satellite
+  pictures, under ODbL and CC BY 4.0, both of which allow a game that is sold, with credit (NOTICE has a section now,
+  which the map data should have had from the start).
+- `traced.js` reads one tile of their 180 GB file by its own bytes: a directory, a leaf, a tile, about 150 to 300 kB for
+  an ordinary suburb and over 1 MB for the densest cities. Only a tile with bare streets asks (`World.bare`), so central
+  Tokyo asks for nothing. If it does not answer in time the square has made up houses as before.
+- Within 240 m of the start, made up houses before and after: Bayswater 60 to 0, Croydon 289 to 0, Phoenix 49 to 0,
+  Kibera 45 to 0, Lagos 40 to 28, Manila 52 to 52 (its tiles are well mapped and do not ask). Manaus went from streets
+  with no houses on them at all to 307.
+- What went wrong: the first `bare` looked at a feature's first outline, and the map packs many houses into one feature,
+  so Tokyo looked empty and asked for 5 MB. And a share of the whole tile hid a bare corner in Croydon.
+- Cost, no GPU here so by proxy: 36 squares of Bayswater, 962 to 958 thousand triangles and 43 to 64 thousand solids,
+  for 298 to 423 houses. Flown at 30 m/s: nothing late, no holes, ticks at the 99th 0.9 and 1.5 ms (one run each).
+- Owed before a launch: the file is Overture's own, only the last two releases are kept, and they say it is not made for
+  production. A copy of our own of just the traced houses is a hosting decision for the owner.
+
+### 25 December, later still: drawn in a few calls
+
+- Mat: "we want super high performant code to draw in real time". A profile of the main thread in flight said where the
+  time went: three.js setting up several hundred meshes of one material, one by one, three times a frame.
+- `pages.js`: the whole streamed world is now runs of 19 to 33 big buffers, and each buffer is one call for all of its
+  runs that the camera can see (WEBGL_multi_draw; without it, plain calls with nothing set up between, and the picture is
+  the same). Runs are culled by the box each part stands in, where a mesh was culled by its whole square's sphere.
+- Before and after, High, the same views: Perth 860 calls to 62 and 418 to 325 thousand triangles; Croydon 835 to 107 and
+  896 to 650 thousand. Croydon on Low is 31 calls. Under 0.03% of the picture's pixels differ.
+- Main thread work a frame, this container's processor: Perth Low 2.05 to 1.14 ms, of which drawing 1.79 to 0.47; Soho
+  High 4.94 to 2.7 and 3.75 to 1.4 (measured on the first cut of it). The software renderer's own frames came 16% faster
+  on Low too, which says nothing of a card.
+- Pieces are all one small size now, 2,730 vertices, since a piece more costs no call. The same memory holds more: Soho on
+  Low ran short 61 times in 15 seconds and drew at a third of its reach; now none, and at all of it.
+- Solids are gathered 60 m round the craft and not 90, and sorted the frame before the plant reads them. The frame of the
+  swap was 1.4 ms and at worst 6; now 0.3 at worst. This is which solids are handed over and not how any is met.
+- Not checked by any npm script: `pages.js` needs three.js and a card. The evidence is the pictures and the rigs above.
+  What a page of 3 MB costs a real card when a part of it is written is the thing to time on one.
+
+### 25 December, evening: car parks
+
+- Six more cities looked at with the traced houses (Johannesburg, Mumbai, Lima, Auckland, Houston, Warsaw): no made up
+  house in any. Houston showed what was missing: a mall's car park was thin roads on a lawn. The map marks the lanes of a
+  car park, so each now has its tar, its bays in white and a third of them filled (`World.bays`), none on a wall, on
+  another lane or in two squares at once (check:live).
+- Cost: Houston High 256 to 287 thousand triangles, two views near one another and not the same one; on Low the worst of
+  four views is 224 thousand and 34 calls. Flown over a mall on Low: ticks 0.6 ms at the 99th, nothing late.
+
+### 25 December, evening: eight towns out of a hat
+
+- Eight towns drawn at random from the 237,904, each seen from the game's own start. Seven looked like a town. The eighth,
+  Miaodun in Guangdong, was a field: the map has neither its streets nor its houses, and only streets with nothing on
+  them asked for the pictures' outlines. A square with next to nothing drawn on it asks now too, unless it is all sea.
+- A house with no street near it had no door, since its front is the wall that faces its street. Its front is now its
+  longest open side, with a swept yard along it.
+
+### 25 December, evening: what a building is for
+
+- The map holds a point for each shop, school, place of worship and petrol station. Each is given to the building round
+  it (`World.told`) and the building is dressed for it (new `src/maps/earth/uses.js`): shop fronts with awnings and
+  signs, supermarkets with a coloured band, schools with long windows on every side, churches with a tower and a spire,
+  mosques with a dome and a minaret, Hindu temples with a stepped tower, and petrol stations as a roof on posts with
+  pumps to fly between. No name of any shop is read. A shop on a corner has its window on both streets.
+- What went wrong: the recipe's new field was first called `sides`, which `plain` in styles.js already read as a colour.
+  A wall over a lower neighbour then had no colour, the builder threw, and Istanbul stopped half built. The field is
+  `round` now, a check holds it, and a square that cannot be drawn no longer stops the others (builder.js).
+- Cost on Low, same views: York 263 to 273 and 291 to 304 thousand triangles, 40 to 42 calls; Istanbul 236 to 226 before
+  the mend. Flying York at 25 m/s, ticks 0.9 ms at the 99th and nothing late. Proxies: this container has no card.
+
+### 25 December, night: the trees that are there
+
+- The street map hardly ever draws a tree, so they were dealt: a third of the kerb spots, a few to a park. Meta and the
+  World Resources Institute's canopy height map (version 2, CC BY 4.0) has the height of the canopy all over the Earth
+  about every metre, and Taylor Geospatial keeps a copy a page may read by the byte range. New `canopy.js` reads it at
+  half size under each tile and finds the crowns; `World.planted` stands a tree at each, as tall as it is, clear of
+  roofs, roads, drives and parked cars. Where there is no answer the trees are dealt as before.
+- Central Park was a lawn and is a park. Savannah has its oaks, a Perth suburb its gums.
+- Why that copy: Meta's own bucket does not let a page read it (no CORS header). The copy promises nothing about being
+  up, so it belongs with the map tiles and the houses in what we host ourselves before launch.
+- Cost: about 200 KB for each two kilometre tile and one 96 KB list for each forty kilometres, read off the main thread
+  and beside the map's own tile. On Low the worst of three views is 326 thousand triangles and 40 calls, inside the 380
+  thousand budget; Central Park is 272 against 204 before. On High 707 against 571. Flown at 25 m/s on Low the ticks are
+  0.4 ms at the 99th before and after, nothing late. A square of the park takes the worker 80 ms against 42.
+- What went wrong: the first reader took one file's layout for every file's and read rubbish over London. It reads each
+  file's own directory now. The rainforest came out thinner than the dealt one, since only the tallest crowns show from
+  above, so a deep wood has the trees between them put back.
+
+### 25 December, night: timed on real cards, and the pen on trees
+
+- The owner's PC, headless and at 1920 by 1080, on cc3dd90e (before the real trees). The card's own time a frame at the
+  middle: RTX 5080, Low 0.5 to 0.9 ms and High 1.4 to 2.6; the processor's built in AMD graphics, Low 2.1 to 3.1,
+  Medium 6.7 to 8.2, High 13 to 21. Low was 4.95 there on the old static place. Nothing starved, every square at full
+  reach, multi draw on both. Frames that copy geometry cost what other frames do, so the pages are paid for.
+- Two things to run down: single frames of 915 ms on the AMD at High over Croydon and York, and of 44 and 74 ms on the
+  RTX at High.
+- The pen drew the facets of every lump of leaves close up, like wire. A lump now signs its pixels with a number, as the
+  town's canopies do, and the pen leaves a line alone when both its sides are the same lump. One read on a pixel that
+  lies on a line, which it did before only on small creases, and four more on a signed one.
+- Eight more towns out of a hat, from the game's own start, with the trees and the shops in (Felino, Pozuelo de Alarcon,
+  Virgil, Babayurt, Karangduren Dua, Uetze, Paco Roman, Abbesbuttel): every one a street that looks like somewhere.
+
+### 25 December, night: the long frame
+
+- Found on the owner's PC by timing every call to the card: writes into a page of vertices while pictures that read it
+  were still being drawn. Each made the driver wait, 9 to 10 ms on the RTX 5080 and 55 to 178 on the built in AMD
+  graphics, several to a frame: 73 to 103 ms and 276 to 561 in all, over York at High. It came back on a second pass, so
+  it was no warming up.
+- Now a frame's writes go once into a small buffer nothing is drawn from, one of eight in turn, and the card copies them
+  into the pages itself (`Pages.send`). The pages are the card's buffers alone, so the page's own second copy of every
+  vertex, 104 MB on High, is gone; a card lost and given back is filled again from the squares. The far land is written
+  all at once into the one of its two that is not drawn.
+- The picture is the same to 0.007% of its pixels over York. Whether the long frame is gone only a real card can say.
+
+### 25 December, night: every town on the globe
+
+- Close to the globe the towns are lettered on the ground, the largest that do not touch, and a click on one picks it.
+  A click on any other ground picks that very spot, named after the town it is near, and the card offers the towns
+  round it. Typing finds towns at once, without their accents. The names are GeoNames' 237,904 places (CC BY 4.0, in
+  NOTICE and on the page), cut by `scripts/world-towns.py` into a file of the largest (105 KB zipped) and one for each
+  ten degree square (usually a few KB; the middle of Europe is 255 zipped). Nothing is fetched until somebody is near
+  or types, and nothing outside this page loads any of it.
+- Up close the painted sheet was blown up and a coast was as thick as a county. When the eye rests, a second sheet is
+  drawn for the ground under it with a finer pen, and the coast's small bays and islands (`coast.json`, 203 KB zipped)
+  come once somebody is near. It is painted in 32 ms at most here. Arabia is a desert now.
+- What went wrong: the neighbours of Albany were five parts of Albany, so a hamlet inside a town is not offered.
+- Checks run: check:world-globe (four new lines) and lint:preload, all pass. Seen in Chromium at 1100 and 390 wide.
+- Latency: none, the globe is a page of its own and shares no frame with flight.
+
+### 25 December, night: the long frame on the real cards, and roofs
+
+- 20457f05 on the owner's PC over York and Central Park, drawing as fast as it can: no frame over 25 ms in six loads on
+  either card, where the AMD had 276 and 472 and the RTX 73 and 103 before. The longest copy is 0.9 ms. Paced at sixty a
+  second, as a player's screen is, the code before it did not show the long frame either in four runs, so the fix takes
+  away a stall of a card that is behind and is not proven to be something a player saw. One paced run of three on the AMD
+  after the fix had a single frame of 57 ms with nothing of ours to the card in it; it did not come back.
+- High's room for detail was tried at 1824 pieces against 1584 over Paris, York, Central Park, Venice, Kolkata and Tokyo.
+  Five never run short, and Paris draws in to 0.85 with either, so it stays.
+- Eight places in mid flight (Kirkland, Nattraby, Dondi, Armavir, New Canaan, Wudong, Imus, Tejepe): nothing wrong, but
+  a big flat roof was a blank slab. It has cooling units with their fans, skylights and ducts now, solid, clear of the
+  edge and of courtyards (`topside`), and is not always grey. Their bodies are there one square further out too.
+- New Canaan on Low: 240 thousand triangles and 35 calls, flown at 25 m/s nothing late, ticks 0.7 ms at the 99th against
+  0.8 on the code before.
+- The globe's new words are in the Steam edition's nine languages.
+- Checks run: check:live (two new lines), check:earth, check:world-globe, lint:preload, lint:i18n, lint:boot, all pass.
+
+### 25 December, night: yards and ports
+
+- Fremantle's North Quay and the Kwinana strip, both of which the owner named, were grass with sheds on it. The map says
+  which ground is industrial, so it is hard ground now, and new `docks.js` stands containers on it: a few anywhere, and
+  many deep behind a straight quay. Where industrial ground meets the water along 120 m or more of straight edge it has
+  ship to shore cranes, boom down or folded up. Sand or wood at the water's edge is no quay. Every beam and box is solid
+  and every gap is open.
+- What went wrong: a hair of a gap between one container and the next let light through and striped their shadows, so
+  they touch.
+- Ships lie alongside, where the water is wide enough: a hull, containers in rows, the house and its funnel. Some berths
+  are empty. The first ones took the water's outline for its height, and one solid that is no number stopped the game
+  from starting, so a square now leaves such a solid out.
+- Cost on Medium over North Quay: 105 thousand triangles and 26 calls. Flown at 25 m/s on Low there and on High in
+  Rotterdam: nothing late, nothing starved, ticks 0.4 and 0.7 ms at the 99th.
+- Checks run: check:live (four new lines), check:earth, lint:preload, all pass.
+
+### 25 December, night: the way in at the size of a phone
+
+- Title page, globe, a town typed, its card, the quad page and the first seconds of flight, by touch at 844 by 390 and
+  390 by 844. All of it works. Mended on the way: "Rocking" offered nothing, because only towns over 100,000 were known
+  before Find was pressed, so every town is now listed by its first two letters too (`assets/towns/names`, 9 MB in 537
+  files, one of them fetched at a time: usually 5 to 90 KB zipped, "sa" 211); and the map credit lay over the buttons of
+  the quad page, so it is under every menu now, and clear of the words over an upright phone.
+- Checks run: check:world-globe, check:live, lint:preload, lint:boot, lint:i18n, all pass. No real phone has been tried.
+
+### 25 December, night: boats
+
+- A marina was bare jetties. New `boats.js` ties yachts and motor cruisers stern to along them, by how much water is
+  ahead; a lone jetty is left for walking on. Hulls, masts, booms and stays are solid.
+- Hillarys on Low: 116 thousand triangles, 17 calls; flown at 25 m/s nothing late, ticks 0.5 ms at the 99th, 0.7 on High.
+- Checks run: check:live (two new lines), lint:preload, all pass.
+
+### 25 December, night: the long jetties, and beaches
+
+- `docks.js`: a tanker at a long jetty out from a yard (Kwinana's), one to a jetty. The first pictures had yachts tied
+  up along the refinery's jetty: none ties up now where the tankers do.
+- The turquoise shallows no longer run along a yard's quay. A ship's house has decks and windows on every side.
+- Flown at 25 m/s on Low and High: nothing late, ticks at most 0.6 ms at the 99th (headless, a proxy). check:live,
+  check:earth, lint:preload and lint:boot pass. Not run: verify.
+- New `beach.js`: umbrellas and towels where a town is behind the sand (Cottesloe, Waikiki, Copacabana looked at).
+- Window frames afloat in a picture of Brno were the camera inside a house, not a fault.
+- Eight more random places looked at, no faults: 53 so far.
+
+### 25 December, late night: the roof that is really there
+
+- Asked by Mat's question through the coordinator: will a street on Earth show the house that is there? Position and outline
+  did, and nothing about its look. New `src/maps/earth/above.js` reads each roof's paint off open air photographs (USA,
+  Japan, most of Europe, about two metres to the dot), how green the ground is, and small trees the height map lacks.
+  Everywhere else it is Sentinel-2 at ten metres: right for a district's share of red, dark and light roofs, a guess for a
+  house. Measured on eight cities with both: from space red roofs are told apart only a little better than chance.
+- Overture is asked wherever the street map leaves out heights, and its floors, roof shapes and paints are used.
+- Ground between houses is paved or green by the photograph: Lyon's courtyards were paved, Los Angeles stood on sand.
+- Left out for their licences: Western Australia's and Queensland's air photographs (paid; non commercial), and New South
+  Wales' until its terms say more. So Perth is read from space.
+- What went wrong: "lush" was first a share of everything, roofs too, and dense streets with gardens stayed paved.
+- Laid over the photographs from 300 m, Lyon, Los Angeles, Austin and Nagoya match roof for roof.
+- Low draws what it did (Austin 300,373 triangles against 300,358, Lyon 303,438 against 303,968: it skips the small trees).
+  Medium is up to 15% more in Austin's trees. The stream's ticks are as before within noise (0.7 ms at the 99th on Low).
+  About 300 to 500 KB more to load for each 2 km. All reading is in the worker.
+- check:live has six new lines and passes. Not run: verify.
+
+### 25 December, late night: no stripes on a wall along the sun
+
+- Lyon's walls had saw toothed stripes on them where the low sun ran nearly along the wall: the wall shaded itself. A
+  town here is under any sun, and its shadow map is drawn over a wider box than the built maps', so the live world reads
+  a shadow three of its map's dots out from the wall, about as wide as its softened edge. One and a half was not enough.
+  Other maps keep their own number. No cost: one number in a uniform.
+- Before and after looked at on Medium and High in Lyon; Low has no shadows. check:live, check:earth and lint:boot pass.
+  Not run: verify.
+
+### 25 December, late night: a third less to draw for the shadows
+
+- High is too slow on the built in AMD graphics (13 to 21 ms a frame, measured that morning), so its triangles were
+  counted pass by pass over Lyon: 299 thousand of 782 thousand were the shadow map's, drawn every frame, and most of
+  the small ones were window frames, mouldings and sills, whose shadow is under two dots of the map wide.
+- Those lie last in a square's tier now and the shadow pass stops before them (`shadeless`, facade.js; `cast`, make.js;
+  `casts`, stream.js and pages.js). A hood over a window still throws its shade.
+- What went wrong: the panes were left out too at first, and the sun shone in at one window and out at the back, onto
+  the lawn. A pane throws a shadow again.
+- Shadow pass on High: 299,083 to 206,047 triangles at the street in Lyon, 236,313 to 171,587 over the roofs. On Medium
+  63,658 to 46,776. The colour pass is as it was. Between 0.01 and 0.18% of the picture's dots moved by more than 24
+  of 255. These are counts, a proxy: the time on a real card is not measured yet.
+- check:live has a new line. Not run: verify.
+
+### 25 December, late night: the start won back most of what the roofs took
+
+- Starting a place took about two seconds longer with the roof pictures (Lyon on Low, headless, 17.7 s against 20.0 on
+  the mean of three). The first tiles came no later: the time went on reading five thousand roofs a tile in the worker,
+  and on the two tiles after the first four.
+- `roofOf` (above.js) does the same with tables and without a list for every dot: 182 to 61 ms, then 143 to 39, for
+  6,000 made up roofs on a real picture, with 98.6% of them the same paint. Houses of a tile are put in place in 118 to
+  247 ms where it was 225 to 460.
+- What went wrong: asking for the whole ring of tiles at once made the start slower (21 s): they fight the first four for
+  the line. Taken out again.
+- After: 18.6, 21.3 and 17.4 s against 17.8, 18.3 and 16.5 on the version before the roofs, in turns. Still about a
+  second more, and noisy. check:live passes. Not run: verify.
+
+### 25 December, late night: a place no longer waits for its trees and roofs
+
+- Timed on the owner's PC, AMD graphics, before and after the shadow change: High 3 to 5% less (Positano 12.2 to 11.8 ms,
+  its 99th 21.3 to 19.6; Paris over the roofs 20.9 and 20.5 against 19.7 and 20.8, inside the noise), Medium the same.
+  At a quarter of the dots High takes 11.3 ms where it takes 17 to 20 at full HD.
+- The same run found something worse: a place took 24 to 42 s to start on that PC, where it was 2 to 4 that morning. A
+  tile waited for its trees, its traced houses and its roof pictures, each several questions one after another to servers
+  far from Perth, up to six seconds a question.
+- Now a start waits for the streets and the ground, and 1.5 s more for the rest. A tile that lacked something is given
+  again whole once the pilot is flying (`mend`, builder.js; `again`, world.js), and its squares are made again one at a
+  time, the old one drawn until the new one is all there (`was`, stream.js). In flight a tile waits for all, as before.
+- The trees ask half as many questions: two pieces side by side in the file come in one.
+- What went wrong: redrawing them all at once ran the card's pieces short, and the detail was cut for it as if in a
+  crowded city. One at a time, and a square that waits only for its own successor counts for nothing.
+- Here (Lyon on Low, headless): ready in 12.9 and 13.2 s, from 17 to 21. Flown at 25 m/s: no holes, nothing late, ticks
+  1.0 ms at the 99th on Low and High, against 1.1 and 1.4 before. On High 126 waits for a free piece against 11.
+- check:live has a new line (late makes the same square as in time) and passes, with lint:preload. Not run: verify.
+
+### 25 December, late night: a wall was missing
+
+- Eight more places looked at (Lagos, Dhaka, Lima, Cairo, Hanoi, Reykjavik, Kwinana, La Paz), 61 so far. In Lagos the sky
+  showed through a house: a wall with a neighbour within 2.5 m was left out up to the neighbour's roof, though the two
+  need not touch. A plain wall stands there now (plan.js, live places only), two triangles each.
+- check:live and check:earth pass. Not run: verify.
+
+### 25 December, late night: the starts, timed on the owner's PC
+
+- RTX 5080 on Low, from Perth, before and after a start stopped waiting: Positano 22.6 and 17.6 s against 8.6 and 8.6;
+  Shibuya 24.7 and 24.5 against 11.9 and 10.9; Paris 26.0 and 29.8 against 13.4 and 14.3. Paris on the AMD at High 26.3.
+- The trees took 3 to 7 s to answer from there and often ran into their own limit of 6, which would have left Perth
+  without its real trees for good. Nothing waits for them now, so they have 25 s, the houses 20 and the pictures 15.
+- The whole start shares one wait of 2 s, where each ring of tiles had its own of 1.5. Here: ready in 12.0 and 12.3 s.
+- In flight a tile waits 5 s at most and is mended after, as at the start.
+- While a square is held twice the detail is not cut for want of room. Holding it up for as long as any square was still
+  to be mended was tried: on High the pieces ran out and 75% of the street 100 m ahead was fine where it had been 97.
+- check:live and lint:boot pass. Not run: verify.
+
+### 25 December, near midnight: off once the neighbourhood stands, and paving between towers
+
+- A start waited for every square out to the horizon. It waits now for the largest squares that reach within 220 m
+  (`START_R`, stream.js), whole, and those are made first; the rest fill in behind. Here, headless: Lyon on Low 9.7 s
+  from 12.3, on High 11.6 from 18.6, Perth on Low 7.0 from 8.4, Manhattan on High 9.8 from 14.9.
+- What went wrong: cutting by each square's own distance showed bare blocks at the start, because one missing fine
+  square keeps its whole neighbourhood coarse. The cut is by neighbourhood, never by square.
+- Flown at 25 m/s over Lyon from the first second, against the version before, twice each on High: no holes, nothing
+  late, ticks 1.2 and 1.2 ms at the 99th against 1.1 and 1.1. Of the street 100 m ahead 83 and 85% was fine; before, 73
+  and 97, so that number is too noisy to say which is better.
+- Manhattan had lawns along its avenues. From the air the glass and the shade of towers lean green: Chicago's Loop reads
+  as 45% green, more than the gardens of Lyon. A higher bar for green was tried and cannot part them: at the bar that
+  paved Manhattan, Lyon's courtyards were paved too, and they are full of trees. So it goes by the towers: a block whose
+  buildings spread over it would stand 14 m high is paved between them, but for the parks the map draws (`bulk`,
+  world.js). Fourteen places measured: Lyon 3, Barcelona and the West Village 6 to 12, Manhattan and the Loop 30 to 56.
+- check:live, check:earth, lint:boot and lint:preload pass. Not run: verify. Not yet timed on the owner's PC.
+
+### 26 December, small hours (Perth): old towns get their squares, their towers and their whitewash
+
+- Eight more places looked at first: Santorini, Varanasi, Kibera, Rocinha, Cusco, Bruges, Zermatt, Giethoorn. Then the
+  old towns the faults were in: Krakow, Siena, Venice, Prague, Marrakesh, Ghent, Munich, Toledo, Seville, Ronda, Mykonos.
+- **Bruges was one big park.** The tiles' `park` layer is what the law protects, and that is every old town of the World
+  Heritage: lawns to every door, and trees dealt over it. The layer is not asked now. A city's parks come with the land
+  cover, which has them all.
+- **Squares.** The tiles outline a town's square as a pedestrian area, and only lines were read. They are paved now, in
+  bands nine metres apart on the nearest squares, with cafe parasols along the fronts (terrace.js), none within 14 m of
+  the start.
+- **Bell towers.** Anything over 26 m was an office: the Campanile in Venice was glass. In Europe one under 260 square
+  metres and 3.2 times as high as wide is a belfry: slits, open arches at the top, a spire. What is mapped part by part
+  is read as one tower (`stacked`, world.js): one stone, no gaps where the tile left a part out, one spire on the last.
+- **The palace in Siena was 87 m high**, its tower's height. An outline with a tower in it as high as itself has no known
+  height of its own.
+- **The Greek islands** are white with blue domes, on straw. Southern Spain, Sicily and Cyprus are out of the desert's
+  mud brick.
+- What went wrong: a spire has no windows, and a storey with none to repeat divided its wall by nothing and laid bays
+  for ever, so Bruges, Siena and Krakow never drew. The trap was there before: any raised part whose only opening was a
+  door. It is guarded where the bays are laid (facade.js), and check:live has the case. Parasols in the squares further
+  out were tried and cost Venice 7 thousand triangles for dots.
+- Cost, counted: the nearest squares 1 to 3% more triangles over Venice, Krakow and Bruges, none over Lyon. A frame on Low
+  over Krakow 351 thousand from 311, because one sheet of park had covered its ground; Venice 315 from 296. Both are
+  inside Low's 380. High 635 from 631 and 661 from 639, draw calls the same within four. Flown over Krakow at 25 m/s on
+  Low: nothing late, ticks 1.1 ms at the 99th against 1.3 before. In one flight of seven a square of land up to 1200 m
+  ahead was still to come for 3% of the way (1.6% in the one flight of the version before): far off, and there soon.
+- The start with only the neighbourhood waited for, timed on the owner's PC from Perth: Shibuya 6.8 and 6.8 s from 8.5
+  and 8.6, Paris 6.9 and 7.2 from 9.1 and 8.8, Positano 4.9 as before; Paris on High on the AMD 12.0 from 17.8. The
+  card's time is the same within its noise. The street's trees come a little after the start.
+- check:live (nine new lines), check:earth and lint:boot pass. lint:preload was stale at this commit (books.js now reads
+  above.js) and is put right in the next. Not run: verify.
+
+### 26 December, small hours (Perth): domes and minarets
+
+- Eight more places looked at: Kyoto, Bangkok, Istanbul, Jaipur, Luang Prabang, Hoi An, Havana, Oaxaca. Hagia Sophia was a
+  stack of brick with a flat lid, and its minarets were glass. The last part of a building, where it is a circle no higher
+  than a dome would be, is a dome now, on whatever drum is left; seen from further off too, thirty faces and then
+  eighteen. A thin tower is a minaret in the desert countries, Africa and India, under 70 square metres only, since
+  thin blocks of flats stand there. Looked at after: the Blue Mosque, Florence, St Paul's, the Capitol, Agra, Moscow,
+  Jerusalem, Cairo.
+- What went wrong: Hagia Sophia's own dome was the one not drawn. Its outline has more corners on one side, so the
+  middle of its corners is not its middle and it was judged no circle. The middle of its box is (`roundOf`, plan.js). And
+  the far squares put a dome on every office in London that had one in its recipe.
+- check:live (two new lines), check:earth and lint:boot pass. Not run: verify.
+
+### 26 December, small hours (Perth): the South Seas, and wide city centres
+
+- Thirteen more places looked at: Tromso, an Iowa farm, Bora Bora, Dubai, Zanzibar, Ulaanbaatar, Stanley, Shanghai, Maui,
+  Suva, Male, and the bulk of eleven cities read. Bora Bora had thorn trees: the Pacific islands and those of the Indian
+  Ocean are in the climate table now, with palms.
+- Ulaanbaatar's square stopped being paved on a straight line, the edge of a block that is 21% built. A block built high
+  with room between is paved too: bulk over 2.5, where suburbs came to 1 or 2 and wide centres to 3 and more.
+- What went wrong: bending that edge was tried first. The ground is painted a cell at a time, so it came out as stairs,
+  worse than the line. Taken out. And Minsk's palace, a wide hall of eight sides, had taken Florence's dome: one that
+  stands on the ground has to be 2.8 times its reach high for it.
+- check:live, check:earth and lint:boot pass. Not run: verify.
+
+### 26 December, 2 AM (Perth): great churches
+
+- All that is joined to a spire of 55 m or more is one great church (`stacked`, world.js): one stone, tall windows between
+  buttresses, steep roofs, a spire on a thin tower and a flat top on a broad one, as at Notre-Dame. Only in the old
+  countries. Cologne had a glass tower and Vienna's nave was an office. A drum drawn from the ground through the roof it
+  stands on begins at the roof, so the Dome of the Rock is a dome, and gold.
+- Close up it draws the same or less: Cologne 1881 thousand triangles over 36 squares on Low from 1929, Vienna 1457 from
+  1481, Notre-Dame 1957 from 1923.
+- Looked into and left: since a start waits only for the neighbourhood, the land past 1200 m can be missing for the first
+  2 to 4 s (Cologne, with this change and without). Seen from 60 m up in the first second it is a line of green at the
+  horizon that is not there yet. A pilot starts on the ground.
+- check:live (two new lines), check:earth and lint:boot pass. Not run: verify.
+
+### 26 December, 2 AM (Perth): the right roof on the right house
+
+- Measured first. The map notes the shape of a few roofs in a hundred, thousands in some cities, so what we draw was held
+  against 11,000 of them in 29 cities with the picture from above for each. In Europe one flat roof in ten was drawn flat,
+  and of the sloped ones that ended in a gable, fewer than one in five did here.
+- `steep` (above.js): flat or sloped by a roof's colour and size, fitted on Europe with each city tried on the others.
+  Red says most. Light and shade between the two slopes, which was the first idea, says next to nothing at a dot and a
+  half of a metre, and in America no colour does, so neither is used there.
+- `alike` (world.js): a noted roof speaks for those within 60 m, anywhere on Earth. It says more than the picture.
+- Four in five sloped roofs end in a gable in Europe, America and Japan. Elsewhere it is as it was.
+- `wings` (plan.js): an L, a T or a stepped house has a ridge to each wing. It had one shallow slope round a flat top.
+- `lofty` (books.js): a house nine metres high in America or Japan is two floors and a loft, not three with a shop.
+- Flat or sloped right: 72 in a hundred before, 78 now, 82 where a neighbour is noted (half the notes hidden, the other
+  half asked). Gables 70, from under 20. Portland 50 to 79. Philadelphia's rows are still a coin toss, and in Kyoto and Osaka
+  the neighbours made it a little worse (small numbers).
+- Cost: Graz, Nuremberg and Portland draw the same triangles to within 4 in a hundred on Low close up, and less in two of
+  three views. There are up to 30 in a hundred more solids in Graz, where a sloped wing was one slab. A flight over
+  Nuremberg on Low: 99th tick 1.2 ms against 1.1 to 1.3 before, no holes in either.
+- check:live (nine new lines), check:earth and lint:boot pass. lint:preload was stale at this commit (books.js now reads
+  above.js) and is put right in the next. Not run: verify.
+
+### 26 December, 3 AM (Perth): old quarters whose houses touch
+
+- Ten crowded cities looked at. Rio, Medellin, Kathmandu, Dhaka, Hanoi and Kibera were right. Old Cairo was sand with lanes
+  through it: houses there are on the map where a machine told them apart from the air, and it cannot where they touch.
+- `close` (world.js): in the desert, India and Africa, lanes every fifty metres and houses on less than three tenths of the
+  ground mean an old quarter. `settle` then fills it: wall to wall on its lanes, rows behind, and what is left in the crooks
+  of the alleys. A medina's lanes are footpaths (Fez). It is paved, and of the trees the map of heights sees there one in
+  seven is kept: it takes crowded roofs for leaves, and Lahore was a forest. These houses are made up, as in any place
+  whose houses nobody has mapped.
+- `reach` (books.js): three to six floors in the Nile's cities and in old Sana'a where nobody has measured.
+- What went wrong: the first fill of the crooks took over a second a block and left a flight over Cairo with nothing under
+  it for thirteen seconds. The lanes are filed by thirty metres now and `Taken` looks at boxes before edges: 65 to 110 ms a
+  block, once, in the worker (10 to 30 before, with nothing to fill). Then Cairo was so full that Low ran out of room and
+  drew the houses underfoot plainly. A part past two and a half times its crowd now lays its windows on from a lower height.
+- Cost: Cairo 275 thousand triangles a frame on Low from 45 m up, inside what a city has. Nuremberg and Paris draw a little
+  less close up than they did. Two flights over Cairo on Low: no holes, nothing starved, 99th tick 0.8 and 1.0 ms.
+- check:live (four new lines), check:earth, lint:boot, lint:preload pass. Not run: verify.
+
+### 26 December, 4 AM (Perth): farmland is fields
+
+- From the air every farm on Earth was one green. `fields.js` reads the picture of the place by squares some fifteen metres
+  wide, calms each field to one colour, calls it one of six crops and gives its outline. Arabia has its round fields in the
+  sand, the Nile its green valley, Tuscany and Kansas their patchwork. Above (above.js) hands over `land` for it.
+- A tile's fields are worked out in the worker the first time a square of it is drawn, 15 to 30 ms once. None where there is
+  no road and no farm on the map, none on a steep side or over the snow line, none in woods, water, towns or yards. In a
+  desert only what is green is a field.
+- The edges and the colours are the picture's. Which crop it is, is a guess from the colour, and the space picture is a
+  mosaic of 2016. Inside one tile the greens are told apart against each other, so a field can change green at a tile's edge.
+- What went wrong. The first go took the darkest dot for the air, as roofs do, and in a tile of nothing but wheat that is
+  the wheat: the Nile was grey. Bright sand ran out of red first and came out green. Colours were ragged from above where
+  the floor lay 15 mm under them, nearer than a depth buffer can tell at 150 m: it is 100 mm down now.
+- A fault older than this: a ditch cut in two by a square's edge has no ears to clip, and what came out was blue triangles a
+  hundred metres wide on farms in Holland and Vietnam. `pieces` checks the size of what it cut and slices it if it is wrong.
+- Pictures that come after take off are painted in three squares at a time while a pilot goes slowly, one at speed as before.
+- Cost on Low, from 60 m: Punjab 56 to 79 thousand triangles a frame, Ireland 79 to 106, Tuscany 103 to 120, Napa the
+  same, up to three more calls. The budget is 300 and more. Six flights over Devon: 99th tick 0.8 to 0.9 ms against 0.7 to
+  0.9 before. One of the first ones had 1.3 in a hundred of its frames with a gap somewhere in sight, not seen again in six.
+- check:live (seven new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 4 AM (Perth): what stands on a field
+
+- `farm.js`: vines in rows where it is dry, maize where it is not, bales on what has been cut, a hedge round the fields of
+  Britain, Ireland, Scandinavia, the west of France and New Zealand, and a rail fence in America and Australia. Rows run the
+  way of a field's longest side and stop for roads, water, houses and steep ground. A hedge is grown once for the two fields
+  it parts, with a gate left open at every corner. Everything drawn is solid; leaves are the soft kind trees have.
+- Made up: which field has what. The picture says deep green, not maize. Nothing stands on paddies, bare soil or wheat.
+- The wilds leave the fields alone now: there were boulders and cactus in the wheat.
+- What went wrong: the rows and then the bales were drawn inside out, seen only in a picture. live-check now looks at which
+  way their faces point.
+- Rows are half as far again apart on Low. Cost on Low against before there were fields at all: Iowa over maize 53 to 76
+  thousand triangles a frame, Ireland 83 to 105, among Tuscany's vines 116 to 146 and 147 to 164. The budget is 300 and more.
+  Flights over Tuscany and Iowa: no holes, nothing starved, 99th tick 0.7 and 0.4 ms.
+- check:live (four new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+- Then a field in Kansas was an orchard on High: a dark green crop is taken for leaves in a sharp picture. A tree that only
+  the picture shows is not planted on a field now. One the map of heights measured still is.
+
+### 26 December, 4:40 AM (Perth): mountains, coasts and dead cities
+
+- Thirty more places looked at: mountains, cliffs, islands, ruins. Lofoten, Yosemite, Milford Sound, Ha Long and Santorini
+  were right. What was not:
+- `treesOf` takes the height over the sea. The rim of the Grand Canyon was a grove of dates; it has firs. No palms high in the
+  tropics, and no firs there either under 2900 m. Australia, the far north and the southern half of Africa are as they were.
+- `crowns`: a far wood's lumps had level feet and hung off steep valley sides like plates. Each foot is on the ground all
+  the way round now, and there are none on a cliff.
+- `RUINS` (books.js): twenty two dead cities, from Pompeii to Machu Picchu, are walls open to the sky. The map draws their houses
+  as it does any others, and Pompeii was a suburb with balconies. Churches and what is sold there now keep their roofs.
+- A footpath is not painted on a slope over 45 degrees: on the Cliffs of Moher it was a white scrawl down the face.
+- Seen and left: Thailand's small rock islands are low and flat (the heights are too coarse for them), Etretat has a house
+  in the sea.
+- Flights on Low over Yosemite and Machu Picchu: no holes, nothing starved, 99th tick 0.8 and 0.7 ms.
+- check:live (four new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 5 AM (Perth): building the land costs less, and the far half of a city comes sooner
+
+- Where a square's time goes, by profile: a third of it was lists of numbers grown one at a time, and clearing up after them.
+  Crowns are written into room made once, walls into runs that grow three times over, `bin` remembers the last paint, and a
+  wild tree looks only at the roads whose box it is in. Middle of three passes, ms a fine square on Low, before and after:
+  Yosemite 55 and 38, Tokyo 217 and 157, York 149 and 96, Iowa 11 and 7. Every byte of the vertices, the solids and the
+  heights is the same as before at all four (SHA-1 over both presets and two sizes). It is worker time, off the flight loop.
+- The far half of Tokyo was only the plain far ground for the first 3.7 s in the air: a tile asked for just after take off
+  waited up to 5 s for its photographs. In the first 6 s it now waits 0.7 s, and the pictures are mended in: 0.6 s.
+- Went wrong: sending for the outer tiles while the start loads also did it, and made Tokyo's start 7 s longer. Thrown out.
+- check:live, check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 5:15 AM (Perth): cities stand as high as they do
+
+- `rises.js`: the European Commission's survey of building heights (GHS-BUILT-H R2023A, CC BY 4.0, NOTICE), the mean of every
+  ninety metres of the Earth, read from its one 6 GB file by the piece: three small requests a flight, 80 to 730 kB. It holds up
+  nothing: late, it is mended in like the roofs. A building with no height noted takes one from it (`risen`, books.js).
+- `risen` was set against 57,000 buildings of known height in eighteen cities. The mean is right for a street and not for a
+  house: under 80 square metres a building is 0.6 of it, over 500 a tenth more. Low towns are surveyed half as high again as
+  they are (York, Fremantle, San Francisco: 12 m said, 8 m real), so what is under 20 m is brought down, and three floors or
+  fewer is left to the recipe as before.
+- Raised: Medellin 31% of its buildings, Rocinha 28%, Kyoto 29%, Luanda 11%, Lagos 10%, Bogota 2%. A Perth suburb 0.1%, York 0.4%,
+  Houston, Banff and Hallstatt none or next to it.
+- Male is too small an island for the survey, which has it at 3 m: written down with the Nile and Sana'a in `reach`.
+- Google's own finer survey (Open Buildings 2.5D) cannot be read from a page: its server does not allow it.
+- Cost, Low, before and after, this container: start at Medellin 7.2 and 7.4 s, at Kyoto 10.7 and 11.8 s, which now also fills
+  its room and brings the detail in by 15% as crowded cities do. Ticks at the 99th unchanged, 0.7 to 1.0 ms. No holes.
+- check:live (five new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 5:30 AM (Perth): the tiled squares
+
+- Samarkand's three gates were glass offices, being slabs over 26 m. `TILED` (books.js) is sixteen such places, from Bukhara to
+  Isfahan: a gate is brick with one great pointed door and bands of tile, a dome is turquoise (one new paint), and the long
+  walls are arcades. `proud` keeps the door on a face a lower wing leans on, where a neighbour's recipe is plain windows.
+- Nobody's house is made up in a mapped square, on such a place or in a ruin: the Registan had three in the middle of it.
+- Seen right this round: Chongqing (its towers came with the survey), Havana, Valparaiso, Varanasi, Las Vegas, Dubrovnik.
+- check:live (two new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6 AM (Perth): towers with all their floors
+
+- A tower's windows were drawn seven to fourteen metres high to spare the card, so a skyscraper looked like a toy of one. They
+  still are, and the floors between cross them in one strip a side (`decks`, facade.js): two triangles a floor a side. Built
+  triangles in Midtown and Sao Paulo on Low: 1172 to 1238k and 1461 to 1494k over the same squares, both ways a front is drawn
+  counted. Flights over Midtown on Low are the same before and after: ticks at the 99th 0.9 to 1.4 ms, nothing starved.
+- South America, Africa, India and the tropics have towers of brick and painted concrete, and glass is for one in six or so.
+- Went wrong: the strips first lay at the depth of the far windows and flickered through them. They stand 16 cm off the wall.
+- Still there, before this too: in Midtown what is over 1.2 km off is plain far ground for the first two seconds in the air.
+- check:live (two new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6 AM (Perth): towers that went blank from near
+
+- An old fault: one tower recipe in three had two windows in a bay, one over the other, and `pierced` cuts the holes of a bay
+  side by side, so each was walled up by the other's wall. From afar, where a window is laid on the wall, they showed; from
+  near the tower was blank. They are one window now, crossed by its floors like the rest, for a third fewer triangles.
+- live-check has a line that no bay of a tower has one window over another. Seen in Perth, New York and Sydney on High.
+- check:live, check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6:15 AM (Perth): no hay on Tiananmen Square
+
+- From the air a city's paving is the colour of wheat, and Tiananmen had a stubble field with bales on it. `towns` (world.js) is
+  how much of the ground is roof for 400 m round each piece of a tile: over a tenth, or in a tile a fifth of which is roof, only
+  what is mapped as a farm is a field, and bare ground with no green in it is paved. A village keeps its fields.
+- Went wrong twice first: a window of 150 m, then of 250 m, left half the square a field, since the square is wider than either.
+- Seen after: Beijing paved, Devon and a Punjab village as they were, Riyadh and Madrid right.
+- check:live (one new line), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6:20 AM (Perth): no teeth on walls the sun grazes
+
+- Along a wall the sun only grazes, one step of the shadow map is drawn out a metre and more, so the shadow of the eaves was a
+  row of soft teeth and the foot of the wall was striped. It read as hatching, which is against the art rule. Such a wall now
+  takes no cast shadow (`groundUninked`, anywhere.js), and only on this map: a dot, a smoothstep and a mix a pixel where there
+  are shadows, no pass and no read added. Low has no cast shadows and draws what it drew.
+- What it costs the picture: a wall more than about 65 degrees off the sun is not darkened by its neighbour.
+- Tried first: a wide fade from 0.12 to 0.34, then 0.2 to 0.42. Both left faint stripes at the foot, so the change is quick.
+- Not mended: a wall the sun meets a little squarer still has stepped edges to a long shadow (the Giralda in Seville, from near).
+- Seen in Halifax, Seville, York and Osaka on High, Halifax on Low.
+- check:live, check:earth, lint:boot, lint:preload pass. None of them can see a shadow. Not run: verify. Nobody has flown it.
+
+### 26 December, 6:31 AM (Perth): every building once
+
+- Seen in Osaka: walls in two colours flickering through each other. The map comes in tiles that each have a strip of the next,
+  and a building in the strip was told apart by the number the tile gave it, which is only its place in a heap of a thousand.
+  So it was built twice, in two colours, with twice the triangles: 112 of 1211 near the start in Osaka, 35 of 307 in Perth.
+  And two that had one number by chance lost one of them. Now a building is known by its corners on the grid all tiles share
+  (`corners`, `brim`, `whole`, world.js), and one so long that both tiles cut it is joined on the edge (`join`).
+- Its name was also the seed of its looks, and changed with each week's map. A house now keeps its colours from week to week.
+  All buildings have been dealt new ones by this.
+- A tower and the hall it stands in share a wall: the lesser stands 20 cm inside, and what is all inside another and no higher
+  is not built (`apart`). Walls in one plane near the start, before and after: Osaka 60,791 to 0 square metres, New York 114,608
+  to 2,483, Soho 38,945 to 0, Perth 37,031 to 0.
+- Reading a tile asked every building about every shop. It asks those on the plot (`under`): four tiles of Osaka 1.8 to 0.9 s, of
+  Midtown 1.4 to 1.05 s, with the new work in it, in the worker.
+- Went wrong: walls that both tiles have were not enough to know a great hall by, then corners were not either. The last word is
+  where it crosses the edge.
+- Flown on Low by the rig over Midtown and Osaka, old and new at once: no holes, nothing starved, ticks at the 99th the same.
+- The shadow rule of 6:20 is a little narrower (0.32 to 0.36), so a wall at 65 degrees keeps its neighbour's shadow.
+- check:live (five new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6:42 AM (Perth): fire in the mountains, and no flats on Fuji
+
+- Sixteen volcanoes by hand (`FIRE`, climate.js): their slopes are dark cinders, and nine have a lake of lava with crust on it, at
+  the bottom of the pit the height map has (found by reading the heights round each vent). Fuji has its white cap. Colours of the
+  ground and a few dozen triangles, no new material program, nothing on any other place.
+- A block of twenty five floors stood on Fuji's summit: a machine that finds roofs in pictures took scree for one of 4,800 square
+  metres, and it was built down the slope to have its floor level. `scree` (world.js) leaves out a great traced roof where the
+  ground falls far under it. And the survey of city heights is asked in towns only, since it takes steep ground for tall houses:
+  raised as before in Rocinha, Medellin, Kyoto and Lagos.
+- Went wrong: the test for a volcano was given metres where it wanted degrees, and nothing changed for two rounds of pictures.
+- check:live (three new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6:50 AM (Perth): eleven streets from the take off, and which way it faces
+
+- Seen from where a pilot takes off, on High: Hanoi, Tbilisi, Austin, Leeds, Dakar, Dhaka, Jaipur, Oslo, Lima, Bergen. Each reads
+  as its own town. Take off no longer faces a wall when the other way along the street is open (`begin`, world.js), and a street
+  open for less than 40 m costs a start more than one that is not. No crossing is painted under the pads.
+- Left as they are: tiled roofs that run into each other in Hanoi's old quarter, where the outlines overlap, and grass that ends in
+  a straight line where a town's paving does. The second would need the next block's houses, which are not there yet when a
+  square is drawn; a jagged edge was judged worse than a straight one.
+- check:live (one new line), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 6:55 AM (Perth): suburbs
+
+- Nine places where most people live, from the take off on High: Plano, Reading, Joondalup, a field by a Bavarian town, Saitama,
+  Campinas, Auckland, Columbus. They read as what they are. Every porch in Australia and America had iron lace the whole length of
+  the front: now one in four in Australia and one in seven in America, and the rest have a beam on posts (`bare`), half of them
+  over part of the front (`partOf`, plan.js). Fewer triangles than before for those.
+- check:live, check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 7:49 AM (Perth): old towns turn their fronts to the lane
+
+- A house has its door, its shop and its balconies where its street is, and only streets with cars were asked. So the old town of
+  Warsaw, every square in Venice and the bazaar in Istanbul had blank backs to the pilot. Walking streets, squares, and any lane
+  where three tenths of the ground is house count now (`road`, make.js), and a walking street is paved from house to house.
+- What it costs, by proxy, on Low: Venice is the worst, 214 to 221k before and 254 to 264k triangles a frame, 30 to 34 calls; built
+  triangles there 1034 to 1835k over sixteen squares, Warsaw 643 to 740k, Istanbul and Fes 1 or 2 in a hundred. Inside the 300 to
+  380k a frame that Low is held to. Making those squares takes half as long again in the worker in Venice.
+- Seen from the take off: Istanbul, Cape Town, Seoul, Mexico City, Nairobi, Warsaw, Venice, Fes, Bruges.
+- Timed on a real PC at 8ea575a4: RTX 5080 on Low 0.9 to 1.3 ms and on High 2.4 to 3.2 ms a frame at the middle; built in AMD
+  graphics on Low 3.3 to 3.9 ms and on High 20 to 26 ms in cities, which is not smooth. One frame of 771 ms on the AMD in 2,900; in
+  seven more runs it did not come back, and its cause is not known. About 75 ms of script just after Fly, once, each run.
+- check:live (one new line), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 7:56 AM (Perth): a place's own walls
+
+- The Cotswolds came out in red brick and Hallstatt in grey render. Britain and Ireland now wear their own stone in seven
+  districts (`QUARRIES`, books.js), schools and churches there too, and the high Alps have timber houses with wide eaves and a
+  balcony over a white ground floor.
+- About forty towns that are known by one colour have it (`FAMED`): Jaipur, Jodhpur, Chefchaouen, Marrakech, Burano, the Bo Kaap,
+  Santa Fe in flat roofed mud brick, the white towns of Andalusia. They are boxes by hand from general knowledge, not from a data set, and
+  a colour the map itself gives a house still wins. One new colour, `ewSky`. Seen: Jaipur, Jodhpur, Chefchaouen, Burano,
+  Marrakech, Santa Fe, Hallstatt, Grindelwald, the Cotswolds, Edinburgh, Saint Ives, Galway. The rest are not looked at.
+- Went wrong: `??` and `||` in one expression is a syntax error, and the first pictures were black for it.
+- Latency: a lookup in the worker once a square; the same shapes, so no change to a frame is expected and none was measured.
+- check:live (four new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 8:12 AM (Perth): rocks in the sea, and a fence in the way
+
+- Ha Long Bay and Phang Nga were lawns at the water's edge: the heights are thirty metres apart and the rocks are no wider. A small
+  island there with nobody on it is now stood up from its outline (`src/maps/earth/rocks.js`, new): sheer, worn in at the tide,
+  streaked, a wood on top, solid to the top. How high is a guess from how wide. Only in seven boxes of sea where such rocks
+  are (Ha Long, the Andaman coast, Ang Thong, El Nido, Raja Ampat, Palau); an island a tile's edge cuts is still flat, and so is one with a
+  path on it, the famous neighbour of Ko Tapu among them.
+- In Bergen a garden fence stood across a lane and on the take off. Fences only asked about roads; one that touches a walking
+  path is not put up now (world.js). Seen in Bergen; no check of its own.
+- Went wrong: the first rocks were striped like pots, one colour a storey. The colour goes by the rib now.
+- Latency, by proxy: about 80 to 96k triangles a frame and 27 to 30 calls on High among the rocks, which is far less than a
+  town. A few point in ring tests a tree in the worker, nothing a frame.
+- check:live (three new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 8:26 AM (Perth): blank walls, sunk doors and iron lace
+
+- A wall forty metres long in Havana, beside the take off, had no window: a wall is asked at three points what it looks at, and a
+  neighbour against half of it answered for all of it. A wall is in pieces now where a neighbour begins or ends (`piecesOf`,
+  plan.js). One in a hundred more triangles in Havana, Perth, Istanbul, Midtown and London.
+- In Cairo a door was half in the ground: a house on two streets stood level with the longer one only. Its floor is no more than
+  60 cm under the higher now, and it stands on stone on the lower.
+- No lane line runs through START and the pads. The French Quarter has its iron galleries on two floors.
+- Latency, by proxy on Low: the French Quarter 814 to 1016k triangles built over sixteen squares, the 99th tick 1.9 and 1.4 ms old and
+  new in one flight each. High there draws 974k a frame, inside 1.0 to 1.37 million. Elsewhere 1 in 100.
+- Seen: Havana, Istanbul, Perth, Cairo, Lisbon, San Francisco, Valparaiso, New Orleans, London, Moscow, Varanasi, Kyoto, Amsterdam.
+- check:live (two new lines), check:earth, lint:boot, lint:preload pass. Not run: verify. Nobody has flown it.
+
+### 26 December, 8:30 AM (Perth): paved to the wall
+
+- A green strip ran between the footpath and the shops in most city streets. Where a fifth of the ground is house, a street is paved
+  to the walls (groundOf, make.js). No more triangles to speak of: Papeete 405 to 408k, Amsterdam 834 to 835k, Midtown 527 to 525k.
+- Flown by the rig on Low, 25 s past Kwinana: no hole, 99th tick 0.5 ms. Seen: Papeete, Amsterdam, New Orleans, Zurich, Kwinana,
+  Rockingham, Mandurah, Kiruna, Ulaanbaatar, Cusco.
+- check:live, check:earth, lint:boot, lint:preload pass. No new check line for this one. Not run: verify. Nobody has flown it.
+
+### 26 December, 8:48 AM (Perth): shutters without their edges
+
+- Mat at 8:36 AM: "Let's keep going then". Speed first, since old towns draw more than they did.
+- A shutter is 7 cm thick and had four edges drawn as far as the walls are drawn in the round. They, and a sill's ends, are with
+  the glazing bars now (`box`, facade.js): there near the camera on Medium and High, never on Low. That near half of what is built falls from 1125
+  to 914k triangles in Venice and 789 to 684k in Rome over sixteen squares.
+- By proxy, on Low in Venice from two spots: 297.6 to 292.9k and 270.9 to 266.8k a frame, 1.5 in a hundred, since Low draws in the
+  round only 38 m out. High would not settle in the container, so its saving in a frame is not known.
+- High on a built in card: Auto already takes such a card off High (quality.js, `integrated`), and a pilot who picks it is offered
+  one down. So nothing was cut from High for it.
+- check:live, check:earth, lint:boot, lint:preload pass. Not run: verify.
+
+### 26 December, 9:05 AM (Perth): made in half the time, cheaper shadows, houses of brick
+
+- The owner's PC timed c0d75f05 at 1920x1080 while nobody was at it. Middle of the card's time a frame: RTX 5080 Low 0.9 to 1.4 ms, High
+  2.5 to 4.2; built in AMD Low 3.4 to 4.2, High 21 to 23. Venice on Low 0.92 to 1.18 on the RTX since 14fbc837 and no slower on the AMD.
+  One thing off at a time on AMD High in Midtown (23.3): shadows 7.5 ms, ink 4.9, scale 70 in 100 4.4. Medium is 9.8.
+- **What went wrong:** Low started 2 to 4 s later than at 14fbc837 on the RTX, and nobody had looked at how long a square takes to make since the fronts of old towns went in.
+  Two causes. Low made all the glazing bars and shutter edges it never draws (`coarse` now: 670k of Venice's 1,865k triangles), and a square with too much in it was made whole
+  and then again. It is given up on as soon as it is known (`most`, layout), and not tried where no house is tall enough to change.
+  Sixteen squares on Low: Venice 4141 to 2268 ms, New Orleans 4341 to 2359, Warsaw 2159 to 1591, Perth 1645 to 1073, Cairo 1759 to 1200.
+  All that is drawn, and every solid, is the same to the byte in six cities on Low and High (hashed before and after).
+- Shadows: each pixel read the shadow map 17 times. A wall with its back to the sun, or grazed by it, is not looked up now, and the rest reads
+  five and only the edge of a shadow all 17 (`FEWER`, anywhere.js). An edge is as soft as it was. Not timed on a card yet.
+- Houses are clad by where they are (`CLAD`, books.js): brick in Texas, Toronto, Perth and Melbourne, render in Florida and California, boards in Brisbane and New Zealand.
+  They were a shuffle of every colour. By hand, from what is commonly known of those places; no one house is claimed.
+- A house of many corners had a flat lid: one in five in a Dallas suburb. It has a ridge to each wing (`wings`): ridged 79.6 to 98.1 in 100
+  there, Los Angeles 91.7 to 99.0, Auckland 94.8 to 99.7. My first go put wings on a round house, and check:live said so; three walls in four must be square.
+- check:live (five lines new), check:earth, lint:boot, lint:preload pass. Not run: verify. Not flown.
+
+### 26 December, 9:25 AM (Perth): what the PC said of it
+
+- The owner's PC, 1920x1080, c0d75f05 against 90f557c8, each twice in turn. Built in AMD on High: Midtown 23.5 to 20.5 ms, Venice 20.7 to 18.7,
+  Perth 19.8 to 17.4, and the 99th in 100 is 2 to 6 ms lower. RTX 5080 on High: no change. The same triangles and draws, so it is the shadow lookup.
+  Still over the 16.7 ms of a 60 Hz screen: High is not smooth on that card, and Auto takes it off High. Two pictures of Midtown looked the same by eye.
+- Starts on Low on the RTX, three each, 14fbc837 then c0d75f05 then 90f557c8: Venice 6.3, 7.7, 6.3 s; New Orleans 6.6, 7.3, 6.0; Warsaw 6.3, 6.7, 6.1.
+  So the start was 0.4 to 1.4 s slower and not 2 to 4 as the entry above says: the first run of that morning was a cold one.
+- Low in Venice stays 1.17 ms on the RTX from 0.91: its fronts, wanted.
+
+### 26 December, 9:29 AM (Perth): starts on a street
+
+- Twelve more places looked at. Phoenix started in the lane behind a block of flats, between two blank walls: a lane counts as further off than
+  a street now (`begin`, world.js), so it is taken where no street is near. A walking street in an old town is still a start.
+- Flats and shops in Florida and California are rendered too, and few are brick. Paint only: the triangles are the same.
+- **What went wrong:** the first of it left a red parapet round a cream block in Tampa.
+- check:live (two lines new), check:earth, lint:boot, lint:preload pass. Not run: verify. Not flown.
+
+### 26 December, 12:25 PM (Perth): build on Earth
+
+Mat, 04:03Z: "so now have we got great ui for pilots that wan tot build a track or a map or extend a map on earth ujsing the builder that will be
+permanent on our earth and allow other pilots to discover and fly it in addition to the old school map picker?" We had not. His pick, 04:04Z:
+"Exact spot anywhere", after a warning that everybody will see it.
+
+- **A map has a place** (`place`, `placeOf` in model.js). `buildMap` hands one that has to `buildPlaced` (anywhere.js), which lifts every piece
+  to the ground under it, or with what it stands on, and starts at the map's own pads. Made up trees, cars, fences and sheds keep off what was
+  built (`kept`, world.js). It is still map `built`, so ratings, shared links and races work as they did.
+- **The builder shows what is there** (earthground.js): streets and houses under the plan, and standing in 3D, from the same worker that makes
+  the world in flight, laid flat. Only a map with a place asks for it.
+- **The globe**: Build here on any place, with the warning before it opens the builder and again at Publish. A map with a place is pinned there and
+  is offered on the card of any place close by. Add to it opens a copy of a pilot's map. The old picker lists them as it lists any map.
+- **The board** keeps and lists the place: board PR 104, which deploys first. Without it a map publishes and flies, and is pinned on an island.
+- Run through in a browser against a local board: Ronda picked on the globe, built, published in the builder's own dialog, found on the globe,
+  and opened with Fly here as far as the quad picker. The share card drew the real street by itself. Lombard Street was flown past by camera, pieces on the hill.
+- **What went wrong:** the builder's worker had no start and every square failed for it; a pilot's card asked for a picture that was never there;
+  a parked car stood in front of the first gate, so the clear ground round a piece went from one metre to three.
+- **Not done:** nothing says so when a piece is put inside a real house. A map's own roads and cars are left out on Earth. The hills do not show in the builder.
+- Latency: nothing on any other map. A pilot's map on Earth is the Earth map and the pieces on it.
+- Pass: builder selftest 2706, check:live, check:earth, check:world-globe, lint:boot 10 of 10, lint:preload, lint:i18n. Not run: verify. Not flown.
+
+### 26 December, 12:50 PM (Perth): pieces on real roofs
+
+- Click a real roof in the builder and the piece stands on it; a wall in the way sends it to the wall's foot. The piece keeps `roof`, and `seatFor`
+  (place.js) lets that hold it up, on Earth only. In flight the worker finds the same roof in the square it draws (`liftOf`, builder.js) and
+  lifts the piece to it, so a roof on a hill is right too. Start pads can go on one, and the quad starts there.
+- Looked at on Lombard Street: a container, a gate and the pads put on roofs by real clicks and seen on them in flight.
+- **What went wrong:** the quad started at the ground under the house, because the start was looked for among the map's own pieces after I had
+  set it; it is set where that is done now (`addExtra`).
+- Latency: nothing in flight. A pointer move in the builder's 3D view on Earth costs about 10 ms in this container, and only there. The start of a map with
+  pieces on roofs makes each of those squares once more behind the loading screen, not timed.
+
+### 26 December, 12:58 PM (Perth): the hunt through the new world, round one
+
+Mat, 04:32Z: "now start an extensive bug and uiux logic issue hunt and fix through all the new stuff and how it works with the user, the old
+systems and the current build". The globe, the builder on Earth, flying a place and pilots' maps on Earth were each walked in a browser.
+
+- **A place was High Street under another name.** It had High Street's id, so its stars, hours, best and board runs went to Fremantle, a room hosted there
+  sent everybody else to Fremantle, and the picker lost High Street. A place is its own map now (`place`, registry.js, there only when the address
+  asks for one): not rated, not timed, no room, a best for each spot, a link that goes there. `?map=earth` is High Street and only that.
+- **The results offered a post the board refuses** on High Street and on both Squadding Quads maps, which were never put on the list of maps that are off. The
+  rule is the other way round now: the town is on, and everything else is off.
+- **The globe**: towns waited for a sleeping board, and a board that had failed was never asked again; a late answer opened the list over a card, or wiped
+  what a search had found; the South Pole opened in Fremantle; Escape could not stop the dive; coming back forgot where you were; the warning about
+  who will see a map was cut off on a phone; more pilots' maps than the islands hold were left out. All mended, and the arrow keys walk the list.
+- **Back to the globe** on the pause and the results of a flight that came from it.
+- **The builder**: a map already on the canvas can be put on Earth, moved there and taken off (Put it on Earth, under Plot); before, only a new map could. Undo to before
+  the streets had come lost the way they lie, so the map could have swung round.
+- **A map's cat** hung in the air over a hill. It walks the hill now.
+- **Rooms**: a pilot more than 655 m out (327 on a whoop) was drawn hanging at the edge of what a pose can say. They are out of sight, and are told.
+- The credit for the map data ran under the stick display in flight. In the air it is the first name only, and whole on every page over it.
+- New: `npm run check:world-walk` and `npm run check:earth-build`.
+- **What went wrong:** the first world-walk run failed on a fault I had not seen by reading, the wiped search. `lint:shell` has 11 faults here and the same 11 on main.
+- Latency: nothing in a frame. One class is set on the page when a flight starts and ends; a cat on Earth costs one ground lookup a frame.
+- Pass: world-walk, earth-build, builder selftest 2706, live, earth, world-globe, lint:boot, lint:preload, lint:i18n, net:selftest, check:cat (31), flown, copylink, seat,
+  mapboard, mapgate, roompick, room 71, dogroom, link. check:rooms 236 and 2 that expected a cover without The world; the check was changed for it. Not run: verify. Not flown.
+
+### 26 December, 2:26 PM (Perth): Earth drawn by hand, and the hunt, rounds two to four
+
+Mat, 05:22Z: "fly the earth should be like manga an dnot poly world or roblox,". And 04:57Z: "restart the loop untill you come up clean with no
+bugs, then write tests to lock down what you are sure is solid code".
+
+- **What gave it away:** every surface was one flat colour, and every tree a bunch of smooth balloons with a line round each. The New art style's drawn
+  tiles never reached the streamed squares.
+- **Every surface is drawn on** (`src/maps/earth/drawing.js`, new): bricks, cut stone, render, ribbed iron, tiles, boards, rock, grass, dirt, sand, snow, bark and leaves,
+  18 tiles of the world's own beside the shared list, chosen by the paint and by whether it is a wall, a slope or flat. Which one goes in the fourth byte of the colour,
+  which was sent before with nothing in it. No hatching: a wall has a few bricks inked, not all of them. No line is thicker.
+- **Trees**: a lump's corners are pushed in and out, the pen goes round the whole crown and not round each lump, and the leaves break the edge between light and shade.
+- **It pays for itself.** One read of a texture a pixel was added. The three lamps each read their step of light off a strip of three texels; that is
+  worked out now, to the same digits, so three reads went. The colours are turned to linear without a power (five steps of 255 out at worst, near black).
+- **Stripes underfoot on High**, there before this: the contact shade read its depth half a texel off, which the New art style had a mend for. Earth takes the mend too.
+- **Restart from far off** put the craft at the height of the land it had left; a crash on a hillside sent it to the start; a pilot's map whose streets
+  failed was lost; the globe had no gamepad, forgot the board it was opened with, and said nothing when it did not load. All mended.
+- **The builder's fly order and a map's gate race** did nothing on the plan (2D) and threw, on every canvas and on main as well: a press there was taken for a piece to put down.
+- **The builder's card on a tablet** hung over the lap bar, so a tap on a pass there pressed Copy. It is held to the room above the bar and scrolls inside itself, its heading
+  and its buttons staying put. `check:builder` had two cases failing on main: that one, and the Nationals case, which asked for buttons by the rows they stood in before the card was
+  split into Round the flag and How; the case follows the card now, and what it expects of the track is as it was.
+- New checks: `check:earth-fly` (no internet needed; it also holds that the drawing is there and that the strip is not read), a case `planorder` in `check:builder`,
+  and in `check:live` that every paint has its drawing. earth-fly and planorder were seen to fail on the code before.
+- **What went wrong:** I pushed a builder that did not open for some minutes, because I had not run its check again after a last edit. My first timing of the drawing
+  switched nothing off and read as free; the second compiled a broken shader and read as twice the cost; the third was right (14 to 27% more a frame, before it was paid back).
+- **Not done:** a shadow under an eave on a wall the sun only grazes still has steps in it. Not flown. verify not run.
+- Latency, by proxy, no graphics card here: a frame in software, the drawing and its savings against neither, 0.94 to 1.00 on Low and 1.00 on High; the same draw calls, triangles and
+  vertex bytes. The tiles are drawn once a visit, 0.1 to 0.2 s, while the streets are still on their way. Nothing on any other map but the plan's press.
+- Pass: earth-fly, earth-build, world-walk, live, earth, world-globe, drawn, newart, builder (68 cases), clip, rooms, room, cat, flown, copylink, seat, mapboard, orbit, community,
+  net, seat and link selftests, lint:boot, lint:preload, lint:i18n, lint:quality, lint:board. `lint:shell` has the 11 faults main has, and `lint:memory` the one main has
+  (sunny pulls sea.js). A random player pressed everything in the game, on a map, on the globe and in the builder, twelve times at 85 s: none of the twelve threw.
+- `check:earth-build` failed two runs in seven on its own proxy answering for a file after the page had gone; that line is left out, as world-walk leaves it out.

@@ -112,7 +112,7 @@ import { makeStfMark } from '../../art/stf.js';
 import { makePartnerMark, signAspect } from '../../art/partnermark.js';
 import { PARTNERS, MAP_ONLY_PARTNERS, PATRON_MAP_BRANDS, shownOn } from '../../partners/roster.js';
 import {
-  seatDocument, groundUnder, topUnder, indexTops, PLATFORM_REACH, balloonChaseOf,
+  placeDocument, seatDocument, groundUnder, topUnder, indexTops, PLATFORM_REACH, balloonChaseOf,
 } from './place.js';
 import { starterMap } from './starter.js';
 import { lookOf, kitLook, paintLights, paintSky, paintPost, skyLook } from './looks.js';
@@ -1373,6 +1373,9 @@ function trianglesOf(root) {
  *           document holds under it, and the structure is not in the
  *           document, so a pad on its roof arrives here on the paving.
  *
+ * `sunAt`, a map option, is where that map's sun stands, [x, y, z] from the
+ * middle, in place of its hour's: a real place's sun is its own (../earth/).
+ *
  * Two more of a map's options are for the new art style alone. `indoor`,
  * 'home' or 'works', says the map is mostly rooms, and whether anybody keeps
  * them (`indoorsOf` in ../../render/drawn.js). `sunLook` is whatever of its
@@ -1393,7 +1396,12 @@ function addExtra(placed, extra) {
   });
   placed.tops = indexTops(placed.solids);
   const sp = placed.spawn;
-  if (sp && sp.from === 'pads') {
+  if (sp && sp.from === 'pads' && extra.ownPads) {
+    /* a pilot's map on Earth: what is under its pads is the real street or
+     * roof, which is not among these solids, and the shell looks for it from
+     * a little over where the pads are */
+    sp.y = sp.base + 0.3;
+  } else if (sp && sp.from === 'pads') {
     sp.y = topUnder(placed.tops, sp.x, sp.z, extra.padBase ?? sp.base);
     const pads = placed.items.find((it) => it.el && it.el.type === 'startPads');
     if (pads) {
@@ -1417,6 +1425,12 @@ export async function buildMap(shell, onProgress, options) {
    * Silent, and what is stored is not touched. */
   const chosen = chooseDocument(opts);
   const { doc, repairs } = normalize(chosen.raw);
+  /* A map with a place on Earth is flown there, by the world that is made as
+   * it is flown, which comes back here for what the pilot built. */
+  if (doc.place && !opts.extra) {
+    const { buildPlaced } = await import('../earth/anywhere.js');
+    return buildPlaced(shell, onProgress, options, { doc, source: chosen.source });
+  }
   /* A map with something of its own baked into the simulator (../specials.js,
    * the Infinity Loops stickers) wears it whatever copy of it this is, so it
    * goes in before anything is placed. A sheet that cannot be fetched leaves
@@ -1426,7 +1440,12 @@ export async function buildMap(shell, onProgress, options) {
   } catch (e) {
     console.error('specials: nothing baked in on this map', e);
   }
-  const { placed } = seatDocument(doc);
+  let { placed } = seatDocument(doc);
+  if (opts.lift) {
+    /* on real ground, each piece at the height of what is under it */
+    opts.lift(doc);
+    placed = placeDocument(doc);
+  }
   /* A structure the map brings of its own (src/maps/house/), after the
    * document is seated and before anything reads what was placed. */
   const extra = opts.extra ?? null;
@@ -1542,9 +1561,10 @@ export async function buildMap(shell, onProgress, options) {
   const cullDefault = fogFar + 4;
   const half = Math.min(SHADOW_HALF_MAX, Math.max(q.city.shadowHalf, SHADOW_SHARE * fogFar));
   const hillScale = Math.max(1, (Math.hypot(placed.W, placed.D) / 2 + 60) / HILLS_NEAR);
-  /* a map with land drawn further out than its fog says how far (opts.sky.out) */
-  const skyRadius = Math.max(500, fogFar + 80, HILLS_FAR * hillScale + 60, T.out || 0);
-  const cameraFar = Math.max(CAMERA_FAR, skyRadius * 1.8);
+  /* A map with land drawn further out than its fog says how far (opts.sky.out),
+   * and one seen for kilometres says it outright (extra.view, ../earth/anywhere.js). */
+  const skyRadius = extra && extra.view ? extra.view : Math.max(500, fogFar + 80, HILLS_FAR * hillScale + 60, T.out || 0);
+  const cameraFar = extra && extra.view ? extra.view * 1.05 : Math.max(CAMERA_FAR, skyRadius * 1.8);
 
   /* Renderer state is the map's: the town's filtering and clear colour. */
   renderer.shadowMap.enabled = q.shadows;
@@ -1600,7 +1620,7 @@ export async function buildMap(shell, onProgress, options) {
   if (sunLook) {
     paintSun({ sun, hemi }, sunLook);
   }
-  const SUN_OFFSET = new THREE.Vector3(...(sunLook ? sunLook.dir : T.sun.at)).setLength(sunBack);
+  const SUN_OFFSET = new THREE.Vector3(...(sunLook ? sunLook.dir : opts.sunAt ?? T.sun.at)).setLength(sunBack);
   const FILL_OFFSET = new THREE.Vector3(...T.fill.at);
   const BOUNCE_OFFSET = new THREE.Vector3(...T.bounce.at);
 
@@ -1817,7 +1837,7 @@ export async function buildMap(shell, onProgress, options) {
   if (q.city.shade === true) {
     /* and the mini games' maps, which bring a sky of their own: their ground
      * and their water lean away from a low lens, and showed the stripes */
-    shadePipeline(pipeline, { texel: sunLook !== null || Boolean(options && options.sky) });
+    shadePipeline(pipeline, { texel: sunLook !== null || Boolean((options && options.sky) || (extra && extra.view)) });
   }
   /* High's light wrap and lamp glow: see src/render/glow.js. Never built on
    * Low or Medium, whose pipeline is then exactly what it was. */
@@ -1853,6 +1873,7 @@ export async function buildMap(shell, onProgress, options) {
   const catSet = hasCat ? (await import('./mapcat.js')).addMapCats({
     scene,
     items: placed.items,
+    floorAt: opts.floorAt || null,
     race: gateRace,
     spawn: placed.spawn,
     colliders,

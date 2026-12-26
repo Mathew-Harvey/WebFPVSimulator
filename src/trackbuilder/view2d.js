@@ -1196,6 +1196,8 @@ export class View2D {
     const b = this.toScreen({ x: doc.field.width, y: doc.field.depth });
     ctx.fillStyle = C.fieldFill;
     ctx.fillRect(a.x, b.y, b.x - a.x, a.y - b.y);
+    /* the streets and houses that are really there, past the plot too */
+    this.host.earth?.draw(ctx, doc, (p) => this.toScreen(p), this.cam.scale);
     ctx.strokeStyle = C.fieldEdge;
     ctx.lineWidth = 1.5;
     ctx.strokeRect(a.x, b.y, b.x - a.x, a.y - b.y);

@@ -95,7 +95,7 @@ import { decodeGhost, encodeGhost, ghostFromBase64, ghostToBase64 } from './shar
 import { uploadWorld, setWorldFrame, setMover, setBoxHeight, kindOf, setVehicleClock, readVehicles, makeVehiclePoses, moverVelocityInPlant, vehicleSurfaceInPlant } from './game/plantworld.js';
 import { Chase, CHASE_EVERY, pays } from './game/chase.js';
 import { sincos } from './props/trig.js';
-import { setCraftAirframe, CRAFT_R, CRAFT_WORLD_R, CRAFT_V_UP, CRAFT_V_DOWN, craftVerticalHalf, craftVerticalOffset, canPerch, heldStill, stuckClockStep, STUCK_SPEED, STUCK_RATE, shouldScorePass, shouldEnterTurtle, uprightPlantQuat, turtleFlipEase, turtleFlipLift, turtleSlerpQuat, TURTLE_STICK_MIN, TURTLE_SPEED, TURTLE_RATE, TURTLE_FLIP_MS, TURTLE_INVERT_UPZ, TURTLE_EXIT_UPZ, turtleClearance, findRestSpot, PROP_PLANE_MAX_UP_DOT, GRAZE_SPEED_MAX, BOUNCE_SPEED_MAX, BOUNCE_COOLDOWN_MS, LAND_DESCENT_MAX, LAND_HORIZONTAL_MAX, LAND_TILT_MAX_DEG, LAND_TILT_HARD_DEG, LAND_TIP_SPEED_MAX, GROUND_MU, GROUND_E, CLIP_SPAWN_GRACE_MS, CrashJudge, putDullBounce, DULL_OUT_MAX, STUCK_LEAN_UPZ, emptyWorldReport, foldWorldReport } from './game/collide.js';
+import { setCraftAirframe, CRAFT_R, CRAFT_WORLD_R, CRAFT_V_UP, CRAFT_V_DOWN, craftVerticalHalf, craftVerticalOffset, canPerch, heldStill, stuckClockStep, STUCK_SPEED, STUCK_RATE, shouldScorePass, shouldEnterTurtle, uprightPlantQuat, turtleFlipEase, turtleFlipLift, turtleSlerpQuat, TURTLE_STICK_MIN, TURTLE_SPEED, TURTLE_RATE, TURTLE_FLIP_MS, TURTLE_INVERT_UPZ, TURTLE_EXIT_UPZ, turtleClearance, findRestSpot, restSpotAt, PROP_PLANE_MAX_UP_DOT, GRAZE_SPEED_MAX, BOUNCE_SPEED_MAX, BOUNCE_COOLDOWN_MS, LAND_DESCENT_MAX, LAND_HORIZONTAL_MAX, LAND_TILT_MAX_DEG, LAND_TILT_HARD_DEG, LAND_TIP_SPEED_MAX, GROUND_MU, GROUND_E, CLIP_SPAWN_GRACE_MS, CrashJudge, putDullBounce, DULL_OUT_MAX, STUCK_LEAN_UPZ, emptyWorldReport, foldWorldReport } from './game/collide.js';
 import { Ui, formatTime, RENDER_SCALES, WEIGHT_STOCK, clampWeight, gravityScaleFor, loadSettings, pacingTimerOn, realPhysicsFor, realPhysicsDefault, setRealPhysics, physicsForced } from './ui/ui.js';
 import { TAKEOFF, guideKind, stepOf, textOf } from './ui/firstflight.js';
 import {
@@ -559,6 +559,9 @@ MAP_MODULE_COUNT.northpole = 5;
  * them. The Field (src/maps/sqtrees/) has three of its own and draws with
  * the Bando's draw.js, which its prefix does not match. */
 MAP_MODULE_COUNT.sqbando = 4;
+/* A real place (src/maps/earth/): its six. */
+MAP_MODULE_COUNT.earth = 6;
+MAP_MODULE_COUNT.place = 6;
 MAP_MODULE_COUNT.sqtrees = 3;
 /* The downhill courses (src/maps/downhill/): every file under it but the
  * other course's entry. */
@@ -592,6 +595,7 @@ for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'g
 const MAP_MODULE_PREFIX = {
   field: '/src/maps/field',
   city: '/src/maps/city/',
+  place: '/src/maps/earth/',
   custom: '/src/maps/custom',
   built: '/src/maps/built/',
   house: '/src/maps/house/',
@@ -621,6 +625,7 @@ const MAP_MODULE_PREFIX = {
   concert: '/src/maps/concert/',
   northpole: '/src/maps/northpole/',
   sqbando: '/src/maps/sqbando/',
+  earth: '/src/maps/earth/',
   sqtrees: '/src/maps/sqtrees/',
   ...Object.fromEntries(HILL_IDS.map((id) => [id, '/src/maps/downhill/'])),
   ...Object.fromEntries(Object.keys(SURF_SPOTS).map((id) => [id, '/src/maps/surf/'])),
@@ -668,7 +673,7 @@ function preloadedHref(path) {
 }
 
 function preloadMapModules(id) {
-  const list = MAP_PRELOAD[id];
+  const list = MAP_PRELOAD[id === 'place' ? 'earth' : id];
   if (!list || mapPreloaded.has(id) || typeof document === 'undefined') {
     return;
   }
@@ -1076,7 +1081,8 @@ export async function boot({ loading, bootStart, mapId }) {
     fresh: ui.firstRun,
     describe: () => ({
       craft: ui.settings.airframe === 'whoop65' ? 'whoop65' : '5inch',
-      map: ui.settings.map,
+      /* never where: a place and High Street are one word to the board */
+      map: ui.settings.map === 'place' ? 'earth' : ui.settings.map,
       input: (() => {
         if (input.firstGamepad()) {
           return 'gamepad';
@@ -1845,7 +1851,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* The banner, not `notice`: that is declared with the frame loop's own
      * state further down and does not exist yet. This is the same way the
      * share adoption above reports a boot failure. */
-    ui.setBanner(`${failed} could not be loaded.\nThe track was loaded instead.`, true);
+    ui.setBanner(`${e && e.streets ? 'The streets round this map could not be fetched.' : `${failed} could not be loaded.`}\nThe track was loaded instead.`, true);
   }
   /* A world whose pipeline scales its own targets (the town, a built map)
    * took the render scale there, so the canvas goes back to the preset's
@@ -2004,7 +2010,9 @@ export async function boot({ loading, bootStart, mapId }) {
 
   /* Hand the current map's solids to the plant. Called whenever a map is
    * adopted, before the reset that seats the craft in it. */
+  let solidTurnSeen = 0;
   function uploadPlantWorld() {
+    solidTurnSeen = view.solidTurn ? view.solidTurn() : 0;
     /* The world scale first: every solid below is converted through it. */
     seatWorldScale();
     passStats.shapes = uploadWorld(sim, view.colliders);
@@ -7732,6 +7740,42 @@ export async function boot({ loading, bootStart, mapId }) {
     turtleRecover = turtleStickHeld(ch.roll, ch.pitch);
   }
 
+  /*
+   * ON EARTH THE START CAN BE KILOMETRES BACK, and a hillside has nothing
+   * flat in three and a half metres: a crash on a mountain sent the pilot all
+   * the way home. So there the search goes on outward, ring by ring, for the
+   * nearest and most level ground or roof: a metre further costs as much as a
+   * slope a little steeper, a hillside of thirty degrees is the most, and the
+   * craft stands on the high side of it. Sixteen looks to a ring, a few
+   * thousandths of a second in all, and only as it is set down.
+   */
+  const REST_RINGS = [4, 7, 11, 16, 24, 36, 52, 75, 105, 150, 210, 300, 420];
+  function restFurther() {
+    let best = Infinity;
+    for (const r of REST_RINGS) {
+      if (r > best) {
+        break;
+      }
+      for (let k = 0; k < 16; k += 1) {
+        const [sx, sz] = [pCurr.x + Math.cos((k * Math.PI) / 8) * r, pCurr.z + Math.sin((k * Math.PI) / 8) * r];
+        const top = view.height(sx, sz, 1e5, 1e5);
+        let [low, high] = [top, top];
+        for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const h = view.height(sx + ax * CRAFT_WORLD_R, sz + az * CRAFT_WORLD_R, top + 0.5, top + 0.5);
+          low = Math.min(low, h);
+          high = Math.max(high, h);
+        }
+        const cost = r + (high - low) * 400 + Math.abs(top - pCurr.y) * 0.5;
+        if (cost < best && high - low < 0.2 && restSpotAt(view.colliders, () => high, restW(), sx, sz, high, restTry)) {
+          best = cost;
+          Object.assign(restSpot, restTry);
+        }
+      }
+    }
+    return best < Infinity;
+  }
+  const restTry = { x: 0, y: 0, z: 0, surface: 0 };
+
   function setDownNearby(why = 'x') {
     const noted = { atMs: performance.now(), why, line: false };
     setDowns.push(noted);
@@ -7761,7 +7805,7 @@ export async function boot({ loading, bootStart, mapId }) {
       view.colliders, recoverGroundAt, restW(), pCurr.x, pCurr.y, pCurr.z, from, restSpot, keepOut,
     ) || Boolean(from && findRestSpot(
       view.colliders, recoverGroundAt, restW(), from.x, from.y, from.z, from, restSpot, keepOut,
-    ));
+    )) || Boolean(view.endless && restFurther());
     if (!found) {
       /* No flat surface within three and a half metres is clear and
        * reachable. That is not a glitch any more, it is a craft somewhere
@@ -11251,7 +11295,7 @@ export async function boot({ loading, bootStart, mapId }) {
      * not a flown run and sets nothing. The results page reads the three
      * fields added here.
      */
-    const bestKey = view.egg && view.egg.key ? view.egg.key : view.id;
+    const bestKey = view.spotKey || (view.egg && view.egg.key ? view.egg.key : view.id);
     const before = readCounterBest(bestKey);
     summary.counterBestBefore = before ? before.points : 0;
     if (summary.timed && !summary.assisted) {
@@ -11306,6 +11350,11 @@ export async function boot({ loading, bootStart, mapId }) {
         text: `The board keeps no runs for ${saidName(view.id)}, so its runs stay here.`,
         untilMs: performance.now() + 4200,
       };
+      return;
+    }
+    /* Nor for any other map: the board's list is the town (RUN_MAPS). */
+    if (view.id !== 'city') {
+      notice = { text: 'The board keeps no runs for this map, so its runs stay here.', untilMs: performance.now() + 4200 };
       return;
     }
     /*
@@ -15855,6 +15904,13 @@ export async function boot({ loading, bootStart, mapId }) {
         ? shell.camera.position
         : (mode === 'title' ? shell.quad.position : pCurr);
       view.updateShadowFocus(focus);
+      /* A place that builds itself as it is flown (src/maps/earth/stream.js)
+       * has refilled view.colliders: the plant gets the same solids, between
+       * two frames and so between two steps. */
+      if (view.solidTurn && view.solidTurn() !== solidTurnSeen) {
+        solidTurnSeen = view.solidTurn();
+        passStats.shapes = uploadWorld(sim, view.colliders);
+      }
       /* Wash used to drive grass propwash. Blades are not drawn. The
        * argument stays on the call so every map has one updateWind shape. */
       const meanRpm = (Math.abs(stateCurr[14]) + Math.abs(stateCurr[15])
@@ -16486,6 +16542,8 @@ export async function boot({ loading, bootStart, mapId }) {
       }
       touch.setVisible(touchOn);
       uiRoot.classList.toggle('touch-fly-on', touchOn);
+      /* for what is outside the ui: a real place's credit (index.html) */
+      document.body.classList.toggle('thumbs-up', touchOn);
       touch.paint();
     }
     uiRoot.classList.toggle('turtle-on', crashflipOn || turtleRecover);

@@ -1898,6 +1898,9 @@ export function createTogether(shell) {
           nameNote = '';
         }
         break;
+      case 'far':
+        toast('The others cannot see you this far out. Turn back to find them.', 'warn');
+        break;
       case 'pilots':
       case 'away':
         paintChip();

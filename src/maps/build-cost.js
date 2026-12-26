@@ -114,6 +114,10 @@ export const MAP_BUILD_MS = {
   northpole: 2600,
   /* Squadding Quads' bando and tree field: mock ups, estimates. */
   sqbando: 2600,
+  /* a guess, to be measured: 1.4 s of plan in Node and the bake */
+  earth: 5200,
+  /* anywhere else on Earth (src/maps/earth/anywhere.js) */
+  place: 5200,
   sqtrees: 2600,
   /* The downhill courses (src/maps/downhill/): a hill of some forty
    * thousand triangles, the course's slab and its place. Estimates until

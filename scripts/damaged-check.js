@@ -10,8 +10,10 @@
  * page and achievements are opened. Then the same with real lines: a run is
  * made, what it kept is taken, one value in each line is spoilt out of a seed,
  * and the games are opened on that. And with no room left to keep anything.
+ * The settings are spoilt the same way, a third of them at a time, and a quad
+ * is flown on what is left of them.
  *
- *   node scripts/damaged-check.js [--game=gt,drift,bike,surf] [--seed=1] [--with=junk,real,full]
+ *   node scripts/damaged-check.js [--game=gt,drift,bike,surf] [--seed=1] [--with=junk,real,full,settings]
  *
  * This file is part of WebFPVSimulator.
  *
@@ -37,7 +39,7 @@ import { RUN_OUT } from './lib/runout.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, or) => (process.argv.find((a) => a.startsWith(`--${name}=`)) || `--${name}=${or}`).slice(name.length + 3);
 const GAMES = { gt: ['gtring', 'mg-gtring'], drift: ['drhoshi', 'mg-drive'], bike: ['dhsteps', 'mg-dhsteps'], surf: ['surf', 'mg-surf'] };
-const WITH = arg('with', 'junk,real,full').split(',');
+const WITH = arg('with', 'junk,real,full,settings').split(',');
 const sleep = (ms) => new Promise((r) => {
   setTimeout(r, ms);
 });
@@ -168,6 +170,58 @@ if (WITH.includes('real')) {
       check(`${game}: one value in each of ${n} lines spoilt, ${i + 1}`, !got.wrong, `${got.wrong} WITH ${JSON.stringify(bad).slice(0, 3000)}`);
     }
   }));
+}
+if (WITH.includes('settings')) {
+  const fly = async (spoilt) => {
+    const page = await openPage({
+      root: ROOT, width: 844, height: 420, url: '/index.html?map=dhsteps&fly=1&craft=5inch&unlock=1', seed: [spoilt ? `localStorage.setItem('webfpv.settings.v3', ${JSON.stringify(spoilt)}); window.open = () => null;` : LOW],
+    });
+    let wrong = '';
+    let all = '';
+    try {
+      await page.until("window.__shellReady && getComputedStyle(document.getElementById('loading')).display === 'none' && (window.__ui.screen === 'flight' || !document.querySelector('.name-dialog').hidden)", 100000);
+      for (let i = 0; i < 8 && await page.evaluate("window.__ui.screen !== 'flight'"); i += 1) {
+        await sleep(900);
+        await page.tap('Enter');
+      }
+      await page.until("window.__ui.screen === 'flight'", 5000);
+      await sleep(2500);
+      for (const on of ['pilot', 'rates', 'quad', 'advanced']) {
+        await page.evaluate(`(() => { const u = window.__ui; if (u.screen === 'flight') { u.act('pause'); u.show('paused'); } u.act('${on}'); return u.items().map((r) => [r.label, r.value]).length; })()`);
+        await sleep(200);
+        await page.tap('Escape');
+        await sleep(200);
+      }
+      wrong = await page.evaluate("(() => { const f = window.__frameFault; return f ? f.message + ' ' + (f.stack || '').split('\\n').slice(1, 4).join(' ') : [...window.__stateRef()].every(Number.isFinite) ? '' : 'the quad is nowhere'; })()");
+      all = await page.evaluate('JSON.stringify(window.__ui.settings)');
+    } catch (e) {
+      wrong = e.message.slice(0, 250);
+    }
+    const errors = page.errors.filter((e) => !/api\/|ERR_CONNECTION_REFUSED|ERR_FAILED|Failed to load resource|WebSocket/.test(e));
+    await page.close();
+    return { wrong: [wrong, ...errors.slice(0, 2)].filter(Boolean).join(' | '), all };
+  };
+  todo.push(async () => {
+    const first = await fly('');
+    check('settings: as they are', !first.wrong, first.wrong);
+    const run = async (from) => {
+      for (let i = from; i < Number(arg('times', 5)); i += 2) {
+        const roll = dice(Number(arg('seed', 1)) * 1000 + i);
+        const v = JSON.parse(first.all);
+        const did = [];
+        for (const k of Object.keys(v)) {
+          /* (Low stays: this machine draws by hand) */
+          if (roll() < 0.33 && !/^(graphics|graphicsAuto|airframeAsked)$/.test(k)) {
+            v[k] = [null, 'x', -1, {}, [], 1e9, true, 0.5][Math.floor(roll() * 8)];
+            did.push(`${k} ${JSON.stringify(v[k])}`);
+          }
+        }
+        const got = await fly(JSON.stringify(v));
+        check(`settings: ${did.length} of them spoilt, ${i + 1}`, !got.wrong, `${got.wrong} WITH ${did.join(', ')}`);
+      }
+    };
+    await Promise.all([run(0), run(1)]);
+  });
 }
 await Promise.all([0, 1, 2].map(async () => {
   for (let f = todo.shift(); f; f = todo.shift()) {

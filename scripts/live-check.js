@@ -56,7 +56,8 @@ import { SIDE, canopy, crownsOf, layoutOf } from '../src/maps/earth/canopy.js';
 import { bale, bank, farm } from '../src/maps/earth/farm.js';
 import { treesOf } from '../src/maps/earth/trees.js';
 import { deflateSync, gzipSync } from 'node:zlib';
-import { CELL, Relief, fetched } from '../src/maps/earth/land.js';
+import { CELL, Relief } from '../src/maps/earth/land.js';
+import { Services, fromShortbread } from '../src/maps/earth/sources.js';
 import { MATERIALS } from '../src/props/earth.js';
 import { drawnOn } from '../src/maps/earth/drawing.js';
 import { layer } from '../tests/lib/earthstand.js';
@@ -292,28 +293,68 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
 
 /* THE SERVICE, on a bad day. */
 {
-  const real = globalThis.fetch;
-  let asked = 0;
-  const answers = (...list) => {
-    asked = 0;
-    globalThis.fetch = async () => {
-      const a = list[Math.min(asked, list.length - 1)];
-      asked += 1;
-      if (a === 'down') {
-        throw new TypeError('Failed to fetch');
-      }
-      return { ok: a === 200, status: a, arrayBuffer: async () => new ArrayBuffer(3) };
-    };
+  /* two services: what each does when it is asked, and who was asked */
+  const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
+  const two = (...plans) => {
+    const asked = [];
+    const used = [];
+    const s = new Services(plans.map((plan, k) => ({
+      name: 'ab'[k],
+      get: async (n, signal) => {
+        asked.push('ab'[k]);
+        const a = plan[Math.min(plan.length - 1, asked.filter((c) => c === 'ab'[k]).length - 1)];
+        if (a === 'hang') {
+          await new Promise((_, no) => signal.addEventListener('abort', () => no(new Error('let go'))));
+        }
+        if (typeof a === 'number') {
+          await sleep(a);
+        } else if (a !== 'ok' && a !== null) {
+          throw Object.assign(new Error(a), a === 'busy' ? { wait: 60000 } : {});
+        }
+        return a === null ? null : `${'ab'[k]}${n}`;
+      },
+    })), { hedge: 60, waits: [4, 4], onUse: (n) => used.push(n) });
+    return { s, asked, used, get: (n) => s.get(n).catch(() => 'threw') };
   };
-  const ask = () => fetched('x', [1, 1]).then((b) => (b ? b.byteLength : b), () => 'threw');
-  answers('down', 503, 200);
-  const late = [await ask(), asked];
-  answers(429);
-  const busy = [await ask(), asked];
-  answers(404);
-  const none = [await ask(), asked];
-  globalThis.fetch = real;
-  say(`${late},${busy},${none}` === '3,3,threw,3,,1', 'a busy or silent service is asked again, and a missing file is not');
+  let q = two(['ok'], ['ok']);
+  say(await q.get(1) === 'a1' && q.asked.join('') === 'a', 'the first service alone is asked while it answers');
+  q = two([null], ['ok']);
+  say(await q.get(1) === null && q.asked.join('') === 'a', 'and where it has nothing there is nothing');
+  q = two(['down', 'ok'], ['ok']);
+  say(await q.get(1) === 'a1' && q.asked.join('') === 'aa', 'a line dropped once is asked again, and is not a service down');
+  q = two(['down'], ['ok']);
+  say(`${await q.get(1)},${await q.get(2)}` === 'b1,b2' && q.asked.join('') === 'aabb' && q.used.join('') === 'bb', 'one that is down is left for the other, and left alone after', q.asked);
+  q = two(['busy'], ['ok']);
+  say(`${await q.get(1)},${await q.get(2)}` === 'b1,b2' && q.asked.join('') === 'abb', 'one that is busy is not asked twice', q.asked);
+  q = two(['hang'], ['ok']);
+  let t0 = performance.now();
+  const slow = await q.get(1);
+  const took = performance.now() - t0;
+  t0 = performance.now();
+  await q.get(2);
+  say(slow === 'b1' && took < 300 && performance.now() - t0 < 40 && q.asked.join('') === 'abb', 'one that hangs costs one wait, and not one a tile', { took, asked: q.asked });
+  q = two([110], ['hang']);
+  say(await q.get(1) === 'a1' && q.s.hedge > 60 && q.s.list[0].until === 0, 'a slow line is waited for, and not asked twice as much of so soon');
+  q = two(['down'], ['down']);
+  say(await q.get(1) === 'threw' && q.asked.length === 12, 'with both down it is tried three times and given up', q.asked.length);
+  q = two(['busy'], ['busy']);
+  say(await q.get(1) === 'threw' && q.asked.join('') === 'ab', 'and two that are busy are asked once each', q.asked);
+  q = two(['down', 'down', 'down', 'down', 'ok'], ['down']);
+  say(await q.get(1) === 'a1', 'the first to come back is used');
+  /* the other scheme's words for the same street */
+  const ring = [[[0, 0], [1, 0], [1, 1]]];
+  const one = (type, tags) => [{ id: 1, type, tags, lines: ring }];
+  const said = fromShortbread({
+    buildings: [...one(3, { height: 12, min_height: 3 }), ...one(3, {}), ...one(3, { hide_3d: true })],
+    streets: [...one(2, { kind: 'residential' }), ...one(2, { kind: 'motorway', link: true, bridge: true }), ...one(2, { kind: 'subway', rail: true, tunnel: true }), ...one(2, { kind: 'runway' }), ...one(2, { kind: 'steps' })],
+    street_polygons: one(3, { kind: 'pedestrian' }),
+    pier_lines: [...one(2, { kind: 'pier' }), ...one(2, { kind: 'groyne' })],
+    ocean: one(3, {}), water_polygons: [...one(3, { kind: 'river' }), ...one(3, { kind: 'glacier' })], water_lines: one(2, { kind: 'stream' }),
+    land: [...one(3, { kind: 'forest' }), ...one(3, { kind: 'residential' }), ...one(3, { kind: 'commercial' })],
+    pois: [...one(1, { amenity: 'place_of_worship', religion: 'christian' }), ...one(1, { shop: 'supermarket' }), ...one(1, { leisure: 'park' })],
+  });
+  const words = Object.entries(said).map(([k, list]) => `${k} ${list.map((f) => Object.values(f.tags).join('/')).join(' ')}`).join(', ');
+  say(words === 'building 12/3 5/0 5/0/true, transportation minor motorway/1/bridge transit/tunnel path/steps path/pedestrian pier, water ocean river, waterway stream, landcover ice wood/forest, landuse residential, aeroway runway, poi place_of_worship/christian shop/supermarket', "the second streets are said in the first's words", words);
   let down = true;
   const hills = new Relief(40, 14, 12, async () => {
     if (down) {

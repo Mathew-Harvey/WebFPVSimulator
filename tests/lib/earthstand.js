@@ -74,9 +74,13 @@ export const LAND = `(u, v) => {
  * and every server it asks is answered from here. `tile` is the bytes of the
  * one map tile, given for every address there is, so the world is a town
  * without end. window.__line is what the line does: 'up', 'dead' (nothing
- * answers) or 'patchy' (the map's tiles fail and the rest answers).
+ * answers), 'patchy' (the map's tiles fail and the rest answers), or what the
+ * first service of the streets and of the hills does while the second of each
+ * is well: 'blocked', 'busy' (429) or 'hung' (never a word). With 'silent' nobody
+ * says a word. `other` is the
+ * tile as the second streets write it.
  */
-export const earthStandIn = (tile) => `(() => {
+export const earthStandIn = (tile, other = tile) => `(() => {
   const Real = window.Worker;
   const talk = new BroadcastChannel('earth-line');
   let line = 'up';
@@ -92,13 +96,14 @@ export const earthStandIn = (tile) => `(() => {
       const real = self.fetch.bind(self);
       const land = ${LAND};
       const tile = new Uint8Array([${[...tile].join()}]);
-      async function hills(z, x, y) {
-        const c = new OffscreenCanvas(512, 512);
+      const other = new Uint8Array([${[...other].join()}]);
+      async function hills(z, x, y, w = 512) {
+        const c = new OffscreenCanvas(w, w);
         const g = c.getContext('2d');
-        const im = g.createImageData(512, 512);
-        for (let j = 0; j < 512; j += 1) for (let i = 0; i < 512; i += 1) {
-          const h = land((x + (i + 0.5) / 512) / 2 ** z, (y + (j + 0.5) / 512) / 2 ** z) + 32768;
-          const k = (j * 512 + i) * 4;
+        const im = g.createImageData(w, w);
+        for (let j = 0; j < w; j += 1) for (let i = 0; i < w; i += 1) {
+          const h = land((x + (i + 0.5) / w) / 2 ** z, (y + (j + 0.5) / w) / 2 ** z) + 32768;
+          const k = (j * w + i) * 4;
           im.data[k] = Math.floor(h / 256); im.data[k + 1] = Math.floor(h % 256); im.data[k + 2] = Math.floor((h % 1) * 256); im.data[k + 3] = 255;
         }
         g.putImageData(im, 0, 0);
@@ -108,6 +113,19 @@ export const earthStandIn = (tile) => `(() => {
         const u = new URL(String(input && input.url ? input.url : input), self.origin);
         if (u.origin === self.origin) return real(input, init);
         if (line === 'dead') throw new TypeError('no line');
+        const hang = () => new Promise((_, no) => init.signal.addEventListener('abort', () => no(new Error('let go'))));
+        if (line === 'silent' && init && init.signal) return hang();
+        if (u.host.includes('openfreemap') || u.host.includes('mapterhorn')) {
+          if (line === 'blocked') throw new TypeError('no line');
+          if (line === 'busy') return new Response('', { status: 429, headers: { 'retry-after': '30' } });
+          if (line === 'hung') return hang();
+        }
+        if (u.host.includes('versatiles') && u.pathname.startsWith('/tiles/osm/')) {
+          if (line === 'patchy') throw new TypeError('no line');
+          return new Response(other);
+        }
+        const png = u.pathname.match(/terrarium.(\\\\d+).(\\\\d+).(\\\\d+).png$/);
+        if (png) return new Response(await hills(...png.slice(1).map(Number), 256));
         if (u.pathname === '/planet') return new Response(JSON.stringify({ tiles: ['https://tiles.openfreemap.org/t/{z}/{x}/{y}.pbf'] }));
         if (u.pathname.startsWith('/t/')) {
           if (line === 'patchy') throw new TypeError('no line');

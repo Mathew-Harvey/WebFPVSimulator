@@ -28,7 +28,8 @@
 
 import { readTile } from './live.js';
 import { World, BLOCK, LEAF } from './world.js';
-import { CELL, Relief, fan, fetched } from './land.js';
+import { CELL, Relief, fan } from './land.js';
+import { hillsFrom, streetsFrom } from './sources.js';
 import { make } from './make.js';
 import { landOf } from './climate.js';
 import { topAt } from './top.js';
@@ -37,19 +38,25 @@ import { above } from './above.js';
 import { canopy } from './canopy.js';
 import { rises } from './rises.js';
 
-const SOURCE = 'https://tiles.openfreemap.org/planet';
-const LAYERS = ['building', 'transportation', 'water', 'waterway', 'landcover', 'landuse', 'park', 'aeroway', 'poi'];
 /* What is this far behind is forgotten. */
 const KEEP = 6000;
 
 let world = null;
 let near = null;
 let far = null;
-let shape = '';
 let gfx = 'high';
 const asking = new Map();
 /* whose pictures the roofs came from: it is said on screen */
 const credited = new Set();
+const owed = (name) => {
+  if (name && !credited.has(name)) {
+    credited.add(name);
+    self.postMessage({ credit: [...credited] });
+  }
+};
+const streets = streetsFrom(owed);
+const hills = hillsFrom(owed);
+const heightOf = (z, x, y) => hills.get(z, x, y);
 let made = 0;
 
 /* Does the map leave out how high its houses are? Five metres is how a tile
@@ -94,8 +101,7 @@ const tile = async (i, j) => {
   const lat = (v) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * v) / n))) * 180) / Math.PI;
   const lon = (v) => ((((v % n) + n) % n) / n) * 360 - 180;
   const rise = timed('rise', rises([lat(j + 1), lon(i), lat(j), lon(i) + 360 / n]).catch(() => null));
-  const file = await timed('file', fetched(shape.replace('{z}', 14).replace('{x}', ((i % n) + n) % n).replace('{y}', j)));
-  const layers = file ? readTile(new Uint8Array(file), LAYERS) : {};
+  const layers = await timed('file', streets.get(14, ((i % n) + n) % n, j));
   /* what colour the roofs are, where there is a street to have some */
   const jobs = { crowns: trees, rise: layers.building ? rise : null, above: layers.building || layers.transportation ? timed('above', above(i, j)) : null };
   if (world.bare(i, j, layers) || untold(layers.building || [])) {
@@ -106,10 +112,7 @@ const tile = async (i, j) => {
     const v = await job;
     here += 1;
     if (name === 'above' && v) {
-      if (!credited.has(v.by)) {
-        credited.add(v.by);
-        self.postMessage({ credit: [...credited] });
-      }
+      owed(v.by);
       if (gfx === 'low') {
         /* a slow computer has the taller trees only */
         v.leaves = null;
@@ -179,12 +182,11 @@ async function start({ lat, lon, look, gfx: g, own = null }) {
   gfx = g;
   began = performance.now();
   world = new World(lat, lon);
-  near = new Relief(lat, lon, 12);
-  far = new Relief(lat, lon, 9);
+  near = new Relief(lat, lon, 12, heightOf);
+  far = new Relief(lat, lon, 9, heightOf);
   world.tall = (e, n) => near.at(e, n);
   /* asked for while the map is, since most places want it */
   opened().catch(() => {});
-  [shape] = JSON.parse(new TextDecoder().decode(await fetched(SOURCE))).tiles;
   const first = await Promise.all(world.tilesOf([-480, -480, 480, 480]).map(async ([i, j]) => [i, j, await tile(i, j)]));
   /* a pilot's own map keeps the turn it was built at */
   world.face(own && Number.isFinite(own.turn) ? own.turn : world.grainOf(first));
@@ -238,7 +240,6 @@ async function plan({ lat, lon, turn, reach }) {
   /* nobody takes off here, so nothing is kept clear for them */
   world.spawn = { x: 1e7, y: 1e7, deg: 0 };
   opened().catch(() => {});
-  [shape] = JSON.parse(new TextDecoder().decode(await fetched(SOURCE))).tiles;
   const first = await Promise.all(world.tilesOf([-480, -480, 480, 480]).map(async ([i, j]) => [i, j, await tile(i, j)]));
   const way = Math.round((Number.isFinite(turn) ? turn : world.grainOf(first)) * 1000) / 1000;
   world.face(way);

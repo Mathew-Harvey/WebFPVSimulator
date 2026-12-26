@@ -132,9 +132,9 @@ export const GATE_SIDES = [
   {
     id: 'world',
     label: 'The world',
-    kicker: 'Fly anywhere on Earth',
+    kicker: 'Early access',
     arts: ['assets/gate/world-city.jpg', 'assets/gate/world-pyramids.jpg', 'assets/gate/world-jungle.jpg'],
-    caption: 'Your street, the pyramids, the Amazon. Spin the globe or type a place, and fly there.',
+    caption: 'Fly anywhere on Earth: your street, the pyramids, the Amazon. It is new and still being built.',
     action: 'world',
   },
 ];

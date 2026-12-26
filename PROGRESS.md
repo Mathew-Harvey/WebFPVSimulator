@@ -90020,3 +90020,36 @@ of all eleven, a weight test, driving on, waiting, a friend, a road shut).
 Latency: nothing in the flight loop but one comparison and two numbers kept for each road car a drawn frame.
 At the wheel eleven of them cost 4 microseconds a frame in Node, and one that has been hit about what a rival's
 car does, until it lies still. No draw, no triangle, no program more.
+
+### 26 December, 8:29 PM (Perth): The World is Early access, and has a spare for each map service
+
+The owner, 12:13Z: "mark The World - as early access"; 12:15Z: "ensure the map service will work and we have
+uptime"; 12:21Z: "ok can we release the world now ? and i'll sett up the cloudflare hosting etc later".
+
+- EARLY ACCESS on the cover's panel and beside the globe's title, with a line that it is still being built,
+  in all ten languages.
+- TWO SERVICES EACH for streets and hills (`src/maps/earth/sources.js`): OpenFreeMap then VersaTiles, and
+  Mapterhorn then the Terrain Tiles on AWS. The second is asked when the first fails, says it is busy, or has
+  not answered in three seconds, and one that failed is left alone for 20 s, doubling to five minutes. A 429 is
+  obeyed. VersaTiles is another scheme (Shortbread), said in the first's words by `fromShortbread`: at five real
+  places the two gave the same roads to 0.1 km and the same grain, and houses within 3 percent.
+- Neither has an uptime promise. Our own copy waits for the owner's Cloudflare account.
+- THE ADDRESS SEARCH goes through the board (`POST /api/place`), because Nominatim allows one question a second
+  from all players together. THE BOARD GOES FIRST. Without it towns are still found, and an address says that the
+  search did not answer.
+- CREDITS: every source with a link on the credits page, the survey of city heights in the line on screen,
+  EOX's own words.
+
+What went wrong: a check of mine read `near` as "it is there" when it counts what is still to come, and
+said a flight had gone on before it had. A 404 from OpenFreeMap was taken for open sea; every square has a tile
+there, so it means the week's address has gone, and it is asked for afresh.
+
+Not done: heights from the two services differ by a few metres in the mountains (up to 3.5 m of five spots at
+Grindelwald), so a service that dies in flight can leave a step where the tiles meet.
+
+Latency: none in the flight loop. All of it is in the worker that builds squares, and a square was always
+waited for off the main thread. Nothing here runs on another map.
+
+Pass: check:earth-fly (with `spare` and `silent` new), earth-build, live, earth, world-walk, world-globe,
+minigames-check menu, lint boot, preload, i18n, quality; the board's `npm test`. Grindelwald on the real
+services, and with the first two blocked: both start, on the same street.

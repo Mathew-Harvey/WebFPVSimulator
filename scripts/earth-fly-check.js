@@ -55,6 +55,11 @@ for (let k = 0; k < 10; k += 1) {
   }
 }
 const TOWN = new Uint8Array([...layer('building', houses), ...layer('transportation', streets)]);
+/* and as the second streets write it (src/maps/earth/sources.js) */
+const TOWN_TOO = new Uint8Array([
+  ...layer('buildings', houses.map((f) => ({ ...f, tags: { height: f.tags.render_height } }))),
+  ...layer('streets', streets.map((f) => ({ ...f, tags: { kind: 'residential' } }))),
+]);
 
 /* A pilot's map there: a race of four gates, pads and a cat. */
 const AT = [48.2, 16.37];
@@ -96,7 +101,7 @@ async function open(url, graphics = 'low', line = 'up', tile = TOWN) {
   const save = { ...seatAirframe({ airframe: '5inch', rates: airframeById('5inch').rates }, '5inch'), graphics, graphicsAuto: false, airframeAsked: true };
   const page = await openPage({ root: ROOT, width: 640, height: 360, url, seed: [
     `try { localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, ${JSON.stringify(JSON.stringify(save))}); localStorage.setItem('webfpv.trackbuilder.autosave.freestyle.v1', ${JSON.stringify(map)}); if (!sessionStorage.getItem('earth-line')) sessionStorage.setItem('earth-line', '${line}'); } catch (e) { /* none */ }`,
-    earthStandIn(tile),
+    earthStandIn(tile, tile === TOWN ? TOWN_TOO : tile),
   ] });
   page.ev = (s) => page.evaluate(s);
   page.key = (code) => page.ev(`window.dispatchEvent(new KeyboardEvent('keydown', { code: '${code}', key: '${code.slice(3).toLowerCase()}' })); 1`);
@@ -201,6 +206,48 @@ async function placed() {
   await page.close();
 }
 
+/* The streets' first service and the hills' are down, busy or silent, and the
+ * second of each is there: the same town on the same hills, soon. */
+async function spare() {
+  const started = async (line) => {
+    const t0 = Date.now();
+    const page = await open(`${PLACE}low`, 'low', line);
+    await page.until('window.__shellReady === true', 60000);
+    const took = Date.now() - t0;
+    const got = await page.ev(`(async () => { const s = window.__ahead(); const b = await s.start; return { turn: b.turn, high: b.high, credit: document.querySelector('#earthCredit') && document.querySelector('#earthCredit').textContent, at: Array.from({ length: 30 }, (_, i) => { const [x, z] = [Math.cos(i) * i * 6, Math.sin(i) * i * 6]; return [x, z, s.floor(x, z)]; }) }; })()`);
+    return { page, took, got };
+  };
+  const up = await started('up');
+  say(!/VersaTiles|Terrain Tiles/.test(up.got.credit), 'with every service well the spare ones are not used', up.got.credit);
+  /* and one that goes quiet in the middle of a flight */
+  await up.page.fly();
+  await up.page.ev("window.__line = 'hung'; 1");
+  const far = await up.page.ev(`(async () => { const s = window.__ahead(); window.__placeCraft(4200, 700, 900); const t0 = performance.now(); let worst = 0; let last = t0; for (let i = 0; i < 300; i += 1) { await new Promise((f) => setTimeout(f, 50)); worst = Math.max(worst, performance.now() - last); last = performance.now(); if (i > 10 && !s.near) break; } return { near: s.near, ms: performance.now() - t0, worst, credit: document.querySelector('#earthCredit').textContent }; })()`);
+  say(!far.near && far.ms < 14000 && /VersaTiles/.test(far.credit), 'services that go quiet in flight are flown on from, by the spare ones', far);
+  await up.page.close();
+  for (const line of ['blocked', 'busy', 'hung']) {
+    const { page, took, got } = await started(line);
+    const off = Math.max(...got.at.map(([x, z, y], i) => Math.abs(y - up.got.at[i][2])));
+    say(got.turn === up.got.turn && got.high === up.got.high && off < 1.5, `first services ${line}: the same place comes from the spare ones`, { turn: got.turn, high: got.high, off });
+    say(took < up.took + 9000, 'and soon', { took, well: up.took });
+    say(/VersaTiles/.test(got.credit) && /Terrain Tiles/.test(got.credit), 'and they are credited on screen', got.credit);
+    say(!page.faults().length, 'no page threw', page.faults().slice(0, 3));
+    await page.close();
+  }
+}
+
+/* Nobody answers at all: it is given up, and the pilot is back on the globe. */
+async function silent() {
+  const t0 = Date.now();
+  const page = await open(`${PLACE}low&board=http://127.0.0.1:9`, 'low', 'silent');
+  await page.until("location.pathname.endsWith('world.html') && Boolean(window.__world)", 60000).catch(() => {});
+  const took = Date.now() - t0;
+  await page.sleep(300);
+  const note = await page.ev("document.querySelector('.note') && document.querySelector('.note').textContent");
+  say(/did not load/.test(note) && took < 45000, 'a start nobody answers is given up and says so', { note, took });
+  await page.close();
+}
+
 async function dead() {
   let page = await open(`${PLACE}low&board=http://127.0.0.1:9`, 'low', 'dead');
   await page.until("location.pathname.endsWith('world.html') && Boolean(window.__world)", 40000).catch(() => {});
@@ -288,6 +335,6 @@ const lane = async (list) => {
     }
   }
 };
-await Promise.all([lane([['flight', flight]]), lane([['water', water]]), lane([['placed', placed], ['levels', levels], ['dead', dead]])]);
+await Promise.all([lane([['flight', flight]]), lane([['water', water], ['silent', silent]]), lane([['placed', placed], ['levels', levels], ['dead', dead]]), lane([['spare', spare]])]);
 console.log(failed ? `${failed} FAILED` : 'all pass');
 process.exit(failed ? 1 : 0);

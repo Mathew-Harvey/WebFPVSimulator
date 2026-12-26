@@ -50,7 +50,7 @@ const SHARP = [
   /* the rest of Europe's, gathered by VersaTiles: twice the dots to a tile */
   { by: 'VersaTiles and the surveys of Europe', boxes: [[34.4, -10, 60, 30]], z: 15, at: (z, x, y) => `https://tiles.versatiles.org/tiles/satellite/${z}/${x}/${y}` },
 ];
-const SPACE = { by: 'Sentinel-2 cloudless 2016 by EOX (Copernicus)', z: 14, at: (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/${z}/${y}/${x}.jpg` };
+const SPACE = { by: 'Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)', z: 14, at: (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/${z}/${y}/${x}.jpg` };
 
 const inside = ([s, w, n, e], lat, lon) => lat > s && lat < n && lon > w && lon < e;
 

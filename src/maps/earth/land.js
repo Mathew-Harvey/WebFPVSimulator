@@ -26,7 +26,6 @@
 
 export const AROUND = 40075016.686;
 const RAD = Math.PI / 180;
-const TILES = 'https://tiles.mapterhorn.com';
 
 /* How far apart the ground's own points are where there are streets. */
 export const CELL = 15;
@@ -390,52 +389,6 @@ export function snowLine(lat, start = 0) {
 }
 
 /*
- * One file from a map service: null where there is none, and it throws when
- * it will not come. A busy service or a dropped line is asked twice more, a
- * little later each time, and a line that hangs is let go: a request with no
- * end held its square, and every square that shares its tile, for ever.
- */
-const PATIENCE = 12000;
-export async function fetched(url, waits = [500, 1800]) {
-  for (let i = 0; ; i += 1) {
-    try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(PATIENCE) });
-      if (r.status === 404 || r.status === 204) {
-        return null;
-      }
-      if (!r.ok) {
-        throw new Error(`the map service answered ${r.status}`);
-      }
-      return await r.arrayBuffer();
-    } catch (e) {
-      if (i >= waits.length) {
-        throw e;
-      }
-    }
-    await new Promise((on) => setTimeout(on, waits[i]));
-  }
-}
-
-/* One tile's heights, 512 to a side, or null where there are none. */
-export async function heightsOf(z, x, y) {
-  const n = 2 ** z;
-  const file = await fetched(`${TILES}/${z}/${((x % n) + n) % n}/${y}.webp`);
-  if (!file) {
-    return null;
-  }
-  const im = await createImageBitmap(new Blob([file]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  const c = new OffscreenCanvas(im.width, im.height);
-  const g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(im, 0, 0);
-  const d = g.getImageData(0, 0, im.width, im.height).data;
-  const h = new Float32Array(im.width * im.height);
-  for (let i = 0; i < h.length; i += 1) {
-    h[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
-  }
-  return { w: im.width, h };
-}
-
-/*
  * The Earth's heights round a point, at one zoom, fetched as they are
  * needed: need(boxes) first, then at(east, north) in metres over the sea.
  * Where the service has none it is nought. What did not come throws, and is
@@ -443,7 +396,7 @@ export async function heightsOf(z, x, y) {
  * made in that moment stood at sea level in the middle of the hills.
  */
 export class Relief {
-  constructor(lat, lon, z, fetcher = heightsOf) {
+  constructor(lat, lon, z, fetcher) {
     this.z = z;
     this.n = 2 ** z;
     this.X = ((lon + 180) / 360) * this.n;
@@ -461,7 +414,7 @@ export class Relief {
       for (let y = Math.max(0, Math.floor(this.Y - (n1 + pad) / this.m)); y <= Math.min(this.n - 1, Math.floor(this.Y - (n0 - pad) / this.m)); y += 1) {
         const key = `${x},${y}`;
         if (!this.got.has(key)) {
-          this.got.set(key, this.fetcher(this.z, x, y).then((t) => {
+          this.got.set(key, this.fetcher(this.z, ((x % this.n) + this.n) % this.n, y).then((t) => {
             this.got.set(key, t);
           }, (e) => {
             this.got.delete(key);

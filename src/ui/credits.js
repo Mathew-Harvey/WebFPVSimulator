@@ -518,4 +518,34 @@ export function fillCredits(host, { assetBase = 'assets/credits' } = {}) {
     document.createTextNode('.'),
   );
   host.append(maps);
+
+  /* What The World is drawn from as it is flown (src/maps/earth/): each asks
+   * to be named, and most for a link. NOTICE has the licences. */
+  const earth = el('p', 'credits-legal');
+  earth.append(document.createTextNode('The World is drawn from open data, changed into our own style:'));
+  for (const [name, href, ...more] of [
+    ['\u00a9 OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright', ' (ODbL)'],
+    ['\u00a9 OpenMapTiles', 'https://openmaptiles.org/'],
+    ['OpenFreeMap', 'https://openfreemap.org/'],
+    ['VersaTiles', 'https://versatiles.org/sources/'],
+    ['Overture Maps Foundation', 'https://docs.overturemaps.org/attribution/'],
+    ['\u00a9 Mapterhorn', 'https://mapterhorn.com/attribution'],
+    ['Terrain Tiles', 'https://github.com/tilezen/joerd/blob/master/docs/attribution.md'],
+    ['GHSL, European Commission', 'https://human-settlement.emergency.copernicus.eu/', ' (CC BY 4.0)'],
+    ['Meta, World Resources Institute', 'https://source.coop/tge-labs/meta-chm-v2', ' (CC BY 4.0)'],
+    ['U.S. Geological Survey, National Geospatial Program', 'https://www.usgs.gov/programs/national-geospatial-program'],
+    ['GSI Tiles, Geospatial Information Authority of Japan', 'https://maps.gsi.go.jp/development/ichiran.html'],
+    ['Beeldmateriaal Nederland, PDOK', 'https://www.pdok.nl/', ' (CC BY 4.0)'],
+    ['\u00a9 swisstopo', 'https://www.swisstopo.admin.ch/'],
+    ['IGN France', 'https://geoservices.ign.fr/', ' (Licence Ouverte 2.0)'],
+    ['PNOA, scne.es', 'https://www.scne.es/', ' (CC BY 4.0)'],
+    ['basemap.at', 'https://basemap.at', ' (CC BY 4.0)'],
+    ['Sentinel-2 cloudless', 'https://s2maps.eu', ' by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017) (CC BY 4.0)'],
+    ['Natural Earth', 'https://www.naturalearthdata.com/'],
+    ['GeoNames', 'https://www.geonames.org/', ' (CC BY 4.0)'],
+  ]) {
+    earth.append(document.createTextNode(earth.childElementCount ? ', ' : ' '), link(href, name), ...more.map((s) => document.createTextNode(s)));
+  }
+  earth.append(document.createTextNode('.'));
+  host.append(earth);
 }

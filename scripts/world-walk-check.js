@@ -45,12 +45,12 @@ const STAND_IN = `(() => {
   window.__asked = { board: 0, search: 0 };
   window.fetch = async (input, init) => {
     const url = String(input && input.url ? input.url : input);
-    if (url.includes('nominatim')) {
+    if (url.endsWith('/api/place')) {
       window.__asked.search += 1;
-      const q = new URL(url).searchParams.get('q');
+      const { q } = JSON.parse(init.body);
       await wait(window.__slow || 0);
       if (window.__dead) throw new TypeError('no line');
-      return json([{ lat: q === 'pole' ? '-90' : '48.2', lon: '16.37', display_name: q + ' place, Old Town, Austria' }]);
+      return json({ places: [{ lat: q === 'pole' ? -90 : 48.2, lon: 16.37, name: q + ' place, Old Town, Austria' }] });
     }
     if (url.includes('land.json') && sessionStorage.getItem('noland')) throw new TypeError('no line');
     if (/\\/api\\/(maps|tracks)\\?plans=0/.test(url)) {

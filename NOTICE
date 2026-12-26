@@ -514,10 +514,11 @@ keeps the message itself.
 
 ## Map data: fly anywhere on Earth
 
-    Files       none: fetched while flying, by src/maps/earth/ (live.js, land.js, traced.js,
-                canopy.js, above.js)
+    Files       none: fetched while flying, by src/maps/earth/ (sources.js, live.js, traced.js,
+                canopy.js, rises.js, above.js)
     Streets     OpenStreetMap contributors, Open Database Licence (ODbL) 1.0,
-                as vector tiles from OpenFreeMap in the OpenMapTiles schema (CC BY 4.0)
+                as vector tiles from OpenFreeMap in the OpenMapTiles schema (CC BY 4.0),
+                or, when those do not come, from VersaTiles in the Shortbread schema
     Buildings   the same, and Overture Maps Foundation's buildings (ODbL 1.0,
                 https://docs.overturemaps.org/attribution), which hold outlines from
                 Microsoft's Global ML Building Footprints (ODbL), Google Open Buildings
@@ -525,7 +526,10 @@ keeps the message itself.
                 from ign.es (CC BY 4.0), Qian Shi and others (CC BY 4.0,
                 doi 10.5281/zenodo.8174931) and the City of Vancouver (Open
                 Government Licence, Vancouver)
-    Heights     Mapterhorn, https://mapterhorn.com/attribution
+    Heights     Mapterhorn, https://mapterhorn.com/attribution, or, when those do
+                not come, Terrain Tiles on AWS, whose sources and their own words are
+                at https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+    Addresses   looked up by OpenStreetMap's Nominatim, through the board
     City heights  GHS-BUILT-H R2023A, European Commission, Joint Research Centre
                 (CC BY 4.0), https://registry.opendata.aws/ghs-built-h/: the mean
                 height of a street, for buildings with none noted
@@ -546,8 +550,8 @@ keeps the message itself.
                   the rest of Europe's surveys as VersaTiles gathers them, each
                     with its licence at https://versatiles.org/sources/
                 and elsewhere from Sentinel-2 cloudless 2016, https://s2maps.eu, by
-                EOX IT Services GmbH (contains modified Copernicus Sentinel data
-                2016), CC BY 4.0
+                EOX IT Services GmbH (Contains modified Copernicus Sentinel data
+                2016 & 2017), CC BY 4.0
     Changed     yes: simplified, turned, given walls, roofs and gardens, and each
                 crown in the canopy drawn as a tree
 

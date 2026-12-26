@@ -777,12 +777,17 @@ async function start() {
     far = { words: q, rows: [say('Looking...')] };
     offer();
     try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`);
-      const list = r.ok ? await r.json() : [];
+      /* through the board, which keeps every pilot's questions together to
+       * the one a second the service allows, and asks nothing twice */
+      const r = await fetch(`${boardOrigin()}/api/place`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q }), signal: AbortSignal.timeout(15000) });
+      if (!r.ok) {
+        throw new Error(`the search answered ${r.status}`);
+      }
+      const { places: list } = await r.json();
       searched = true;
       $('#credit').textContent = creditOf();
       const rows = list.map((p) => {
-        const [first, ...rest] = String(p.display_name).split(', ');
+        const [first, ...rest] = String(p.name).split(', ');
         return row(first, rest.slice(-3).join(', '), () => {
           found.replaceChildren();
           stick({ lat: Number(p.lat), lon: Number(p.lon), name: first, where: rest.filter((w) => !/^[\d -]+$/.test(w)).slice(-2).join(', ') });

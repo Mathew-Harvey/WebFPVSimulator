@@ -64,6 +64,8 @@
       header { position: fixed; left: 24px; top: 20px; width: 330px; max-width: calc(100vw - 48px); z-index: 10; }
       h1 { margin: 0 0 10px; font-size: 40px; line-height: 1; color: var(--amber); }
       h1 canvas, h2 canvas { display: block; }
+      .early { margin: 0 0 10px; font-size: 14px; font-weight: 700; line-height: 1.35; color: var(--cream); text-shadow: 0 1px 3px #0d0b20, 0 0 6px #0d0b20; }
+      .early b { display: inline-block; margin-right: 4px; padding: 1px 8px; background: var(--sakura); color: var(--ink); border: 2.5px solid var(--ink); font-weight: 900; text-shadow: none; }
       .find { display: flex; }
       .find input { flex: 1; min-width: 0; border: 0; background: none; font: 700 16px/1.2 inherit; font-family: inherit; padding: 12px 14px; color: var(--ink); outline: none; }
       .find input::placeholder { color: #6d6680; }
@@ -121,6 +123,7 @@
     <div id="aim" hidden></div>
     <header>
       <h1>The world</h1>
+      <p class="early"><b>Early access</b> <span>The world is new and still being built. Some places will look rough.</span></p>
       <form class="find panel" role="search">
         <input id="ask" type="search" autocomplete="off" spellcheck="false" placeholder="A map, a town or an address" aria-label="Find a map, a town or an address" />
         <button type="submit">Find</button>

@@ -90078,3 +90078,11 @@ Not run: a real phone, a real graphics card on this exact tree, Firefox, Safari.
 
 Left for later, by his word: our own copy of the map services on his Cloudflare account. Until then The World leans on
 free ones with no promise of uptime, two each for streets and hills.
+
+## 2026-12-26 | The World | a house is called by its number and its street
+
+Found on the live site minutes after the release: "10 High Street, Fremantle" was found in the right place and named
+"10", because the search says a house's number first and by itself and the globe took what stood before the first
+comma. The number and the street are now read together. world-walk-check has a line for it that failed before
+("10") and passes. Latency: none, it is a name in a list. On `test`, not on main: the owner's word for main covered
+what was there before it.

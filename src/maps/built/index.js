@@ -1811,7 +1811,7 @@ export async function buildMap(shell, onProgress, options) {
   pipeline.enabled.fxaa = q.city.fxaa;
   /* High's contact shade: see src/render/shade.js. The same rule. */
   if (q.city.shade === true) {
-    shadePipeline(pipeline, { texel: sunLook !== null });
+    shadePipeline(pipeline, { texel: sunLook !== null || Boolean(extra && extra.view) });
   }
   /* High's light wrap and lamp glow: see src/render/glow.js. Never built on
    * Low or Medium, whose pipeline is then exactly what it was. */

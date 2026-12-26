@@ -199,7 +199,32 @@ float earthShadow( sampler2D map, vec2 size, float bias, float radius, vec4 coor
   return getShadow( map, size, bias, radius, coord );
 }
 #endif`;
+/*
+ * THE STEPS OF LIGHT, WORKED OUT AND NOT LOOKED UP. The comic's light goes
+ * by steps, and each of a map's three lamps read its step off a strip of
+ * three texels, on every pixel. The strip is written out here instead, the
+ * same to the last digit: three reads the fewer, which is what pays for the
+ * one that reads the drawing.
+ */
+function stepsOf(look) {
+  const { data, width } = look.gradientMap.image;
+  const tone = (i) => `vec3( ${[0, 1, 2].map((c) => (data[i * 4 + c] / 255).toFixed(7)).join(', ')} )`;
+  let by = tone(width - 1);
+  for (let i = width - 2; i >= 0; i -= 1) {
+    by = `t < ${((i + 1) / width).toFixed(7)} ? ${tone(i)} : ${by}`;
+  }
+  return `vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
+  float t = dot( normal, lightDirection ) * 0.5 + 0.5;
+  return ${by};
+}`;
+}
+/* sRGB to linear without its power, twice a corner and three times over
+ * each: the same to the eye, and five steps of 255 out at the very worst,
+ * near black. */
+const LINEAR = 'return c * ( c * ( c * 0.305306011 + 0.682171111 ) + 0.012522878 );';
+
 function groundUninked(look, post, tile) {
+  const steps = stepsOf(look);
   const was = look.onBeforeCompile;
   const own = was && 'comicUser' in was ? was.comicUser : was;
   look.onBeforeCompile = function earthPalette(shader, renderer) {
@@ -207,9 +232,11 @@ function groundUninked(look, post, tile) {
     shader.uniforms.uDrawnTile = { value: tile };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>${DRAWN_VERT_HEAD}`)
-      .replace('#include <color_vertex>', `#include <color_vertex>${DRAWN_VERT}`);
+      .replace('#include <color_vertex>', `#include <color_vertex>${DRAWN_VERT}`)
+      .replace(/return mix\(pow[^;]*;/, LINEAR);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>${DRAWN_FRAG_HEAD}`)
+      .replace('#include <gradientmap_pars_fragment>', steps)
       .replace('#include <color_fragment>', `#include <color_fragment>${DRAWN_FRAG}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${DRAWN_NORMAL}`);
     /* Along a wall the sun only grazes, one step of the shadow map is a metre
@@ -387,7 +414,9 @@ export async function buildAnywhere(shell, onProgress, options, asked, own = nul
       look = o.material;
     }
   });
-  const tile = tileOf(shell.renderer, level === 'low' ? 256 : 512, level === 'low' ? 1 : level === 'medium' ? 2 : 4, WORLD);
+  /* one read of one size of the tile, on High too: reading it more finely
+   * down a slanting street was all of what the drawing cost there */
+  const tile = tileOf(shell.renderer, level === 'low' ? 256 : 512, 1, WORLD);
   groundUninked(look, map.post, tile);
   /* The sun can stand along a street, and a wall it only grazes shaded
    * itself in stripes: here a shadow is read as far out from the wall as

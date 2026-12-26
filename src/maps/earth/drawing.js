@@ -46,10 +46,10 @@ export const WORLD = [
   { name: 'stucco', m: 9, draw: (p) => {
     p.wash(26, 60, 170, 0.09);
     for (let i = 0; i < 14; i += 1) {
-      p.patch(p.r(S), p.r(S), p.r(26, 80), p.r(12, 34), 1 + p.r(-0.08, 0.09), 0.75);
+      p.patch(p.r(S), p.r(S), p.r(26, 80), p.r(12, 34), i % 2 ? p.r(1.06, 1.13) : p.r(0.86, 0.94), 0.8);
     }
-    for (let i = 0; i < 9; i += 1) {
-      p.run(p.r(S), p.r(S), p.r(6, 16), p.r(60, 170), 0.86, 0.6);
+    for (let i = 0; i < 11; i += 1) {
+      p.run(p.r(S), p.r(S), p.r(6, 18), p.r(70, 200), 0.78, 0.65);
     }
     p.crack(140, 90, 110, 1.9, 1.1);
     for (let i = 0; i < 3; i += 1) {

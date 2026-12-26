@@ -12452,7 +12452,7 @@ export async function boot({ loading, bootStart, mapId }) {
         }
         return;
       }
-      if (inRoom && rideGame && /^(Key[RVCMQEWASDOF]|Arrow\w+|Space|Minus|Equal)$/.test(code)) {
+      if (inRoom && rideGame && /^(Key[RVCMXQEWASDOF]|Arrow\w+|Space|Minus|Equal)$/.test(code)) {
         if (!repeat) {
           rideGame.key(code);
         }
@@ -13339,6 +13339,10 @@ export async function boot({ loading, bootStart, mapId }) {
           ui.renderMenu();
         }
       });
+    } else if (rideGame && what === 'assists' && rideGame.toggleAssists) {
+      rideGame.toggleAssists();
+    } else if (rideGame && (what === 'abs' || what === 'tc') && rideGame.toggleSet) {
+      rideGame.toggleSet(what);
     } else if (rideGame && what === 'mode') {
       rideGame.toggleMode();
     } else if (rideGame && what === 'steady') {

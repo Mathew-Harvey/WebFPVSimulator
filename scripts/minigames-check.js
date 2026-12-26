@@ -3205,11 +3205,15 @@ async function sceneDrive() {
     check('Help is on for somebody new, and four keys are a drift and a grade', first.help && first.state === 'done' && first.v.spins === 0 && first.v.total >= 40 && !/Spun|Wall!/.test(first.saw), JSON.stringify(first));
     await row('ride-mode');
     check('Halfway is the step after it', await ev(`${R} return r.prefs.help === 'half' && r.list() === 'drift.assist' && r.pauseValues()['ride-mode'] === 'Halfway';`));
-    await row('ride-mode');
-    check('and Manual is the car on its own', await ev(`${R} return r.prefs.help === false && r.pauseValues()['ride-mode'] === 'Manual';`));
+    /* "it should be easier to turn the driver assists on or off" (the owner,
+     * 2026-12-26): one switch, which comes back on as it was */
+    const flips = await ev(`${R} const say = () => [r.prefs.help, r.pauseValues()['ride-assists'], r.hud.assists.all.isOn.textContent].join(' '); const o = []; r.does('KeyX'); o.push(say()); r.does('KeyX'); o.push(say()); r.hud.assists.all.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); o.push(say()); r.does('KeyX'); o.push(say()); return o.join();`);
+    check('X, and a press on the chip, turn all of it off and on again', flips === 'false Off Off,half On On,false Off Off,half On On', flips);
+    await row('ride-assists');
+    check('and off in the pause is the car on its own', await ev(`${R} return r.prefs.help === false && r.pauseValues()['ride-mode'] === false && r.pauseValues()['ride-assists'] === 'Off';`));
     /* "in both car games i should be more obviouse how to turn assits up or
      * down" (the owner, 2026-12-24): it is on the road, with its two keys */
-    const chip = await ev(`${R} const b = r.hud.assists.box; const say = () => [b.querySelector('b').textContent, b.querySelectorAll('u.is-on').length, b.querySelectorAll('u').length].join(' '); const o = [say()]; r.does('KeyN'); o.push(say()); r.does('KeyM'); o.push(say()); b.querySelectorAll('button')[1].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); o.push(say()); r.does('KeyM'); o.push(say()); r.does('KeyN'); r.does('KeyN'); o.push(say()); return { o, keys: [...b.querySelectorAll('small')].map((e) => e.textContent).join(), help: r.prefs.help };`);
+    const chip = await ev(`${R} const b = r.hud.assists.box; const say = () => [b.querySelector('b').textContent, b.querySelectorAll('u.is-on').length, b.querySelectorAll('u').length].join(' '); const o = [say()]; r.does('KeyN'); o.push(say()); r.does('KeyM'); o.push(say()); r.hud.assists.more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); o.push(say()); r.does('KeyM'); o.push(say()); r.does('KeyN'); r.does('KeyN'); o.push(say()); return { o, keys: [...b.querySelectorAll('small')].map((e) => e.textContent).join(), help: r.prefs.help };`);
     check('M is more assists and N is fewer, on the road, and it stops at both ends', chip.o.join() === 'Manual 0 2,Manual 0 2,Halfway 1 2,Assisted 2 2,Assisted 2 2,Manual 0 2' && chip.help === false, JSON.stringify(chip));
     check('and the two keys are on it', /N/.test(chip.keys) && /M/.test(chip.keys), chip.keys);
     /* a run with help and a run without are two lists, here and on the board */
@@ -5434,12 +5438,12 @@ async function sceneGt() {
     await ev(`${RIDES} ${DRIVE} return 1;`);
     const labels = "return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')";
     const short = await ev(labels);
-    check('where, in what and with how much help, and no more than that to begin with', short === 'Track, Car, Paint, Assists, Controls, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', short);
+    check('where, in what and with how much help, and no more than that to begin with', short === 'Track, Car, Paint, Assists, How much help, Controls, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', short);
     check('with the rest behind one button, which says how the nearest of them stand', await ev("const b = document.querySelector('.gs.is-setup .is-more button'); return Boolean(b) && /^More settings ?Laps .+Rivals .+How quick /.test(b.textContent);"), await ev("return (document.querySelector('.gs.is-setup .is-more') || {}).textContent || 'no button'"));
     await ev(`${GR} const at = r.sheet.at; document.querySelector('.gs.is-setup .is-more button').click(); r.sheet.at = at; r.sheet.draw(); return 1;`);
     const said = await ev(labels);
     check('the wheel and the pedals are set up from here, in words', /Wheel, pad, joystick or keys/.test(await ev("return document.querySelector('.gs.is-setup').textContent;")));
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Starting grid, Start, Light, Assists, Gears, Controls, Driver\u2019s view, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Starting grid, Start, Light, Assists, How much help, Gears, Controls, Driver\u2019s view, How to play, Race, Practice, Cup, Drift cars, Leaderboard, Film it, Leave', said);
     /* a lap of your own is a place on the grid, and none is the back of it */
     const grids = await ev(`${GR} const p = r.prefs; const at = 'webfpv.gt.best.v1.' + p.car + (p.help >= 3 ? '.raw' : ''); const own = localStorage.getItem(at); const was = p.grid; const said = [];
       const at0 = r.sheet.at; const look = () => { r.sheet.draw(); const L = [...document.querySelectorAll('.gs.is-setup .gs-row')]; r.sheet.at = L.findIndex((e) => e.firstElementChild.textContent === 'Starting grid'); r.sheet.draw(); said.push([r.gridAt(11), document.querySelector('.gs.is-setup').textContent]); };
@@ -5608,10 +5612,10 @@ async function sceneGt() {
     check('the tips are for the one thing in the hand', /^W to go/.test(tips.keys) && !/stick|trigger/i.test(tips.keys) && /^Right trigger/.test(tips.pad) && /^Stick forward/.test(tips.radio) && !/\bW\b/.test(tips.radio) && /^Pedals/.test(tips.wheel) && /^Drag/.test(tips.touch), JSON.stringify(tips));
     /* the help turned off is another list */
     const manual = await ev("return (await import('/src/game/gt/help.js')).MANUAL;");
-    while (await ev(`${GR} return r.prefs.help;`) !== manual) {
-      await row('ride-mode');
-      await ev("window.__ui.act('resume'); return 1;");
-    }
+    const flips = await ev(`${GR} const say = () => [r.prefs.help, r.pauseValues()['ride-assists'], r.hud.assists.all.isOn.textContent].join(' '); const o = [say()]; r.does('KeyX'); o.push(say()); r.does('KeyX'); o.push(say()); return o;`);
+    check('X turns all the assists off, and on again as they were', flips[0] === flips[2] && / On On$/.test(flips[0]) && flips[1] === `${manual} Off Off`, flips.join());
+    await row('ride-assists');
+    await ev("window.__ui.act('resume'); return 1;");
     const chip = await ev(`${GR} const b = r.hud.assists.box; const say = () => [b.querySelector('b').textContent, b.querySelectorAll('u.is-on').length].join(' '); const o = [say()]; r.key('KeyM', false); o.push(say()); r.key('KeyN', false); r.key('KeyN', false); o.push(say()); return o.join();`);
     check('M is more assists and N is fewer, on the road', chip === 'Race car only 0,Some help 1,Race car only 0', chip);
     check('with the help off it is nobody\'s best yet', await ev(`${GR} return r.best === null && !r.player.lapOk;`));
@@ -5628,7 +5632,7 @@ async function sceneGt() {
     await sleep(700);
     check('the pause holds the clock', await ev(`${GR} return r.race.clock;`) === held);
     const items = await ev("return window.__ui.items().map((i) => i.label).join(', ')");
-    check('and its rows are the ones every game has', PAUSE_ROWS.test(items) && /Set up.*Assists, Arrows on the road, Controls, Beside you/.test(items), items);
+    check('and its rows are the ones every game has', PAUSE_ROWS.test(items) && /Set up.*Assists, .*Camera, Arrows on the road, Controls, Beside you/.test(items), items);
     const cam = await ev(`${GR} return r.prefs.cam;`);
     await ev("window.__ui.act('ride-cam'); return 1;");
     check('Change the camera changes it', await ev(`${GR} return r.prefs.cam;`) !== cam);
@@ -5771,11 +5775,14 @@ async function sceneGt() {
     check('an arrow for a car alongside, unless it is there to be seen', arrows.every(([view, ahead, side, l, rr]) => (view === 'cockpit' ? ahead < 1 : ahead < -3) ? (side < 0 ? l && !rr : rr && !l) : !l && !rr), JSON.stringify(arrows));
     /* what a race car's driver sets with the car moving, and only of a race car */
     const set = await ev(`${GR} const was = [r.prefs.help, JSON.stringify(r.prefs.sets)]; r.start(false); r.lesson = null; const m = r.player.model; const own = m.spec.bias; const out = [];
-      const look = () => { r.helpWith(m); out.push([Math.round((m.bias - own) * 100), Math.round(m.aids.tc * 100), document.querySelector('.gt-note').textContent]); };
-      r.prefs.sets = {}; r.prefs.help = 3; look(); r.does('Digit3'); r.does('Digit3'); look(); r.does('Digit2'); look(); for (let i = 0; i < 12; i += 1) r.does('Digit1'); look();
-      r.prefs.help = 1; look(); r.does('Digit4'); look(); r.prefs.help = was[0]; r.prefs.sets = JSON.parse(was[1]); r.save(); r.garage(); return out;`);
+      /* (what is turned is on the car by itself: this used to put it there) */
+      const look = () => { out.push([Math.round((m.bias - own) * 100), Math.round(m.aids.tc * 100), document.querySelector('.gt-note').textContent]); };
+      r.prefs.sets = {}; r.prefs.help = 3; r.helpWith(m); look(); r.does('Digit3'); r.does('Digit3'); look(); r.does('Digit2'); look(); for (let i = 0; i < 12; i += 1) r.does('Digit1'); look();
+      const p = r.pauseValues(); r.toggleSet('abs'); out.push([m.aids.abs, p['ride-abs'], r.pauseValues()['ride-abs']]); r.toggleSet('abs'); r.toggleSet('tc'); out.push([m.aids.abs > 0, m.aids.tc > 0]);
+      const two = out.splice(4); r.prefs.help = 1; r.helpWith(m); look(); r.does('Digit4'); look(); out.push(two); r.prefs.help = was[0]; r.prefs.sets = JSON.parse(was[1]); r.save(); r.garage(); return out;`);
     check('traction control and brake balance are set from the wheel, on the car itself', set[0][0] === 0 && set[0][1] === 55 && set[1][0] === -2 && /^Brake balance: \d\d% front$/.test(set[1][2]) && set[2][1] === 66 && set[3][1] === 0 && /Off$/.test(set[3][2]), JSON.stringify(set));
-    check('and with help on the car is its own again, and says why', set[4][0] === 0 && set[4][1] === 100 && set[5][0] === 0 && /Race car only/.test(set[5][2]), JSON.stringify(set.slice(4)));
+    check('and ABS and traction control from the pause', JSON.stringify(set[6]) === '[[0,"On","Off"],[true,true]]', JSON.stringify(set[6]));
+    check('and with help on the car is its own again, and says why', set[4][0] === 0 && set[4][1] === 100 && set[5][0] === 0 && /Race car only/.test(set[5][2]), JSON.stringify(set.slice(4, 6)));
     /* a wheel at speed is drawn with its spokes run together: another shape, and
      * nothing more to draw, no new program and no more triangles */
     const spun = await ev(`${GR} const d = r.cars.bikes[r.player.k].car; const kit = d.pose.slice(); const w = d.wheels; const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
@@ -6905,7 +6912,7 @@ async function sceneGtTouch() {
  * THE PAUSE IS ONE LIST FOR EVERY GAME ON THE GROUND (GROUND in
  * src/ui/ui.js): the same rows, in the same order, with the same words.
  */
-const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Film it, Change track, Leave, While you play, Camera, (Help|Assists|Gears), ((Steady cam|Arrows on the road|Waves|Gears), )?(Controls, )?((Your best beside you|Beside you), )?(Best laps, )?Settings$/;
+const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Film it, Change track, Leave, While you play, (Camera, Assists, |Assists, (How much help, |ABS, Traction control, )?Camera, )((Steady cam|Arrows on the road|Waves|Gears), )?(Controls, )?((Your best beside you|Beside you), )?(Best laps, )?Settings$/;
 
 /*
  * THE REST OF THE SIMULATOR BESIDE THE GAMES: what a pilot who came to fly
@@ -8053,7 +8060,7 @@ const LESSONS = {
     order: ['go', 'steer', 'brake', 'view'],
     pad: ['Right trigger', 'gas'],
     remap: true,
-    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Camera', 'Look back', 'Back on the track', 'More assists', 'Fewer assists', 'Racing line', 'Ghost', 'Pause'],
+    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Camera', 'Look back', 'Back on the track', 'Assists on and off', 'More assists', 'Fewer assists', 'Racing line', 'Ghost', 'Pause'],
     glass: ['Steering', 'Gas', 'Brake', 'Camera', 'Back on the track', 'Pause'],
     hud: ['.gt-slip', '.gt-tower', '.gt-lights', '.gt-dash', '.gt-map', '.gt-t-gas', '.gt-t-brake', '.gt-t-cam', '.gt-t-back', '.touch-pause'],
   },
@@ -8068,7 +8075,7 @@ const LESSONS = {
     order: ['go', 'slide', 'hold', 'hand', 'view'],
     pad: ['Right trigger', 'gas'],
     remap: true,
-    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Clutch', 'Camera', 'Horn', 'Start again', 'More assists', 'Fewer assists', 'Automatic gears', 'Ghost', 'Pause'],
+    keys: ['Steer left', 'Steer right', 'Gas', 'Brake', 'Hand brake', 'Clutch', 'Camera', 'Horn', 'Start again', 'Assists on and off', 'More assists', 'Fewer assists', 'Automatic gears', 'Ghost', 'Pause'],
     glass: ['Steering', 'Gas', 'Brake', 'Hand brake', 'Camera', 'Start again', 'Pause'],
     hud: ['.dr-score', '.dr-slide', '.dr-dial', '.dr-map', '.dr-t-gas', '.dr-t-brake', '.dr-t-hand', '.dr-t-cam', '.dr-t-again', '.touch-pause'],
   },

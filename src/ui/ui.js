@@ -5330,7 +5330,8 @@ const GROUND = {
     again: 'The run again from the line. R does the same.',
     cam: 'Chase, low, bonnet, the driver\'s seat or a bot quad. V does the same.',
     camRoom: 'Chase, low, bonnet, the driver\'s seat, a bot quad, or the camera of a friend who is filming you. V does the same.',
-    mode: ['Assists', 'Assisted holds the slide for you. Manual is you and the car. On the road M is more and N is fewer.'],
+    assists: 'The help with the driving, all of it on or off. X does the same.',
+    mode: ['How much help', 'Assisted holds the slide for you. Halfway brakes for the bends and catches a spin. On the road M is more and N is fewer.'],
     more: [['Gears', 'ride-steady', 'Who changes them. Q and E, or the shoulder buttons, in Manual. L does the same.'], CONTROLS_ROW],
     ghost: 'Your best run drives beside you.',
     setUp: 'Another car, another paint, another way to play.',
@@ -5347,7 +5348,9 @@ const GROUND = {
     againRoom: 'Put back on the road where you left it. R does the same.',
     cam: 'Behind the car, on its bonnet or from the seat. V does the same.',
     camRoom: 'Behind the car, on its bonnet or from the seat, or the camera of a friend who is filming you. V does the same.',
-    mode: ['Assists', 'Full help brakes for the corners. Race car only is you and the car. On the road M is more and N is fewer.'],
+    assists: 'The help with the driving, all of it on or off. X does the same.',
+    mode: ['How much help', 'Full help brakes for the corners. Steering help keeps you on the line. On the road M is more and N is fewer.'],
+    set: [['ABS', 'ride-abs', 'Without it a stamp on the pedal locks the wheels'], ['Traction control', 'ride-tc', 'Less lets the back slide on the power. 1 and 2 on the road.']],
     more: [['Arrows on the road', 'ride-steady', 'The racing line, green to go and red to brake. L does the same.'], CONTROLS_ROW],
     ghost: 'Who drives beside you in practice: your best lap, or a car on a medal\'s time.',
     ghostWord: 'Beside you',
@@ -5359,7 +5362,7 @@ const GROUND = {
 };
 /* The rows of these that only change a setting: the page stays, so the
  * player sees what it is now and can press it again. */
-const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size', 'ride-controls', 'ride-laps']);
+const GROUND_STAYS = new Set(['ride-cam', 'ride-assists', 'ride-abs', 'ride-tc', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size', 'ride-controls', 'ride-laps']);
 
 /* Every map that is one of their tracks: Freestyle lists them after the
  * places made to fly in (src/picker/picker.js). */
@@ -5423,6 +5426,7 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
   const row = (label, action, note) => ({
     label, action, note: line(action, note), ...(now && now[action] ? { value: now[action] } : {}),
   });
+  const cam = row('Camera', 'ride-cam', room ? G.camRoom : G.cam);
   /* What a player pauses for comes first and the way out is with it, over the
    * fold on a phone held sideways; what the rest of the rows set is said by a
    * heading. It was the last of eleven rows, under Elsewhere, and called Back
@@ -5438,8 +5442,11 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
     ...(room ? [] : [row('Change track', 'ride-track', 'Another of this game\'s tracks.')]),
     exit,
     { label: 'While you play', section: true },
-    row('Camera', 'ride-cam', room ? G.camRoom : G.cam),
-    row(G.mode[0], 'ride-mode', G.mode[1]),
+    /* one switch, and what is under it only while there is something to set */
+    ...(G.assists ? [row('Assists', 'ride-assists', G.assists)] : [cam]),
+    ...(!now || now['ride-mode'] !== false ? [row(G.mode[0], 'ride-mode', G.mode[1])] : []),
+    ...(G.set || []).filter((r) => now && now[r[1]]).map((r) => row(...r)),
+    ...(G.assists ? [cam] : []),
     ...[...(room ? [] : G.solo || []), ...G.more].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
     ...(G.laps && now && now['ride-laps'] ? [row('Best laps', 'ride-laps', G.laps)] : []),

@@ -110,6 +110,7 @@ export class Stream {
     this.speed = 0;
     this.when = 0;
     this.warm = 2;
+    this.back = false;
     this.kept = [];
     this.solidAt = [Infinity, Infinity];
     this.solidNews = false;
@@ -235,8 +236,20 @@ export class Stream {
     }
   }
 
-  /* The streets round the start, behind the loading screen. */
-  async ready(eye, onPart = () => {}) {
+  /* THE START IS NEVER LET GO OF. Restart puts the craft back there from as
+   * far as it has flown, in one step, and asks what the ground is as it does:
+   * with its squares gone the answer was the land it had just left, and the
+   * craft stood 300 m up in the air. Only what is known of them is kept; the
+   * card's room is for what is in sight. */
+  isHome(q) {
+    const h = this.home;
+    return Boolean(h) && Math.hypot(Math.max(q.x - h.x, 0, h.x - q.x - q.s), Math.max(q.z - h.z, 0, h.z - q.z - q.s)) < h.r;
+  }
+
+  /* The streets round the start, behind the loading screen. `wide`: how far
+   * from it a map's own pieces reach. */
+  async ready(eye, onPart = () => {}, wide = 0) {
+    this.home = { x: eye.x, z: eye.z, r: Math.max(START_R, wide) };
     const from = performance.now();
     let most = 1;
     this.heard = () => {};
@@ -284,7 +297,12 @@ export class Stream {
     let did = 'copy';
     /* what is wanted changes by the metre and not by the frame */
     const moved = Math.abs(eye.x - this.at[0]) + Math.abs(eye.z - this.at[1]) > WISH_STEP;
-    this.copy();
+    /* put back at the start from far off, it is all to draw again and the
+     * craft stands still: sixteen frames' worth in each, till what is near
+     * is there. At one it was solid for ten seconds before it was seen. */
+    for (let k = this.back ? 16 : 1; k > 0 && this.queue.length; k -= 1) {
+      this.copy();
+    }
     if (moved || (this.news && this.stats.tickMs.length % 6 === 0)) {
       if (moved && Number.isFinite(this.at[0])) {
         const [dx, dz] = [eye.x - this.at[0], eye.z - this.at[1]];
@@ -292,6 +310,7 @@ export class Stream {
         const k = Math.min(1, l / 30);
         /* by the clock and not the frame: metres a second, eased */
         const now = performance.now();
+        this.back = this.back || l > 200;
         const v = l > 200 ? 0 : (l * 1000) / Math.max(1, now - this.when);
         this.speed += (Math.min(80, v) - this.speed) * 0.3;
         this.when = now;
@@ -299,6 +318,7 @@ export class Stream {
       }
       this.news = false;
       this.wish(eye);
+      this.back = this.back && this.near > 0;
       did = 'wish';
     } else if (this.solids(eye)) {
       did = this.gather ? 'solids' : 'swap';
@@ -464,7 +484,7 @@ export class Stream {
       if (q.want !== this.round && !on && q.hold !== this.round) {
         this.clear(q, 'up');
         this.clear(q, 'was');
-        if (q.seen !== this.round) {
+        if (q.seen !== this.round && !(q.data && this.isHome(q))) {
           q.d = away(q);
           if (!q.asked && (!q.data || q.d > (q.level ? split[q.level] ?? reach : split[0]) * 1.12 + 60)) {
             this.nodes.delete(key);

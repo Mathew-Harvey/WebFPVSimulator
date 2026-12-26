@@ -1780,6 +1780,7 @@ export default {
 "14c2zrc": "Meine Karte hierher setzen",
 "pn96vs": "Ja, hierher setzen",
 "1bild0f": "Wähle einen Ort für deine Karte",
+"1f6wmqi": "Die Straßen rund um diese Karte konnten nicht geladen werden. Stattdessen wurde die Strecke geladen.",
 "lqom9p": "Zurück zum Globus",
 "18dxvmq": "Wähle einen anderen Ort zum Fliegen.",
 "1wda5yf": "Das Board speichert keine Läufe für diese Karte, also bleibt ein Lauf hier. Flieg die Stadt für einen Lauf, der aufs Board kann.",

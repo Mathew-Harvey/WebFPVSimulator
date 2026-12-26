@@ -1780,6 +1780,7 @@ export default {
 "14c2zrc": "Poner mi mapa aquí",
 "pn96vs": "Sí, ponlo aquí",
 "1bild0f": "Elige un lugar para tu mapa",
+"1f6wmqi": "No se pudieron obtener las calles que rodean este mapa. Se cargó la pista en su lugar.",
 "lqom9p": "Volver al globo",
 "18dxvmq": "Elige otro lugar para volar.",
 "1wda5yf": "El tablero no guarda rondas de este mapa, así que una ronda volada aquí se queda aquí. Vuela el pueblo para una ronda que pueda subir.",

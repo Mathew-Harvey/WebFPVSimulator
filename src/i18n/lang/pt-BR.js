@@ -1780,6 +1780,7 @@ export default {
 "14c2zrc": "Colocar meu mapa aqui",
 "pn96vs": "Sim, colocar aqui",
 "1bild0f": "Escolha um lugar para seu mapa",
+"1f6wmqi": "Não foi possível buscar as ruas em volta deste mapa. A pista foi carregada no lugar.",
 "lqom9p": "Voltar ao globo",
 "18dxvmq": "Escolha outro lugar para voar.",
 "1wda5yf": "O quadro não guarda rodadas deste mapa, então uma rodada voada aqui fica aqui. Voe a cidade para uma rodada que possa subir.",

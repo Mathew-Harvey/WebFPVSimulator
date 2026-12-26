@@ -92,7 +92,7 @@ import { decodeGhost, encodeGhost, ghostFromBase64, ghostToBase64 } from './shar
 import { uploadWorld, setWorldFrame, setMover, setBoxHeight, kindOf, setVehicleClock, readVehicles, makeVehiclePoses, moverVelocityInPlant, vehicleSurfaceInPlant } from './game/plantworld.js';
 import { Chase, CHASE_EVERY, pays } from './game/chase.js';
 import { sincos } from './props/trig.js';
-import { setCraftAirframe, CRAFT_R, CRAFT_WORLD_R, CRAFT_V_UP, CRAFT_V_DOWN, craftVerticalHalf, craftVerticalOffset, canPerch, heldStill, stuckClockStep, STUCK_SPEED, STUCK_RATE, shouldScorePass, shouldEnterTurtle, uprightPlantQuat, turtleFlipEase, turtleFlipLift, turtleSlerpQuat, TURTLE_STICK_MIN, TURTLE_SPEED, TURTLE_RATE, TURTLE_FLIP_MS, TURTLE_INVERT_UPZ, TURTLE_EXIT_UPZ, turtleClearance, findRestSpot, PROP_PLANE_MAX_UP_DOT, GRAZE_SPEED_MAX, BOUNCE_SPEED_MAX, BOUNCE_COOLDOWN_MS, LAND_DESCENT_MAX, LAND_HORIZONTAL_MAX, LAND_TILT_MAX_DEG, LAND_TILT_HARD_DEG, LAND_TIP_SPEED_MAX, GROUND_MU, GROUND_E, CLIP_SPAWN_GRACE_MS, CrashJudge, putDullBounce, DULL_OUT_MAX, STUCK_LEAN_UPZ, emptyWorldReport, foldWorldReport } from './game/collide.js';
+import { setCraftAirframe, CRAFT_R, CRAFT_WORLD_R, CRAFT_V_UP, CRAFT_V_DOWN, craftVerticalHalf, craftVerticalOffset, canPerch, heldStill, stuckClockStep, STUCK_SPEED, STUCK_RATE, shouldScorePass, shouldEnterTurtle, uprightPlantQuat, turtleFlipEase, turtleFlipLift, turtleSlerpQuat, TURTLE_STICK_MIN, TURTLE_SPEED, TURTLE_RATE, TURTLE_FLIP_MS, TURTLE_INVERT_UPZ, TURTLE_EXIT_UPZ, turtleClearance, findRestSpot, restSpotAt, PROP_PLANE_MAX_UP_DOT, GRAZE_SPEED_MAX, BOUNCE_SPEED_MAX, BOUNCE_COOLDOWN_MS, LAND_DESCENT_MAX, LAND_HORIZONTAL_MAX, LAND_TILT_MAX_DEG, LAND_TILT_HARD_DEG, LAND_TIP_SPEED_MAX, GROUND_MU, GROUND_E, CLIP_SPAWN_GRACE_MS, CrashJudge, putDullBounce, DULL_OUT_MAX, STUCK_LEAN_UPZ, emptyWorldReport, foldWorldReport } from './game/collide.js';
 import { Ui, formatTime, RENDER_SCALES, WEIGHT_STOCK, clampWeight, gravityScaleFor, loadSettings, pacingTimerOn, realPhysicsFor, realPhysicsDefault, setRealPhysics, physicsForced } from './ui/ui.js';
 import { TAKEOFF, guideKind, stepOf, textOf } from './ui/firstflight.js';
 import {
@@ -1735,7 +1735,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* The banner, not `notice`: that is declared with the frame loop's own
      * state further down and does not exist yet. This is the same way the
      * share adoption above reports a boot failure. */
-    ui.setBanner(`${failed} could not be loaded.\nThe track was loaded instead.`, true);
+    ui.setBanner(`${e && e.streets ? 'The streets round this map could not be fetched.' : `${failed} could not be loaded.`}\nThe track was loaded instead.`, true);
   }
   /* A world whose pipeline scales its own targets (the town, a built map)
    * took the render scale there, so the canvas goes back to the preset's
@@ -7429,6 +7429,42 @@ export async function boot({ loading, bootStart, mapId }) {
     turtleRecover = turtleStickHeld(ch.roll, ch.pitch);
   }
 
+  /*
+   * ON EARTH THE START CAN BE KILOMETRES BACK, and a hillside has nothing
+   * flat in three and a half metres: a crash on a mountain sent the pilot all
+   * the way home. So there the search goes on outward, ring by ring, for the
+   * nearest and most level ground or roof: a metre further costs as much as a
+   * slope a little steeper, a hillside of thirty degrees is the most, and the
+   * craft stands on the high side of it. Sixteen looks to a ring, a few
+   * thousandths of a second in all, and only as it is set down.
+   */
+  const REST_RINGS = [4, 7, 11, 16, 24, 36, 52, 75, 105, 150, 210, 300, 420];
+  function restFurther() {
+    let best = Infinity;
+    for (const r of REST_RINGS) {
+      if (r > best) {
+        break;
+      }
+      for (let k = 0; k < 16; k += 1) {
+        const [sx, sz] = [pCurr.x + Math.cos((k * Math.PI) / 8) * r, pCurr.z + Math.sin((k * Math.PI) / 8) * r];
+        const top = view.height(sx, sz, 1e5, 1e5);
+        let [low, high] = [top, top];
+        for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const h = view.height(sx + ax * CRAFT_WORLD_R, sz + az * CRAFT_WORLD_R, top + 0.5, top + 0.5);
+          low = Math.min(low, h);
+          high = Math.max(high, h);
+        }
+        const cost = r + (high - low) * 400 + Math.abs(top - pCurr.y) * 0.5;
+        if (cost < best && high - low < 0.2 && restSpotAt(view.colliders, () => high, restW(), sx, sz, high, restTry)) {
+          best = cost;
+          Object.assign(restSpot, restTry);
+        }
+      }
+    }
+    return best < Infinity;
+  }
+  const restTry = { x: 0, y: 0, z: 0, surface: 0 };
+
   function setDownNearby(why = 'x') {
     const noted = { atMs: performance.now(), why, line: false };
     setDowns.push(noted);
@@ -7458,7 +7494,7 @@ export async function boot({ loading, bootStart, mapId }) {
       view.colliders, recoverGroundAt, restW(), pCurr.x, pCurr.y, pCurr.z, from, restSpot, keepOut,
     ) || Boolean(from && findRestSpot(
       view.colliders, recoverGroundAt, restW(), from.x, from.y, from.z, from, restSpot, keepOut,
-    ));
+    )) || Boolean(view.endless && restFurther());
     if (!found) {
       /* No flat surface within three and a half metres is clear and
        * reachable. That is not a glitch any more, it is a craft somewhere

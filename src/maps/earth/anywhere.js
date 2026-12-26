@@ -78,6 +78,10 @@ function creditLine() {
  * still pinned and one press tries it again. */
 function backToGlobe(asked) {
   const q = new URLSearchParams({ at: `${asked.lat},${asked.lon}`, place: asked.name, ...(asked.look ? { look: asked.look.join() } : {}), lost: '1' });
+  const board = new URLSearchParams(window.location.search).get('board');
+  if (board) {
+    q.set('board', board);
+  }
   window.location.replace(`./world.html?${q}`);
   return new Promise(() => {});
 }
@@ -320,6 +324,7 @@ export async function buildAnywhere(shell, onProgress, options, asked, own = nul
       console.warn('earth: the place did not load', e);
       return backToGlobe(asked);
     }
+    e.streets = true;
     throw e;
   }
   const { spawn } = began;
@@ -352,6 +357,7 @@ export async function buildAnywhere(shell, onProgress, options, asked, own = nul
   /* a best is kept for this very spot, not for every place there is */
   map.spotKey = `place:${asked.lat.toFixed(3)},${asked.lon.toFixed(3)}`;
   map.source = 'earth';
+  map.endless = true;
   for (const name of ['plot', 'kerb', 'verge', 'terrain', 'ruts', 'backdrop']) {
     const m = map.scene.getObjectByName(name);
     if (m) {
@@ -398,7 +404,7 @@ export async function buildAnywhere(shell, onProgress, options, asked, own = nul
   const tops = indexTops(map.colliders.count ? stream.kept.filter((k) => k[1]).map((k) => ({ box: k.slice(2, 8) })) : []);
   map.height = (x, z, fromY, cgY) => stream.height(x, z, fromY, cgY, tops);
   map.solidTurn = () => stream.turn;
-  await stream.ready(new THREE.Vector3(start.x, 2, start.z));
+  await stream.ready(new THREE.Vector3(start.x, 2, start.z), undefined, own ? Math.hypot(own.doc.field.width, own.doc.field.depth) / 2 + 60 : 0);
   window.__ahead = () => stream;
 
   const focus = map.updateShadowFocus;

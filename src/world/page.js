@@ -327,7 +327,7 @@ async function start() {
       }
     };
     askPilots().then(show);
-    const built = () => pins.filter((p) => p.home.placed && Math.hypot(p.home.lat - home.lat, (p.home.lon - home.lon) * Math.cos((home.lat * Math.PI) / 180)) < 0.1).slice(0, 4).map((p) => {
+    const built = () => pins.filter((p) => p.home.placed && Math.hypot(p.home.lat - home.lat, ((((p.home.lon - home.lon) % 360) + 540) % 360 - 180) * Math.cos((home.lat * Math.PI) / 180)) < 0.1).slice(0, 4).map((p) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'built';
@@ -804,7 +804,7 @@ async function start() {
         askPilots().then(() => !chosen && !diving && it() && pick(it()));
       }
     } else if (last && Math.abs(last.lat) <= 90 && Math.abs(last.lon) <= 180 && last.name) {
-      stick({ lat: last.lat, lon: last.lon, look: last.look || undefined, name: String(last.name), where: String(last.where || '') });
+      stick({ lat: last.lat, lon: last.lon, look: Array.isArray(last.look) ? last.look : undefined, name: String(last.name), where: String(last.where || '') });
     }
   }
   window.__world = { globe, pins, towns, signs, askPilots, pick, dive, stick };

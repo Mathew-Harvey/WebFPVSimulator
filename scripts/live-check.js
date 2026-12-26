@@ -58,53 +58,13 @@ import { treesOf } from '../src/maps/earth/trees.js';
 import { deflateSync, gzipSync } from 'node:zlib';
 import { CELL, Relief, fetched } from '../src/maps/earth/land.js';
 import { MATERIALS } from '../src/props/earth.js';
+import { layer } from '../tests/lib/earthstand.js';
 
 let failed = 0;
 const say = (ok, what, detail = '') => {
   console.log(`  ${ok ? 'pass' : 'FAIL'}  ${what}${detail ? `: ${detail}` : ''}`);
   failed += ok ? 0 : 1;
 };
-
-/* THE WRITER: just enough of a vector tile. */
-const int = (n) => {
-  const out = [];
-  let v = n;
-  while (v > 127) {
-    out.push((v % 128) + 128);
-    v = Math.floor(v / 128);
-  }
-  return [...out, v];
-};
-const part = (field, bytes) => [...int(field * 8 + 2), ...int(bytes.length), ...bytes];
-const num = (field, n) => [...int(field * 8), ...int(n)];
-const str = (s) => [...new TextEncoder().encode(s)];
-const zig = (n) => (n < 0 ? -n * 2 - 1 : n * 2);
-function layer(name, features) {
-  const keys = [];
-  const values = [];
-  const at = (list, v) => {
-    if (!list.includes(v)) {
-      list.push(v);
-    }
-    return list.indexOf(v);
-  };
-  const body = features.map((f, i) => {
-    const tags = Object.entries(f.tags || {}).flatMap(([k, v]) => [...int(at(keys, k)), ...int(at(values, v))]);
-    let x = 0;
-    let y = 0;
-    const geo = f.lines.flatMap((l) => {
-      const move = ([a, b]) => {
-        const d = [...int(zig(a - x)), ...int(zig(b - y))];
-        [x, y] = [a, b];
-        return d;
-      };
-      return [...int(1 + 8), ...move(l[0]), ...int(2 + 8 * (l.length - 1)), ...l.slice(1).flatMap(move), ...(f.type === 3 ? int(7 + 8) : [])];
-    });
-    return part(2, [...num(1, f.id ?? i + 1), ...part(2, tags), ...num(3, f.type), ...part(4, geo)]);
-  });
-  const val = (v) => part(4, typeof v === 'string' ? part(1, str(v)) : num(4, v));
-  return part(3, [...part(1, str(name)), ...body.flat(), ...keys.flatMap((k) => part(3, str(k))), ...values.flatMap(val), ...num(5, 4096), ...num(15, 2)]);
-}
 
 /* A town of four streets at a slant, houses along them, a tower, a round
  * church tower, a pond, a wood and an L. The tile's middle is the middle. */

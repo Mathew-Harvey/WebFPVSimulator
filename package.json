@@ -40,6 +40,7 @@
     "check:world-globe": "node scripts/world-globe-check.js",
     "check:live": "node scripts/live-check.js",
     "check:world-walk": "node scripts/world-walk-check.js",
+    "check:earth-fly": "node scripts/earth-fly-check.js",
     "check:earth-build": "node scripts/earth-build-check.js",
     "check:squad": "node scripts/squad-check.js",
     "check:fest": "node scripts/fest-check.js",

@@ -142,7 +142,7 @@ async function one(game, at, press, way, quick = false) {
       await page.cdp.send('Network.emulateNetworkConditions', { offline: GONE, latency: GONE ? 0 : LATE_MS, downloadThroughput: -1, uploadThroughput: -1 }, page.sessionId);
     }
     const did = await ev(`const a = ${press === '(nothing)' ? 'true' : PRESS(press)}; ${quick || GONE ? 'await new Promise((r) => { setTimeout(r, 900); });' : ''} const b = ${way === '(stay)' ? 'true' : PRESS(out)}; return [a, b];`);
-    await sleep(GONE ? 1500 : 5000);
+    await sleep(GONE ? 1500 : way === '(stay)' && !quick ? 14000 : 5000);
     const errors = page.errors.filter((e) => !/api\/|ERR_CONNECTION_REFUSED|ERR_FAILED|Failed to load resource|WebSocket/.test(e));
     return { did, seen: await page.evaluate(SEEN), errors };
   } finally {

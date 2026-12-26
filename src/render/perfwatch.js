@@ -203,13 +203,13 @@ export function suggestFor(graphics, auto, renderScale, presets, scales, picture
   if (auto) {
     return null;
   }
-  /* A pilot who lifted the pixel ceilings (Settings, Screen, Picture size)
+  /* A pilot who lifted the pixel ceilings (Settings, Screen, Resolution)
    * is offered that back first: it is the heaviest thing they chose, and the
    * step down keeps the preset and the Render scale they picked. */
-  if (pictureSize === 'full') {
-    return { kind: 'size', to: 'sharp' };
+  if (pictureSize === 'full' || pictureSize === '2160') {
+    return { kind: 'size', to: '1440' };
   }
-  if (pictureSize === 'sharp') {
+  if (pictureSize === '1440') {
     return { kind: 'size', to: 'standard' };
   }
   const at = presets.indexOf(graphics);
@@ -248,10 +248,10 @@ export function writePerfVisits(storage, declined) {
 export function perfWords(verdict, offer, labelOf) {
   const what = verdict === 'hitchy' ? 'The picture keeps stuttering here.' : 'The picture keeps running late here.';
   if (offer.kind === 'size') {
-    const name = offer.to === 'sharp' ? 'Sharper' : 'Standard size';
+    const name = offer.to === 'standard' ? 'Auto resolution' : `${offer.to}p`;
     return {
       title: `Smoother picture: ${name}`,
-      note: `${what} A smaller picture size draws faster. Settings puts it back.`,
+      note: `${what} A lower resolution draws faster. Settings puts it back.`,
     };
   }
   return offer.kind === 'preset'

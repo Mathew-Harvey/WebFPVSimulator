@@ -32,7 +32,10 @@ import { byDesk } from '../game/lesson.js';
 
 const CSS = `
 .ac { --i: var(--ri, #1d1a2b); position: absolute; z-index: 2; right: 26px; top: 96px; display: grid; grid-template-columns: auto auto auto; align-items: center; gap: 4px 8px; padding: 7px 10px 8px; color: var(--i); background: var(--cream, #fbf3e2); border: 4px solid var(--i); box-shadow: 5px 5px 0 var(--i); transform: rotate(.8deg); font: 900 13px/1.1 var(--ui-font); text-align: center; pointer-events: none; }
-.ac span { grid-column: 1 / -1; font-size: 14px; letter-spacing: .02em; }
+.ac .ac-all { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 5px 8px; font-size: 14px; letter-spacing: .02em; }
+.ac .ac-all em { display: inline-block; font: 900 italic 15px/1 var(--ui-font); padding: 2px 7px; color: var(--i); background: #fff; transform: skewX(-9deg); }
+.ac.is-on .ac-all em { background: var(--mint, #58e6a8); }
+.ac .ac-all small { opacity: .8; }
 .ac small { display: block; font-size: 13px; }
 .ac b { min-width: 100px; font: 900 italic 17px/1.1 var(--ui-font); }
 .ac i { display: flex; justify-content: center; gap: 3px; margin-top: 4px; }
@@ -47,12 +50,12 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .ac.is-new { animation: none; } }
 /* a finger wants more to press; and there Pause has two buttons beside it */
 @media (pointer: coarse) { .ac { top: 66px; right: max(12px, env(safe-area-inset-right)); } .ac button { min-width: 44px; min-height: 44px; } .ac button em { font-size: 22px; } .ac small { display: none; } }
-@media (max-height: 480px) { .ac { padding: 3px 6px 4px; } .ac span { display: none; } .ac b { min-width: 78px; font-size: 13px; } }
+@media (max-height: 480px) { .ac { padding: 3px 6px 4px; } .ac .ac-all { font-size: 12px; padding: 3px 6px; } .ac b { min-width: 78px; font-size: 13px; } }
 /* in a room the room's chip has this corner (src/net/together.js): under it */
 .has-roomchip .ac { top: 152px; }
 /* a narrow window beside something else: over the dial, clear of the score */
 @media (max-width: 700px) and (orientation: portrait) { .ac, .has-roomchip .ac { top: auto; bottom: 262px; } }
-@media (max-width: 700px) and (orientation: portrait) and (pointer: coarse) { /* over the thumb that steers: at the top there is no room left */ .ac { top: auto; right: auto; left: 12px; bottom: 196px; padding: 3px 6px 4px; } .ac span { display: none; } .ac b { min-width: 74px; font-size: 13px; } }
+@media (max-width: 700px) and (orientation: portrait) and (pointer: coarse) { /* over the thumb that steers: at the top there is no room left */ .ac { top: auto; right: auto; left: 12px; bottom: 196px; padding: 3px 6px 4px; } .ac b { min-width: 74px; font-size: 13px; } }
 `;
 
 const el = (tag, cls = '', text = '') => {
@@ -65,8 +68,9 @@ const el = (tag, cls = '', text = '') => {
 };
 
 export class AssistChip {
-  /* `turn(d)` is one more of it for 1 and one fewer for -1. */
-  constructor(host, turn) {
+  /* `turn(d)` is one more of it for 1 and one fewer for -1, `flip()` all of
+   * it off or on again. */
+  constructor(host, turn, flip) {
     if (!document.getElementById('ac-css')) {
       const s = el('style');
       s.id = 'ac-css';
@@ -97,7 +101,18 @@ export class AssistChip {
     this.name = el('b');
     this.bars = el('i');
     mid.append(this.name, this.bars);
-    this.box.append(el('span', '', tr('Assists')), this.less, mid, this.more);
+    this.all = el('button', 'ac-all');
+    this.all.type = 'button';
+    this.all.tabIndex = -1;
+    this.all.isOn = el('em');
+    this.all.key = el('small');
+    this.all.append(el('span', '', tr('Assists')), this.all.isOn, this.all.key);
+    this.all.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      flip();
+    });
+    this.box.append(this.all, this.less, mid, this.more);
     host.append(this.box);
     this.was = '';
     this.desk = false;
@@ -116,7 +131,7 @@ export class AssistChip {
     return who === 'pad' && this.desk ? 'keys' : who;
   }
 
-  /* `at` of `of` amounts, 0 for none of it; `keys` what the two are on. */
+  /* `at` of `of` amounts, 0 for none of it; `keys` what the three are on. */
   set(at, of, name, keys) {
     const now = [at, of, name, ...keys].join('|');
     if (now === this.was) {
@@ -128,7 +143,10 @@ export class AssistChip {
     this.bars.replaceChildren(...Array.from({ length: of }, (_, k) => el('u', k < at ? 'is-on' : '')));
     this.less.disabled = at <= 0;
     this.more.disabled = at >= of;
-    [this.less.key.textContent, this.more.key.textContent] = keys;
+    [this.less.key.textContent, this.more.key.textContent, this.all.key.textContent] = keys;
+    this.all.isOn.textContent = tr(at > 0 ? 'On' : 'Off');
+    this.all.setAttribute('aria-pressed', String(at > 0));
+    this.box.classList.toggle('is-on', at > 0);
     if (turned) {
       this.box.classList.remove('is-new');
       requestAnimationFrame(() => this.box.classList.add('is-new'));

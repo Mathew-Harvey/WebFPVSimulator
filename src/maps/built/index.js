@@ -95,7 +95,7 @@ import { namedGaps } from '../../game/gaps.js';
 import { disposeSceneGraph } from '../../render/shell.js';
 import { SESSION_TEXTURES } from '../../render/session-textures.js';
 import { yieldToPaint } from '../../ui/loading.js';
-import { effectiveBudget, pictureSizeNow, qualityFor } from '../../render/quality.js';
+import { effectiveBudget, pictureScale, pictureSizeNow, qualityFor } from '../../render/quality.js';
 import { makeShadowRate, shadowOnly } from '../../render/shadowrate.js';
 import { readAutosave } from '../../trackbuilder/storage.js';
 import { normalize } from '../../trackbuilder/model.js';
@@ -470,11 +470,14 @@ export class BuiltPipeline extends Pipeline {
     /* The shell's ratio as it is now: see the city's CityPipeline.setSize. */
     const shellPr = this.renderer.getPixelRatio();
     const dpr = window.devicePixelRatio || 1;
-    let scale = this.forceScale
+    /* so many lines, when that is what was asked for (../../render/quality.js):
+     * that and no floor of the preset's under it */
+    const own = this.forceScale ? 0 : pictureScale(w, h);
+    let scale = this.forceScale || own
       || (pictureSizeNow() === 'full' ? 0 : this.preferScale)
       || (dpr < 1.5 ? 1.5 : Math.min(dpr, 2));
     const budget = effectiveBudget(this.pixelBudget, w, h);
-    if (w * h * scale * scale > budget) {
+    if (!own && w * h * scale * scale > budget) {
       scale = Math.max(this.minScale, Math.sqrt(budget / (w * h)));
     }
     /*
@@ -488,7 +491,7 @@ export class BuiltPipeline extends Pipeline {
      */
     this.scaleAtFull = scale;
     this.cssArea = w * h;
-    const floor = this.minScale < scale ? this.minScale : scale;
+    const floor = own ? 0 : (this.minScale < scale ? this.minScale : scale);
     scale *= this.userScale;
     if (scale < floor) {
       scale = floor;

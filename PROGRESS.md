@@ -80756,6 +80756,9 @@ bugs, then write tests to lock down what you are sure is solid code".
 - **Restart from far off** put the craft at the height of the land it had left; a crash on a hillside sent it to the start; a pilot's map whose streets
   failed was lost; the globe had no gamepad, forgot the board it was opened with, and said nothing when it did not load. All mended.
 - **The builder's fly order and a map's gate race** did nothing on the plan (2D) and threw, on every canvas and on main as well: a press there was taken for a piece to put down.
+- **The builder's card on a tablet** hung over the lap bar, so a tap on a pass there pressed Copy. It is held to the room above the bar and scrolls inside itself, its heading
+  and its buttons staying put. `check:builder` had two cases failing on main: that one, and the Nationals case, which asked for buttons by the rows they stood in before the card was
+  split into Round the flag and How; the case follows the card now, and what it expects of the track is as it was.
 - New checks: `check:earth-fly` (no internet needed; it also holds that the drawing is there and that the strip is not read), a case `planorder` in `check:builder`,
   and in `check:live` that every paint has its drawing. earth-fly and planorder were seen to fail on the code before.
 - **What went wrong:** I pushed a builder that did not open for some minutes, because I had not run its check again after a last edit. My first timing of the drawing
@@ -80763,3 +80766,7 @@ bugs, then write tests to lock down what you are sure is solid code".
 - **Not done:** a shadow under an eave on a wall the sun only grazes still has steps in it. Not flown. verify not run.
 - Latency, by proxy, no graphics card here: a frame in software, the drawing and its savings against neither, 0.94 to 1.00 on Low and 1.00 on High; the same draw calls, triangles and
   vertex bytes. The tiles are drawn once a visit, 0.1 to 0.2 s, while the streets are still on their way. Nothing on any other map but the plan's press.
+- Pass: earth-fly, earth-build, world-walk, live, earth, world-globe, drawn, newart, builder (68 cases), clip, rooms, room, cat, flown, copylink, seat, mapboard, orbit, community,
+  net, seat and link selftests, lint:boot, lint:preload, lint:i18n, lint:quality, lint:board. `lint:shell` has the 11 faults main has, and `lint:memory` the one main has
+  (sunny pulls sea.js). A random player pressed everything in the game, on a map, on the globe and in the builder, twelve times at 85 s: none of the twelve threw.
+- `check:earth-build` failed two runs in seven on its own proxy answering for a file after the page had gone; that line is left out, as world-walk leaves it out.

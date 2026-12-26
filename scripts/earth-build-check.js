@@ -98,7 +98,8 @@ try {
 } catch (e) {
   say(false, `the walk stopped: ${String(e.message).slice(0, 300)}`);
 }
-const faults = page.errors.filter((e) => !/ERR_|Failed to load resource|3100/.test(String(e)));
+/* the last is this rig's own: a file asked for as the page was left, answered after */
+const faults = page.errors.filter((e) => !/ERR_|Failed to load resource|3100|Invalid InterceptionId/.test(String(e)));
 say(faults.length === 0, 'no page threw', faults.slice(0, 3));
 await page.close();
 console.log(failed ? `${failed} FAILED` : 'all pass');

@@ -663,6 +663,11 @@ export function bookFor(place) {
         Object.assign(R, { wall: pick(['ewBuff', 'ewStone', 'ewIvory', 'ewSandWall', 'ewCream', 'ewBlush'], r(2)), cover: pick(['ewTile', 'ewClay', 'ewBrown', 'ewTile'], r(3)), pitch: 0.42 });
       }
     }
+    if (clad?.[4] === RENDER && !full.home && !full.use && !tall && !full.work && r(48) < 0.85) {
+      /* flats and shops are rendered there as well, and hardly ever brick */
+      const wall = pick(RENDER, r(2));
+      Object.assign(R, { wall, parapet: R.parapet && { ...R.parapet, face: wall } });
+    }
     if (isle && !tall && !full.work) {
       const white = r(2) < 0.86 ? 'ewWhite' : pick(['ewIvory', 'ewCream', 'ewBlush'], r(44));
       Object.assign(R, { wall: white, trim: 'ewWhite', frame: pick(['ewSignBlue', 'ewBlue', 'ewTimber', 'ewSignBlue'], r(7)), deck: 'ewWhite', parapet: R.parapet && { ...R.parapet, face: white } });

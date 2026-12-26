@@ -80612,3 +80612,11 @@ rainforest, the primids the red sea , hawaii".
 - Starts on Low on the RTX, three each, 14fbc837 then c0d75f05 then 90f557c8: Venice 6.3, 7.7, 6.3 s; New Orleans 6.6, 7.3, 6.0; Warsaw 6.3, 6.7, 6.1.
   So the start was 0.4 to 1.4 s slower and not 2 to 4 as the entry above says: the first run of that morning was a cold one.
 - Low in Venice stays 1.17 ms on the RTX from 0.91: its fronts, wanted.
+
+### 26 December, 9:29 AM (Perth): starts on a street
+
+- Twelve more places looked at. Phoenix started in the lane behind a block of flats, between two blank walls: a lane counts as further off than
+  a street now (`begin`, world.js), so it is taken where no street is near. A walking street in an old town is still a start.
+- Flats and shops in Florida and California are rendered too, and few are brick. Paint only: the triangles are the same.
+- **What went wrong:** the first of it left a red parapet round a cream block in Tampa.
+- check:live (two lines new), check:earth, lint:boot, lint:preload pass. Not run: verify. Not flown.

@@ -1757,7 +1757,8 @@ export class World {
    * THE START: on the nearest open bit of street to the middle, looking
    * along it; where there is no street, on the nearest level dry ground;
    * and at sea, on a raft (`raft`). It faces `look`, [lat, lon], or the
-   * nearest famous thing, where no house stands close in front of it.
+   * nearest famous thing, where no house stands close in front of it. The way
+   * round the back of a block is taken only where no street is near.
    */
   begin(look = null) {
     const box = [-420, -420, 420, 420];
@@ -1786,7 +1787,7 @@ export class World {
           if (Math.abs(x) > 180 || Math.abs(y) > 180) {
             continue;
           }
-          const cost = Math.hypot(x, y) + (w.w < 5 ? 40 : 0) + (l < 30 ? 15 : 0) + (1 - this.slope(x, y)) * 4000 + (to && !seen(x, y) ? 70 : 0);
+          const cost = Math.hypot(x, y) + (w.cls === 'service' ? 80 : w.w < 5 ? 40 : 0) + (l < 30 ? 15 : 0) + (1 - this.slope(x, y)) * 4000 + (to && !seen(x, y) ? 70 : 0);
           if (cost < least && free(x, y)) {
             /* the way that goes past what was asked for, and nobody starts
              * with his nose to a wall if the other way is open */

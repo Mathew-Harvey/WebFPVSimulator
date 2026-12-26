@@ -1147,6 +1147,8 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   const walls = (at) => new Set(Array.from({ length: 60 }, (_, i) => bookFor({ at })({ id: `h${i}`, home: true, h: 0, p: [[0, 0], [14, 0], [14, 10], [0, 10]] }, 140).wall));
   const [dallas, tampa, brisbane] = [[32.99, -96.79], [27.92, -82.5], [-27.46, 153]].map(walls);
   say(dallas.has('ewRed') && !dallas.has('ewMint') && !tampa.has('ewRed') && tampa.has('ewCream') && !brisbane.has('ewRed') && brisbane.has('ewWhite'), 'brick in Dallas, render in Tampa, boards in Brisbane');
+  const flats = Array.from({ length: 60 }, (_, i) => bookFor({ at: [27.92, -82.5] })({ id: `f${i}`, h: 13, p: [[0, 0], [30, 0], [30, 14], [0, 14]] }, 420).wall);
+  say(flats.filter((x) => ['ewRed', 'ewBrown', 'ewClay', 'ewPlum'].includes(x)).length < 15, 'and few flats in Tampa are brick');
   /* a real sort of outline in Dallas: 22 corners, none of them needed */
   const p = [[-17, 41], [-18, 29], [-16, 29], [-16, 28], [-14, 28], [-14, 25], [-16, 25], [-17, 17], [-9, 17], [-9, 22], [-3, 21], [-3, 16], [3, 16], [4, 21], [6, 21], [6, 30], [-2, 31], [-2, 28], [-8, 29], [-7, 37], [-11, 38], [-11, 41]];
   const w = wings({ p, area: 350 }, false);
@@ -1156,6 +1158,22 @@ say(['', '?at=', '?at=1', '?at=a,b', '?at=91,0', '?at=0,999'].every((q) => asked
   const fine = (r) => [...r.S.bins.values()].filter((b) => b.fine).reduce((t, b) => t + b.n, 0);
   say(fine(all) > 0 && fine(few) === 0 && all.S.laid() === few.S.laid() && JSON.stringify(all.I.P.list) === JSON.stringify(few.I.P.list), 'Low is not given the fine work it never draws, and is the same in all else', [fine(all), fine(few)].join());
   say(layout({ ...place, most: 20 }, {}) === null, 'a square with too much in it is given up on as soon as it is known');
+}
+
+/* the start is on a street, and not in the way round the back of a block */
+{
+  const start = (cls) => {
+    const w = new World(33.51, -112.05);
+    w.tall = () => 0;
+    w.face(0);
+    const [ti, tj] = w.tilesOf([-10, -10, 10, 10])[0];
+    w.tilesOf([-900, -900, 900, 900]).forEach(([i, j]) => w.give(i, j, {}));
+    const T = w.tiles.get(`${ti},${tj}`) || [...w.tiles.values()][0];
+    const way = (c, y, wide) => ({ cls: c, w: wide, line: [[-150, y], [150, y]], box: [-150, y - 4, 150, y + 4] });
+    T.ways.push(way(cls, 0, 3.6), way('minor', 60, 6.5));
+    return w.begin().y;
+  };
+  say(start('service') === 60 && start('pedestrian') === 0, 'the start is on the street and not in the lane behind it', [start('service'), start('pedestrian')].join());
 }
 
 console.log(failed ? `${failed} failed` : 'all pass');

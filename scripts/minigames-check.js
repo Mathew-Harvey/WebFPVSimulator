@@ -558,8 +558,8 @@ async function sceneMenu() {
      * and Back from its page goes to the cover, on that panel. */
     const coverCards = await ev("return window.__ui.items().map((i) => i.card).join(',')");
     /* The Builder joined it on 2026-12-05 ("add track/ map builder a the
-     * front page"). */
-    check('the cover is Fly solo, Multiplayer, Mini games and the Builder', coverCards === 'solo,together,games,builder', coverCards);
+     * front page"), and the world on 2026-12-26. */
+    check('the cover is Fly solo, Multiplayer, Mini games, the Builder and the world', coverCards === 'solo,together,games,builder,world', coverCards);
     const coverDrawn = await until("const e = document.querySelector('.gate-page-cover .gate-card-games'); if (!e) return false; const r = e.getBoundingClientRect(); return r.width >= 120 && r.height >= 120 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 2 && r.bottom <= innerHeight + 2;", 5000);
     check('and the Mini games panel is drawn inside the window', coverDrawn);
     /* On a phone whose browser keeps its bars the words on a panel stood over

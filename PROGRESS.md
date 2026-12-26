@@ -88872,3 +88872,5 @@ fail; now in 2, and in a carve they are never nearer than 0.24 m. Seen close up 
 stances. The figures are only seen in headless pictures here, by nobody in play.
 
 Latency: some thirty multiplications a figure a picture, no draw, no triangle, nothing in the flight loop.
+
+The eight locked spots' teaser films are drawn again with it, 1.42 to 1.63 MB each as before.

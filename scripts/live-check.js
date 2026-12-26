@@ -31,7 +31,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { readTile, askedFor, inRing, ribbon } from '../src/maps/earth/live.js';
+import { askedFor } from '../src/maps/registry.js';
+import { readTile, inRing, ribbon } from '../src/maps/earth/live.js';
 import { documentOf } from '../src/maps/earth/start.js';
 import { seatDocument } from '../src/maps/built/place.js';
 import { normalize } from '../src/trackbuilder/model.js';

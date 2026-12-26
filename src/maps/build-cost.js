@@ -116,6 +116,8 @@ export const MAP_BUILD_MS = {
   sqbando: 2600,
   /* a guess, to be measured: 1.4 s of plan in Node and the bake */
   earth: 5200,
+  /* anywhere else on Earth (src/maps/earth/anywhere.js) */
+  place: 5200,
   sqtrees: 2600,
   /* Kazesuna Dunes (src/maps/dunes/): a kilometre of sand on a 4 m grid,
    * two hundred and thirty pines and the coast's buildings. An estimate

@@ -541,6 +541,7 @@ MAP_MODULE_COUNT.northpole = 5;
 MAP_MODULE_COUNT.sqbando = 4;
 /* A real place (src/maps/earth/): its six. */
 MAP_MODULE_COUNT.earth = 6;
+MAP_MODULE_COUNT.place = 6;
 MAP_MODULE_COUNT.sqtrees = 3;
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
@@ -553,6 +554,7 @@ MAP_MODULE_COUNT.sqtrees = 3;
 const MAP_MODULE_PREFIX = {
   field: '/src/maps/field',
   city: '/src/maps/city/',
+  place: '/src/maps/earth/',
   custom: '/src/maps/custom',
   built: '/src/maps/built/',
   house: '/src/maps/house/',
@@ -611,7 +613,7 @@ function preloadedHref(path) {
 }
 
 function preloadMapModules(id) {
-  const list = MAP_PRELOAD[id];
+  const list = MAP_PRELOAD[id === 'place' ? 'earth' : id];
   if (!list || mapPreloaded.has(id) || typeof document === 'undefined') {
     return;
   }
@@ -986,7 +988,8 @@ export async function boot({ loading, bootStart, mapId }) {
     fresh: ui.firstRun,
     describe: () => ({
       craft: ui.settings.airframe === 'whoop65' ? 'whoop65' : '5inch',
-      map: ui.settings.map,
+      /* never where: a place and High Street are one word to the board */
+      map: ui.settings.map === 'place' ? 'earth' : ui.settings.map,
       input: (() => {
         if (input.firstGamepad()) {
           return 'gamepad';
@@ -10664,7 +10667,7 @@ export async function boot({ loading, bootStart, mapId }) {
      * not a flown run and sets nothing. The results page reads the three
      * fields added here.
      */
-    const bestKey = view.egg && view.egg.key ? view.egg.key : view.id;
+    const bestKey = view.spotKey || (view.egg && view.egg.key ? view.egg.key : view.id);
     const before = readCounterBest(bestKey);
     summary.counterBestBefore = before ? before.points : 0;
     if (summary.timed && !summary.assisted) {
@@ -10935,6 +10938,11 @@ export async function boot({ loading, bootStart, mapId }) {
         text: 'The board keeps no runs for Hyoura Island, so its runs stay here.',
         untilMs: performance.now() + 4200,
       };
+      return;
+    }
+    /* Nor for any other map: the board's list is the town (RUN_MAPS). */
+    if (view.id !== 'city') {
+      notice = { text: 'The board keeps no runs for this map, so its runs stay here.', untilMs: performance.now() + 4200 };
       return;
     }
     /*

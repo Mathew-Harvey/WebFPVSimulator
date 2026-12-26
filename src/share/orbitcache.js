@@ -202,6 +202,10 @@ export function clipKeyForMap(mapId) {
     }
     return `${clipPrefix()}:built:starter`;
   }
+  if (mapId === 'place') {
+    /* every place is another picture */
+    return `${clipPrefix()}:place:${new URLSearchParams(window.location.search).get('at')}`;
+  }
   return `${clipPrefix()}:${mapId}`;
 }
 

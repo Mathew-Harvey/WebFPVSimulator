@@ -33,6 +33,12 @@ import { MAPS } from '../maps/registry.js';
 import { paintTitle, letterCanvas } from '../ui/lettering.js';
 import { initLanguage, tr, trf, watchPage } from '../i18n/i18n.js';
 
+/* This tab's last spot on the globe, read by the game's menus to offer the way
+ * back (globeReturnItem, src/ui/ui.js). */
+const GLOBE_KEY = 'webfpv.globe.v1';
+/* The streets' own map ends here; the poles are flown from its edge. */
+const MOST = 84;
+
 const $ = (q, from = document) => from.querySelector(q);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -96,8 +102,13 @@ async function start() {
       return asked;
     }
     const board = boardOrigin();
-    const list = (kind) => fetch(`${board}/api/${kind}?plans=0`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+    const list = (kind) => fetch(`${board}/api/${kind}?plans=0`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     asked = Promise.all([list('maps'), list('tracks')]).then(([m, t]) => {
+      if (!m || !t) {
+        /* a board that is asleep is asked again, in a while */
+        setTimeout(() => { asked = null; }, 8000);
+        return;
+      }
       const more = pilotHomes({ maps: m.maps, tracks: t.tracks }, board).map(pinFor);
       pins.push(...more);
       order.push(...more);
@@ -262,7 +273,10 @@ async function start() {
 
   /* A CLICK ON THE GROUND picks that very spot, called after the town it is
    * near. From far out it comes down first: a finger covers a country. */
+  let drops = 0;
   async function drop(x, y) {
+    drops += 1;
+    const mine = drops;
     const t = townAt(x, y);
     const p = t || globe.under(x, y);
     if (!p) {
@@ -277,7 +291,13 @@ async function start() {
       globe.go(p.lat, p.lon, 1.6);
       return;
     }
-    await towns.around(p.lat, p.lon, 1.5);
+    /* the name of the nearest town, if it comes soon; the spot is picked
+     * either way, and not at all once something else has been */
+    const had = chosen;
+    await Promise.race([towns.around(p.lat, p.lon, 1.5), new Promise((r) => { setTimeout(r, 1500); })]);
+    if (mine !== drops || chosen !== had || diving) {
+      return;
+    }
     const [first] = towns.nearest(p.lat, p.lon, 1);
     const close = first && first.away < 150;
     stick({ ...p, name: close ? (first.away < 4 ? first.name : trf('Near {0}', first.name)) : tr('Somewhere on Earth'), where: close ? first.where : tr('Far from any town') });
@@ -291,12 +311,16 @@ async function start() {
     if (!home.found) {
       return;
     }
-    /* what pilots have built close by, first */
-    await askPilots();
-    if (!chosen || chosen.home !== home) {
-      return;
-    }
-    const built = pins.filter((p) => p.home.placed && Math.hypot(p.home.lat - home.lat, (p.home.lon - home.lon) * Math.cos((home.lat * Math.PI) / 180)) < 0.1).slice(0, 4).map((p) => {
+    /* what pilots have built close by comes first, and the towns do not
+     * wait for the board to answer */
+    let near = [];
+    const show = () => {
+      if (chosen && chosen.home === home) {
+        row.replaceChildren(...built(), ...near);
+      }
+    };
+    askPilots().then(show);
+    const built = () => pins.filter((p) => p.home.placed && Math.hypot(p.home.lat - home.lat, (p.home.lon - home.lon) * Math.cos((home.lat * Math.PI) / 180)) < 0.1).slice(0, 4).map((p) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'built';
@@ -305,7 +329,6 @@ async function start() {
       b.addEventListener('click', () => pick(p));
       return b;
     });
-    row.replaceChildren(...built);
     if (home.look) {
       return;
     }
@@ -313,7 +336,7 @@ async function start() {
     if (!chosen || chosen.home !== home) {
       return;
     }
-    row.replaceChildren(...built, ...towns.nearest(home.lat, home.lon, 60).filter((t) => t.away < 150 && t.name !== home.name && (t.away > 3 || t.size > 2))
+    near = towns.nearest(home.lat, home.lon, 60).filter((t) => t.away < 150 && t.name !== home.name && (t.away > 3 || t.size > 2))
       .sort((a, b) => a.away / (1 + a.size) - b.away / (1 + b.size)).slice(0, 5).map((t) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -321,7 +344,8 @@ async function start() {
       b.textContent = t.name;
       b.addEventListener('click', () => stick(asPlace(t)));
       return b;
-    }));
+    });
+    show();
   }
 
   /* THE CARD. */
@@ -330,6 +354,10 @@ async function start() {
   let warned = false;
   const creditOf = () => ['Map data: Natural Earth.', towns.known || towns.names.size ? 'Towns: GeoNames.' : '', searched ? 'Search: © OpenStreetMap contributors.' : ''].filter(Boolean).join(' ');
   function pick(pin) {
+    if (diving) {
+      return;
+    }
+    found.replaceChildren();
     if (chosen) {
       chosen.b.classList.remove('on');
     }
@@ -378,11 +406,30 @@ async function start() {
       $('.build', card).textContent = tr('Yes, build here');
       return;
     }
+    remember(home);
     const q = new URLSearchParams(home.found
       ? { mode: 'freestyle', at: `${home.lat.toFixed(5)},${home.lon.toFixed(5)}`, place: home.name.slice(0, 60) }
       : { mode: 'freestyle', mapshare: home.link.mapshare });
-    window.location.href = `./src/trackbuilder/index.html?${q}`;
+    window.location.href = `./src/trackbuilder/index.html?${carried(q)}`;
   });
+
+  /* Where the pilot left from, for this tab: they come back to it, by the
+   * browser's Back or by the game's own Back to the globe (GLOBE_KEY). */
+  function remember({ id, found: mine, lat, lon, look, name, where }) {
+    try {
+      sessionStorage.setItem(GLOBE_KEY, JSON.stringify(mine ? { lat, lon, look, name, where } : { id }));
+    } catch (e) {
+      /* no session storage: the globe opens as it does the first time */
+    }
+  }
+  /* A page asked to use another board hands it on. */
+  function carried(q) {
+    const board = new URLSearchParams(window.location.search).get('board');
+    if (board) {
+      q.set('board', board);
+    }
+    return q;
+  }
 
   /* THE DIVE: down through the clouds, ink lines closing in, and the paper
    * goes white where the map's own loading screen takes over. */
@@ -430,19 +477,25 @@ async function start() {
       diving.gone = true;
       const { home } = diving;
       const q = home.found
-        ? new URLSearchParams({ map: 'earth', at: `${home.lat.toFixed(5)},${home.lon.toFixed(5)}`, place: home.name, ...(home.look ? { look: home.look.join() } : {}), fly: '1' })
+        ? new URLSearchParams({ map: 'place', at: `${home.lat.toFixed(5)},${home.lon.toFixed(5)}`, place: home.name, ...(home.look ? { look: home.look.join() } : {}), fly: '1' })
         : new URLSearchParams({ ...(home.link || { map: home.id }), fly: '1' });
-      window.location.href = `./index.html?${q}`;
+      remember(home);
+      window.location.href = `./index.html?${carried(q)}`;
     }
+  }
+  /* Up again: Escape before the paper is white, or the browser's Back. */
+  function surface() {
+    diving = null;
+    $('#dive').classList.remove('on');
+    box.style.opacity = '';
+    globe.want.far = 1.85;
+    card.hidden = !chosen;
+    dirty = true;
   }
   /* Back from the game, the page can be the one that was left. */
   window.addEventListener('pageshow', (e) => {
     if (e.persisted && diving) {
-      diving = null;
-      $('#dive').classList.remove('on');
-      box.style.opacity = '';
-      globe.want.far = 2.4;
-      dirty = true;
+      surface();
     }
   });
 
@@ -519,7 +572,11 @@ async function start() {
     dirty = true;
   });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && chosen) {
+    if (e.key === 'Escape' && diving) {
+      if (!diving.gone) {
+        surface();
+      }
+    } else if (e.key === 'Escape' && chosen) {
       $('.shut', card).click();
     }
   });
@@ -537,7 +594,22 @@ async function start() {
     const s = document.createElement('span');
     s.textContent = sub;
     b.append(t, s);
-    b.addEventListener('click', go);
+    b.addEventListener('click', () => {
+      go();
+      /* the row that was pressed is gone, so the keyboard goes to the card */
+      $('.fly', card).focus({ preventScroll: true });
+    });
+    b.addEventListener('keydown', (e) => {
+      const to = { ArrowDown: li.nextElementSibling, ArrowUp: li.previousElementSibling }[e.key];
+      if (to !== undefined) {
+        e.preventDefault();
+        (to ? $('button', to) || ask : e.key === 'ArrowUp' ? ask : b).focus();
+      } else if (e.key === 'Escape') {
+        e.stopPropagation();
+        ask.focus();
+        found.replaceChildren();
+      }
+    });
     li.append(b);
     return li;
   };
@@ -570,8 +642,11 @@ async function start() {
     found.replaceChildren();
     stick(asPlace(t));
   }));
+  /* what the search answered, or is about to, for the words in the box: the
+   * towns and the pilots' maps can come after it and are put over it */
+  let far = { words: '', rows: [] };
   const offer = () => {
-    found.replaceChildren(...rowsOf(ours()), ...famous(), ...named());
+    found.replaceChildren(...rowsOf(ours()), ...famous(), ...named(), ...(far.words === ask.value.trim() ? far.rows : []));
     $('#credit').textContent = creditOf();
   };
   ask.addEventListener('input', () => {
@@ -587,8 +662,15 @@ async function start() {
   ask.addEventListener('focus', () => ask.value || offer());
   ask.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      /* the list first, and the card with the next press */
+      if (found.children.length) {
+        e.stopPropagation();
+      }
       found.replaceChildren();
       ask.blur();
+    } else if (e.key === 'ArrowDown' && $('button', found)) {
+      e.preventDefault();
+      $('button', found).focus();
     }
   });
   sky.addEventListener('pointerdown', () => ask.value || found.replaceChildren());
@@ -596,15 +678,21 @@ async function start() {
   $('.find').addEventListener('submit', async (e) => {
     e.preventDefault();
     const q = ask.value.trim();
-    if (!q || Date.now() - asking < 1100) {
+    if (!q || diving || Date.now() - asking < 1100) {
       return;
     }
     asking = Date.now();
-    const mine = [...rowsOf(ours()), ...famous(), ...named()];
-    found.replaceChildren(...mine, say('Looking...'));
+    const had = chosen;
+    /* an answer to words that are no longer there, or that comes after
+     * something was picked, is not put over it */
+    const late = () => ask.value.trim() !== q || chosen !== had || diving;
+    far = { words: q, rows: [say('Looking...')] };
+    offer();
     try {
       const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`);
       const list = r.ok ? await r.json() : [];
+      searched = true;
+      $('#credit').textContent = creditOf();
       const rows = list.map((p) => {
         const [first, ...rest] = String(p.display_name).split(', ');
         return row(first, rest.slice(-3).join(', '), () => {
@@ -612,15 +700,32 @@ async function start() {
           stick({ lat: Number(p.lat), lon: Number(p.lon), name: first, where: rest.filter((w) => !/^[\d -]+$/.test(w)).slice(-2).join(', ') });
         });
       });
-      found.replaceChildren(...mine, ...rows, ...(mine.length + rows.length ? [] : [say('Nothing by that name. Try the town as well.')]));
-      searched = true;
-      $('#credit').textContent = creditOf();
+      if (far.words === q) {
+        far.rows = rows;
+      }
+      if (late()) {
+        return;
+      }
+      offer();
+      if (!found.children.length) {
+        far.rows = [say('Nothing by that name. Try the town as well.')];
+        offer();
+      }
     } catch (err) {
-      found.replaceChildren(...mine, say('The search did not answer. Try again in a moment.'));
+      if (far.words === q) {
+        far.rows = [];
+      }
+      if (!late()) {
+        far.rows = [say('The search did not answer. Try again in a moment.')];
+        offer();
+      }
     }
   });
   /* A place that was looked for: a pin of its own, and it can be flown. */
-  function stick(place) {
+  function stick({ lat, ...place }) {
+    if (diving) {
+      return;
+    }
     if (spot) {
       spot.b.remove();
       for (const list of [pins, order]) {
@@ -634,7 +739,7 @@ async function start() {
     name.textContent = place.name;
     b.append(document.createElement('i'), name);
     box.append(b);
-    spot = { home: { id: '', found: true, note: 'A real place, drawn as you arrive: its own streets and buildings, in our style.', ...place }, b, at: {}, small: true };
+    spot = { home: { id: '', found: true, note: 'A real place, drawn as you arrive: its own streets and buildings, in our style.', ...place, lat: Math.max(-MOST, Math.min(MOST, lat)) }, b, at: {}, small: true };
     const mine = spot;
     b.addEventListener('click', () => pick(mine));
     pins.push(spot);
@@ -673,8 +778,25 @@ async function start() {
   const back = new URLSearchParams(window.location.search);
   const [lat, lon] = (back.get('at') || '').split(',').map(Number);
   if (back.get('lost') && Math.abs(lat) <= 84 && Math.abs(lon) <= 180) {
-    window.history.replaceState(null, '', './world.html');
+    window.history.replaceState(null, '', `./world.html?${carried(new URLSearchParams())}`.replace(/\?$/, ''));
     stick({ lat, lon, look: back.get('look') ? back.get('look').split(',') : undefined, name: (back.get('place') || 'Somewhere on Earth').slice(0, 60), where: 'Somewhere on Earth', note: 'This place did not load. Check your connection, or give it a minute, then press Fly here again.' });
+  } else {
+    let last = null;
+    try {
+      last = JSON.parse(sessionStorage.getItem(GLOBE_KEY));
+    } catch (e) {
+      /* nothing to come back to */
+    }
+    if (last && last.id) {
+      const it = () => pins.find((p) => p.home.id === last.id);
+      if (it()) {
+        pick(it());
+      } else {
+        askPilots().then(() => !chosen && !diving && it() && pick(it()));
+      }
+    } else if (last && Math.abs(last.lat) <= 90 && Math.abs(last.lon) <= 180 && last.name) {
+      stick({ lat: last.lat, lon: last.lon, look: last.look || undefined, name: String(last.name), where: String(last.where || '') });
+    }
   }
   window.__world = { globe, pins, towns, signs, askPilots, pick, dive, stick };
 }

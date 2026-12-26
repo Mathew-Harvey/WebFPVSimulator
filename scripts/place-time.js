@@ -45,10 +45,10 @@ const args = [`--use-angle=${opt('angle', 'd3d11')}`, '--disable-frame-rate-limi
 const PLACES = Object.entries({
   town: 'city',
   fremantle: 'earth',
-  positano: 'earth&at=40.6281,14.4850&place=Positano',
-  shibuya: 'earth&at=35.6595,139.7005&place=Shibuya',
-  paris: 'earth&at=48.8867,2.3431&place=Montmartre',
-  manhattan: 'earth&at=40.7549,-73.9840&place=Manhattan',
+  positano: 'place&at=40.6281,14.4850&place=Positano',
+  shibuya: 'place&at=35.6595,139.7005&place=Shibuya',
+  paris: 'place&at=48.8867,2.3431&place=Montmartre',
+  manhattan: 'place&at=40.7549,-73.9840&place=Manhattan',
 }).filter(([k]) => !only || only.split(',').includes(k));
 
 /* Runs in the page: every frame's script time and card time. */

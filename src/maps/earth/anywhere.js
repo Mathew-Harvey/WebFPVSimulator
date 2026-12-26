@@ -345,7 +345,9 @@ export async function buildAnywhere(shell, onProgress, options, asked, own = nul
     ...(own ? { lift: (doc) => { const up = new Map(own.doc.elements.map((e, i) => [e.id, began.grounds[i]])); doc.elements.forEach((e) => { e.position.z += up.get(e.id) || 0; }); } } : {}),
     sunLook: { dir: sunAt }, sponsorMarks: false, markSpots: [] });
   houseInk(map.post);
-  map.id = 'earth';
+  map.id = 'place';
+  /* a best is kept for this very spot, not for every place there is */
+  map.spotKey = `place:${asked.lat.toFixed(3)},${asked.lon.toFixed(3)}`;
   map.source = 'earth';
   for (const name of ['plot', 'kerb', 'verge', 'terrain', 'ruts', 'backdrop']) {
     const m = map.scene.getObjectByName(name);

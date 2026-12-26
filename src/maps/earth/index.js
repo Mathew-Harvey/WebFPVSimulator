@@ -34,8 +34,8 @@ import { planOf, W as FIELD_W, D as FIELD_D } from '../northpole/frame.js';
 import { layout, chunkBy } from './plan.js';
 import { sunOver, sunOffset } from './sun.js';
 import { LOOKS } from './looks/fremantle.js';
-import { CREDIT, askedFor } from './live.js';
-import { buildAnywhere } from './anywhere.js';
+import { CREDIT } from './live.js';
+export { buildAnywhere } from './anywhere.js';
 
 /* How far off glazing bars and iron lace are still drawn. */
 const NEAR_R = { medium: 55, high: 75 };
@@ -211,10 +211,6 @@ function drawSheet(kit, S, low) {
 
 export async function buildMap(shell, onProgress, options) {
   const low = qualityFor(options && options.quality).id === 'low';
-  const asked = askedFor(globalThis.location ? location.search : '');
-  if (asked) {
-    return buildAnywhere(shell, onProgress, options, asked);
-  }
   const res = await fetch(new URL('./places/fremantle.json', import.meta.url));
   if (!res.ok) {
     throw new Error(`earth: the place could not be fetched (${res.status})`);

@@ -82,10 +82,13 @@ export function pilotHomes({ maps = [], tracks = [] }, board = '') {
     return pin(m, c.at[0] + Math.sin(a) * r, c.at[1] + Math.cos(a) * r, c.where);
   }));
   const own = all.filter(placed).map((m) => ({ ...pin(m, m.place.lat, m.place.lon, String(m.place.name || '')), placed: true }));
-  const rest = all.filter((m) => !placed(m) && !clubOf(m)).slice(0, ISLES.length * EACH).map((m, i) => {
-    const [lat, lon] = ISLES[Math.floor(i / EACH)];
-    const n = i % EACH;
-    const r = 0.3 * Math.sqrt(n);
+  /* past what the islands hold they stand closer, and none is left out */
+  const loose = all.filter((m) => !placed(m) && !clubOf(m));
+  const each = Math.max(EACH, Math.ceil(loose.length / ISLES.length));
+  const rest = loose.map((m, i) => {
+    const [lat, lon] = ISLES[Math.floor(i / each)];
+    const n = i % each;
+    const r = 0.3 * Math.sqrt((n * EACH) / each);
     const a = n * 2.39996;
     return pin(m, lat + Math.sin(a) * r, lon + Math.cos(a) * r, NAME);
   });

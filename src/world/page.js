@@ -73,7 +73,7 @@ async function start() {
   const sky = $('#sky');
   const globe = new Globe(sky, data);
   const homes = homesOf([...MAPS, ...(window.__moreMaps || [])]);
-  letter($('h1'), putting ? 'Pick a spot for your map' : 'The world', 44, '#ffd45c');
+  letter($('h1'), putting ? 'Pick a spot for your map' : 'The world', 44, '#ffd45c', innerWidth < 760 ? innerWidth - 40 : undefined);
   if (putting) {
     $('.back').textContent = tr('Back to the builder');
     $('.back').href = `./src/trackbuilder/index.html?${carried(new URLSearchParams({ mode: 'freestyle' }))}`;
@@ -387,6 +387,7 @@ async function start() {
     $('.fly', card).hidden = putting || (!home.id && !home.found);
     /* any place that is not a map already, and a pilot's map to add to */
     warned = false;
+    card.classList.remove('warned');
     const mine = home.link && home.link.mapshare;
     $('.build', card).hidden = !(home.found || (mine && !putting));
     $('.build', card).textContent = mine ? tr('Add to it') : putting ? tr('Put my map here') : tr('Build here');
@@ -409,6 +410,7 @@ async function start() {
     const { home } = chosen;
     if (home.found && !warned) {
       warned = true;
+      card.classList.add('warned');
       $('.note', card).textContent = tr('When you publish a map here, everybody can see exactly where it is. Do not build at a home unless the people who live there are happy for the whole world to find it.');
       $('.build', card).textContent = putting ? tr('Yes, put it here') : tr('Yes, build here');
       return;

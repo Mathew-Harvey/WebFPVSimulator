@@ -238,6 +238,7 @@ console.log('the pose wire');
   encodePose(out, 50, 0, 0, 1000, -1000, 3, 0, 0, 0, 1);
   decodePoseAt(view, 1, 50, back);
   check('a pilot past the reach is held at the edge, not wrapped', back.px > 655 && back.py < -655 && Math.abs(back.pz - 3) < 0.02);
+  check('and the reader is told that is where the reach ends', back.far === true);
   encodePose(out, 100, 0, 0, 1, 2, 3, 0, 0, 0, -1);
   decodePoseAt(view, 1, 100, back);
   check('minus the identity comes back as the identity', Math.abs(back.qw - 1) < 1e-6 && Math.abs(back.qx) < 1e-6);
@@ -381,6 +382,10 @@ console.log('a remote pilot');
     if (o.px > 1.5 && o.px < 29.5) crossed += 1;
   }
   check('a jump faster than the ghost\'s cut speed is held, never drawn between', crossed === 0);
+  r.push({ ...base, clock: 200, px: 655.34, py: 3, pz: 0, far: true }, 1200);
+  const hidden = r.sample(1300, o) === false;
+  r.push({ ...base, clock: 250, px: 640, py: 3, pz: 0, far: false }, 1250);
+  check('a pilot past the reach is out of sight, and back when they are', hidden && r.sample(1350, o) === true);
 
   /* The drawn pose says which reset it belongs to, so a dogfight room can
    * tell a pilot put back from a gap in the stream (DogfightRoom.remote,

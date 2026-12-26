@@ -127,6 +127,7 @@ export class RemotePilot {
     this.lastRaw = pose.clock;
     this.senderMs = senderMs;
     this.lastArrival = localMs;
+    this.far = Boolean(pose.far);
     let { qx, qy, qz, qw } = pose;
     if (this.n) {
       /* Hemisphere aligned with the pose before, as the ghost's encoder
@@ -178,7 +179,9 @@ export class RemotePilot {
    * a pilot put back and must not on one who only lagged (DogfightRoom).
    */
   sample(localMs, out) {
-    if (!this.n) {
+    /* A pilot past the reach of a pose, which a map on Earth has no edge to
+     * stop, is out of sight and not a craft hung in the sky at the edge. */
+    if (!this.n || this.far) {
       return false;
     }
     /* Ease the delay toward what the arrival rate asks for. */

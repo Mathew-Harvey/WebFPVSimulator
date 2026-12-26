@@ -76,21 +76,25 @@
       #found b { display: block; }
       #found span, #found p { font-size: 13px; color: #55506b; }
       #found p { margin: 0; padding: 10px 14px; }
-      #card { position: fixed; right: 30px; top: 50%; width: 360px; transform: translateY(-50%) rotate(-1.2deg); z-index: 10; padding: 12px; }
+      #card { position: fixed; right: 30px; top: 50%; width: 360px; transform: translateY(-50%) rotate(-1.2deg); z-index: 10; padding: 12px; max-height: calc(100dvh - 24px); overflow: auto; }
       #card[hidden] { display: none; }
       #card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border: 4px solid var(--ink); }
       #card img[hidden] { display: none; }
       #card h2 { margin: 12px 0 2px; font-size: 26px; line-height: 1.05; }
       #card .where { margin: 0; font-weight: 800; color: #8a3550; }
       #card .note { margin: 8px 0 12px; font-size: 14.5px; line-height: 1.45; max-height: 7.3em; overflow: auto; }
+      /* what everybody will see is read whole, and nothing else is offered with it */
+      #card.warned .note { max-height: none; }
+      #card.warned .near { display: none; }
       #card .near { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
       #card .near:empty { display: none; }
       #card .near button { border-width: 2.5px; font-size: 13px; padding: 5px 9px; }
       #card .near .built { background: var(--mint); }
       #card .build[hidden] { display: none; }
-      #card .row { display: flex; gap: 10px; }
-      #card button { border: 4px solid var(--ink); font: inherit; font-weight: 900; padding: 11px 16px; cursor: pointer; background: var(--paper); color: var(--ink); }
-      #card .fly { flex: 1; background: var(--mint); font-size: 18px; }
+      #card .row { display: flex; flex-wrap: wrap; gap: 10px; }
+      #card button { border: 4px solid var(--ink); font: inherit; font-weight: 900; padding: 11px 13px; white-space: nowrap; cursor: pointer; background: var(--paper); color: var(--ink); }
+      #card .fly, #card .build { flex: 1; }
+      #card .fly { background: var(--mint); }
       #card button:hover, #card button:focus-visible { background: var(--amber); outline: none; }
       footer { position: fixed; left: 24px; bottom: 16px; z-index: 10; color: var(--cream); font-size: 12.5px; }
       footer a { color: inherit; }

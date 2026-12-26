@@ -80,7 +80,7 @@ import { buildPlaces } from './places/index.js';
 import { POOL_WATER } from './places/pool.js';
 import { drawnBoxes } from './drawn.js';
 import { yieldToPaint } from '../../ui/loading.js';
-import { effectiveBudget, pictureSizeNow, qualityFor } from '../../render/quality.js';
+import { effectiveBudget, pictureScale, pictureSizeNow, qualityFor } from '../../render/quality.js';
 import { makeShadowRate } from '../../render/shadowrate.js';
 import { warmPrograms } from '../../render/warm.js';
 import { sunWorld } from '../../render/sunworld.js';
@@ -506,11 +506,14 @@ class CityPipeline extends Pipeline {
      * Low on a Deck has to go below 1.0 or the fill rate is the whole
      * frame. High keeps minScale 1 so 1080p matches the measured budget. */
     const dpr = window.devicePixelRatio || 1;
-    let scale = this.forceScale
+    /* so many lines, when that is what was asked for (../../render/quality.js):
+     * that and no floor of the preset's under it */
+    const own = this.forceScale ? 0 : pictureScale(w, h);
+    let scale = this.forceScale || own
       || (pictureSizeNow() === 'full' ? 0 : this.preferScale)
       || (dpr < 1.5 ? 1.5 : Math.min(dpr, 2));
     const budget = effectiveBudget(this.pixelBudget, w, h);
-    if (w * h * scale * scale > budget) {
+    if (!own && w * h * scale * scale > budget) {
       scale = Math.max(this.minScale, Math.sqrt(budget / (w * h)));
     }
     /*
@@ -524,7 +527,7 @@ class CityPipeline extends Pipeline {
      */
     this.scaleAtFull = scale;
     this.cssArea = w * h;
-    const floor = this.minScale < scale ? this.minScale : scale;
+    const floor = own ? 0 : (this.minScale < scale ? this.minScale : scale);
     scale *= this.userScale;
     if (scale < floor) {
       scale = floor;

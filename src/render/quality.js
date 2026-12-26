@@ -477,11 +477,34 @@ export function bootGuessGraphics(info, s) {
  * object (the field's pixel ratio, internalScale, and the town's and a built
  * map's own setSize) and a world need not be rebuilt for it.
  */
-export const PICTURE_SIZES = ['standard', 'sharp', 'full'];
-export const SHARP_PIXELS = 2560 * 1440;
+/*
+ * AND IT IS CALLED RESOLUTION, WITH THE SIZES EVERY GAME HAS (2026-12-26, the
+ * owner, who had the three words above in front of him: "in graphics i should
+ * be able to set the resolution as well as graphics pre set"). A number is how
+ * many lines the picture has, across the shorter side of the window, as wide
+ * as the window is: exactly that, under the preset's ceiling or over it, and
+ * never more than the glass. So it goes down as well as up, and 720 lines on a
+ * slow laptop are a quicker picture than the preset's own. 'standard' and
+ * 'full' are what they were, called Auto and Native there; 'sharp' was at
+ * least 1440 lines and is that now.
+ */
+export const PICTURE_SIZES = ['standard', '720', '900', '1080', '1440', '2160', 'full'];
+export const pictureSizeOf = (v) => (v === 'sharp' ? '1440' : (PICTURE_SIZES.includes(String(v)) ? String(v) : 'standard'));
+/* How many of the screen's own pixels one CSS pixel is, as the presets hold it. */
+const glass = () => Math.min(2, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
+/* Those a screen has the lines for. One that has not even them is asked
+ * nothing it could not show: Auto and Native are always there. */
+export function pictureSizesFor(lines) {
+  return PICTURE_SIZES.filter((v) => !(Number(v) >= lines));
+}
 let pictureSize = 'standard';
 export function setPictureSize(v) {
-  pictureSize = PICTURE_SIZES.includes(v) ? v : 'standard';
+  pictureSize = pictureSizeOf(v);
+}
+/* The picture over the window's CSS size when it is a number of lines, or 0. */
+export function pictureScale(w, h) {
+  const lines = Number(pictureSize);
+  return lines > 0 && w > 0 && h > 0 ? Math.min(glass(), lines / Math.min(w, h)) : 0;
 }
 export function pictureSizeNow() {
   return pictureSize;
@@ -490,11 +513,11 @@ export function effectiveBudget(budget, w, h) {
   if (pictureSize === 'standard' || !(budget > 0) || !(w > 0) || !(h > 0)) {
     return budget;
   }
-  if (pictureSize === 'sharp') {
-    return Math.max(budget, SHARP_PIXELS);
+  const own = pictureScale(w, h);
+  if (own > 0) {
+    return w * h * own * own;
   }
-  const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-  const r = Math.min(2, Math.max(1, dpr));
+  const r = glass();
   return Math.max(budget, w * h * r * r);
 }
 
@@ -509,6 +532,13 @@ export function effectiveBudget(budget, w, h) {
 export function pixelRatioFor(id, scale = 1, viewport = null) {
   const q = qualityFor(id);
   const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+  const vp = viewport || defaultViewport();
+  /* So many lines were asked for: that, and the slider's share of it. The
+   * floor of a half below is for what a preset picks, not for a pilot's own. */
+  const own = vp ? pictureScale(vp.w, vp.h) : 0;
+  if (own > 0) {
+    return Math.max(Math.min(0.5, own), own * scale);
+  }
   /* Full means every pixel, so the preset's own softness (Low's 0.85) is not
    * applied under it: Low is chosen for lighter drawing, not a smaller picture. */
   const preset = pictureSize === 'full' ? 1 : q.resolutionScale;
@@ -527,7 +557,6 @@ export function pixelRatioFor(id, scale = 1, viewport = null) {
    * and the authored 1080p frame does not move. The floor is the existing
    * 0.5: below that, text painted into the world stops being text.
    */
-  const vp = viewport || defaultViewport();
   const budget = q.field && q.field.pixelBudget > 0
     ? (vp ? effectiveBudget(q.field.pixelBudget, vp.w, vp.h) : q.field.pixelBudget)
     : 0;
@@ -627,7 +656,7 @@ export function autoMinPixels(id) {
 
 export function internalScale(w, h, mapQ, forceScale, userScale) {
   const area = Math.max(1, w * h);
-  const prefer = (mapQ.preferScale == null || pictureSize === 'full' ? 1 : mapQ.preferScale)
+  const prefer = (pictureScale(w, h) || (mapQ.preferScale == null || pictureSize === 'full' ? 1 : mapQ.preferScale))
     * (userScale == null ? 1 : userScale);
   const budget = mapQ.pixelBudget > 0 ? effectiveBudget(mapQ.pixelBudget, w, h) : area;
   const cap = Math.sqrt(budget / area);

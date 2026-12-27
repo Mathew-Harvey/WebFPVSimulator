@@ -90106,7 +90106,7 @@ free ones with no promise of uptime, two each for streets and hills.
 
 ### The board, by the standing rule of 2026-11-07
 
-- Closed after this record, every open ticket `wontfix` with a one line reason: not reproduced for bug-1f1da08e, with what was measured and where the Motors, Music and Effects rows are; kept, no code defect, for the feel notes and the tunes.
+- Read again before closing (00:18:15Z): 14 open, the 14 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:18:16Z to 00:18:39Z: 14 updates, 14 answered 200, all `wontfix`, because nothing is fixed: bug-1f1da08e says not reproduced, what was measured, that the motors are silent while landed and mixed under the bumps, where the Motors, Wind, Music and Effects rows are, and that the fade with throttle is with the owner; the feel notes and the tunes say kept, no code defect. Afterwards (00:18:39Z) the board lists 0 open and 0 in progress.
 
 ### For the owner
 

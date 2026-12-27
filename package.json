@@ -144,6 +144,7 @@
     "check:standpitch": "node scripts/standpitch-check.js",
     "check:longflight": "node scripts/longflight-check.js",
     "check:audioclock": "node scripts/audio-clock-check.js",
+    "check:motorvoice": "node scripts/motor-voice-check.js",
     "check:steam": "node scripts/steam-check.js",
     "check:steamfit": "node scripts/steamfit-check.js",
     "check:tune": "node scripts/tune-check.js",

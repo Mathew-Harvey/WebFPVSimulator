@@ -90112,3 +90112,46 @@ free ones with no promise of uptime, two each for streets and hills.
 
 - The motor sound fades as the throttle goes up, from about 9,000 RPM, because the voice was fitted to an RPM range the plant does not fly in (numbers above). Changing it changes what every pilot hears, so it waits for your ear: say if the motors should be fitted to the plant's real range.
 - No verification scale was picked by the owner for this turn. Not flown by a person.
+
+## 2026-12-27 | audio | The motors are heard at every throttle: the voice fitted to the motors the plant has (on the branch, for the owner's ear)
+
+- Ask: the owner, 2026-12-27, answering the bug board run above: "Retune the motor noise to not be buggy like you described , but also not horrible to listen to".
+- Correction to the entry above. It said the motors were quieter at full throttle by the flight duck's -34 to -42 dBFS against -23 to -30 at idle. Those readings had the wind in them. The motors ALONE, at default levels, go from -27.6 dBFS in a hover to -53.7 flat out: 26 dB, so on a punch they were gone and what was left was wind. In the live page, wind off, a full throttle punch read -54 to -69 dBFS.
+- Root cause. The voice was the blade pass, RPM over 60 times three, under a per motor lowpass capped at 430 Hz and a shared one at 800. It was drawn for a plant that hovered at a few thousand RPM and topped out near 9,000. src/native/plant.c was since refitted to a 2207 1900 kV motor (about 9,000 hovering at 1 g, 11,400 as flown, 26,000 flat out), so the tone went to 450 to 700 Hz in a hover and 1,300 flat out, up through a filter that did not move. scripts/audio-probe.js could not see it: its RPM was typed by hand from the old plant.
+- Why not raise the filter: that puts a loud 1,300 Hz tone on every punch, which is what the owner turned down in round 11 ("screaming") and on 2026-10-17 ("a little bit too high pitch").
+
+### What changed, src/render/audio.js, the motor voice only
+
+- The fundamental is the shaft, once a turn (`TONES_PER_TURN`): 150 Hz hovering at 1 g, 190 as flown, 433 flat out. That is the 130 to 430 Hz register the file's header always claimed. The blade pass is its third harmonic. This changes the old A2 rule (the fundamental is the blade pass): pitch is still exactly proportional to RPM, one twelfth and a half lower.
+- The lowpass is 320 Hz plus half the fundamental and has no cap, so it is always over the tone (`MOTOR_LP_BASE`, `MOTOR_LP_SHARE`).
+- The level rises to `MOTOR_FULL_RPM`, 26,000 (was all in by 9,000), from a lower base, so a chopped throttle is quiet.
+- `MOTOR_SPREAD_KEPT` 0.3: the four tones are drawn toward their mean, which stays exact. At the lower pitch the motors' real differences in a turn or a chop are 35 to 80 Hz apart, and a dissonance model (Sethares, both ears, over a real flight) had the voice up to twice as rough as before without it.
+- The shelf 5 to 4 dB and the trim after the compressor 0.5 to 0.55. The compressor, the 800 Hz pole, the wander, the pan, the wind, the cues, the music and every settings row are as they were. 46 nodes, the same.
+
+### Measured (offline, the real graph; the flight is the real module's, five inch, the weight as flown)
+
+| motors alone, to an ear (A weighted dB) | hover | straight | turn | punch | chop |
+|---|---|---|---|---|---|
+| before | -32.0 | -35.4 | -37.2 | -53.7 | -37.3 |
+| after | -32.2 | -32.4 | -31.8 | -30.7 | -40.9 |
+
+- The middle of the sound on the punch: 1,295 Hz to 499. In a hover, 572 to 344. Unweighted, a hover is 3 dB louder than it was, which is the bass.
+- Roughness by the model, before and after: hover 0.85 and 0.59, straight 1.34 and 1.23, turn 1.56 and 1.86, punch 0.67 and 0.22, chop 1.58 and 5.17. The chop is a growl now, at 9 dB under a hover; it is the roughest moment and the one to listen for.
+- On a laptop's speakers (modelled as 12 dB an octave away under 350 Hz) a hover is 1.4 dB quieter as flown and 2.7 at 1 g, a turn 4 dB louder and a punch 22.
+- Slow swell at a steady throttle: 1.6 dB sd in a hover against 1.3, 1.9 on a punch against 1.7, 1.1 in a lap against 0.9.
+- LATENCY: one more pass over four numbers a frame, nothing allocated, the same number of params set. Read, not timed.
+
+### Checks this turn
+
+- New: `npm run check:motorvoice` (scripts/motor-voice-check.js, under 2 s). It flies dist/sim.wasm first and uses the RPM it turned, so a refit of the plant that leaves the sound behind fails. 15 of 15 here; on main b5ed289, 6 of 15.
+- It failed once on the way, on my own bar: the blade pass at 20,000 RPM was -9.4 dB over 1 kHz against the -10 I had written. The voice was softened (third harmonic, lowpass share) and the bar left.
+- scripts/audio-probe.js: its traces are the plant's own speeds now and its fundamental one a turn. A1 margin 33.5 dB on `full` and 22.0 on `flight` (needs 12); true peak -15.6 dBTP. Its older published figures are of RPMs nobody flew.
+- Pass: `check:audioclock`, `music:selftest`, `lint:boot` 11 of 11, `lint:preload`, `check:fresh` 27 of 27. `check:features` was stopped by a 280 s limit of this turn's own before its end: 139 lines passed, the ones that load this module among them, and one failed, `assets/thumbs/earth.jpg` not on the list boardcards.js draws. That picture and that list are main's and nothing here touches them. `lint:nouns` fails with 217 names, the same 217 on main; nothing here adds one.
+- The live page, headless, a hover, a punch and a chop: the punch reads -22 to -30 dBFS where main read -54 to -69. No page error.
+- Not run: `npm run verify` (no physics, plant, ABI or build change), `check:minigames` (the cars' sound comes in past the motor bus, which is not touched).
+
+### Left
+
+- NOBODY HAS LISTENED. Every figure here is a proxy, and whether it is pleasant is the owner's ear. So it is on `claude/awesome-ramanujan-jljni5` and not on main.
+- The Steam game has the same file and so the same fault; by the rule of 2026-12-03 it takes this once it is on main here.
+- If it is not right: `MOTOR_WAVE` (the third number is the blade pass, the whine), `CAM_SHELF_DB` (the bass), `MOTOR_GAIN_RISE` (how much a punch swells), `MOTOR_SPREAD_KEPT` (the four motors against each other).

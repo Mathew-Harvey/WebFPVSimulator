@@ -1,24 +1,38 @@
 /*
  * audio.js: motor noise as a flight instrument, and a mix around it.
  *
- * Pilots fly quads by ear as much as by eye: the blade pass tone tells you
+ * Pilots fly quads by ear as much as by eye: the motor tone tells you
  * what the throttle is doing before the picture does, and the beat between
  * four slightly different motor speeds is what makes a quad sound like a
  * quad instead of a drone. So this is per motor, driven by that motor's own
  * RPM, not a single throttle-scaled loop.
  *
- * THE MOTOR REGISTER, and why it is low. An earlier round's graph put the
+ * THE MOTOR REGISTER, and why it is low. An early round's graph put the
  * oscillators in the kilohertz range with square partials to 8 kHz, and the
- * owner called it loud screaming. The fundamental IS the blade pass
- * frequency now, motor RPM over 60 times the blade count, which on this
- * plant is 130 to 430 Hz in flight: a hum with body rather than a saw in
- * the presence band. A chosen periodic wave through a lowpass whose corner
- * tracks the fundamental but is CAPPED gives the harmonics that make it
- * read as a motor and nothing above them. An earlier round lowered the cap
- * from 1150 to 1000 Hz and the default motor stem from 0.6 to 0.5, in the
- * owner's words "low softened quiet, not obtrusive", which is also how the
- * shipping simulators mix it: motors just audible under the wind, never
- * the loudest thing in the render.
+ * owner called it loud screaming. The next put the fundamental at the blade
+ * pass, RPM over 60 times three blades, which on the plant of that day was
+ * 130 to 430 Hz in flight: a hum with body. That register is the one the
+ * owner liked, in his words "low softened quiet, not obtrusive", and later
+ * the one he asked to have back ("a little bit too high pitch", "old session
+ * 5 go pro", "a touch more base").
+ *
+ * THEN THE PLANT MOVED AND THIS FILE DID NOT. src/native/plant.c was refitted
+ * to a real 2207 1900 kV motor, which hovers near 9,000 RPM and turns 26,000
+ * flat out, so the blade pass became 450 Hz in a hover and 1,300 Hz on a
+ * punch, over lowpasses capped at 430 and 800 Hz. The motors were cut away
+ * by their own filter as the throttle went up: 26 dB from a hover to full,
+ * measured, which is silence under the wind (2026-12-27, out of
+ * bug-1f1da08e, "sound not working except for bumping sound").
+ *
+ * So the fundamental is the SHAFT now, once a turn: 150 Hz in a hover, 430
+ * flat out, the old register on the real plant. It is a tone a quad makes
+ * (no prop is perfectly balanced, and a camera bolted to the frame hears
+ * that first), and the blade pass is still there as its third harmonic. The
+ * pitch is still exactly proportional to each motor's own RPM. And the
+ * lowpass follows the tone and always stays above it, so it can muffle a
+ * motor and can never remove one. See MOTOR_LP_BASE.
+ * scripts/motor-voice-check.js flies the plant and holds all of this, so
+ * the next refit that moves the RPM fails a check and not a pilot.
  *
  * IT WAS STILL THE LOUDEST THING IN THE RENDER. On a flight trace the
  * motor stem measured -18.45 dBFS against the music's -28.34 and the
@@ -41,9 +55,8 @@
  *
  * MOTORS AND WIND, 70 PERCENT DOWN. Applied on the stem buses as
  * FLIGHT_STEM 0.3, so a Motors or Wind setting of 5 is the same ratio
- * it always was, just 10.5 dB quieter against the music. The blade pass
- * pitch and the 6 dB throttle span are the voice law, not the bus, and
- * they do not move.
+ * it always was, just 10.5 dB quieter against the music. The pitch and the
+ * rise with throttle are the voice law, not the bus, and do not move with it.
  *
  * THE CUES. A gate pass is a satisfying CLICK now, a knuckle of filtered
  * noise over a falling tick, not a synth blip; a frame graze is the same
@@ -88,43 +101,64 @@
 import { Music } from './music.js';
 
 /*
- * Three blades, because the prop this plant is built around is a 5 x 4.3 x 3,
- * and the blade pass frequency is what a quad's fundamental IS: each blade
- * passing a fixed point pushes one pressure pulse, so a three blade prop at
- * N revolutions per minute radiates at 3N/60 Hz.
+ * The motor voice's fundamental, in cycles a turn of the shaft. One: the
+ * shaft itself. The prop this plant is built around is a 5 x 4.3 x 3, so the
+ * blade pass is three times this and is the third harmonic of MOTOR_WAVE.
+ * It was three, the blade pass, until 2026-12-27: see THEN THE PLANT MOVED
+ * above for why that could not stay both audible and pleasant.
  */
-const BLADES = 3;
+const TONES_PER_TURN = 1;
+/*
+ * How much of each motor's difference from the mean of the four is heard.
+ *
+ * The beat between four slightly different motors is what makes a quad sound
+ * like a quad, and in a hover, where they are a couple of hundred RPM apart,
+ * it is a slow shimmer. In a turn they are two thousand apart and on a
+ * throttle chop five, and at this pitch that is tones 35 to 80 Hz from each
+ * other inside one critical band, which an ear hears as grating and not as
+ * four motors: by a dissonance model over a real lap, up to twice as rough
+ * as the voice before it. At three tenths a hover is smoother than it was, a
+ * straight is level with it and a turn is a third over. The mean is exact, so
+ * the pitch the pilot flies on is untouched.
+ */
+const MOTOR_SPREAD_KEPT = 0.3;
+/* The top of the plant's range, 26,000 RPM at full throttle on a full pack
+ * (src/native/plant.c), which is where the throttle's share of the loudness
+ * is all in. It was 9,000, which is a hover, so the whole of the flight was
+ * past the top of the law. */
+const MOTOR_FULL_RPM = 26000;
 /* The kinds the menus click with (Audio.ui). Audio.event hands them on. */
 const UI_KINDS = new Set(['select', 'back', 'move', 'adjust']);
 
 /*
- * The motor lowpass tracks the fundamental so the timbre holds across the
- * throttle range, but it is capped, and the cap is the single number that
- * decides whether this mix hurts. 1000 Hz keeps at most the first six
- * harmonics of a 165 Hz hover tone and nothing at all in the 2 to 8 kHz band
- * the ear complains about first. It was 1150; the owner asked for softer
- * still, and dropping the cap is the honest way to do it because it takes
- * edge off the timbre without touching the pitch the pilot flies on.
+ * The motor lowpass, in Hz: a base and a share of the fundamental, 350 Hz at
+ * idle, 400 in a hover, 540 flat out. It opens as the motor works, which is
+ * most of what effort sounds like, and NOTHING CAPS IT, because a cap is what
+ * silenced the motors: a corner that stops while the tone goes on up is a
+ * mute button on the throttle. This one is above the fundamental for any
+ * shaft under 38,000 RPM, well past what the plant turns. What keeps the top soft is that the tone is
+ * low, that the wave has next to nothing over its third harmonic, and
+ * CAM_LP_HZ below. The share is under one on purpose, so the harmonics are
+ * tucked further in as the pitch rises instead of climbing with it.
  */
-const MOTOR_LP_TRACK = 1.5;
-const MOTOR_LP_CAP = 430;
-const MOTOR_LP_FLOOR = 150;
+const MOTOR_LP_BASE = 320;
+const MOTOR_LP_SHARE = 0.5;
 /*
  * THE ACTION CAMERA REGISTER. The owner (2026-10-17) found the motors a
  * little too high pitched and asked for the sound of old GoPro Session 5
- * footage with its wind filter on: bassy, muffled, the highs gone. That is
- * a body shelf and a steep roll off, not a different pitch, so the blade
- * pass frequency is untouched and still what the pilot flies on. The cap
- * above drops the per motor corner to 430 Hz, and these two shared nodes
- * on the motor bus add a low shelf for the thump of the wind screen and a
- * second pole at 800 Hz so the upper harmonics are muffled rather than
- * merely quieter. Two nodes on the bus, none per motor, nothing per frame.
+ * footage with its wind filter on: bassy, muffled, the highs gone. These two
+ * shared nodes on the motor bus are that: a low shelf for the thump of the
+ * wind screen and a second pole at 800 Hz so the upper harmonics are muffled
+ * rather than merely quieter. Two nodes on the bus, none per motor, nothing
+ * per frame. Until 2026-12-27 a hover's lowest tone was at 450 Hz and the
+ * shelf is under 200, so the bass he asked for was mostly heard with the
+ * throttle shut; with the shaft as the fundamental it is there in the air.
  */
 const CAM_SHELF_HZ = 200;
-const CAM_SHELF_DB = 5;
+const CAM_SHELF_DB = 4;
 const CAM_LP_HZ = 800;
 const MOTOR_COMP_THRESHOLD = -30;
-const MOTOR_COMP_TRIM = 0.5;
+const MOTOR_COMP_TRIM = 0.55;
 /*
  * Below this the motor stem is silent. A stationary quad was not quiet: with
  * the oscillator floored at 20 Hz and a 0.119 idle gain, the title screen
@@ -139,15 +173,26 @@ const MOTOR_MUTE_RPM = 600;
  * A sawtooth through two lowpasses gave harmonics at exact integer multiples
  * with the first three within 7.5 dB of each other and nothing modulating
  * them, which a reviewer correctly called a nasal synth buzz rather than air
- * being moved. These are the amplitudes a blade pass tone actually wants, with
- * the phases scrambled across real and imaginary so the waveform is not a
- * sawtooth's sharp ramp. Magnitudes come out at 1.0, 0.50, 0.28, 0.10, 0.04.
+ * being moved. These are the harmonics of one turn of the shaft: the shaft,
+ * its octave, the blade pass (an octave and a fifth, so the three of them
+ * are a chord and not a buzz), then next to nothing but a little of the
+ * blade pass's own octave at the sixth. Magnitudes 0.50, 0.52, 0.64, 0.08,
+ * 0.04, 0.08, with the phases scrambled across real and imaginary so the
+ * waveform is not a sawtooth's sharp ramp. The second and third are as
+ * strong as they are for small speakers: a laptop has next to nothing at a
+ * hover's 150 Hz, and an ear given 300 and 450 hears the 150 anyway.
  */
-const MOTOR_WAVE_REAL = [0, 0.0, 0.35, -0.10, 0.06, -0.02];
-const MOTOR_WAVE_IMAG = [0, 1.0, -0.36, 0.26, -0.08, 0.03];
+const MOTOR_WAVE_REAL = [0, 0.0, 0.4921, 0.4123, 0.0412, -0.0327, 0.0746];
+const MOTOR_WAVE_IMAG = [0, 0.5, -0.1681, 0.4895, -0.0686, -0.023, 0.029];
+/* The voice's level: the base at a standstill and the rise on top of it, all
+ * in by MOTOR_FULL_RPM. The base is low so that a chopped throttle is quiet,
+ * as a motor doing nothing is, and because down there the tone is a growl.
+ * The compressor on the bus takes about two thirds of the rise back. */
+const MOTOR_GAIN_BASE = 0.085;
+const MOTOR_GAIN_RISE = 0.33;
 /*
- * How far the blade pass tone wanders, in cents, driven by slow noise. Real
- * blades do not pass at mathematically constant intervals, and this is the
+ * How far the motor tone wanders, in cents, driven by slow noise. A real
+ * shaft does not turn at a mathematically constant rate, and this is the
  * difference between a synthesiser and a motor.
  */
 const MOTOR_DETUNE_CENTS = 5.2;
@@ -183,11 +228,20 @@ const FOCUS_BEAT_HZ = 6;
 /*
  * Keep 30 percent of the motor and wind stems. The owner asked to drop
  * both by 70 percent, relative to the rest of the mix. Applied on the
- * stem buses so the RPM-to-gain law, the 6 dB throttle span, and the
- * pitch the pilot flies on are untouched. Music and cues do not ride
+ * stem buses so the RPM-to-gain law and the pitch the pilot flies on are
+ * untouched. Music and cues do not ride
  * these buses.
  */
 const FLIGHT_STEM = 0.3;
+
+/* The voice's own figures, for scripts/motor-voice-check.js, which holds them
+ * to the plant. */
+export const MOTOR_VOICE = Object.freeze({
+  fullRpm: MOTOR_FULL_RPM,
+  muteRpm: MOTOR_MUTE_RPM,
+  tonesPerTurn: TONES_PER_TURN,
+  spreadKept: MOTOR_SPREAD_KEPT,
+});
 
 /* How many times in a row the context may be asked back on its own, with no
  * gesture behind it, before it is left for the next one. See stateChanged. */
@@ -514,10 +568,10 @@ export class MotorAudio {
 
     const motorBus = keep(ctx.createGain());
     motorBus.gain.value = this.mix.motors * FLIGHT_STEM;
-    /* Nothing below 60 Hz from the motors. The blade pass fundamental is
-     * 130 Hz at the bottom of the flight range, so everything this removes is
-     * either the idle drone or rumble no headphone renders as pitch, and it is
-     * exactly the band the bass line needs. */
+    /* Nothing below 60 Hz from the motors. The fundamental is 150 Hz in a
+     * hover and 50 with the throttle shut in the air, so what this removes is
+     * rumble no headphone renders as pitch, and it is exactly the band the
+     * bass line needs. */
     const motorHp = keep(ctx.createBiquadFilter());
     motorHp.type = 'highpass';
     motorHp.frequency.value = 60;
@@ -567,7 +621,7 @@ export class MotorAudio {
     this.focusBus = focusBus;
 
     /*
-     * One slow noise source feeding every motor's detune, so the blade pass
+     * One slow noise source feeding every motor's detune, so the motor
      * tone wanders instead of sitting on an exact frequency. One buffer and one
      * gain rather than one per motor, which costs two nodes instead of five;
      * the wobble is therefore common in CENTS across the four, and since each
@@ -601,11 +655,11 @@ export class MotorAudio {
     for (let m = 0; m < 4; m += 1) {
       const osc = keep(ctx.createOscillator());
       osc.setPeriodicWave(motorWave);
-      osc.frequency.value = 120;
+      osc.frequency.value = 50;
       detuneGain.connect(osc.detune);
       /* One lowpass now, not two. The spectrum is chosen rather than carved
        * out of a sawtooth, so there is almost nothing above the fifth harmonic
-       * to remove and a single pole is enough of a safety net. */
+       * to remove and one gentle filter is enough of a safety net. */
       const lp1 = keep(ctx.createBiquadFilter());
       lp1.type = 'lowpass';
       lp1.frequency.value = 600;
@@ -1109,6 +1163,16 @@ export class MotorAudio {
       return;
     }
     let loudest = 0;
+    /* The mean of the motors that are turning: see MOTOR_SPREAD_KEPT. */
+    let turning = 0;
+    let mean = 0;
+    for (let m = 0; m < 4; m += 1) {
+      if (rpm[m] >= MOTOR_MUTE_RPM) {
+        turning += 1;
+        mean += rpm[m];
+      }
+    }
+    mean = turning > 0 ? mean / turning : 0;
     for (let m = 0; m < 4; m += 1) {
       const r = Math.max(0, rpm[m]);
       const node = this.motors[m];
@@ -1122,35 +1186,32 @@ export class MotorAudio {
         node.gain.gain.setTargetAtTime(0, t, 0.06);
         continue;
       }
-      /* THE fundamental. No register correction, no scale factor: this is
-       * the blade pass frequency, and A2 asserts it against the RPM the
-       * module reports to within one percent. */
-      const hz = (r / 60) * BLADES;
+      /* THE fundamental, straight off the shafts: no register correction and
+       * no scale factor, so an octave of RPM is an octave of pitch everywhere
+       * in the range. scripts/motor-voice-check.js asserts it against the RPM
+       * it feeds in. Only the DIFFERENCE between the motors is turned down:
+       * see MOTOR_SPREAD_KEPT. */
+      const hz = ((mean + MOTOR_SPREAD_KEPT * (r - mean)) / 60) * TONES_PER_TURN;
       /* setTargetAtTime, not linearRamp: the ear hears a step in
        * frequency as a click, and the motors change fast. */
       node.osc.frequency.setTargetAtTime(hz, t, 0.012);
-      const corner = Math.min(MOTOR_LP_CAP, Math.max(MOTOR_LP_FLOOR, hz * MOTOR_LP_TRACK));
-      node.lp1.frequency.setTargetAtTime(corner, t, 0.03);
+      node.lp1.frequency.setTargetAtTime(MOTOR_LP_BASE + MOTOR_LP_SHARE * hz, t, 0.03);
       /*
-       * Loudness, LINEAR in throttle rather than squared.
+       * Loudness, LINEAR in RPM and gentle.
        *
-       * The squared law swung the stem 11.6 dB across the throttle range, which
+       * A squared law swung the stem 11.6 dB across the throttle range, which
        * meant the thing the pilot flies on was being delivered mostly as volume
        * while the pitch cue, which is the informative one, rode underneath it.
-       * A linear law with a high floor keeps the stem inside 6.0 dB, twenty log
-       * of 0.44 over 0.22, and lets 1.79 octaves of pitch carry the
-       * information instead. It also takes the peak drive well off the soft
-       * clip's clamp, which was manufacturing distortion in the 2 to 2.5 kHz
-       * bands at shipped defaults.
-       *
-       * SCALED BY 0.63 in this round, which is 4.0 dB off the stem and
-       * nothing off the law: both terms move together, so the span stays
-       * exactly 6.0 dB and the pitch, which is the information, is
-       * untouched. See the header for where the other 6.5 dB of the owner's
-       * 70 percent went and why it could not all come off here.
+       * So the pitch carries the information, over three octaves from idle to
+       * flat out, and the level only has to agree with it: more throttle is
+       * never quieter. To an ear (A weighted, motors alone, default levels,
+       * flown on the real plant) it is about -32 in a hover and round a lap
+       * and -31 flat out. It was -32, then -35 to -37, then -54.
        */
+      const drive = Math.min(1, r / MOTOR_FULL_RPM);
+      node.gain.gain.setTargetAtTime(MOTOR_GAIN_BASE + MOTOR_GAIN_RISE * drive, t, 0.03);
+      /* What the prop wash under the wind is made of, all in by a hover. */
       const loud = Math.min(1, r / 9000);
-      node.gain.gain.setTargetAtTime(0.139 + 0.139 * loud, t, 0.03);
       if (loud > loudest) {
         loudest = loud;
       }

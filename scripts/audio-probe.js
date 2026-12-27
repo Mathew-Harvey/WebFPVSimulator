@@ -34,7 +34,7 @@
  *
  * Usage:
  *   node scripts/audio-probe.js [--trace=NAME] [--seconds=20] [--rate=48000]
- *        [--level=0.6] [--blades=3] [--f0=HZ] [--scream=2000,8000]
+ *        [--level=0.6] [--blades=1] [--f0=HZ] [--scream=2000,8000]
  *        [--carrier=80,600] [--beat=6] [--seam=SEC] [--tones=LO,HI]
  *        [--json=PATH]
  *
@@ -79,7 +79,15 @@ const TRACE_HZ = 62.5;
 /* ---------- traces ---------- */
 
 /* Each trace returns { rpm, speed } for a time in seconds. RPM is the
- * commanded mean; MOTOR_SPREAD makes the four. */
+ * commanded mean; MOTOR_SPREAD makes the four.
+ *
+ * THESE ARE THE PLANT'S OWN SPEEDS, as scripts/motor-voice-check.js reads
+ * them off dist/sim.wasm: about 3,900 with the throttle shut in the air,
+ * 11,400 in a hover as flown, 26,000 flat out, 7,000 to 21,000 round a lap.
+ * They were 900, 4,200, 9,000 and 2,600 to 8,600 until 2026-12-27, from a
+ * plant long gone, so every figure this file published after the motors were
+ * refitted was of a sound no pilot heard. That check fails if the plant moves
+ * again; move these with it. */
 function traceFn(name) {
   const steady = name.match(/^steady:(\d+(?:\.\d+)?)$/);
   if (steady) {
@@ -87,17 +95,17 @@ function traceFn(name) {
     return () => ({ rpm: r, speed: 0 });
   }
   if (name === 'idle') {
-    return () => ({ rpm: 900, speed: 0 });
+    return () => ({ rpm: 3900, speed: 0 });
   }
   if (name === 'hover') {
-    return () => ({ rpm: 4200, speed: 0 });
+    return () => ({ rpm: 11400, speed: 0 });
   }
   if (name === 'full') {
     /* A full throttle pass: two seconds of spool up, then held wide open
      * with the airspeed following it. This is the trace A1 names. */
     return (t) => {
       const k = Math.min(1, t / 2);
-      return { rpm: 900 + 8100 * k, speed: 32 * Math.min(1, t / 4) };
+      return { rpm: 3900 + 22100 * k, speed: 32 * Math.min(1, t / 4) };
     };
   }
   /* flight: what a lap actually does. Punches out of corners, coasts
@@ -106,7 +114,7 @@ function traceFn(name) {
     const a = 0.5 + 0.5 * Math.sin(t * 1.7);
     const b = 0.5 + 0.5 * Math.sin(t * 0.41 + 1.1);
     const punch = a * a * b;
-    const rpm = 2600 + 6000 * punch;
+    const rpm = 7000 + 14000 * punch;
     const speed = 6 + 22 * (0.4 + 0.6 * b);
     return { rpm, speed };
   };
@@ -958,7 +966,10 @@ async function main() {
     /* 0.6 is what the shell actually runs at: ui.js defaults volume to 6 and
      * main.js divides by 10. Rendering at 0.5 put every published loudness
      * figure 1.58 dB below what a player hears. */
-    trace: 'flight', seconds: 20, rate: 48000, level: 0.6, blades: 3,
+    trace: 'flight', seconds: 20, rate: 48000, level: 0.6,
+    /* The voice's fundamental in tones a turn: the shaft since 2026-12-27,
+     * where it was the blade pass, three. TONES_PER_TURN in audio.js. */
+    blades: 1,
     scream: '2000,8000', carrier: '', beat: 0, seam: 0, f0: 0, json: '', wav: '',
     /*
      * Which stems to render. A1 is a property of the MOTOR model, and A8
@@ -1184,7 +1195,7 @@ async function main() {
   if (report.window) {
     console.log(`window ${report.window.from.toFixed(3)} to ${report.window.to.toFixed(3)} s, ${report.window.samples} samples, cue=${report.cue ?? 'none'}`);
   }
-  console.log(`mean commanded RPM ${report.meanRpm.toFixed(0)}  blade pass ${report.bladePassHz.toFixed(1)} Hz at ${report.blades} blades`);
+  console.log(`mean commanded RPM ${report.meanRpm.toFixed(0)}  fundamental ${report.bladePassHz.toFixed(1)} Hz at ${report.blades} a turn`);
   console.log(`peak sample ${report.peakSample.toFixed(4)}  at or over full scale: ${report.samplesAtOrOverFullScale} samples`);
   console.log(`RMS ${d2(report.rmsDbfs)} dBFS   true peak ${d2(report.truePeakDbtp)} dBTP   centroid ${report.centroidHz.toFixed(0)} Hz   frame ${report.analysisFrame}`);
   console.log(`fundamental band ${report.fundamentalBand.lo.toFixed(0)} to ${report.fundamentalBand.hi.toFixed(0)} Hz: ${d2(report.fundamentalBand.db)} dB`);

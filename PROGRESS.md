@@ -90078,3 +90078,37 @@ Not run: a real phone, a real graphics card on this exact tree, Firefox, Safari.
 
 Left for later, by his word: our own copy of the map services on his Cloudflare account. Until then The World leans on
 free ones with no promise of uptime, two each for streets and hills.
+
+## 2026-12-27 | bugs | Scheduled bug board run: nothing reproduced; the motor sound gets quieter as the throttle goes up
+
+- Ask: the scheduled bug board run, "pull all bug tickets from the webfpv bug board ... if you can reproduce, then find the root cause, and fix it, then write tests to ensure the bug never happens again". Read with the token the run carries, with curl: `GET /board/api/bugs?status=open&limit=200` and `status=in_progress`, then each open ticket's full report (`GET /board/api/bugs/:id`); and the titles of the `fixed`, `wontfix` and `duplicate` lists, for earlier sound reports (one, bug-453fb074 of 2026-09-30, fixed). Branch `claude/awesome-ramanujan-jljni5`, at origin/main (b5ed289) after `git fetch origin main`; the branch and main were the same commit and the merge base was found. History deepened to 2026-10-15 to read the audio module's commits.
+- Open at 2026-12-27 00:11Z: 14, filed 2026-12-26 00:51Z to 23:18Z: 8 `feel`, 5 `tune`, 1 `wrong`. None in progress. Every report is module 7a2760f2bbe21aea, deploys `tqjmcy` to `tqnl5t`. Production served main b5ed289 byte for byte (src/render/audio.js, src/main.js, src/input/input.js, index.html; page Last-Modified 2026-12-26 12:53:53Z). The last run's record closed the board at 00:43Z on 2026-12-26, and the first of these was filed at 00:51Z, so nothing was missed between.
+
+### bug-1f1da08e, "sound not working": not reproduced, a finding about the mix for the owner
+
+- The report: "sound not working except for bumping sound", expected "no sounbd". Edge 159 on Windows (Radeon 890M), fullscreen, a Radiomaster Pocket on the AETR guess, the whoop on Classic at Weight 110 (1.78 g), RaceGOW6 Track7 (trk-6f6fbfdb), 77 s flown, Graphics Medium. The sound block says the context was `running`, Sound on, Volume 6 (the default). The report carries no stem levels, so a Motors or Music row at 0 cannot be told from a fault. Landed at the time of the report, so the motors were silent then by design (`motorsTurning` in src/main.js).
+- Tried in the real shell, headless Chromium 159 (the reporter's engine), autoplay allowed, the whoop on a room course at Weight 110, the throttle held: the context ran, Sound was on, the four motor voices were at their full gain from the first half second off the floor, and analysers on the motor bus, the flight duck and the master read -34 to -42, -29 to -42 and -23 to -35 dBFS. So the motors reach the output. A burst of cues (a graze every frame for 2 s, every 50 ms, every 150 ms, and a mix of all five kinds) left the flight duck back at exactly 1 within 1.5 s each time, so a run of bumps does not leave the motors ducked. Nothing in the two December changes to src/render/audio.js (the games' hush of 215eba9b, the splash of 97a83b83) touches the motor path. Not reproduced.
+- What was found on the way, measured and not changed. The motor voice and scripts/audio-probe.js are written for 900 to 9000 RPM (the probe's hover is 4200, its full throttle 9000, and the header says a 130 to 430 Hz fundamental in flight). The plant flies at about 3,000 RPM at zero throttle in the air, 10,000 to 14,000 in a hover and climb and 26,000 at full throttle: on the five inch at Classic defaults in the shell, a 150 Hz blade pass at idle, 500 to 710 Hz in a hover and 1,300 Hz flat out. Above 9,000 RPM the stem's loudness law (`loud = min(1, r / 9000)`) is already at its top, and the fundamental is past `MOTOR_LP_CAP` (430 Hz) and the camera's 800 Hz pole, so the motors get QUIETER as the throttle rises: the flight duck read -23 to -30 dBFS at idle and -34 to -42 at full throttle in the same run. Rendered offline through the real class at Volume 6 and default stems, the motor and wind bed is -26.5 dBFS at the probe's 4,200 RPM, -30.8 at 12,500 and -33.8 at 14,200, while a graze peaks at -10 and a crash at -6. So in a real hover the bed sits 20 to 28 dB under a bump, which on a laptop's speakers at a low setting is one plausible way to hear the bumps and little else. It is a sound design question, not a reproduced fault: the owner set this mix by ear on the real plant ("low softened quiet, not obtrusive", the GoPro register, the 70 percent), and nobody can listen in this container. Left for the owner: whether the voice should be fitted to the plant's real RPM range (the loudness law's top and the lowpass corner), and the probe's traces with it.
+
+### Read, not fixed
+
+- The feel notes, no fault in any context: bug-81746a5a (the whoop on The World, flown on the touch sticks on an Android phone, "bounces back after a stop"; the report's live source reads the keyboard because it was filed from the pause, and its flight record says the touch sticks, which is right), bug-b74179bb ("amazing and the fact its free in the browser props to you"), bug-e4fc1b05 (keyboard, Weight 135, floaty), bug-daedd757 (a PS4 pad on The World, "fast racer"), bug-5abad8b9, bug-aa40add7 (throttle touchy, the whoop on Classic), bug-7cb8f830 (keyboard on Angle, a 60 percent throttle cap, drifts off attitude), bug-fe707dbc (Weight 140 on the North Pole, floaty). A pad is "a radio" in a report by design (src/input/input.js), so bug-daedd757's source is not a mislabel.
+- The tunes, kept: bug-1d4bd5c3, bug-6669467b (both the five inch on WA State Champs 2026, both Air grip 100), bug-2e3f5b44, bug-4137ecc5, bug-e58c9c3d.
+- Set downs for being stuck in four reports (bug-81746a5a, bug-b74179bb, bug-e58c9c3d, bug-6669467b), 144 to 527 s before the report and none in the last two minutes: the existing rule working, and no report mentions being stuck.
+
+### Checks this turn
+
+- No code changed, so no check was added. Run: the shell repro and the two audio probes above (scratch scripts, not committed). Not run: `npm run verify`, `node scripts/shots.js`, `check:audioclock`, because nothing changed. Not flown by a person.
+
+### The Steam game
+
+- Nothing was reproduced here, so there is nothing to carry across and the repack was not attached.
+
+### The board, by the standing rule of 2026-11-07
+
+- Closed after this record, every open ticket `wontfix` with a one line reason: not reproduced for bug-1f1da08e, with what was measured and where the Motors, Music and Effects rows are; kept, no code defect, for the feel notes and the tunes.
+
+### For the owner
+
+- The motor sound fades as the throttle goes up, from about 9,000 RPM, because the voice was fitted to an RPM range the plant does not fly in (numbers above). Changing it changes what every pilot hears, so it waits for your ear: say if the motors should be fitted to the plant's real range.
+- No verification scale was picked by the owner for this turn. Not flown by a person.

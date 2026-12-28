@@ -586,6 +586,15 @@ const BEHAVIOUR = `(() => {
     };
     const keep = ui.settings.feelTuning;
     const paused = labels('paused');
+    /* The heading over each row of the pause, because the owner said
+     * "Cam angles should not be under weight, it's got nothing to do with
+     * weight" (2026-12-28): Camera angle sits under a Camera heading. */
+    let head = '';
+    const under = {};
+    for (const it of ui.items()) {
+      if (!it) { continue; }
+      if (it.section) { head = it.label; } else { under[it.label] = head; }
+    }
     const pilot = labels('pilot');
     ui.settings.feelTuning = true;
     const pilotTuning = labels('pilot');
@@ -593,6 +602,7 @@ const BEHAVIOUR = `(() => {
     ui.returnTo = 'title';
     out.feelRows = {
       pausedCamera: paused.includes('Camera angle'),
+      pausedCameraApart: under['Camera angle'] === 'Camera' && under['Weight'] !== 'Camera',
       pausedWeight: paused.includes('Weight'),
       pilotWeight: pilot.includes('Weight'),
       pilotCamera: pilot.includes('Camera angle'),
@@ -2203,6 +2213,7 @@ async function main() {
       const fr = b.feelRows;
       const said = {
         pausedCamera: 'the pause has no Camera angle row',
+        pausedCameraApart: 'the pause\'s Camera angle is not under a Camera heading of its own, apart from Weight',
         pausedWeight: 'the pause has no Weight row',
         pilotWeight: 'Settings has no Weight row',
         pilotCamera: 'Settings has no Camera angle row',

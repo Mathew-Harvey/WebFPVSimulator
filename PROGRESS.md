@@ -90150,3 +90150,10 @@ is the slider's multiple: Weight 100 is the bare `.real` key as before, Weight 9
 was never keyed on gravity (it files the slider and the Realistic tag), so its lists are untouched. check:realrow gains
 "the same best lap key as at one g", which fails on the branch before this (`.g130`) and passes now; all passed.
 lint:boot clean.
+
+Addendum, 06:44Z. The owner, flying `test`: "Cam angles should not be under weight, it's got nothing to do with
+weight". Camera angle now has a Camera heading of its own on the pause, as in Settings, above "Does it feel wrong?" so
+the 1280 by 720 pause shows it on arrival (below the feel section it fell under the fold on the freestyle pause). Fold
+pass hang still 0 px at every window; lint:shell's failures are the base's seven, unchanged. "feel rows" gains a line
+that Camera angle sits under a Camera heading apart from Weight, which fails on the previous commit and passes now.
+Picture of the 1280 by 720 pause looked at.

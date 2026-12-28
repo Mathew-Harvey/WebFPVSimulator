@@ -90167,3 +90167,10 @@ Found on the live site minutes after the release: "10 High Street, Fremantle" wa
 comma. The number and the street are now read together. world-walk-check has a line for it that failed before
 ("10") and passes. Latency: none, it is a name in a list. On `test`, not on main: the owner's word for main covered
 what was there before it.
+
+Same push, for the Steam edition's languages. The Realistic physics row's new sentence for the five inch had no
+translation, so nine languages would have shown the whole note in English. It is a pattern of its own now
+(`mlccbn`, in src/i18n/patterns.js and scripts/i18n/source.json) with its line in all nine catalogues: each is that
+language's existing note with the one sentence changed. Machine drafts, like the rest. The browser edition loads none.
+On the merged tree: lint:i18n, lint:boot, check:realrow, check:hoverline, lint:shell (the base's seven) and, for The
+World's house numbers (e39b507, merged from `test`), check:world-walk.

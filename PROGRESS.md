@@ -90078,3 +90078,41 @@ Not run: a real phone, a real graphics card on this exact tree, Firefox, Safari.
 
 Left for later, by his word: our own copy of the map services on his Cloudflare account. Until then The World leans on
 free ones with no promise of uptime, two each for streets and hills.
+
+## 2026-12-28 | bugs | Scheduled bug board run: nothing reproduced, twenty tickets read and closed
+
+- Ask: the scheduled bug board run, "pull all bug tickets from the webfpv bug board ... if you can reproduce, then find the root cause, and fix it, then write tests to ensure the bug never happens again". Read with the token the run carries, with curl: `GET /board/api/bugs?status=open&limit=200` and `status=in_progress`, then each open ticket's full report (`GET /board/api/bugs/:id`). Branch `claude/awesome-ramanujan-1m1qbs`, at origin/main (b5ed289, the release of the mini games and The World) after `git fetch origin main`; the branch and main were the same commit and the merge base was found. The clone is shallow.
+- Open at 2026-12-28 00:11Z: 20, filed 2026-12-27 01:37Z to 23:30Z: 7 `tune`, 6 `feel`, 5 `wrong`, 1 `visual`, 1 `other`. None in progress. Every report is module 7a2760f2bbe21aea, deploy `tqnl5t`. Production served main b5ed289 byte for byte (index.html, src/main.js, src/ui/ui.js, src/ui/stickhelp.js, src/career/curriculum.js; page Last-Modified 2026-12-26 12:53:53Z).
+- No record of a 2026-12-27 run is on main; the open list starts at 2026-12-27 01:37Z, so the board was closed some time before that. Not chased further.
+
+### Looked at closely, not reproduced
+
+- bug-5e545dc3, "drone location / perspective jumps when the drone starts flying" (no more words than that). A Radiomaster Pocket on Chrome on a Mac, 120 Hz, the predicted view at 7.5 ms, 10,346 s flown. The craft at world (-24, 0.2, 0), landed, which is lesson 7-2's pad (Weave, gate-slalom, startPads at (6, 20) on a 60 by 40 field), and the career's context says that lesson, phase `ready`; the course id in the report is the share seat's, The Flush (trk-26e05e36), which is the board's most flown five inch track and so the one adoptMostFlownTrack seats for a newcomer from the front door (bug-1b2adb44 was flown there too). Probed in headless Chromium on b5ed289, Realistic, per drawn frame (world position, `__quadScreen`, `__intro`): on The Flush from Fly, and in lesson 7-2 from its briefing, throttle to 0.6 after 0.8 to 1.5 s. The craft's drawn position only climbs: no step in x or z, y 0.175, 0.187, 0.355 on the first frames off the pad. `npm run check:takeoff` passes all 20 lines on b5ed289 (the view never sinks before the craft lifts, the parked lift is gone a metre up, five inch and whoop, gentle and punch). One real cut was found, and it is a decision and not a defect: on Fly (not in a lesson, which has no pad shot) a throttle up during the 4 s pad shot ends the shot the frame the craft leaves the ground, so the picture cuts from the orbit at 0.78 m to the lens in one frame (`ONCE THE QUAD HAS ACTUALLY LEFT THE GROUND, THE PAD SHOT IS OVER` in src/main.js, made so a pilot never flies out of a camera still dollying in). A lesson's camera is fixed for the whole lesson (7-2 is FPV, careerCamera null), so nothing switches at its ready to flying step either. Not reproduced. Passed to the owner as a question below.
+- bug-1b2adb44, "Game does not recognise my TBS Tango": Chrome on a Mac, Stick help open, the Gamepad API there and nothing listed (`pads.listed 0`). A browser lists a pad only once something on it moves with the page in front, and a TBS Tango has to be put in USB joystick (HID) mode on the radio when the cable goes in. Stick help already says both ("Plug it in, set it to joystick mode and move a stick", stickSay in src/ui/stickhelp.js). Radio side. Not reproduced.
+- bug-5706d081, "not able to hover": lesson 1-2 (Hold the Box, Angle), a Radiomaster Pocket on Firefox on a Mac. At the report the craft was 1.5 m over its pad at world (0, 1.5, 55), 0.6 m/s, on 27 percent throttle against a hover near 26.6: it was hovering. The box is 12 m ahead and 3 m up (doc (80, 37, 3)). Angle levels the quad when the sticks are let go and holds no height; the throttle does that. Yaw moved only 0.2 each way in 467 s, which that lesson does not need. No code defect.
+- bug-5b58b2a1, "Super huge overlay at phone": an iPhone held sideways (874 by 402), a GameSir X5 Lite pad, lesson 1-3. Screenshot in headless Chromium at that size with a pad plugged in (scripts/fakepad-page.js) and touch on: the lesson card, the altitude bar, the stick guide and the banner, as designed; no touch sticks over a pad. An interface scale is a feature request, passed on. 3D mode was on, and the craft was upside down when it was sent.
+- bug-c885048f, "Why manga and score the same box?": Manga and scoring is one switch by the owner's word of 2026-09-28 (DEFAULTS.mangaAndScoring in src/ui/ui.js). The look without the score is Scoring Off in the Freestyle room; the score without the look is Clean FPV. A request for two switches, passed on.
+- bug-7a383c7e (feel, soft, throttle touchy, "hi"): a DualShock 4 on Firefox on Windows, standard mapping, a saved calibration that reads throttle from the left stick's sideways axis (0) and yaw from its up and down (1). Raw over the flight: axis 1 only pushed up, axis 0 only right, pitch's axis 3 never moved in 14 s. A Mode 2 pad wants them the other way; Calibrate sticks in Stick help maps it again. A pilot's mapping, not reproduced as a wizard defect.
+
+### Read, not fixed
+
+- bug-1005f726 (visual, The World at Turbenthal, in German): a parking place where a house stands opposite the petrol station, and houses that should be truer in shape and size, with windows and doors. The World builds what OpenStreetMap holds and is early access; the data is fixed in OpenStreetMap. Detail on houses is a feature request.
+- bug-5afb2c2a (other): a mini map, and a real one, for The World. A feature request.
+- Feel notes, kept: bug-24eeaa04 ("feels floaty and whoop throttle response feels weird. Maybe its underpowered", the five inch at Weight 140, vJoy), bug-7cf96c6c (soft, 1.3 s on the touch sticks, nothing moved), bug-a8f77796 (about right, locked in), bug-7999be7f (twitchy, throttle touchy, Weight 140, an Xbox 360 pad), bug-faa49760 (about right, Classic at Weight 125).
+- Tunes, kept: bug-7a89dc53 ("felt more responsive", Weight 80, Air grip 140, Motor power 110, 750 deg/s rates), bug-13bcb03a, bug-f48556b3, bug-81d6451c, bug-cb9d2067, bug-acc7ca16 ("defalut is too floaty", Weight 115, Air grip 125, Motor power 120), bug-b18b4949 (the whoop at Weight 65).
+
+### Checks this turn
+
+- `npm run check:takeoff` on b5ed289: all pass (20 lines). The probes (scratch, not committed): The Flush seated from its own board document, lesson 7-2 and lesson 1-3 from their briefings, in headless Chromium.
+- No code changed, so no new check, nothing pushed to main, nothing for the Steam game: the rule of 2026-12-03 is for a bug the run reproduces, and none was.
+- Not run: `npm run verify`, `node scripts/shots.js`. Nothing changed. Not flown by a person.
+
+### The board, by the standing rule of 2026-11-07
+
+- Read again before closing (00:35:23Z): 20 open, the 20 above, none filed since the triage began; 0 in progress. Closed with the run's token, `wontfix` each, because nothing was fixed on main, with a line each saying why.
+
+### For the owner
+
+- The pad shot's cut (bug-5e545dc3 may or may not be it): a throttle up during the 4 s orbit on Fly ends the shot the frame the craft leaves the ground, a one frame cut from 0.78 m out to the lens. Kept as it is. If a pilot reading it as a jump matters more than never flying out of a moving third person camera, the choices are a short blend into the lens or no shot once a pilot has flown that course.
+- Asked for: an interface scale for phones (bug-5b58b2a1), separate Manga and Score switches (bug-c885048f), a mini map in The World (bug-5afb2c2a). Not built.
+- No verification scale picked: nothing to fly from this run.

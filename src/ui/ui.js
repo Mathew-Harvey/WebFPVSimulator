@@ -1119,8 +1119,11 @@ export function feelWeightLine(context = {}) {
 export function gravityScaleFor(weight, airframeId, real = false) {
   /* REALISTIC PHYSICS flies the true weight: the base is 1, one real g, and
    * the airframe's heavier world is left to the switch being off. The
-   * slider still scales it, from the same stops. See realPhysicsFor. */
-  const base = real ? 1 : airframeById(airframeId).gravityBase;
+   * slider still scales it, from the same stops. See realPhysicsFor.
+   * An airframe may name its own (realGravityBase in configs/airframes.js:
+   * the five inch's is 1.3 since 2026-12-28). */
+  const af = airframeById(airframeId);
+  const base = real ? (af.realGravityBase ?? 1) : af.gravityBase;
   return Math.round(base * (clampWeight(weight, airframeId) / 100) * 1000) / 1000;
 }
 /*
@@ -12437,6 +12440,22 @@ export class Ui {
         { label: 'Flying', section: true },
         this.mode3dRow(s, midRun),
         this.realPhysicsRow(s),
+        /*
+         * HOW THE QUAD FEELS, IN ONE PLACE. A player's review of 2026-12-28
+         * found the quads floaty and the flying "not so great" to adjust,
+         * and every control it wanted was here, spread over three rooms:
+         * Weight only on the pause and the ground overlay, the flight feel
+         * switch under a section of its own past the sticks, and Air grip
+         * and Motor power only in the Quad room. So Weight, the switch and,
+         * while it is on, its two rows sit under Realistic physics, the
+         * row they qualify. The same settings and the same saves as every
+         * other copy, which follow them (applySettings paints the overlay).
+         */
+        weightItem(s),
+        ...(this.tuneCaps.air || this.tuneCaps.kv ? [
+          tuningItem(s, this.tuneCaps, 'Advanced flight feel tuning'),
+        ] : []),
+        ...this.tuneRows(s),
         { label: 'Camera', section: true },
         this.cameraAngleRow(s),
         this.cameraFovRow(s),
@@ -12694,10 +12713,8 @@ export class Ui {
          * room. The label is the owner's wording; the Quad room's row keeps
          * its older one.
          */
-        ...(this.tuneCaps.air || this.tuneCaps.kv ? [
-          { label: 'Flight feel', section: true },
-          tuningItem(s, this.tuneCaps, 'Advanced flight feel tuning'),
-        ] : []),
+        /* The switch's row moved up under Flying on 2026-12-28; see
+         * HOW THE QUAD FEELS above. */
         ...(STEAM_EDITION ? [languageItem()] : []),
         { label: 'Screen', section: true },
         graphicsItem(s, this.autoScaleNow),
@@ -13347,6 +13364,18 @@ export class Ui {
         },
         weightItem(s),
         /*
+         * CAMERA ANGLE, ONE PRESS FROM THE PAUSE. A player's review of
+         * 2026-12-28 asked "where is the camera angle setting?!" when it was
+         * in Settings and on the ground overlay: neither is where a pilot
+         * who has just flown looks. The Rates screen's argument above
+         * applies, a pilot knows they want it the moment they pause. It is
+         * the same row as Settings' and the Quad room's, on the same
+         * setting, and applySettings turns the camera without touching the
+         * run. Its room came from the Elsewhere heading below, which was a
+         * label over two rows that need none.
+         */
+        this.cameraAngleRow(s),
+        /*
          * FLIGHT FEEL TUNING'S TWO SLIDERS, as rows, only while the mode is
          * on: this is where a keyboard or radio pilot who has just felt
          * something wrong can move them (the flight screen's own are
@@ -13379,7 +13408,6 @@ export class Ui {
          * title, and the thing paused for most often in it, Angle or Acro,
          * is now a row of its own here.
          */
-        { label: 'Elsewhere', section: true },
         {
           label: 'Settings',
           action: 'pilot',
@@ -15020,10 +15048,17 @@ export class Ui {
     const quad = whoop ? 'whoop' : 'five inch';
     const stock = realPhysicsDefault(s.airframe);
     const tag = 'Laps flown this way post to the public board tagged Tuned.';
+    /* An airframe with a realistic weight of its own (the five inch's 1.3 g
+     * since 2026-12-28) is not flying its true weight, so it does not say
+     * it is. */
+    const heavier = (airframeById(s.airframe).realGravityBase ?? 1) > 1;
+    const weightWords = heavier
+      ? 'it flies a little heavier than its true weight, so a throttle chop drops the way pilots expect.'
+      : 'it flies at its true weight in real gravity.';
     return toggle(
       'Realistic physics',
       on
-        ? `On for the ${quad}, experimental: it flies at its true weight in real gravity. It turns more freely, the air pushes back on the props the way it does outdoors, wash hangs where you left it, the ground cushions a low hover, the pack sags on a punch, and in freestyle it runs down until you reset. Its turning, motors and pack are matched to flight logs from two real quads; the rest is worked out, not measured. Realistic laps keep a best lap of their own.${stock ? '' : ` ${tag}`} Turn it off to fly the ${quad} the way it always flew here. Changing it mid lap voids that lap.`
+        ? `On for the ${quad}, experimental: ${weightWords} It turns more freely, the air pushes back on the props the way it does outdoors, wash hangs where you left it, the ground cushions a low hover, the pack sags on a punch, and in freestyle it runs down until you reset. Its turning, motors and pack are matched to flight logs from two real quads; the rest is worked out, not measured. Realistic laps keep a best lap of their own.${stock ? '' : ` ${tag}`} Turn it off to fly the ${quad} the way it always flew here. Changing it mid lap voids that lap.`
         : `Off for the ${quad}: the flight it always had here. Turn it on for the experimental real world model: true weight and gravity, freer rotation, truer air on the props, wash that hangs where you left it, a ground cushion, and a pack that sags and runs down in freestyle.${stock ? ` ${tag}` : ''} Each quad keeps its own answer.`,
       on,
       (v) => { setRealPhysics(s, s.airframe, v); s.realPhysicsTold = true; },

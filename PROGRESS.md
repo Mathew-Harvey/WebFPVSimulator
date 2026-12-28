@@ -90086,3 +90086,74 @@ Found on the live site minutes after the release: "10 High Street, Fremantle" wa
 comma. The number and the street are now read together. world-walk-check has a line for it that failed before
 ("10") and passes. Latency: none, it is a name in a list. On `test`, not on main: the owner's word for main covered
 what was there before it.
+## 2026-12-28 | menus | camera angle on the pause, the feel controls together in Settings
+
+The owner pasted a player's review, 06:08Z: "the quads feel like theyre on the moon, the customization in the physics
+and flying is not so great. (where is the camera angle setting?!?!)", and asked "Can we address this feedback ? For
+steam and web".
+
+Camera angle was already in three places (Settings under Camera, the Quad room, the small slider under the flight view
+on the ground) and none is where a pilot who has just flown looks. So it is a row on the pause, under Weight in "Does it
+feel wrong?". Its room is the Elsewhere heading, which was a label over Settings and Quit to title: at 1280 by 720 the
+pause list still hangs 0 px in the fold pass. On the freestyle pause flown alone with the quad cards and Drive it
+yourself, Settings and Quit still scroll at 1280 by 720, as they did with the heading.
+
+Settings' Flying section now holds Weight, the Advanced flight feel tuning switch and, while it is on, Air grip and
+Motor power, under Realistic physics. The switch used to sit in a Flight feel section of its own past the sticks, and
+Weight was nowhere in Settings. Same settings and saves as every other copy.
+
+Found on the way: on the paper pause page the drag rows' track was cream at a fifth and the number sakura on a sakura
+wash, so Weight read as a thumb floating in nothing beside a greyed out 100. Ink now, in index.html.
+
+The floaty feel is a question for the owner and not in this entry: the five inch defaults to Realistic physics at one
+real g since 2026-11-14, where it flew 1.62 g before. Measured with `scripts/flightcheck.js`: at 20 percent stick it
+sinks 8.4 m/s on Realistic at 1 g, 15.4 at 1.3 g, 20.4 on the classic plant at 1.62 g. Put to him on a card.
+
+Check: `scripts/shell-check.js` gains "feel rows", which fails on the base (no Camera angle on the pause, no Weight in
+Settings, no sliders in Settings with the switch on) and passes here. lint:shell's other seven failures are the
+base's own, the same seven before and after (stale overflow baselines); pilot's overflow grew 11 px, 1682 to 1693, in
+a list that already scrolls. lint:i18n and lint:boot clean; no new English string, the Settings note kept word for
+word so the nine languages keep it. Pictures of the pause and Settings looked at, 1280 by 720 and 1600 by 900.
+
+Latency: none. Menu rows and two CSS rules on the pause page; nothing in the flight loop or the input path.
+
+## 2026-12-28 | physics default | the five inch's Realistic weight is 1.3 g
+
+The owner's word, 2026-12-28 06:18Z, on a card asking "Make the five inch heavier by default to fix the moon feel?":
+"Heavier default, 1.3 g". The card said Realistic stays on, the five inch falls about twice as fast off a throttle chop,
+and times flown on it shift a little. This is the shell's gravity call and the keyboard's hover tables, not the
+plant's shape or the module's ABI: `sim_set_gravity` was already scaled by the Weight slider.
+
+What changed: `realGravityBase: 1.3` on the five inch in configs/airframes.js, read by `gravityScaleFor` (one g where an
+airframe names none, so the whoop is unchanged). The keyboard's realistic hover tables for the five inch,
+`HOVER_5IN_REAL13` and its two Motor power tables, measured again at the slider's stops, now 0.78, 1.3 and 1.82 g, with
+`flightcheck.js --real=239` at each cell and Motor power stop (27 runs). The best lap key carries the gravity
+(`g130`), so a pilot's 1 g realistic bests stay apart from the new ones.
+
+Measured: hover 31.0 percent of stick (26.6 at 1 g, 35.0 classic); at 20 percent stick 15.4 m/s down (8.4, 20.4).
+
+Checks: check:hoverline 43 of 43 (its 1 g "first cut" hold moved to the whoop, which still flies 1 g, with a new whoop
+Weight 75 row); check:realrow all pass, its five inch gravity read from the airframe (1.3, and 1.17 at Weight 90), and
+it fails on the base where gravity is 1; check:realism and check:tune all pass; `npm run verify` 18 of 18 with check 1
+skipped for want of emcc here.
+
+Steam: the repack's hangar quads read the five inch's realistic table at the same gravity and divided by one g, so the
+repack's own branch divides by the five inch's `realGravityBase` (its `claude/project-thread-og160m`). Hangar quads keep
+their own weights.
+
+Latency: none. One number in the gravity call and a table read when the keyboard hover is computed; the step itself
+is unchanged.
+
+Addendum, same day: the Realistic physics row said the quad "flies at its true weight in real gravity", which is no
+longer so on the five inch. An airframe with a realistic weight over one g now says it "flies a little heavier than
+its true weight, so a throttle chop drops the way pilots expect"; the whoop's words are unchanged. lint:i18n clean
+(the web build is English); the Steam build's nine languages will show the new sentence in English until its draft
+translations are made at the subtree pull. check:realrow all pass.
+
+Addendum, same day, 06:35Z. The owner: "Keep all the old personal bests don't reset time and leaderboards". The
+pilot's own best lap key carried the gravity, so 1.3 g filed realistic laps under `.g130` and every one g best looked
+lost. `recordKey` in src/main.js now keys the gravity over the airframe's realistic weight when the switch is on, which
+is the slider's multiple: Weight 100 is the bare `.real` key as before, Weight 90 `.g90` as before. The public board
+was never keyed on gravity (it files the slider and the Realistic tag), so its lists are untouched. check:realrow gains
+"the same best lap key as at one g", which fails on the branch before this (`.g130`) and passes now; all passed.
+lint:boot clean.

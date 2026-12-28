@@ -13335,6 +13335,22 @@ export class Ui {
         ...this.ghostItems(),
         ...(trouble ? [trouble] : []),
         ...this.goatItems(),
+        /*
+         * CAMERA ANGLE, ONE PRESS FROM THE PAUSE, UNDER A HEADING OF ITS OWN.
+         * A player's review of 2026-12-28 asked "where is the camera angle
+         * setting?!?!" when it was in Settings and on the ground overlay:
+         * neither is where a pilot who has just flown looks. It first sat
+         * under Weight, and the owner said the same day "Cam angles should
+         * not be under weight, it's got nothing to do with weight", so it is
+         * its own section, as it is in Settings, and above "Does it feel
+         * wrong?" so a laptop's 720 lines show it without a scroll. The same
+         * row as Settings' and the Quad room's, on the same setting;
+         * applySettings turns the camera without touching the run. Its room
+         * came from the Elsewhere heading, which was a label over two rows
+         * that need none.
+         */
+        { label: 'Camera', section: true },
+        this.cameraAngleRow(s),
         { label: 'Does it feel wrong?', section: true },
         /* Whoop or 5 inch, on a freestyle map flown alone. See quadSwapItem. */
         ...(this.quadSwapItem() ? [this.quadSwapItem()] : []),
@@ -13363,18 +13379,6 @@ export class Ui {
           note: 'How far the sticks go, and the throttle limit. Yours, not the tune\'s. Changing them here leaves the quad where it is and the clock running.',
         },
         weightItem(s),
-        /*
-         * CAMERA ANGLE, ONE PRESS FROM THE PAUSE. A player's review of
-         * 2026-12-28 asked "where is the camera angle setting?!" when it was
-         * in Settings and on the ground overlay: neither is where a pilot
-         * who has just flown looks. The Rates screen's argument above
-         * applies, a pilot knows they want it the moment they pause. It is
-         * the same row as Settings' and the Quad room's, on the same
-         * setting, and applySettings turns the camera without touching the
-         * run. Its room came from the Elsewhere heading below, which was a
-         * label over two rows that need none.
-         */
-        this.cameraAngleRow(s),
         /*
          * FLIGHT FEEL TUNING'S TWO SLIDERS, as rows, only while the mode is
          * on: this is where a keyboard or radio pilot who has just felt

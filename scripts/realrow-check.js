@@ -203,6 +203,11 @@ async function fiveInch(map) {
     check('a five inch pilot who has said nothing boots on the model', b.shell !== 0 && b.module === b.shell && (b.shell | PACK) === ALL, JSON.stringify(b));
     check('at the five inch\'s realistic weight', b.gravity === FIVE_G, String(b.gravity));
     check('with a best lap of its own', /\.real(\.t[0-9a-f]+)?$/.test(b.key), b.key);
+    /* The owner, 2026-12-28, when the five inch's realistic weight went to
+     * 1.3 g: "Keep all the old personal bests". So the stock realistic
+     * machine keeps the key its one g laps were filed under, no gravity
+     * part. */
+    check('and the same best lap key as at one g: no gravity part at Weight 100', !/\.g[0-9]+/.test(b.key), b.key);
     check('and not Tuned: it is the quad as it ships', b.tuned === false && b.forced === false);
     await reportSays(page, 'realistic');
     await page.evaluate(FLY);

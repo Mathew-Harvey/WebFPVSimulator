@@ -5832,7 +5832,19 @@ export async function boot({ loading, bootStart, mapId }) {
      * `.air` suffixes that came before were each live for under two hours on
      * a slider with a different meaning and are orphaned the same way.
      */
-    const gravPart = runGravityScale === 1 ? '' : `.g${Math.round(runGravityScale * 100)}`;
+    /*
+     * EXCEPT AN AIRFRAME'S OWN REALISTIC WEIGHT, which keys as the one g it
+     * replaced. The five inch flew Realistic physics at one g from
+     * 2026-11-14 and at 1.3 g from 2026-12-28 (realGravityBase in
+     * configs/airframes.js), and the owner's word on that day was "Keep all
+     * the old personal bests don't reset time and leaderboards". So with the
+     * switch on, the key reads the gravity over that base, which is the
+     * slider's multiple: Weight 100 is the bare key it always was, Weight 90
+     * is `.g90` as it was. The public board never saw the gravity, only the
+     * slider, so its lists are untouched either way.
+     */
+    const keyedG = runReal ? runGravityScale / (airframeById(runAirframe).realGravityBase ?? 1) : runGravityScale;
+    const gravPart = Math.abs(keyedG - 1) < 1e-9 ? '' : `.g${Math.round(keyedG * 100)}`;
     /*
      * AND THE TWO FLIGHT FEEL SCALES, on the same rule and for the same
      * reason: a lap on a quad that grips the air or pulls differently is a

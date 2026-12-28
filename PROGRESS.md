@@ -90142,3 +90142,11 @@ longer so on the five inch. An airframe with a realistic weight over one g now s
 its true weight, so a throttle chop drops the way pilots expect"; the whoop's words are unchanged. lint:i18n clean
 (the web build is English); the Steam build's nine languages will show the new sentence in English until its draft
 translations are made at the subtree pull. check:realrow all pass.
+
+Addendum, same day, 06:35Z. The owner: "Keep all the old personal bests don't reset time and leaderboards". The
+pilot's own best lap key carried the gravity, so 1.3 g filed realistic laps under `.g130` and every one g best looked
+lost. `recordKey` in src/main.js now keys the gravity over the airframe's realistic weight when the switch is on, which
+is the slider's multiple: Weight 100 is the bare `.real` key as before, Weight 90 `.g90` as before. The public board
+was never keyed on gravity (it files the slider and the Realistic tag), so its lists are untouched. check:realrow gains
+"the same best lap key as at one g", which fails on the branch before this (`.g130`) and passes now; all passed.
+lint:boot clean.

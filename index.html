@@ -310,6 +310,16 @@
       .screen.screen-paused .menu.is-game .row-switch { box-shadow: inset 0 0 0 2px var(--i); }
       .screen.screen-paused .menu.is-game .sw-seg { color: var(--i); }
       .screen.screen-paused .menu.is-game .sw-seg.on { background: var(--mint); color: var(--i); }
+      /* The drag rows (Weight, Camera angle) on paper. The night menu's
+         track is cream at a fifth and its number sakura on a sakura wash,
+         so on the paper page the track vanished and the number read as a
+         greyed out field: a thumb floating in nothing beside a faint 100
+         (found 2026-12-28 putting Camera angle on this page). Ink, like
+         every other control here. Prefixes kept apart, see .row-range. */
+      .screen.screen-paused .menu.is-game .row-range::-webkit-slider-runnable-track { background: rgba(29, 26, 43, 0.45); }
+      .screen.screen-paused .menu.is-game .row-range::-moz-range-track { background: rgba(29, 26, 43, 0.45); }
+      .screen.screen-paused .menu.is-game .row-num { background: #fff; color: var(--i); box-shadow: inset 0 0 0 2px var(--i); }
+      .screen.screen-paused .menu.is-game .row-num-unit { color: var(--i); }
       /* contain: layout style on the two blocks whose numbers change in
          flight, so a new number lays out its own block and nothing around
          it. */

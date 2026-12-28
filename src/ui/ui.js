@@ -12437,6 +12437,22 @@ export class Ui {
         { label: 'Flying', section: true },
         this.mode3dRow(s, midRun),
         this.realPhysicsRow(s),
+        /*
+         * HOW THE QUAD FEELS, IN ONE PLACE. A player's review of 2026-12-28
+         * found the quads floaty and the flying "not so great" to adjust,
+         * and every control it wanted was here, spread over three rooms:
+         * Weight only on the pause and the ground overlay, the flight feel
+         * switch under a section of its own past the sticks, and Air grip
+         * and Motor power only in the Quad room. So Weight, the switch and,
+         * while it is on, its two rows sit under Realistic physics, the
+         * row they qualify. The same settings and the same saves as every
+         * other copy, which follow them (applySettings paints the overlay).
+         */
+        weightItem(s),
+        ...(this.tuneCaps.air || this.tuneCaps.kv ? [
+          tuningItem(s, this.tuneCaps, 'Advanced flight feel tuning'),
+        ] : []),
+        ...this.tuneRows(s),
         { label: 'Camera', section: true },
         this.cameraAngleRow(s),
         this.cameraFovRow(s),
@@ -12694,10 +12710,8 @@ export class Ui {
          * room. The label is the owner's wording; the Quad room's row keeps
          * its older one.
          */
-        ...(this.tuneCaps.air || this.tuneCaps.kv ? [
-          { label: 'Flight feel', section: true },
-          tuningItem(s, this.tuneCaps, 'Advanced flight feel tuning'),
-        ] : []),
+        /* The switch's row moved up under Flying on 2026-12-28; see
+         * HOW THE QUAD FEELS above. */
         ...(STEAM_EDITION ? [languageItem()] : []),
         { label: 'Screen', section: true },
         graphicsItem(s, this.autoScaleNow),
@@ -13347,6 +13361,18 @@ export class Ui {
         },
         weightItem(s),
         /*
+         * CAMERA ANGLE, ONE PRESS FROM THE PAUSE. A player's review of
+         * 2026-12-28 asked "where is the camera angle setting?!" when it was
+         * in Settings and on the ground overlay: neither is where a pilot
+         * who has just flown looks. The Rates screen's argument above
+         * applies, a pilot knows they want it the moment they pause. It is
+         * the same row as Settings' and the Quad room's, on the same
+         * setting, and applySettings turns the camera without touching the
+         * run. Its room came from the Elsewhere heading below, which was a
+         * label over two rows that need none.
+         */
+        this.cameraAngleRow(s),
+        /*
          * FLIGHT FEEL TUNING'S TWO SLIDERS, as rows, only while the mode is
          * on: this is where a keyboard or radio pilot who has just felt
          * something wrong can move them (the flight screen's own are
@@ -13379,7 +13405,6 @@ export class Ui {
          * title, and the thing paused for most often in it, Angle or Acro,
          * is now a row of its own here.
          */
-        { label: 'Elsewhere', section: true },
         {
           label: 'Settings',
           action: 'pilot',

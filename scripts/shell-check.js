@@ -570,6 +570,41 @@ const BEHAVIOUR = `(() => {
   }
 
   /*
+   * WHERE A PILOT LOOKS FOR FLIGHT FEEL. A player's review of 2026-12-28
+   * asked where the camera angle setting was, and called the physics
+   * hard to adjust, when every control existed but lived in other rooms.
+   * So the pause carries Camera angle beside Weight, and Settings carries
+   * Weight and the flight feel switch under Flying, with Air grip and Motor
+   * power after it while the switch is on. Labels, because a label is what
+   * the pilot reads.
+   */
+  try {
+    const labels = (name) => {
+      ui.returnTo = name === 'pilot' ? 'paused' : 'title';
+      ui.show(name);
+      return ui.items().filter((it) => it && !it.section).map((it) => it.label);
+    };
+    const keep = ui.settings.feelTuning;
+    const paused = labels('paused');
+    const pilot = labels('pilot');
+    ui.settings.feelTuning = true;
+    const pilotTuning = labels('pilot');
+    ui.settings.feelTuning = keep;
+    ui.returnTo = 'title';
+    out.feelRows = {
+      pausedCamera: paused.includes('Camera angle'),
+      pausedWeight: paused.includes('Weight'),
+      pilotWeight: pilot.includes('Weight'),
+      pilotCamera: pilot.includes('Camera angle'),
+      pilotSwitch: pilot.includes('Advanced flight feel tuning'),
+      pilotSliders: pilotTuning.includes('Air grip') || pilotTuning.includes('Motor power'),
+      pilotSlidersOff: !(pilot.includes('Air grip') || pilot.includes('Motor power')),
+    };
+  } catch (e) {
+    out.feelRows = { error: String(e && e.message ? e.message : e) };
+  }
+
+  /*
    * A SWITCH IS A SWITCH: Enter flips it, and Enter again puts it back.
    * Left sets it off and Right sets it on, rather than both cycling, which
    * is what a two item popup's adjust used to do.
@@ -2159,6 +2194,27 @@ async function main() {
         if (tp[k] !== want[k]) {
           failures.push(`tuning path: ${said[k]} (landed on "${tp[k]}", wanted "${want[k]}")`);
         }
+      }
+    }
+
+    if (!b.feelRows || b.feelRows.error) {
+      failures.push(`feel rows: ${b.feelRows ? b.feelRows.error : 'no result'}`);
+    } else {
+      const fr = b.feelRows;
+      const said = {
+        pausedCamera: 'the pause has no Camera angle row',
+        pausedWeight: 'the pause has no Weight row',
+        pilotWeight: 'Settings has no Weight row',
+        pilotCamera: 'Settings has no Camera angle row',
+        pilotSwitch: 'Settings has no Advanced flight feel tuning switch',
+        pilotSliders: 'Settings shows neither Air grip nor Motor power with the switch on',
+        pilotSlidersOff: 'Settings shows the tuning sliders with the switch off',
+      };
+      const missing = Object.keys(said).filter((k) => !fr[k]);
+      if (missing.length) {
+        for (const k of missing) { failures.push(`feel rows: ${said[k]}`); }
+      } else {
+        notes.push('feel rows: Camera angle and Weight on the pause, the feel controls in Settings');
       }
     }
 

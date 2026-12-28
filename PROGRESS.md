@@ -90078,3 +90078,34 @@ Not run: a real phone, a real graphics card on this exact tree, Firefox, Safari.
 
 Left for later, by his word: our own copy of the map services on his Cloudflare account. Until then The World leans on
 free ones with no promise of uptime, two each for streets and hills.
+
+## 2026-12-28 | menus | camera angle on the pause, the feel controls together in Settings
+
+The owner pasted a player's review, 06:08Z: "the quads feel like theyre on the moon, the customization in the physics
+and flying is not so great. (where is the camera angle setting?!?!)", and asked "Can we address this feedback ? For
+steam and web".
+
+Camera angle was already in three places (Settings under Camera, the Quad room, the small slider under the flight view
+on the ground) and none is where a pilot who has just flown looks. So it is a row on the pause, under Weight in "Does it
+feel wrong?". Its room is the Elsewhere heading, which was a label over Settings and Quit to title: at 1280 by 720 the
+pause list still hangs 0 px in the fold pass. On the freestyle pause flown alone with the quad cards and Drive it
+yourself, Settings and Quit still scroll at 1280 by 720, as they did with the heading.
+
+Settings' Flying section now holds Weight, the Advanced flight feel tuning switch and, while it is on, Air grip and
+Motor power, under Realistic physics. The switch used to sit in a Flight feel section of its own past the sticks, and
+Weight was nowhere in Settings. Same settings and saves as every other copy.
+
+Found on the way: on the paper pause page the drag rows' track was cream at a fifth and the number sakura on a sakura
+wash, so Weight read as a thumb floating in nothing beside a greyed out 100. Ink now, in index.html.
+
+The floaty feel is a question for the owner and not in this entry: the five inch defaults to Realistic physics at one
+real g since 2026-11-14, where it flew 1.62 g before. Measured with `scripts/flightcheck.js`: at 20 percent stick it
+sinks 8.4 m/s on Realistic at 1 g, 15.4 at 1.3 g, 20.4 on the classic plant at 1.62 g. Put to him on a card.
+
+Check: `scripts/shell-check.js` gains "feel rows", which fails on the base (no Camera angle on the pause, no Weight in
+Settings, no sliders in Settings with the switch on) and passes here. lint:shell's other seven failures are the
+base's own, the same seven before and after (stale overflow baselines); pilot's overflow grew 11 px, 1682 to 1693, in
+a list that already scrolls. lint:i18n and lint:boot clean; no new English string, the Settings note kept word for
+word so the nine languages keep it. Pictures of the pause and Settings looked at, 1280 by 720 and 1600 by 900.
+
+Latency: none. Menu rows and two CSS rules on the pause page; nothing in the flight loop or the input path.

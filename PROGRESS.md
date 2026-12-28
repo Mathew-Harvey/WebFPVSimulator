@@ -90109,7 +90109,7 @@ free ones with no promise of uptime, two each for streets and hills.
 
 ### The board, by the standing rule of 2026-11-07
 
-- Read again before closing (00:35:23Z): 20 open, the 20 above, none filed since the triage began; 0 in progress. Closed with the run's token, `wontfix` each, because nothing was fixed on main, with a line each saying why.
+- Read again before closing (00:35:23Z): 20 open, the 20 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id` with curl, status and resolution, 00:36:58Z to 00:37:10Z: 20 updates, 20 answered 200, all `wontfix`, because nothing was fixed on main. bug-5e545dc3 says it was not reproduced, what the pad shot does on purpose, that R restarts without it, and asks for what moved and which way; bug-1b2adb44 says how to put the Tango in joystick mode and that a stick has to move; bug-5706d081 says the quad was hovering and that Angle holds no height; bug-5b58b2a1 passes the interface scale on and says 3D mode was on; bug-c885048f names Scoring Off and Clean FPV; bug-7a383c7e says its throttle and yaw are swapped in the saved calibration; bug-1005f726 says The World is OpenStreetMap's data; the feel notes and tunes say kept, no code fault. Afterwards (00:37:16Z) the board lists 0 open and 0 in progress.
 
 ### For the owner
 

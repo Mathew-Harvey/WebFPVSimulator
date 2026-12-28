@@ -50,6 +50,7 @@ const STAND_IN = `(() => {
       const { q } = JSON.parse(init.body);
       await wait(window.__slow || 0);
       if (window.__dead) throw new TypeError('no line');
+      if (q === '10 Test Street') return json({ places: [{ lat: 48.2, lon: 16.37, name: '10, Test Street, Old Town, Vienna, 1010, Austria' }] });
       return json({ places: [{ lat: q === 'pole' ? -90 : 48.2, lon: 16.37, name: q + ' place, Old Town, Austria' }] });
     }
     if (url.includes('land.json') && sessionStorage.getItem('noland')) throw new TypeError('no line');
@@ -120,6 +121,15 @@ try {
   await page.until("[...document.querySelectorAll('#found button b')].some((b) => b.textContent === 'pole place')", 5000);
   await ev("[...document.querySelectorAll('#found button')].find((b) => b.textContent.startsWith('pole place')).click(); 1");
   say(await ev('window.__world.pins.at(-1).home.lat') === -84, 'the pole is flown from the edge of the map, not from a street in Fremantle');
+
+  /* AN ADDRESS, which the search says with its number first and by itself */
+  await page.sleep(1200);
+  await type('10 Test Street');
+  await enter();
+  await page.until("document.querySelectorAll('#found button b').length > 0", 5000);
+  say((await rows())[0] === '10 Test Street', 'a house is called by its number and its street, not by its number', await rows());
+  await esc();
+  await esc();
 
   /* THE BOARD ASLEEP: the towns do not wait, and it is asked again */
   await go('/world.html?board=http://127.0.0.1:9&n=2');

@@ -90160,3 +90160,10 @@ Picture of the 1280 by 720 pause looked at.
 
 To main, 2026-12-28 09:49Z. The owner: "push all fixes and what not to web and steam main". Main fast forwarded to
 this branch (PR 337). `test` also holds e39b507 (The World's house numbers), another thread's, not carried here.
+## 2026-12-26 | The World | a house is called by its number and its street
+
+Found on the live site minutes after the release: "10 High Street, Fremantle" was found in the right place and named
+"10", because the search says a house's number first and by itself and the globe took what stood before the first
+comma. The number and the street are now read together. world-walk-check has a line for it that failed before
+("10") and passes. Latency: none, it is a name in a list. On `test`, not on main: the owner's word for main covered
+what was there before it.

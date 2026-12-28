@@ -787,7 +787,9 @@ async function start() {
       searched = true;
       $('#credit').textContent = creditOf();
       const rows = list.map((p) => {
-        const [first, ...rest] = String(p.name).split(', ');
+        const [front, ...rest] = String(p.name).split(', ');
+        /* a house is said as '10, High Street, ...', and '10' is no name */
+        const first = /^\d[\w/-]*$/.test(front) && rest.length ? `${front} ${rest.shift()}` : front;
         return row(first, rest.slice(-3).join(', '), () => {
           found.replaceChildren();
           stick({ lat: Number(p.lat), lon: Number(p.lon), name: first, where: rest.filter((w) => !/^[\d -]+$/.test(w)).slice(-2).join(', ') });

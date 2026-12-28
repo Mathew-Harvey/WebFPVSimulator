@@ -15048,10 +15048,17 @@ export class Ui {
     const quad = whoop ? 'whoop' : 'five inch';
     const stock = realPhysicsDefault(s.airframe);
     const tag = 'Laps flown this way post to the public board tagged Tuned.';
+    /* An airframe with a realistic weight of its own (the five inch's 1.3 g
+     * since 2026-12-28) is not flying its true weight, so it does not say
+     * it is. */
+    const heavier = (airframeById(s.airframe).realGravityBase ?? 1) > 1;
+    const weightWords = heavier
+      ? 'it flies a little heavier than its true weight, so a throttle chop drops the way pilots expect.'
+      : 'it flies at its true weight in real gravity.';
     return toggle(
       'Realistic physics',
       on
-        ? `On for the ${quad}, experimental: it flies at its true weight in real gravity. It turns more freely, the air pushes back on the props the way it does outdoors, wash hangs where you left it, the ground cushions a low hover, the pack sags on a punch, and in freestyle it runs down until you reset. Its turning, motors and pack are matched to flight logs from two real quads; the rest is worked out, not measured. Realistic laps keep a best lap of their own.${stock ? '' : ` ${tag}`} Turn it off to fly the ${quad} the way it always flew here. Changing it mid lap voids that lap.`
+        ? `On for the ${quad}, experimental: ${weightWords} It turns more freely, the air pushes back on the props the way it does outdoors, wash hangs where you left it, the ground cushions a low hover, the pack sags on a punch, and in freestyle it runs down until you reset. Its turning, motors and pack are matched to flight logs from two real quads; the rest is worked out, not measured. Realistic laps keep a best lap of their own.${stock ? '' : ` ${tag}`} Turn it off to fly the ${quad} the way it always flew here. Changing it mid lap voids that lap.`
         : `Off for the ${quad}: the flight it always had here. Turn it on for the experimental real world model: true weight and gravity, freer rotation, truer air on the props, wash that hangs where you left it, a ground cushion, and a pack that sags and runs down in freestyle.${stock ? ` ${tag}` : ''} Each quad keeps its own answer.`,
       on,
       (v) => { setRealPhysics(s, s.airframe, v); s.realPhysicsTold = true; },

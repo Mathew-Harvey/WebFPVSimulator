@@ -90136,3 +90136,9 @@ their own weights.
 
 Latency: none. One number in the gravity call and a table read when the keyboard hover is computed; the step itself
 is unchanged.
+
+Addendum, same day: the Realistic physics row said the quad "flies at its true weight in real gravity", which is no
+longer so on the five inch. An airframe with a realistic weight over one g now says it "flies a little heavier than
+its true weight, so a throttle chop drops the way pilots expect"; the whoop's words are unchanged. lint:i18n clean
+(the web build is English); the Steam build's nine languages will show the new sentence in English until its draft
+translations are made at the subtree pull. check:realrow all pass.

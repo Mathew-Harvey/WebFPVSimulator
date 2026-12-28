@@ -116,6 +116,20 @@ export const AIRFRAMES = [
      */
     gravityBase: 1.62,
     /*
+     * REALISTIC PHYSICS' WEIGHT, the owner's pick of 2026-12-28 06:18Z,
+     * "Heavier default, 1.3 g", on a player's review that the quads "feel
+     * like theyre on the moon". The switch flew one real g from 2026-11-14,
+     * and its hover matches the owner's blackbox logs, but at 20 percent
+     * stick it sank 8.4 m/s, where this airframe's classic plant sank 20.4,
+     * and a picture with no inner ear behind it reads that as floating.
+     * 1.3 sinks 15.4 and hovers at 31.0 percent of stick (flightcheck.js
+     * --real=239 --gravity=1.3). The slider still scales it, 60 to 140 of
+     * this, 0.78 to 1.82 g. The keyboard's hover tables for it are
+     * HOVER_5IN_REAL13 in configs/rates.js, measured at those stops. Without
+     * this key an airframe flies one g on the switch (gravityScaleFor).
+     */
+    realGravityBase: 1.3,
+    /*
      * The top of the Weight slider on this airframe, a slider value and not a
      * gravity. The module refuses a scale above 2.5 (sim_set_gravity in
      * src/native/sim.c), and 140 of 1.62 is 2.268, so the five inch gets the

@@ -90109,3 +90109,30 @@ a list that already scrolls. lint:i18n and lint:boot clean; no new English strin
 word so the nine languages keep it. Pictures of the pause and Settings looked at, 1280 by 720 and 1600 by 900.
 
 Latency: none. Menu rows and two CSS rules on the pause page; nothing in the flight loop or the input path.
+
+## 2026-12-28 | physics default | the five inch's Realistic weight is 1.3 g
+
+The owner's word, 2026-12-28 06:18Z, on a card asking "Make the five inch heavier by default to fix the moon feel?":
+"Heavier default, 1.3 g". The card said Realistic stays on, the five inch falls about twice as fast off a throttle chop,
+and times flown on it shift a little. This is the shell's gravity call and the keyboard's hover tables, not the
+plant's shape or the module's ABI: `sim_set_gravity` was already scaled by the Weight slider.
+
+What changed: `realGravityBase: 1.3` on the five inch in configs/airframes.js, read by `gravityScaleFor` (one g where an
+airframe names none, so the whoop is unchanged). The keyboard's realistic hover tables for the five inch,
+`HOVER_5IN_REAL13` and its two Motor power tables, measured again at the slider's stops, now 0.78, 1.3 and 1.82 g, with
+`flightcheck.js --real=239` at each cell and Motor power stop (27 runs). The best lap key carries the gravity
+(`g130`), so a pilot's 1 g realistic bests stay apart from the new ones.
+
+Measured: hover 31.0 percent of stick (26.6 at 1 g, 35.0 classic); at 20 percent stick 15.4 m/s down (8.4, 20.4).
+
+Checks: check:hoverline 43 of 43 (its 1 g "first cut" hold moved to the whoop, which still flies 1 g, with a new whoop
+Weight 75 row); check:realrow all pass, its five inch gravity read from the airframe (1.3, and 1.17 at Weight 90), and
+it fails on the base where gravity is 1; check:realism and check:tune all pass; `npm run verify` 18 of 18 with check 1
+skipped for want of emcc here.
+
+Steam: the repack's hangar quads read the five inch's realistic table at the same gravity and divided by one g, so the
+repack's own branch divides by the five inch's `realGravityBase` (its `claude/project-thread-og160m`). Hangar quads keep
+their own weights.
+
+Latency: none. One number in the gravity call and a table read when the keyboard hover is computed; the step itself
+is unchanged.

@@ -1119,8 +1119,11 @@ export function feelWeightLine(context = {}) {
 export function gravityScaleFor(weight, airframeId, real = false) {
   /* REALISTIC PHYSICS flies the true weight: the base is 1, one real g, and
    * the airframe's heavier world is left to the switch being off. The
-   * slider still scales it, from the same stops. See realPhysicsFor. */
-  const base = real ? 1 : airframeById(airframeId).gravityBase;
+   * slider still scales it, from the same stops. See realPhysicsFor.
+   * An airframe may name its own (realGravityBase in configs/airframes.js:
+   * the five inch's is 1.3 since 2026-12-28). */
+  const af = airframeById(airframeId);
+  const base = real ? (af.realGravityBase ?? 1) : af.gravityBase;
   return Math.round(base * (clampWeight(weight, airframeId) / 100) * 1000) / 1000;
 }
 /*

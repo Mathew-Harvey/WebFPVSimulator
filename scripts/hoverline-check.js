@@ -100,6 +100,11 @@ function check(name, ok, detail = '') {
 function gravityScale(weight, af) {
   return Math.round(airframeById(af).gravityBase * (weight / 100) * 1000) / 1000;
 }
+/* And with Realistic physics on: the airframe's realGravityBase, one g
+ * where it names none. */
+function realGravityScale(weight, af) {
+  return Math.round((airframeById(af).realGravityBase ?? 1) * (weight / 100) * 1000) / 1000;
+}
 
 /* A module as the shell seats it: the plant, the composed config, then the
  * Weight, Air grip and Motor power the run pushes, and a fresh 4.2 V cell. */
@@ -125,7 +130,7 @@ async function seat({ af = '5inch', weight = 100, rates = RATE_DEFAULTS, kv, d3 
   if (real && sim.e.sim_set_realism(real) !== SIM_OK) {
     throw new Error('sim_set_realism');
   }
-  if (sim.e.sim_set_gravity(real ? weight / 100 : gravityScale(weight, af)) !== SIM_OK) {
+  if (sim.e.sim_set_gravity(real ? realGravityScale(weight, af) : gravityScale(weight, af)) !== SIM_OK) {
     throw new Error('sim_set_gravity');
   }
   const stock = tuneDefaultsFor(af);
@@ -233,6 +238,7 @@ const REALISTIC = [
   { name: 'Weight 90, Motor power 110', weight: 90, kv: 110 },
   { name: 'Weight 100 under a cap of 75', weight: 100, cap: 75 },
   { name: 'the whoop with the switch on, Weight 100', af: 'whoop65', weight: 100 },
+  { name: 'the whoop with the switch on, Weight 75', af: 'whoop65', weight: 75 },
 ];
 for (const c of REALISTIC) {
   const af = c.af ?? '5inch';
@@ -243,10 +249,14 @@ for (const c of REALISTIC) {
   const table = hoverStickPercent(cap, af, c.weight, c.cell ?? 4.2, kv, true);
   check(`Realistic physics, ${c.name}: hover flown within a point of the figure the keys rest at`,
     Math.abs(got - table) <= 1, `flown ${got.toFixed(1)}, keys ${table.toFixed(1)}`);
-  if (c.weight === 75 && !c.cell) {
-    /* The bug held in place: the first cut's reading, restated. */
+  if (c.weight === 75 && !c.cell && af === 'whoop65') {
+    /* The bug held in place: the first cut's reading, restated. It was
+     * found on the five inch at one g; since 2026-12-28 the five inch flies
+     * 1.3 g on the switch and its Weight 75 lands near the classic table's
+     * light end by chance, so the hold is on the whoop, which still flies
+     * one g and reads the same realistic tables the five inch read then. */
     const was = hoverStickPercent(cap, af, c.weight / airframeById(af).gravityBase, 4.2, kv);
-    check('the first cut\'s figure at Weight 75, the classic table at the slider over the base, is over three points high (the bug held)',
+    check('the first cut\'s figure at Weight 75 on the whoop, the classic table at the slider over the base, is over three points high (the bug held)',
       was - got > 3, `flown ${got.toFixed(1)}, first cut ${was.toFixed(1)}`);
   }
 }

@@ -13,7 +13,7 @@
  * tests/lib/page.js, and one line below proves that force works):
  *
  *   - a returning five inch pilot who has said nothing boots on the model:
- *     the module holds the shell's mask, gravity is one real g, the best
+ *     the module holds the shell's mask, gravity is the five inch's realistic weight (1.3 g), the best
  *     lap is filed under `.real`, and the lap is NOT tagged Tuned, because
  *     this is the quad as it ships;
  *   - their first Fly is met by the explainer, once. Escape is "Got it" and
@@ -56,6 +56,13 @@ import { openPage } from '../tests/lib/page.js';
 /* As a namespace, so a shell without feelWeightLine fails its line below
  * rather than this import, and every other line still runs. */
 import * as shellUi from '../src/ui/ui.js';
+import { airframeById } from '../configs/airframes.js';
+
+/* The five inch's Realistic weight, from the airframe that owns it: 1.3 g
+ * since the owner's pick of 2026-12-28, one g before. The whoop names none
+ * and flies one g. */
+const FIVE_G = airframeById('5inch').realGravityBase ?? 1;
+const FIVE_G90 = Math.round(FIVE_G * 0.9 * 1000) / 1000;
 
 const { SETTINGS_KEY } = shellUi;
 /* The hover tables the keys fly on, the same way: a tree without
@@ -194,7 +201,7 @@ async function fiveInch(map) {
   try {
     const b = await page.evaluate(READ);
     check('a five inch pilot who has said nothing boots on the model', b.shell !== 0 && b.module === b.shell && (b.shell | PACK) === ALL, JSON.stringify(b));
-    check('at one real g', b.gravity === 1, String(b.gravity));
+    check('at the five inch\'s realistic weight', b.gravity === FIVE_G, String(b.gravity));
     check('with a best lap of its own', /\.real(\.t[0-9a-f]+)?$/.test(b.key), b.key);
     check('and not Tuned: it is the quad as it ships', b.tuned === false && b.forced === false);
     await reportSays(page, 'realistic');
@@ -300,16 +307,16 @@ async function fiveInch(map) {
      * (bug-01f0ca83) for a quad flown at 0.90. */
     check('clicking On finds the switch', await page.evaluate(click('On')) === 1);
     await page.evaluate('(() => { const ui = window.__ui; ui.settings.weight = 90; ui.onSettings(ui.settings); return 1; })()');
-    await page.until('window.__realism().gravity === 0.9', 10000).catch(() => {});
+    await page.until(`window.__realism().gravity === ${FIVE_G90}`, 10000).catch(() => {});
     await reportSays(page, 'realistic');
     await page.evaluate('(() => { const ui = window.__ui; ui.settings.weight = 100; ui.onSettings(ui.settings); return 1; })()');
-    await page.until('window.__realism().gravity === 1', 10000).catch(() => {});
+    await page.until(`window.__realism().gravity === ${FIVE_G}`, 10000).catch(() => {});
     await page.evaluate(click('Off'));
     await wait(300);
     check('clicking On finds the switch', await page.evaluate(click('On')) === 1);
     await wait(300);
     const on = await page.evaluate(READ);
-    check('On puts it all back', on.shell !== 0 && on.module === on.shell && on.gravity === 1 && on.key === b.key && on.tuned === false, JSON.stringify(on));
+    check('On puts it all back', on.shell !== 0 && on.module === on.shell && on.gravity === FIVE_G && on.key === b.key && on.tuned === false, JSON.stringify(on));
     return f.mode;
   } finally {
     await page.close();
@@ -366,7 +373,7 @@ async function firstVisit() {
   const page = await boot('built', '5inch', { fresh: true });
   try {
     const b = await page.evaluate(READ);
-    check('a new pilot on the five inch boots on the model', b.craft !== '5inch' || (b.shell !== 0 && b.gravity === 1), JSON.stringify(b));
+    check('a new pilot on the five inch boots on the model', b.craft !== '5inch' || (b.shell !== 0 && b.gravity === FIVE_G), JSON.stringify(b));
     await page.evaluate(FLY);
     await wait(1000);
     const d = await page.evaluate(DIALOG);

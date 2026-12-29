@@ -837,7 +837,7 @@ export function createCareer(shell) {
         return null;
       case 'combo':
         if (d === 'short') {
-          return { text: `That combo banked ${cur.state.best} long. Keep the next thing coming before it banks.`, tone: 'info' };
+          return { text: `That combo banked ${cur.state.last} long. Keep the next thing coming before it banks.`, tone: 'info' };
         }
         if (d === 'need') {
           return { text: 'Long enough, but it was missing one. Read the objective again.', tone: 'info' };

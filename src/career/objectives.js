@@ -227,6 +227,22 @@ function faceMiss(o, f) {
   return 'outside';
 }
 
+/*
+ * A combo objective's whole, and what one banked combo had of it (the combo
+ * judge below says why): one for each kind `need` names, once each, and the
+ * rest of the length up to `links` for anything at all. A combo of a Flip
+ * and a Roll against "a gap and a trick" has the trick and nothing else,
+ * because the second trick is not the gap.
+ */
+const comboNeed = (o) => [...new Set(o.need || [])];
+const comboWants = (o) => Math.max(1, o.links ?? 1, comboNeed(o).length);
+function comboHad(o, names, kinds) {
+  const need = comboNeed(o);
+  const hits = need.filter((k) => kinds.includes(k)).length;
+  const free = comboWants(o) - need.length;
+  return hits + Math.min(Math.max(0, names.length - hits), free);
+}
+
 const JUDGES = {
   /* takeoff { minHeight = 0.5 }: off the ground and climbing. */
   takeoff: {
@@ -833,11 +849,29 @@ const JUDGES = {
    * least `links` things in it, and with `need`, every kind named there in
    * it ('trick', 'gap', 'skim', 'thread', 'under'). A combo lost to a crash
    * is a bail, not a bank, so it never counts.
+   *
+   * THE BAR IS WHAT THE OBJECTIVE ASKS FOR, NOT HOW LONG THE COMBO WAS
+   * (bug-8ca5dd72, 2026-12-28: "I got all the combos correct and the bar is
+   * full.. But not Completion"). It was the best combo's length over
+   * `links`, so on Gap to Trick (links 2, need gap and trick) any two
+   * things banked together, a Thread and a Flip, two skims, filled it to
+   * 99 per cent with the lesson no nearer done, and from then on it could
+   * not say anything. A Thread pops on the HUD as it is flown through an
+   * opening, and a pilot reads it as a gap; only a named gap is 'gap'. Now
+   * a banked combo is worth one for each kind `need` names that was in it
+   * and one for each other thing in it up to the length asked for
+   * (comboHad), so a Thread and a Flip is half of Gap to Trick and only a
+   * gap and a trick is all of it. A lesson with no `need` reads exactly as
+   * it did: its length over `links`.
+   *
+   * `last` is how long the combo that banked last was, which is the one
+   * `detail` is about: the coach's "banked N long" line quotes it. It quoted
+   * `best`, so a lone Roll after a two thing combo was called two long.
    */
   combo: {
-    start: () => ({ best: 0 }),
+    start: () => ({ best: 0, had: 0, last: 0 }),
     frame(s, o) {
-      s.progress = s.done ? 1 : Math.min(0.99, s.best / Math.max(1, o.links ?? 1));
+      s.progress = s.done ? 1 : Math.min(0.99, s.had / comboWants(o));
     },
     counter(s, o, e) {
       if (e.kind !== 'bank') {
@@ -846,6 +880,8 @@ const JUDGES = {
       const names = Array.isArray(e.names) ? e.names : [];
       const kinds = Array.isArray(e.kinds) ? e.kinds : [];
       s.best = Math.max(s.best, names.length);
+      s.last = names.length;
+      s.had = Math.max(s.had, comboHad(o, names, kinds));
       const long = names.length >= (o.links ?? 1);
       const has = !o.need || o.need.every((k) => kinds.includes(k));
       s.detail = long && !has ? 'need' : (!long ? 'short' : '');

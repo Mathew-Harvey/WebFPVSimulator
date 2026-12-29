@@ -23,10 +23,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { createRun, matchesNeed, medalFor } from '../../src/career/objectives.js';
 import { docToWorld, crossesDisc, attitude, v3 } from '../../src/career/geometry.js';
 import { lessonById } from '../../src/career/curriculum.js';
+import { Counter } from '../../src/game/score.js';
 
 const W = 160;
 const D = 160;
@@ -541,6 +543,75 @@ test('combo: one banked combo long enough, with every kind it needs', () => {
   hover(three, 200, 50, [80, 30, 3], { height: 3 });
   assert.equal(three.status().current.detail, 'short');
   assert.equal(three.status().current.state.best, 2);
+});
+
+/*
+ * THE BAR FILLS ONLY FOR WHAT THE OBJECTIVE ASKS (bug-8ca5dd72, 2026-12-28,
+ * Gap to Trick: "I got all the combos correct and the bar is full.. But not
+ * Completion"). The report's run was flying with the bar at 0.99 and the
+ * last combo short. The bar was the best combo's LENGTH, so any two things
+ * banked together filled it, and a Thread through an opening, which a pilot
+ * reads as a gap, is not a named gap. Fed here by the game's own Counter
+ * (src/game/score.js), so the kinds are the ones a flight banks.
+ */
+test('combo: the bar is what Gap to Trick asks for, not how long the combo was', () => {
+  const run = createRun(lessonById('ln-2'), { W, D });
+  let t = hover(run, 0, 200, [80, 30, 3], { height: 3 });
+  const score = new Counter({ timed: false, tricks: true });
+  const bank = (ms) => {
+    score.tick(ms);
+    const ev = score.drainEvents() || [];
+    run.counter(ev);
+    t = hover(run, t, 50, [80, 30, 3], { height: 3 });
+    return ev.filter((e) => e.kind === 'bank').map((e) => e.kinds);
+  };
+  /* A Thread and a Flip: two things, linked, and no gap among them. */
+  score.closeCall({ kind: 'thread', name: 'Thread', value: 300, clearance: 0.4, paidStep: 1000 });
+  score.land({ name: 'Flip', execution: 'CLEAN', endMs: 2000 });
+  assert.deepEqual(bank(5100), [['thread', 'trick']]);
+  let cur = run.status().current;
+  assert.equal(run.status().phase, 'flying');
+  assert.equal(cur.detail, 'need');
+  assert.equal(cur.progress, 0.5, 'a trick and no gap is half of a gap and a trick, not a full bar');
+  /* Two tricks: the second is not the gap either. */
+  score.land({ name: 'Flip', execution: 'CLEAN', endMs: 7000 });
+  score.land({ name: 'Roll', execution: 'CLEAN', endMs: 8000 });
+  assert.deepEqual(bank(11100), [['trick', 'trick']]);
+  assert.equal(run.status().current.progress, 0.5);
+  /* A lone Roll: the coach is told how long THAT combo was. */
+  score.land({ name: 'Roll', execution: 'CLEAN', endMs: 13000 });
+  assert.deepEqual(bank(16100), [['trick']]);
+  cur = run.status().current;
+  assert.equal(cur.detail, 'short');
+  assert.equal(cur.state.last, 1, 'the combo that banked last was one long');
+  assert.equal(cur.state.best, 2);
+  const coach = readFileSync(new URL('../../src/career/controller.js', import.meta.url), 'utf8');
+  assert.match(coach, /That combo banked \$\{cur\.state\.last\} long\./, 'the coach quotes the combo that banked, not the best one');
+  assert.equal(cur.progress, 0.5, 'a short combo takes nothing off the bar');
+  /* A named gap and a trick: done. */
+  score.gap('BILLBOARD GAP', 250, 20000, 'BILLBOARD GAP');
+  score.land({ name: 'Flip', execution: 'CLEAN', endMs: 21200 });
+  assert.deepEqual(bank(24300), [['gap', 'trick']]);
+  assert.equal(run.status().phase, 'complete');
+  /* A gap on its own is half as well, and the bar never reads full until
+   * the lesson is done. */
+  const half = createRun(lessonById('ln-2'), { W, D });
+  hover(half, 0, 200, [80, 30, 3], { height: 3 });
+  half.counter([{ kind: 'bank', points: 250, names: ['BILLBOARD GAP'], kinds: ['gap'] }]);
+  hover(half, 300, 50, [80, 30, 3], { height: 3 });
+  assert.equal(half.status().current.progress, 0.5);
+  half.counter([{ kind: 'bank', points: 900, names: ['FOOTBRIDGE', 'Wall skim', 'Low pass'], kinds: ['gap', 'skim', 'lowpass'] }]);
+  hover(half, 400, 50, [80, 30, 3], { height: 3 });
+  assert.equal(half.status().current.progress, 0.5, 'more things are not the trick');
+  /* A lesson with no `need` reads as it did: its length over `links`. */
+  const three = createRun(lessonById('ln-1'), { W, D });
+  hover(three, 0, 200, [80, 30, 3], { height: 3 });
+  three.counter([{ kind: 'bank', points: 300, names: ['A', 'B'], kinds: ['skim', 'gap'] }]);
+  hover(three, 300, 50, [80, 30, 3], { height: 3 });
+  assert.equal(three.status().current.progress, 2 / 3);
+  three.counter([{ kind: 'bank', points: 300, names: ['A', 'B', 'C', 'D'], kinds: ['skim', 'gap', 'trick', 'trick'] }]);
+  hover(three, 400, 50, [80, 30, 3], { height: 3 });
+  assert.equal(three.status().phase, 'complete');
 });
 
 test('the counter is heard only while flying, and only by a judge that listens', () => {

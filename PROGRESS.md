@@ -90220,3 +90220,10 @@ World's house numbers (e39b507, merged from `test`), check:world-walk.
 - Close the 17 tickets (or let the next run do it), bug-8ca5dd72 as `fixed` once main has b1f1ac8.
 - The bike in The World has been asked for (bug-909acd29). Not built.
 - No verification scale was picked by the owner for this turn. Not flown by a person.
+
+### 2026-12-29, later: to web main and Steam main on the owner's word
+
+- The owner, 2026-12-29: "Push to main for web and steam". Main fetched again (still 927aa6a) and fast forwarded to 3393766 at 00:22Z, nothing forced. This replaces "Main: not pushed" above.
+- Live check: https://webfpv.org/sim/ served 3393766's src/career/objectives.js, src/career/controller.js, src/game/score.js, src/main.js and index.html byte for byte by 00:23:57Z, page Last-Modified 00:23:28Z. A fresh headless Chromium booted it to `__shellReady` in 21.1 s with no page error and no console error, and the live judge read 0.5 for a Thread and a Flip on Gap to Trick and completed on a named gap and a Flip.
+- The Steam game: one subtree pull, 927aa6a to 3393766, no conflict, Steam main fast forwarded c6fd854 to c02b22e. Its required checks passed on that tree (`npm test` 544 of 544, `test:crlf`, `lint:dashes`, `lint:steamworks`, `stage.js --check`, and the fix's own test file 30 of 30). `check:career` in its `game/` fails one test there, before the pull and after: career-laps.test.js wants "UTT Track 1" where the Steam edition says "RaceGOW5 Track 1" on purpose. It waits for Update Steam on the owner's PC.
+- The board: still not closed, 17 open. The owner's word covered main only, and the closing was refused in this session, so it is asked for in the report.

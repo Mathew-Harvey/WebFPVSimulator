@@ -90203,3 +90203,20 @@ World's house numbers (e39b507, merged from `test`), check:world-walk.
 - Also on that worktree: `check:careerui` (headless Chromium through the career's faces and two lesson flights, the controller loaded in the page) 209 passed, 0 failed, no uncaught error or console error, 120 s.
 - Not run: `npm run verify`, because nothing here is the physics, the plant, the module ABI or the build. `node scripts/shots.js`, because the only thing drawn that changes is the width of one bar. Not flown by a person.
 - In the Steam game: the repack's `game/src/career/objectives.js`, `controller.js`, `curriculum.js` and `src/game/score.js` are main 927aa6a's byte for byte (its main c6fd854, "the simulator's main 927aa6a, to Steam main"). The new test copied into its `game/tests/career/` (then put back, nothing committed) fails there as on main (expected 0.5, actual 0.99), so the bug is on Steam too. By the rule of 2026-12-03 it goes over by the repack's subtree pull once the fix is on main here.
+
+### Main: not pushed, the push was refused here
+
+- Every condition of the standing rule of 2026-11-10 held: reproduced on main 927aa6a in Node with the lesson's own objective and the game's own Counter; the fix is the cause, the bar's sum, not a symptom; the new test in `check:career` fails on the base and passes with the fix; every check for what it touches passes on a clean worktree of b1f1ac8 (above), and 57e5aba on top of it adds only this record; production served main 927aa6a byte for byte, and main fetched again just before the push was still 927aa6a, the branch's base, so it was a fast forward. Not the physics model's shape, the module ABI or the build.
+- The push of 57e5aba to main (00:20Z) was refused by this session's permission check (auto mode, "Destructive or Unwanted Actions"), as on 2026-12-26, and was not tried again or worked round. The fix stays on `claude/awesome-ramanujan-54r9if` for the owner: a fast forward of main to it is all that is left, then the live check (https://webfpv.org/sim/ serving this src/career/objectives.js, a boot with no page error), then the Steam repack's subtree pull.
+
+### The board, by the standing rule of 2026-11-07: not closed, refused here
+
+- Read again before closing (00:20:40Z): 17 open, the 17 above, none filed since the triage began; 0 in progress.
+- Closing all 17 as `wontfix` (nothing is on main) through `POST /board/api/bugs/:id` was refused by the same permission check, before any request went out; at 00:21:01Z the board still lists 17 open. Not tried again or worked round. The resolutions that were to be sent: bug-8ca5dd72, reproduced, a Thread is not a named gap, the fix b1f1ac8 on a branch and not live; bug-909acd29, a feature request; bug-3df23c7f, radio or browser side, Chrome on Android's four axis fallback; the feel notes and the tunes, kept, no code defect.
+
+### For the owner
+
+- Fast forward main to `claude/awesome-ramanujan-54r9if` (b1f1ac8 and this record), then the live check and the Steam repack's subtree pull. Until then a pilot on Gap to Trick can still see a full bar after a Thread and a Flip.
+- Close the 17 tickets (or let the next run do it), bug-8ca5dd72 as `fixed` once main has b1f1ac8.
+- The bike in The World has been asked for (bug-909acd29). Not built.
+- No verification scale was picked by the owner for this turn. Not flown by a person.

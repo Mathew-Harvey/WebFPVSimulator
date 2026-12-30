@@ -820,6 +820,50 @@ function androidGuessMap() {
 }
 
 /*
+ * A THUMB STICK GAMEPAD IN THAT LAYOUT IS STILL A GAMEPAD, and its sticks
+ * are on the standard layout's axes.
+ *
+ * The table above is a radio's: it is what Android's rule does to channels
+ * sent on X, Y, Z, Rx, Ry and Rz. A gamepad sends its two sticks on X and Y
+ * and on Z and Rz, the right stick's pair, and has no Rx or Ry, so the same
+ * rule puts its right stick on axes 2 and 3 and leaves its triggers or its
+ * hat on 4 and 5. That is the Standard Gamepad layout's four stick axes to
+ * the slot, and the radio table read through it flies pitch and roll on the
+ * left stick, yaw on the right one's horizontal and the throttle from axis
+ * 4, a trigger nobody is pulling, which rests at nought: half throttle, so
+ * the quad climbs whatever the pilot does. bug-6f89b57f, "SHANWAN Android
+ * Gamepad (Vendor: 0079 Product: 181c)", six axes, no mapping, Chrome on
+ * Android: "Inverter comands ... always fly upward", its throttle at 0.5
+ * for the whole 44 seconds and the stick check calling it dead.
+ *
+ * Every other thumb stick pad the board has seen in this layout says the
+ * same thing through the wizard: "Gamepad Consumer Control" (bug-db1e1c9d,
+ * bug-de166a8f) and "GameSir-Tegenaria Lite" (bug-54844314), six axes each,
+ * all three calibrated by their pilots onto axes 0 to 3 in the standard
+ * layout's order for their stick mode. Every radio it has seen in this
+ * layout says Joystick (EdgeTX, OpenTX, ExpressLRS, TBS) and fits the
+ * radio table. So a pad that names itself a gamepad, and not a radio, flies
+ * the standard layout in the pilot's stick mode, as a standard pad does.
+ * By name, because nothing else in the layout tells the two apart before
+ * the pilot has moved anything, and the name is the one thing both kinds
+ * have always said truthfully. GameSir makes nothing but gamepads.
+ * "Unknown Gamepad" is a desktop Chrome's placeholder for a device that
+ * sent no name, and on the board it was an ExpressLRS radio as often as
+ * not, so it is not a name and proves nothing either way.
+ *
+ * Only the guess: a pilot's own map is still theirs, and a pad that is a
+ * radio after all still meets every check the standard guess gets, the one
+ * that notices a stick parked off centre (noteStandardParked) included.
+ */
+const GAMEPAD_NAME = /gamepad|gamesir/i;
+const PLACEHOLDER_NAME = /\bunknown gamepad\b/i;
+
+function namedGamepad(gp) {
+  const id = String((gp && gp.id) || '');
+  return Boolean(gp) && GAMEPAD_NAME.test(id) && !PLACEHOLDER_NAME.test(id) && !namedRadio(gp);
+}
+
+/*
  * WHICH CHANNELS ARE BACKWARDS, AND WHY THIS HAD TO EXIST.
  *
  * The wizard works out a channel's direction from the direction the pilot
@@ -2031,6 +2075,15 @@ export function normalisePadThrottle(id) {
 const KEY_LIFTOFF = 0.25;
 
 /*
+ * HOW FAR A PAD'S OWN THROTTLE HAS TO MOVE to take the collective back from
+ * keys that stay put, as throttle from nought to one. See keysOverPadThrottle.
+ * Two percent of the travel: above the jitter of the coarsest pad on the
+ * board (an eight bit axis steps 0.4 percent of a throttle, and wanders a
+ * step or two), and under anything a hand does on purpose.
+ */
+const KEY_PAD_TAKEBACK = 0.02;
+
+/*
  * HOLD TIME TO TRAVEL, for the throttle that stays put.
  *
  * analogMag above is a POSITION, which is right for a key that springs back:
@@ -2109,6 +2162,10 @@ export class InputManager {
      * harness poke via __stick is left alone instead of sprung. */
     this.kbAir = false;
     this.kbThrFromKeys = false;
+    /* With a pad plugged in and keys that stay put: the pad's own throttle
+     * when the keys last held the collective, or null when the pad has it.
+     * See keysOverPadThrottle. */
+    this.kbThrOverPad = null;
     /* While launch control is holding on the pad, rest is idle, never hover,
      * so a W tap cannot spring to hover and fire the launch. */
     this.forcePadRest = false;
@@ -3409,8 +3466,10 @@ export class InputManager {
       && !(radio && isStandardGuess(own));
     if (!standard && !own.stored && this.androidChrome && androidExtraAxesPad(gp)) {
       /* Chrome on Android's newer layout for a pad it does not know. Only
-       * on the guess: a pilot's own map is theirs. See androidExtraAxesPad. */
-      return 'android';
+       * on the guess: a pilot's own map is theirs. See androidExtraAxesPad,
+       * and namedGamepad for a thumb stick pad, whose sticks that layout
+       * puts where the standard one does. */
+      return namedGamepad(gp) ? `standard${this.stickMode}` : 'android';
     }
     if (mine || !standard) {
       return 'own';
@@ -5421,6 +5480,44 @@ export class InputManager {
   }
 
   /*
+   * THE THROTTLE KEYS OVER A PAD, and keys that stay put stay put there too.
+   *
+   * With a pad plugged in the pad is the stick source and a held key lays
+   * itself over its channel. That is right for the sprung channels, whose
+   * keys spring back anyway, and it was right for a throttle that springs.
+   * But the throttle went back to the pad's the instant its key was let go,
+   * whatever the Keyboard throttle row said, so Stays put sprang back to the
+   * pad's throttle, which on a pad nobody is touching is the bottom.
+   * bug-3230c981, Firefox on Windows with an idle "0e8f-0003-Unknown
+   * Gamepad" plugged in and the keys flying: "I changed the setting so
+   * keyboard stayed put, to mirror a real radio. It keeps going back". The
+   * pad's timestamp never moved in 254 seconds of flight.
+   *
+   * So when the keys stay put (Stays put, or 3D, where the keys hold
+   * whichever the row says: applyKeyboardCollective), the collective the
+   * keys left is the throttle until the pad's own throttle moves, by
+   * KEY_PAD_TAKEBACK from where it was when the keys last held it. Then the
+   * pad has it again, which is what a pilot moving a radio's throttle
+   * means. The last hand to move the throttle has it. Springs back is
+   * unchanged: let go, and the pad has it at once. A reset gives the pad
+   * its throttle back (resetKeyboardSticks), and so does anything else
+   * taking the sticks (poll).
+   */
+  keysOverPadThrottle(pad, keys) {
+    const stays = this.keyThrottle === 'hold' || Boolean(this.mode3d);
+    if (this.keys.has(this.throttleKeys.up) || this.keys.has(this.throttleKeys.down)) {
+      this.kbThrOverPad = stays ? pad : null;
+      return keys;
+    }
+    if (stays && this.kbThrOverPad !== null && Math.abs(pad - this.kbThrOverPad) < KEY_PAD_TAKEBACK) {
+      return this.kb.throttle;
+    }
+    this.kbThrOverPad = null;
+    this.kb.throttle = pad;
+    return pad;
+  }
+
+  /*
    * What the throttle keys do when let go, from Settings. The collective
    * stays where it is across the change, the same promise setStickMode
    * makes. Coming back to 'hover' in the air re-arms the rest at hover, or
@@ -5554,6 +5651,7 @@ export class InputManager {
     this.kb.throttle = this.mode3d ? 0.5 : 0;
     this.kbAir = false;
     this.kbThrFromKeys = false;
+    this.kbThrOverPad = null;
     this.forcePadRest = false;
     this.kbHoldMs = { roll: 0, pitch: 0, yaw: 0, w: 0, s: 0 };
     this.kbHoldDir = { roll: 0, pitch: 0, yaw: 0 };
@@ -5762,6 +5860,9 @@ export class InputManager {
       this.rateWindowMs = 0;
     }
     let next;
+    /* Whether this poll read the pad, so keys that held its throttle hand
+     * it back the moment anything else has the sticks. */
+    let padRead = false;
     if (this.harnessChannels) {
       /* The harness override, above everything: a capture wrote a stick
        * and means it. Mirrored into kb.throttle so releasing the override
@@ -5800,18 +5901,16 @@ export class InputManager {
       }
       this.source = this.mapUsable() ? 'a radio' : 'a radio whose stick order is a guess';
       /* Keyboard still works while a pad is plugged in: any held stick
-       * key overrides that channel. */
+       * key overrides that channel, and the throttle keys more than that
+       * when they stay put (keysOverPadThrottle). */
       const kb = this.readKeyboard(dtMs, false);
       for (const ch of ['roll', 'pitch', 'yaw']) {
         if (kb[ch] !== 0) {
           next[ch] = kb[ch];
         }
       }
-      if (this.keys.has(this.throttleKeys.up) || this.keys.has(this.throttleKeys.down)) {
-        next.throttle = kb.throttle;
-      } else {
-        this.kb.throttle = next.throttle;
-      }
+      next.throttle = this.keysOverPadThrottle(next.throttle, kb.throttle);
+      padRead = true;
     } else if (this.hand !== 'keys' && this.touchSource && this.touchSource.active()) {
       /* The thumbs. Sample every poll, not only on events, because the
        * spring back to centre is time, not touches, and the sticky
@@ -5822,6 +5921,9 @@ export class InputManager {
     } else {
       next = this.readKeyboard(dtMs, true);
       this.source = 'the keyboard';
+    }
+    if (!padRead) {
+      this.kbThrOverPad = null;
     }
     if (this.flying) {
       this.noteFlightTravel(next, dtMs);

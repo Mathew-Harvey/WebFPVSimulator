@@ -1599,6 +1599,115 @@ section('the keyboard throttle: switching back to the spring');
   check('on the ground, it goes to idle', im.channels.throttle === 0, String(im.channels.throttle));
 }
 
+/*
+ * bug-3230c981, "Throttle not staying put for keyboard": "I changed the
+ * setting so keyboard stayed put, to mirror a real radio. It keeps going back
+ * to -1,0." Firefox on Windows with a "0e8f-0003-Unknown Gamepad" plugged in,
+ * ten axes, a hat resting at 3.29, calibrated once with its throttle on axis
+ * 1, and the keys flying it: the pad's timestamp never moved in 254 seconds.
+ * With a pad plugged in the pad is the stick source and a throttle key only
+ * laid itself over it while held, so Stays put went back to the pad's
+ * throttle, the bottom, the moment W was let go. keysOverPadThrottle in
+ * src/input/input.js.
+ */
+section('keys that stay put stay put over a pad plugged in (bug-3230c981)');
+{
+  const idlePad = () => makePad([0, 0, 0, 0, 0, 0, 0, 0, 0, 3.29], 12, '0e8f-0003-Unknown Gamepad');
+  /* The ticket's map, axes and all, with a throttle that reads the bottom at
+   * the axis's rest as the ticket's did. */
+  const ticketMap = () => {
+    const storage = memoryStorage();
+    storage.setItem('webfpv_stick_map_v1', JSON.stringify({
+      roll: { axis: 5, center: 0, pos: 1, neg: -1 },
+      pitch: { axis: 2, center: 0, pos: 1, neg: -1 },
+      yaw: { axis: 0, center: 0, pos: 1, neg: -1 },
+      throttle: { axis: 1, low: 0, high: 1 },
+    }));
+    return storage;
+  };
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  const rigFor = (mode) => {
+    const rig = new Rig(idlePad(), ticketMap());
+    rig.im.setKeyThrottle(mode);
+    rig.run(100);
+    return rig;
+  };
+  {
+    const rig = rigFor('hold');
+    const im = rig.im;
+    check('the ticket\'s pad flies as a radio and reads the bottom at rest',
+      im.source === 'a radio' && im.channels.throttle === 0, `${im.source} ${im.channels.throttle}`);
+    im.keys.add('KeyW'); rig.run(800);
+    const up = im.channels.throttle;
+    im.keys.delete('KeyW'); rig.run(1000);
+    check('Stays put over a pad: W let go leaves the throttle where W left it, not at the pad\'s bottom',
+      up > 0.5 && im.channels.throttle === up, `${up} -> ${im.channels.throttle}`);
+    rig.run(5000);
+    check('and five seconds on it is still there', im.channels.throttle === up, String(im.channels.throttle));
+    im.keys.add('KeyS'); rig.run(300);
+    const down = im.channels.throttle;
+    im.keys.delete('KeyS'); rig.run(500);
+    check('S brings it down and it stays there too', down < up && down > 0 && im.channels.throttle === down,
+      `${down} -> ${im.channels.throttle}`);
+    rig.ax(1, 0.01); rig.run(200);
+    check('a pad\'s throttle wandering a percent does not take it back', im.channels.throttle === down,
+      String(im.channels.throttle));
+    rig.ax(1, 0.4); rig.run(100);
+    check('the pad\'s own throttle moved: the pad has it again', near(im.channels.throttle, 0.4),
+      String(im.channels.throttle));
+    rig.ax(1, 0.2); rig.run(100);
+    check('and follows it from there', near(im.channels.throttle, 0.2), String(im.channels.throttle));
+    im.keys.add('KeyW'); rig.run(300);
+    im.keys.delete('KeyW'); rig.run(100);
+    const again = im.channels.throttle;
+    im.resetKeyboardSticks(); rig.run(100);
+    check('a reset gives the pad its throttle back', again > 0.2 && near(im.channels.throttle, 0.2),
+      `${again} -> ${im.channels.throttle}`);
+  }
+  {
+    const rig = rigFor('hover');
+    const im = rig.im;
+    im.keys.add('KeyW'); rig.run(800);
+    const up = im.channels.throttle;
+    im.keys.delete('KeyW'); rig.step();
+    check('Springs back over a pad is unchanged: let go, the pad has the throttle at once',
+      up > 0.5 && im.channels.throttle === 0, `${up} -> ${im.channels.throttle}`);
+  }
+  {
+    const rig = rigFor('hold');
+    const im = rig.im;
+    im.keys.add('KeyW'); rig.run(800);
+    im.keys.delete('KeyW'); rig.run(100);
+    im.setKeyThrottle('hover'); rig.step();
+    check('changing the row to Springs back hands the pad its throttle on the next poll',
+      im.channels.throttle === 0, String(im.channels.throttle));
+  }
+  {
+    /* 3D: the keys stay put whichever the row says (applyKeyboardCollective),
+     * so over a pad they do as well. */
+    const rig = rigFor('hover');
+    const im = rig.im;
+    im.set3d(true);
+    rig.run(50);
+    im.keys.add('KeyW'); rig.run(800);
+    const up = im.channels.throttle;
+    im.keys.delete('KeyW'); rig.run(1000);
+    check('in 3D over a pad, W let go leaves the throttle too', up > 0.5 && im.channels.throttle === up,
+      `${up} -> ${im.channels.throttle}`);
+  }
+  {
+    /* Anything else taking the sticks takes the keys' hold with it. */
+    const rig = rigFor('hold');
+    const im = rig.im;
+    im.keys.add('KeyW'); rig.run(800);
+    im.keys.delete('KeyW'); rig.run(100);
+    im.harnessChannels = { roll: 0, pitch: 0, yaw: 0, throttle: 0.3 }; rig.step();
+    im.harnessChannels = null; rig.step();
+    check('a harness override in between hands the throttle back to the pad',
+      im.channels.throttle === 0, String(im.channels.throttle));
+  }
+}
+
 /* A crash recovery sets the craft down on a flat surface through the same
  * reset R uses, so the keys come back exactly as R leaves them: at idle,
  * with the airborne latch off, so letting go cannot spring a parked quad
@@ -2411,6 +2520,134 @@ section('Chrome on Android with the extra axes mapping: yaw on axis 2, throttle 
     rig.step();
     check('the Steam game\'s own shell on Linux, a Steam Deck\'s touch screen included, is never a phone',
       rig.im.androidChrome === false && rig.im.mapReport().guess === 'aetr', JSON.stringify(rig.im.mapReport()));
+  }
+}
+
+/*
+ * bug-6f89b57f, "Inverter comands with Nintendo switch pro controller.always
+ * fly upward": "SHANWAN Android Gamepad (Vendor: 0079 Product: 181c)", no
+ * mapping, six axes, Chrome on Android, flown on the radio table above:
+ * pitch and roll on the left stick, yaw on the right one's horizontal, the
+ * throttle read from axis 4, which on a gamepad is a trigger or a hat at
+ * nought, so half throttle for all 44 seconds and the stick check calling it
+ * dead, with axis 3, the right stick's vertical, moving end to end and read
+ * by nothing. Android's rule puts a gamepad's sticks on 0 to 3 in the
+ * standard order, and the three other thumb stick pads the board has seen in
+ * this layout were calibrated there by their pilots, each in its stick mode.
+ * namedGamepad in src/input/input.js.
+ */
+section('a thumb stick gamepad in Chrome on Android\'s extra axes layout flies the standard layout (bug-6f89b57f)');
+{
+  const shanwan = (axes = [0, 0, 0, 0, 0, 0]) => makePad(axes, 17, 'SHANWAN Android Gamepad (Vendor: 0079 Product: 181c)');
+  const phone = (pad, mode = 2, storage) => {
+    const rig = new Rig(pad, storage);
+    rig.im.androidChrome = true;
+    rig.im.setStickMode(mode);
+    rig.step();
+    return rig;
+  };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  {
+    const rig = phone(shanwan());
+    const im = rig.im;
+    const rep = im.mapReport();
+    check('bug-6f89b57f: the ticket\'s pad is read as a standard gamepad, not as a radio',
+      rep.map === 'standard' && rep.guess === 'standard'
+      && same(rep.axes, { roll: 2, pitch: 3, yaw: 0, throttle: 1 }) && rep.usable === true, JSON.stringify(rep));
+    check('bug-6f89b57f: hands off, no throttle, where the radio table read half throttle from a trigger',
+      im.channels.throttle === 0 && im.channels.pitch === 0 && im.channels.roll === 0, JSON.stringify(im.channels));
+    check('bug-6f89b57f: and the source line says so', im.source === 'a radio', im.source);
+    rig.ax(1, -1); rig.step();
+    check('bug-6f89b57f: left stick up is the throttle, and pitches nothing',
+      im.channels.throttle === 1 && im.channels.pitch === 0, JSON.stringify(im.channels));
+    rig.ax(1, 0); rig.ax(3, -1); rig.step();
+    check('bug-6f89b57f: right stick up, axis 3, is pitch', im.channels.pitch === -1 && im.channels.throttle === 0,
+      JSON.stringify(im.channels));
+    rig.ax(3, 0); rig.ax(2, 1); rig.step();
+    check('bug-6f89b57f: right stick right is roll, not yaw', im.channels.roll === 1 && im.channels.yaw === 0,
+      JSON.stringify(im.channels));
+    rig.ax(2, 0); rig.ax(0, 1); rig.step();
+    check('bug-6f89b57f: left stick right is yaw, not roll', im.channels.yaw === 1 && im.channels.roll === 0,
+      JSON.stringify(im.channels));
+  }
+  {
+    /* In every stick mode, the same moves fly the same channels as an Xbox
+     * pad that Chrome knows, which is the whole claim. */
+    const moves = [[0, 1], [1, -1], [2, 1], [3, -1], [3, 1], [1, 1]];
+    const fly = (pad, android, mode) => {
+      const rig = new Rig(pad);
+      rig.im.androidChrome = android;
+      rig.im.setStickMode(mode);
+      rig.step();
+      return moves.map(([i, v]) => {
+        pad.axes.fill(0);
+        rig.ax(i, v); rig.step();
+        return JSON.stringify(rig.im.channels);
+      });
+    };
+    const differ = [];
+    for (const mode of STICK_MODES) {
+      const xbox = fly({ ...makePad([0, 0, 0, 0], 17, 'Xbox 360 Controller (XInput STANDARD GAMEPAD)'), mapping: 'standard' }, false, mode);
+      const pad = fly(shanwan(), true, mode);
+      if (!same(xbox, pad)) {
+        differ.push({ mode, xbox, pad });
+      }
+    }
+    check('bug-6f89b57f: in all four stick modes it flies exactly as a standard Xbox pad does', differ.length === 0,
+      JSON.stringify(differ));
+  }
+  {
+    /* The other thumb stick pads in this layout on the board, and the map
+     * each pilot's own calibration came to. */
+    const seen = [
+      ['bug-db1e1c9d', 'Gamepad Consumer Control (Vendor: 1949 Product: 0402)', 2, { roll: 2, pitch: 3, yaw: 0, throttle: 1 }],
+      ['bug-de166a8f', 'Gamepad Consumer Control (Vendor: 1949 Product: 0402)', 4, { roll: 0, pitch: 3, yaw: 2, throttle: 1 }],
+      ['bug-54844314', 'GameSir-Tegenaria Lite (Vendor: 3537 Product: 1093)', 2, { roll: 2, pitch: 3, yaw: 0, throttle: 1 }],
+    ];
+    for (const [ticket, id, mode, axes] of seen) {
+      const rep = phone(makePad([0, 0, 0, 0, 0, 0], 17, id), mode).im.mapReport();
+      check(`${ticket}: ${id.replace(/ \(.*/, '')} in mode ${mode} is guessed where its pilot calibrated it`,
+        rep.guess === 'standard' && same(rep.axes, axes), JSON.stringify(rep.axes));
+    }
+  }
+  {
+    /* Every radio the board has seen in this layout says Joystick, and keeps
+     * the radio table. A name that says both is a radio, and desktop
+     * Chrome's placeholder for a nameless device proves nothing, so it keeps
+     * the table as well. DJI's remote names itself neither. */
+    const radios = [
+      'EdgeTX Radiomaster Pocket Joystick (Vendor: 1209 Product: 4f54)',
+      'OpenTX TX16SMK3 Joystick (Vendor: 1209 Product: 4f54)',
+      'ExpressLRS Joystick (Vendor: e502 Product: bbab)',
+      'Team-BlackSheep TBS Joystick (Vendor: 04d8 Product: 5710)',
+      'DJI C5 (Vendor: 2ca3 Product: 1020)',
+      'USB Gamepad Joystick (Vendor: 0079 Product: 0006)',
+      'Unknown Gamepad (Vendor: e502 Product: bbab)',
+    ];
+    const wrong = radios.filter((id) => {
+      const rep = phone(makePad([0, 0, 0, 0, -1, 0, 0, 0], 17, id)).im.mapReport();
+      return !(rep.guess === 'android' && rep.axes.throttle === 4 && rep.axes.yaw === 2);
+    });
+    check('a radio in the same layout keeps the radio table', wrong.length === 0, JSON.stringify(wrong));
+  }
+  {
+    const storage = memoryStorage();
+    storage.setItem('webfpv_stick_map_v1', JSON.stringify({
+      roll: { axis: 0, center: 0, full: 1 },
+      pitch: { axis: 1, center: 0, full: -1 },
+      yaw: { axis: 5, center: 0, full: 1 },
+      throttle: { axis: 4, low: -1, high: 1 },
+    }));
+    const rep = phone(shanwan(), 2, storage).im.mapReport();
+    check('a pilot\'s own map on that gamepad is still theirs', rep.map === 'calibrated' && rep.axes.yaw === 5,
+      JSON.stringify(rep));
+  }
+  {
+    const rig = new Rig(makePad([0, 0, 0, 0], 17, 'SHANWAN Android Gamepad (Vendor: 0079 Product: 181c)'));
+    rig.im.androidChrome = true;
+    rig.step();
+    check('Chrome\'s old four axis fallback is not this layout and keeps what it had, the AETR guess',
+      rig.im.mapReport().guess === 'aetr', JSON.stringify(rig.im.mapReport()));
   }
 }
 
@@ -3362,7 +3599,9 @@ section('a gamepad at rest does not drift, and full stick is still full (CORE-1)
    * axis count a ticket carried, read through the guess that shape gets, so
    * roll is axis 0 on Android's layout and axis 2 on the standard one. And
    * the gamepads in the same layouts keep their band, so the fix is the
-   * name and not the layout.
+   * name and not the layout. A pad on Android's layout that names itself a
+   * gamepad flies the standard layout since bug-6f89b57f, so its roll is
+   * axis 2 as well.
    */
   const shapes = [
     ['an OpenTX radio on Chrome for Android', 'OpenTX TX16SMK3 Joystick (Vendor: 1209 Product: 4f54)', '', 8, true, 0, true],
@@ -3372,7 +3611,7 @@ section('a gamepad at rest does not drift, and full stick is still full (CORE-1)
     ['a radio on Firefox on a computer', '1209-4f54-EdgeTX Radiomaster Pocket Joystick', 'standard', 8, false, 0, true],
     ['an Xbox pad on Chrome', 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', 'standard', 4, false, 2, false],
     ['a DualSense on Safari', 'DualSense Wireless Controller Extended Gamepad', 'standard', 4, false, 2, false],
-    ['an unknown pad on Chrome for Android', 'Gamepad (Vendor: 2dc8 Product: 6006)', '', 6, true, 0, false],
+    ['an unknown pad on Chrome for Android', 'Gamepad (Vendor: 2dc8 Product: 6006)', '', 6, true, 2, false],
   ];
   for (const [what, id, mapping, n, android, rollAxis, radio] of shapes) {
     const axes = new Array(n).fill(0);

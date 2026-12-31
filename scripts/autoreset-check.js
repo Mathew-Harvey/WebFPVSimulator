@@ -154,6 +154,9 @@ async function main() {
       if (cfg.on && cfg.after === 0) {
         /* A set down nearby is within 3.5 m of the wall; the start line is not. */
         check(`${name}: back on the start line after the delay`, end.landed && wallD > 5, `${wallD.toFixed(1)} m from the wall, landed ${end.landed}`);
+        /* And a bug report sent now says what asked for it (noteReset). */
+        const why = await ev('return window.__ui.bugSnapshot().craft.resets;');
+        check(`${name}: a report names Auto reset as what reset it`, why.lastWhy === 'auto' && why.n >= 1, JSON.stringify(why));
       } else if (cfg.on) {
         /* Reset is the sim clock starting again, which is what R does. */
         const restarted = after.some((r, i) => i > 0 && r.ms < after[i - 1].ms);

@@ -7702,6 +7702,19 @@ export async function boot({ loading, bootStart, mapId }) {
   const setDowns = [];
 
   /*
+   * AND THE LAST RESETS THE PILOT'S OWN CONTROLS OR SETTINGS ASKED FOR, bug-c572cd83: "it keeps restarting a lot as
+   * if I pushed reset". That report could not say whether anything had asked: the R key ('key'), the radio's restart
+   * switch ('switch') or Auto reset ('auto'). Kept as the set downs are, and sent beside them.
+   */
+  const resets = [];
+  function noteReset(why) {
+    resets.push({ atMs: performance.now(), why });
+    if (resets.length > 8) {
+      resets.shift();
+    }
+  }
+
+  /*
    * AUTO RESET, bug-918a8c99. When the setting is on, a craft that has gone
    * down (set down by the crash rule or by stuckTick, or turtled on its back)
    * is put back on the start line with reset(), exactly what R does, once
@@ -12590,6 +12603,7 @@ export async function boot({ loading, bootStart, mapId }) {
     if (code === 'KeyR') {
       /* Reset to Last gate, when the pilot picked it: see retryFromGate.
        * A mini game's round goes on (keepRound, at reset). */
+      noteReset('key');
       if (!retryFromGate()) {
         reset({ keepRound: true });
       }
@@ -14200,11 +14214,13 @@ export async function boot({ loading, bootStart, mapId }) {
      * they pressed in flight would become the switch.
      */
     if (input.takeRestart() && ui.screen === 'flight' && mode === 'flight') {
+      noteReset('switch');
       if (!retryFromGate()) {
         reset({ keepRound: true });
       }
     }
     if (autoResetDue && ui.screen === 'flight' && mode === 'flight') {
+      noteReset('auto');
       const retried = retryFromGate();
       if (!retried) {
         reset({ keepRound: true });
@@ -18808,7 +18824,8 @@ export async function boot({ loading, bootStart, mapId }) {
    * THE CRAFT AT THE MOMENT OF A REPORT, the one thing a "stuck" ticket could not say: whether it was parked or in the
    * air, on its back or waiting for a stick to centre (turtle: 'recover'), how long it had been still, where it was,
    * how many times it had been set down in the last two minutes and why, which stick keys the page believed were down
-   * (a key whose release was lost holds a throttle at zero for good), and what the sticks were feeding the sim. One
+   * (a key whose release was lost holds a throttle at zero for good), and what the sticks were feeding the sim. And the
+   * resets of the same two minutes, what asked for the last one, and everything set up to ask (see noteReset). One
    * key, `craft`, because the board caps a report at 32 of them, and a few hundred characters of the 8000.
    */
   ui.setCraftProbe(() => {
@@ -18818,6 +18835,8 @@ export async function boot({ loading, bootStart, mapId }) {
     const r2 = (v) => Math.round(v * 100) / 100;
     const recent = setDowns.filter((d) => now - d.atMs <= 120000);
     const last = setDowns.length ? setDowns[setDowns.length - 1] : null;
+    const lastReset = resets.length ? resets[resets.length - 1] : null;
+    const pad = input.padSummary();
     const ch = input.channels || {};
     return {
       landed,
@@ -18830,6 +18849,14 @@ export async function boot({ loading, bootStart, mapId }) {
         n: recent.length,
         lastAgoS: last ? Math.round((now - last.atMs) / 1000) : null,
         lastWhy: last ? `${last.why}${last.line ? '+line' : ''}` : null,
+      },
+      resets: {
+        n: resets.filter((d) => now - d.atMs <= 120000).length,
+        lastAgoS: lastReset ? Math.round((now - lastReset.atMs) / 1000) : null,
+        lastWhy: lastReset ? lastReset.why : null,
+        auto: ui.settings.autoReset ? ui.settings.autoResetS : null,
+        switch: pad.restart || null,
+        autoSwitch: pad.autoReset || null,
       },
       keys: [...input.keys].filter((k) => input.isStickKey(k)).sort(),
       sticks: [r2(ch.roll || 0), r2(ch.pitch || 0), r2(ch.yaw || 0), r2(ch.throttle || 0)],

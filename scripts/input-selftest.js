@@ -1227,6 +1227,65 @@ section('the restart switch');
 }
 
 {
+  /*
+   * bug-c572cd83, "it keeps restarting a lot as if I pushed reset": a
+   * Radiomaster Pocket in Chrome on Android, its axes as the ticket had
+   * them. Chrome there sets every axis to nought when the page loses focus
+   * or the pad is registered again, and gives them back together with the
+   * next thing to move: see switchStep in src/input/input.js.
+   */
+  const REST = [0, 0, 0, 0, -0.98, 0, 0.5, -1];
+  const bound = (key, index, dir, axes = REST, name = 'EdgeTX Radiomaster Pocket Joystick') => {
+    const store = memoryStorage();
+    store.setItem(key, JSON.stringify({ id: name, kind: 'axis', index, dir }));
+    const rig = new Rig(makePad([...axes], 17, name), store);
+    rig.run(64);
+    return rig;
+  };
+  const put = (rig, axes) => { axes.forEach((v, i) => rig.ax(i, v)); rig.run(48); };
+  const BLANK = REST.map(() => 0);
+  const count = (rig, list, take) => list.reduce((n, a) => { put(rig, a); return n + (take(rig.im) ? 1 : 0); }, 0);
+  const restarts = (rig, list) => count(rig, list, (im) => im.takeRestart());
+  let rig = bound('webfpv.restart.v1', 7, -1);
+  check('a switch left on through three wipes of the pad restarts nothing',
+    restarts(rig, [BLANK, REST, BLANK, REST, BLANK, REST]) === 0);
+  const off = REST.with(7, 1);
+  check('and a real flip after them is one restart', restarts(rig, [off, REST]) === 1);
+  check('a switch left off through a wipe is off, and flipped on is one restart',
+    restarts(rig, [off, BLANK, off]) === 0 && restarts(rig, [REST]) === 1);
+  rig = bound('webfpv.restart.v1', 7, -1, BLANK);
+  check('a page that opens on a pad not heard from yet only learns where the switch is',
+    restarts(rig, [REST]) === 0 && restarts(rig, [off, REST]) === 1);
+
+  rig = bound('webfpv.restart.v1', 6, 1);
+  const dial = (v) => REST.with(6, v);
+  check('a dial resting on the line and jittering is not flipped again and again',
+    restarts(rig, [dial(0.4995), dial(0.5005), dial(0.4995), dial(0.5005), dial(0.4995), dial(0.5005)]) <= 1);
+  check('taken off and on again it is', restarts(rig, [dial(0), dial(1)]) === 1);
+
+  rig = bound('webfpv.restart.v1', 5, 1, [0, 0, 0, 0, 0, 0], 'Thumb pad');
+  const trigger = [0, 0, 0, 0, 0, 1];
+  check('a thumb stick pad at rest is blank, and its trigger alone is still a flip each time',
+    restarts(rig, [trigger, [0, 0, 0, 0, 0, 0], trigger]) === 2);
+  check('and with a stick held over too', restarts(rig, [[0.5, 0, 0, 0, 0, 0], [0.5, 0, 0, 0, 0, 1]]) === 1);
+
+  rig = bound('webfpv.autoreset.v1', 7, -1);
+  check('auto reset: a wipe neither turns it off nor on',
+    count(rig, [BLANK, REST, BLANK, REST], (im) => im.takeAutoResetSwitch() !== null) === 0);
+  put(rig, off);
+  check('auto reset: a real flip still does', rig.im.takeAutoResetSwitch() === false);
+
+  rig = bound('webfpv.dogfight.missile.v1', 7, -1);
+  rig.im.weaponsLive = true;
+  rig.run(64);
+  rig.im.missileFired = false;
+  check('a missile switch left on fires nothing for a wipe',
+    count(rig, [BLANK, REST, BLANK, REST], (im) => im.missileFired) === 0);
+  count(rig, [off, REST], () => false);
+  check('and a real flip fires one', rig.im.missileFired === true);
+}
+
+{
   /* The Auto reset switch, bug-918a8c99: a switch sets the setting to its
    * position, a button toggles it, and neither disturbs the restart switch. */
   const store = memoryStorage();

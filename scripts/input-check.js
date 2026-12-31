@@ -1076,7 +1076,8 @@ async function mousePage(page) {
   const cr = crafty.craft || {};
   check('a report carries the craft: parked or not, turtle, attitude, speed, where, how still, set downs and sticks',
     typeof cr.landed === 'boolean' && 'turtle' in cr && 'upZ' in cr && 'speed' in cr && Array.isArray(cr.at) && cr.at.length === 3
-    && typeof cr.stillS === 'number' && cr.setDowns && typeof cr.setDowns.n === 'number' && Array.isArray(cr.keys)
+    && typeof cr.stillS === 'number' && cr.setDowns && typeof cr.setDowns.n === 'number'
+    && cr.resets && typeof cr.resets.n === 'number' && 'lastWhy' in cr.resets && 'switch' in cr.resets && Array.isArray(cr.keys)
     && Array.isArray(cr.sticks) && cr.sticks.length === 4, JSON.stringify(cr));
   check('and the stick keys the page believes are down, which is how a lost key release would show, and only stick keys',
     JSON.stringify(crafty.held) === JSON.stringify(['ArrowLeft', 'KeyS']), JSON.stringify(crafty.held));

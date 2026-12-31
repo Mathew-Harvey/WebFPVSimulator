@@ -118,6 +118,10 @@ const RESTART_FLIP = 0.9;
 /* And the switch is ON while the axis is this far towards the side it was
  * flipped to. */
 const RESTART_ON = 0.5;
+/* And it stays on until the axis is back under this. One line for both was a
+ * restart for every jitter of a dial or a slider left resting on it. The
+ * middle of a three position switch, nought, is well under. */
+const RESTART_OFF = 0.4;
 
 const DEFAULT_MAP = {
   /* AETR axis order, up and right positive, throttle low at -1. */
@@ -1190,11 +1194,59 @@ function saveRestartSpec(spec, key = RESTART_STORE_KEY) {
 }
 
 /* Is the assigned switch on right now, on this pad? */
-function restartOn(gp, spec) {
+function restartOn(gp, spec, was = false) {
   if (spec.kind === 'button') {
     return Boolean(gp.buttons && gp.buttons[spec.index] && gp.buttons[spec.index].pressed);
   }
-  return spec.index < gp.axes.length && gp.axes[spec.index] * spec.dir > RESTART_ON;
+  return spec.index < gp.axes.length && gp.axes[spec.index] * spec.dir > (was ? RESTART_OFF : RESTART_ON);
+}
+
+/*
+ * A PAD WHOSE AXES THE BROWSER WIPED IS NOT A SWITCH BEING FLIPPED, found
+ * chasing bug-c572cd83 ("it keeps restarting a lot as if I pushed reset", a
+ * Radiomaster Pocket in Chrome on Android). Chrome on Android sets every axis
+ * of every pad to exactly nought when the page loses input focus, when it
+ * starts reading pads again and when the system re-registers the pad
+ * (GamepadDevice.clearData), and the real values come back together with the
+ * next thing to move. Read as positions, a switch left on went off and on
+ * again, which is a flip, and a restart nobody asked for, in flight.
+ *
+ * So for a switch on an axis: a pad that goes blank all at once keeps the
+ * position it had, and a blank pad that comes back with another axis off
+ * nought too only says where its switch is. An axis that moves alone from
+ * rest is still a flip, because a thumb stick pad at rest is blank and its
+ * trigger can be the switch.
+ *
+ * `was` is { on, blank, others } and is written here, on every poll a switch
+ * is assigned: `on` null until it has been read once. The answer is whether
+ * `on` may be read as a change from what it was.
+ */
+function switchStep(gp, spec, was) {
+  const first = was.on === null;
+  if (spec.kind === 'button') {
+    was.on = restartOn(gp, spec);
+    return !first;
+  }
+  let others = false;
+  for (let i = 0; i < gp.axes.length && !others; i += 1) {
+    others = i !== spec.index && gp.axes[i] !== 0;
+  }
+  const blank = !others && !gp.axes[spec.index];
+  const wiped = blank && was.others;
+  const back = was.blank && others;
+  was.blank = blank;
+  if (wiped && !first) {
+    was.others = true;
+    /* Still the wipe on the next poll, until something is off nought. */
+    return false;
+  }
+  was.others = others;
+  was.on = restartOn(gp, spec, was.on === true);
+  return !first && !back;
+}
+
+function newSwitchState() {
+  return { on: null, blank: false, others: false };
 }
 
 /* What the Settings row says. Axes are numbered as the calibrate screen's
@@ -2267,10 +2319,10 @@ export class InputManager {
      * rest and range. Null while the screen is not up. See stickCheckView. */
     this.stickCheck = null;
     /* The radio's restart switch. See RESTART_STORE_KEY and
-     * noteRestartSwitch. restartPrevOn starts unknown, so a switch that is
+     * noteRestartSwitch. restartWas.on starts unknown, so a switch that is
      * already on when the page loads is not a flip. */
     this.restartSpec = loadRestartSpec();
-    this.restartPrevOn = null;
+    this.restartWas = newSwitchState();
     this.restartCapture = null;
     this.restartFired = false;
     this.restartResult = null;
@@ -2278,7 +2330,7 @@ export class InputManager {
      * pending change main.js takes with takeAutoResetSwitch: true or false
      * for a switch's new position, 'toggle' for a button, null for none. */
     this.autoSpec = loadRestartSpec(AUTORESET_STORE_KEY);
-    this.autoPrevOn = null;
+    this.autoWas = newSwitchState();
     this.autoCapture = null;
     this.autoEdge = null;
     this.autoResult = null;
@@ -2291,7 +2343,7 @@ export class InputManager {
     this.weaponCapture = null;
     this.weaponResult = null;
     this.padGun = false;
-    this.padMissilePrev = null;
+    this.missileWas = newSwitchState();
     this.missileFired = false;
     this.touchGun = false;
     /* The last pad seen, standard or not, for the arm up page's words. */
@@ -3140,14 +3192,13 @@ export class InputManager {
     }
     const spec = this.restartSpec;
     if (!spec || spec.id !== gp.id) {
-      this.restartPrevOn = null;
+      this.restartWas.on = null;
       return;
     }
-    const on = restartOn(gp, spec);
-    if (this.restartPrevOn === false && on) {
+    const before = this.restartWas.on;
+    if (switchStep(gp, spec, this.restartWas) && !before && this.restartWas.on) {
       this.restartFired = true;
     }
-    this.restartPrevOn = on;
   }
 
   /* Choosing the row: the next button to go down, or the next axis the
@@ -3166,7 +3217,7 @@ export class InputManager {
 
   clearRestartSwitch() {
     this.restartSpec = null;
-    this.restartPrevOn = null;
+    this.restartWas = newSwitchState();
     this.restartFired = false;
     saveRestartSpec(null);
   }
@@ -3218,7 +3269,8 @@ export class InputManager {
     this.restartCapture = null;
     /* On now, because it was just flipped on: the flip that assigned it is
      * not a restart. */
-    this.restartPrevOn = restartOn(gp, spec);
+    this.restartWas = newSwitchState();
+    switchStep(gp, spec, this.restartWas);
     this.restartFired = false;
     this.restartResult = saveRestartSpec(spec) ? 'saved' : 'unsaved';
   }
@@ -3237,7 +3289,8 @@ export class InputManager {
       if (spec) {
         this.autoSpec = spec;
         this.autoCapture = null;
-        this.autoPrevOn = restartOn(gp, spec);
+        this.autoWas = newSwitchState();
+        switchStep(gp, spec, this.autoWas);
         this.autoEdge = null;
         this.autoResult = saveRestartSpec(spec, AUTORESET_STORE_KEY) ? 'saved' : 'unsaved';
       }
@@ -3245,11 +3298,13 @@ export class InputManager {
     }
     const spec = this.autoSpec;
     if (!spec || spec.id !== gp.id) {
-      this.autoPrevOn = null;
+      this.autoWas.on = null;
       return;
     }
-    const on = restartOn(gp, spec);
-    if (this.autoPrevOn !== null && on !== this.autoPrevOn) {
+    const before = this.autoWas.on;
+    const read = switchStep(gp, spec, this.autoWas);
+    const on = this.autoWas.on;
+    if (read && on !== before) {
       if (spec.kind === 'button') {
         if (on) {
           this.autoEdge = 'toggle';
@@ -3258,7 +3313,6 @@ export class InputManager {
         this.autoEdge = on;
       }
     }
-    this.autoPrevOn = on;
   }
 
   beginAutoResetCapture() {
@@ -3273,7 +3327,7 @@ export class InputManager {
 
   clearAutoResetSwitch() {
     this.autoSpec = null;
-    this.autoPrevOn = null;
+    this.autoWas = newSwitchState();
     this.autoEdge = null;
     saveRestartSpec(null, AUTORESET_STORE_KEY);
   }
@@ -3326,7 +3380,7 @@ export class InputManager {
         }
         this.weaponSpec[cap.which] = spec;
         this.weaponCapture = null;
-        this.padMissilePrev = null;
+        this.missileWas = newSwitchState();
         this.weaponResult = {
           which: cap.which,
           saved: saveRestartSpec(spec, cap.which === 'gun' ? GUN_STORE_KEY : MISSILE_STORE_KEY),
@@ -3337,21 +3391,20 @@ export class InputManager {
     }
     if (!this.weaponsLive) {
       this.padGun = false;
-      this.padMissilePrev = null;
+      this.missileWas.on = null;
       return;
     }
     const gun = this.weaponSpecFor('gun', gp);
-    this.padGun = gun ? restartOn(gp, gun) : false;
+    this.padGun = gun ? restartOn(gp, gun, this.padGun) : false;
     const missile = this.weaponSpecFor('missile', gp);
     if (!missile) {
-      this.padMissilePrev = null;
+      this.missileWas.on = null;
       return;
     }
-    const on = restartOn(gp, missile);
-    if (this.padMissilePrev === false && on) {
+    const before = this.missileWas.on;
+    if (switchStep(gp, missile, this.missileWas) && !before && this.missileWas.on) {
       this.missileFired = true;
     }
-    this.padMissilePrev = on;
   }
 
   /* The spec in use on this pad: the one picked for it, or a standard

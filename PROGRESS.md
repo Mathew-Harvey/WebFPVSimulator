@@ -90317,6 +90317,13 @@ World's house numbers (e39b507, merged from `test`), check:world-walk.
 ### Checks
 
 - `input:selftest`: 652 of 652, twelve new; five of the twelve fail on main's input.js. `lint:input` 268 of 268, with its craft row now asking for `resets`. `lint:preload`, `lint:i18n`, `dogfight:selftest`, `check:dogfight:reset` passed, and the career objectives and wiring tests, 36 of 36.
-- `check:autoreset` has two new lines, a report names Auto reset as what reset it, and both pass. Its old line "on, 2 s, flown out" failed 4 of 8 full runs on this branch (1.6 m up at the shopfront, never reset) and 0 of 7 on main today. That is the flaky line recorded on 2026-11-05 and twice since, with the same words and the same 1.6 m. That flight has no pad, so `switchStep` is never reached, and the reset record is written only when a reset is taken, which none was. The flight alone, repeated: 12 of 12 on each tree. It was not made to fail on main today, so this is argued, not shown. The threshold is unchanged.
+- `check:autoreset` has two new lines, a report names Auto reset as what reset it, and both pass. Its old line "on, 2 s, flown out" comes and goes, on main as well: see below.
 - Latency: no change expected. No work with no switch assigned; with one on an axis, a pass over at most a pad's axes per poll and nothing allocated. Not measured.
 - Not run: `npm run verify` (no physics, plant, ABI or build change) and `shots.js` (nothing drawn). Not flown by a person, and not on an Android device.
+
+### `check:autoreset`, "on, 2 s, flown out": what makes it fail
+
+- First counts, 4 of 8 full runs failed on this branch and 0 of 7 on main, too wide a gap to call flaky. Settled with the flight traced frame by frame, one browser at a time, alternating the two trees and swapping which went first: main failed 4 of 10 and this branch 3 of 10, ending at the same spot.
+- The cause is the check's own pilot. After the hit the craft drops into the slot between the shopfront and the fence top (x 5.46, y 1.55). When it settles there flat and still, full throttle and full back stick do not move it, the pilot's 800 ms pull runs out, and it rolls against the wall. Whether it settles flat or is still leaning turns on frame timing at the contact. All seven failures were wedged flat; one pass was too and slid out late.
+- Not this change: no failure was an Auto reset, and the reset count did not move in any of the ten flights here. One failure here ended with the stuck rule's own set down, wedged for its full time, which is old behaviour. There is no pad, so `switchStep` is not reached.
+- Left as it is: a pilot script that flies at a wall with no slot under it would be steady, and that is a change to the check for another turn. The threshold is unchanged.

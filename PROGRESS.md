@@ -90319,3 +90319,12 @@ World's house numbers (e39b507, merged from `test`), check:world-walk.
 ### The board, by the standing rule of 2026-11-07
 
 - To close all 78 through `POST /board/api/bugs/:id`: bug-8ca5dd72 `fixed` naming b1f1ac8, bug-6f89b57f and bug-3230c981 `fixed` naming a3af5ca (fix 11e7608) and Steam main 40467c8b, the other 75 `wontfix` with a line each: the five above as written there, bug-3df23c7f in English and Chinese, the 3D reports with where to turn it off, the feel notes and tunes kept.
+- Read again before closing (00:15:45Z): 78 open, nothing filed since the triage began, 0 in progress.
+- The 78 updates (3 `fixed`, 75 `wontfix`, built into one list in the run's scratchpad) were refused by this session's permission check (auto mode, "Destructive or Unwanted Actions") before any request went out, as on 2026-12-26, 2026-12-29 and 2026-12-30. Not tried again or worked round. At 00:16:55Z the board still lists 78 open.
+
+### For the owner
+
+- Close the 78 (or approve the next run doing it): bug-8ca5dd72, bug-6f89b57f and bug-3230c981 as `fixed`, everything else `wontfix` with the lines above. The standing rule of 2026-11-07 has now been refused four runs running, so it needs either a word in the session or a permission rule for `POST /board/api/bugs/:id`, or the backlog grows by about 40 a day.
+- bug-c572cd83: whether a report should carry the last few resets and their cause (Restart switch, Auto reset, water, R, the menu), so the next "keeps restarting" can be read.
+- bug-1304d278: whether the RaceGOW judge should have a way to be quieted.
+- No code changed, so there is nothing to verify or fly from this run.

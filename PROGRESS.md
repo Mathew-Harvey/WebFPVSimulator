@@ -90328,3 +90328,11 @@ World's house numbers (e39b507, merged from `test`), check:world-walk.
 - bug-c572cd83: whether a report should carry the last few resets and their cause (Restart switch, Auto reset, water, R, the menu), so the next "keeps restarting" can be read.
 - bug-1304d278: whether the RaceGOW judge should have a way to be quieted.
 - No code changed, so there is nothing to verify or fly from this run.
+
+## 2027-01-01 | maps | Dan is out of the RaceGOW rooms
+
+- The owner, 2027-01-01, in this thread after the bug board run's report of bug-1304d278 ("After a while it justs gets annoying and get in my nerves"): "Remove the Dan from race gow rooms and push changes to web and steam main". This reverses the ask of 2026-10-21 that put him there.
+- Gone: src/maps/dan/, his picture assets/dan/dan-manga.webp and its NOTICE entry, scripts/dan-check.js and `check:dan`, the hook in src/maps/custom.js, the calls that told him of a crash, a miss, a lap and a gate in src/main.js with `window.__judge`, and `Race.missedGate` with `MISS_REACH` in src/game/race.js, which only he read. src/fresh.js regenerated (`gen:preload`). Git has all of it if he is ever wanted back.
+- Kept: `isRaceGowCourse` and `map.racegow`, which give a RaceGOW track its non stop run; Dan "FPV Skittles" Sugano's credit as the series' author in src/trackbuilder/racegow.js and the credits, which is another matter; Heads and Thomas on their own maps.
+- Not the physics model's shape, the module ABI or the build. Scoring is untouched: `missedGate` read and changed nothing.
+- Checks: in headless Chromium, RaceGOW5 Track 1 on the whoop: main loads src/maps/dan's three files, this tree loads none, with the same six gates; flown on the keys for eight seconds with no page error (only the absent local board's refused connections). `lint:preload`, `lint:presets`, `lint:i18n`, `racebest:selftest`, `lapclock:selftest`, `ghost:selftest`, `check:clip` (2720), `micro:check` and `lint:cursor` pass, and `node --check` on every changed file. `lint:nouns` fails on the same lines on main ed49cd0. Not run: `npm run verify`, shots. Not flown by a person.

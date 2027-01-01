@@ -7506,8 +7506,7 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * re-parented into whichever map is active. Read through the shell every
    * time and never captured: swapCraft replaces the group between runs, so
    * a local taken here is the aircraft the pilot USED to be flying. */
-  /* What the field is made of, for `dress`: before the craft, and before
-   * Dan walks into a RaceGOW room (../maps/custom.js). */
+  /* What the field is made of, for `dress`: before the craft. */
   const place = scene.children.slice();
   scene.add(shell.quad);
 

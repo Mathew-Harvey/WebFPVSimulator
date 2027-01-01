@@ -353,9 +353,9 @@ function plantImportedHeights(doc) {
 }
 
 /*
- * IS THIS A RACEGOW TRACK? One copy of the rule, read by Dan's corner
- * (src/maps/custom.js) and by the run's default lap count (racegowLaps in
- * src/ui/ui.js). A track is one when RaceGOW is anywhere in its credited
+ * IS THIS A RACEGOW TRACK? One copy of the rule, read where a
+ * track's world is built (src/maps/custom.js) for the run's default lap
+ * count (racegowLaps in src/ui/ui.js). A track is one when RaceGOW is anywhere in its credited
  * series or its name (the owner, 2026-11-06: "any track with racegow in the
  * name"), because the board's RaceGOW6 Track 1 and 2 were published with no
  * series and a pilot's own copy can carry the word anywhere in its name.
@@ -1011,8 +1011,8 @@ function buildCourse(raw) {
      * and the guide paint do with a length has to read this.
      */
     trackClass: cls,
-    /* The series the track is credited to, when it has one: the RaceGOW5
-     * set's is what puts Dan in the room (src/maps/dan/). */
+    /* The series the track is credited to, when it has one: see
+     * isRaceGowCourse above. */
     series: doc.credit && doc.credit.series ? doc.credit.series : '',
     /* A night race, under a dark sky with LED strip on every gate (NIGHT in
      * src/render/scene.js). Only a full sized race track carries one. */

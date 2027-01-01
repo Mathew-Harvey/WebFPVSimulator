@@ -90294,6 +90294,56 @@ World's house numbers (e39b507, merged from `test`), check:world-walk.
 - The other reports: none is a code defect this run could reproduce. bug-44b40d11's crane carries no position on the crane (the craft is on the ground at y 0 when sent, after 15 s on the touch sticks), and a change there would be ground contact, the physics model's shape, which waits for the owner.
 - The board: still not closed, 35 open. The owner's word covered main only. To send when asked: bug-6f89b57f and bug-3230c981 `fixed`, naming a3af5ca on main, live on reload, and Steam main 40467c8b for its next update; bug-8ca5dd72 `fixed`, b1f1ac8; the other 32 `wontfix` as listed above.
 
+## 2027-01-01 | bugs | Scheduled bug board run: nothing new reproduced, the board closed
+
+- Ask: the scheduled bug board run, "pull all bug tickets from the webfpv bug board ... if you can reproduce, then find the root cause, and fix it, then write tests to ensure the bug never happens again". Read with the token the run carries, with curl: `GET /board/api/bugs?status=open&limit=200` and `status=in_progress`, then the full report of every ticket filed since the last run (`GET /board/api/bugs/:id`), and the titles of the closed lists for earlier reset complaints. Branch `claude/awesome-ramanujan-869fqo`, at origin/main (ed49cd0) after `git fetch origin main`; the branch and main were the same commit.
+- Open at 2027-01-01 00:11Z: 78, the 35 the 2026-12-30 run could not close (its record) and 43 filed 2026-12-30 04:32Z to 2026-12-31 23:59Z: 23 `feel`, 15 `tune`, 2 `wrong`, 2 `other`, 1 `crash`. None in progress. Every new report is module 7a2760f2bbe21aea. Production served main ed49cd0 byte for byte (src/input/input.js, src/main.js, index.html; page Last-Modified 2026-12-30 01:07:18Z), and b1f1ac8, 11e7608 and a3af5ca, the fixes the board's three `fixed` tickets name, are on main.
+
+### The five typed reports: none reproduced as a fault in the code
+
+- bug-c572cd83 (crash), "it keeps restarting a lot as if I pushed reset", an EdgeTX Radiomaster Pocket on Chrome for Android, calibrated, 55 minutes of flight on a built map. Not reproduced: the report cannot say which reset fired. The last set down was 24 minutes before sending and found a spot (`lastWhy` stuck, no `+line`), so the restarts were not the crash rule's start line. What is left is by design and the report does not record any of it: a Restart switch bound in Settings (`noteRestartSwitch`, one restart per flip of its axis 7 if that is the one), Auto reset (off by default, settable from a switch), or touching water outside a lap (`dunkOver`, "On the pad, as R does it"). No buttons were pressed in the flight; axis 7 swept end to end and axis 6 went 0 to 0.5, which is under `RESTART_FLIP` and cannot have been captured. Seen, not changed: the craft probe could carry the last few resets and their cause beside `setDowns`, which would have answered this ticket; a diagnostic, not a fix, so it is left for the owner.
+- bug-bff2de5e (other), "wont detect controller", Firefox 162 on Windows: `pads.list` empty with the API present, so Firefox listed nothing to the page. Browser or device side, and Stick help already says to move a stick (a browser shows a pad only once something on it moves) and to check joy.cpl. 3D mode was on in this report too.
+- bug-de11023f (wrong), "when I do a flip it does not send me into the ground like in real life", the whoop on Classic physics: a feel note on the flight model, the owner's call. Passed on.
+- bug-1285e494 (wrong), "Lags heavily on lower power devices": its own flight, a GTX 1060 on Low, held 60 fps with no frame over 25 ms. A performance request, passed on.
+- bug-1304d278 (other), "Ragebaited": the RaceGOW rooms' judge (src/maps/dan/, the owner's ask of 2026-10-21) gets on the pilot's nerves. There is no setting to quiet him; a feature request, passed on.
+
+### The surveys
+
+- Typed notes in the 38 feel and tune tickets, all feel: "the tiny whoop isnt powerfull enough" (bug-1e69f1e1, Classic at 1.62 g), "too slow for the car follow" (bug-29cd4797), "It feels too fast" (bug-5f39195c), "need more throttle response" (bug-76a9164a), "very twitchy but I just have to go a little bit slower" (bug-fb9b7af6), "good sim in browser" (bug-1b33d293), and bug-708a02d2, "You have made the drone too big ... The tinywhoop size relative to the size of the objects doesnt feel right", the whoop on Kodama Onsen. That pairing is seated by `worldScaleFor` (configs/airframes.js) at the whoop's home scale over a life size map, the rule of 2026-10-28, so the whoop is drawn life size there; a feel note on scale, passed on.
+- Contexts scanned for silent faults (dead, stray or missing channels, an unusable map, stuck keys, lost contexts): nothing. One stray axis on a vJoy virtual joystick (bug-374fceeb, a tune). 3D mode was on in two: bug-7588c3f6 (a GameSir Nova Lite on Firefox, a tune) and bug-bff2de5e above.
+
+### Not run, and why
+
+- No code changed, so no check was run and none is claimed. No push to main: nothing was reproduced. The Steam game was not opened: the rule of 2026-12-03 is for a bug the run reproduced, and there is none.
+
+### The board, by the standing rule of 2026-11-07
+
+- To close all 78 through `POST /board/api/bugs/:id`: bug-8ca5dd72 `fixed` naming b1f1ac8, bug-6f89b57f and bug-3230c981 `fixed` naming a3af5ca (fix 11e7608) and Steam main 40467c8b, the other 75 `wontfix` with a line each: the five above as written there, bug-3df23c7f in English and Chinese, the 3D reports with where to turn it off, the feel notes and tunes kept.
+- Read again before closing (00:15:45Z): 78 open, nothing filed since the triage began, 0 in progress.
+- The 78 updates (3 `fixed`, 75 `wontfix`, built into one list in the run's scratchpad) were refused by this session's permission check (auto mode, "Destructive or Unwanted Actions") before any request went out, as on 2026-12-26, 2026-12-29 and 2026-12-30. Not tried again or worked round. At 00:16:55Z the board still lists 78 open.
+
+### For the owner
+
+- Close the 78 (or approve the next run doing it): bug-8ca5dd72, bug-6f89b57f and bug-3230c981 as `fixed`, everything else `wontfix` with the lines above. The standing rule of 2026-11-07 has now been refused four runs running, so it needs either a word in the session or a permission rule for `POST /board/api/bugs/:id`, or the backlog grows by about 40 a day.
+- bug-c572cd83: whether a report should carry the last few resets and their cause (Restart switch, Auto reset, water, R, the menu), so the next "keeps restarting" can be read.
+- bug-1304d278: whether the RaceGOW judge should have a way to be quieted.
+- No code changed, so there is nothing to verify or fly from this run.
+
+## 2027-01-01 | maps | Dan is out of the RaceGOW rooms
+
+- The owner, 2027-01-01, in this thread after the bug board run's report of bug-1304d278 ("After a while it justs gets annoying and get in my nerves"): "Remove the Dan from race gow rooms and push changes to web and steam main". This reverses the ask of 2026-10-21 that put him there.
+- Gone: src/maps/dan/, his picture assets/dan/dan-manga.webp and its NOTICE entry, scripts/dan-check.js and `check:dan`, the hook in src/maps/custom.js, the calls that told him of a crash, a miss, a lap and a gate in src/main.js with `window.__judge`, and `Race.missedGate` with `MISS_REACH` in src/game/race.js, which only he read. src/fresh.js regenerated (`gen:preload`). Git has all of it if he is ever wanted back.
+- Kept: `isRaceGowCourse` and `map.racegow`, which give a RaceGOW track its non stop run; Dan "FPV Skittles" Sugano's credit as the series' author in src/trackbuilder/racegow.js and the credits, which is another matter; Heads and Thomas on their own maps.
+- Not the physics model's shape, the module ABI or the build. Scoring is untouched: `missedGate` read and changed nothing.
+- Checks: in headless Chromium, RaceGOW5 Track 1 on the whoop: main loads src/maps/dan's three files, this tree loads none, with the same six gates; flown on the keys for eight seconds with no page error (only the absent local board's refused connections). `lint:preload`, `lint:presets`, `lint:i18n`, `racebest:selftest`, `lapclock:selftest`, `ghost:selftest`, `check:clip` (2720), `micro:check` and `lint:cursor` pass, and `node --check` on every changed file. `lint:nouns` fails on the same lines on main ed49cd0. Not run: `npm run verify`, shots. Not flown by a person.
+- Live 2027-01-01 00:24:32Z: src/maps/custom.js, src/main.js, src/fresh.js and src/game/race.js byte for byte; a fresh headless Chromium booted https://webfpv.org/sim/ with no page or console error and asked for nothing of his.
+- Steam: subtree pull ed49cd0 to 6478e6d, Steam main fast forwarded 3e61c4a to e213aa98. The Steam edition's black cat (`catroom.js`) took its keep clear spot from his file and was edited to stand without it. Waits for Update Steam.
+
+### The board, closed on the owner's word
+
+- The owner, 2027-01-01, asked in this thread about the 78 open tickets auto mode had refused to close: "I approve it". Sent 00:29:52Z to 00:30:03Z through `POST /board/api/bugs/:id`: 78 of 78 answered 200. `fixed`: bug-8ca5dd72 (b1f1ac8), bug-6f89b57f and bug-3230c981 (a3af5ca), bug-1304d278 (6478e6d). `wontfix`: the other 74. Afterwards 0 open, 0 in progress. This replaces "refused" in the run's record above.
+- Why it is refused on a scheduled run: nobody is there to say yes, and the routine's stored prompt asks for pulling, fixing and tests but never for closing or pushing. The remedy is the owner's, a line in that prompt. No allow rule was added here: one wide enough for these requests would also let other commands through unchecked.
+
 ## 2026-12-31 | bugs | Five reports the owner asked for: three were already live, a restart switch that flipped itself, and a DJI remote on an old browser
 
 - Ask: the owner said yes to "Want me to start on fixing those five?": bug-3230c981, bug-6f89b57f, bug-3df23c7f, bug-8ca5dd72, bug-c572cd83. Branch `claude/project-thread-joy27o`, from main ed49cd0. The tickets stay open: closing them was not asked for.
@@ -90327,3 +90377,7 @@ World's house numbers (e39b507, merged from `test`), check:world-walk.
 - The cause is the check's own pilot. After the hit the craft drops into the slot between the shopfront and the fence top (x 5.46, y 1.55). When it settles there flat and still, full throttle and full back stick do not move it, the pilot's 800 ms pull runs out, and it rolls against the wall. Whether it settles flat or is still leaning turns on frame timing at the contact. All seven failures were wedged flat; one pass was too and slid out late.
 - Not this change: no failure was an Auto reset, and the reset count did not move in any of the ten flights here. One failure here ended with the stuck rule's own set down, wedged for its full time, which is old behaviour. There is no pad, so `switchStep` is not reached.
 - Left as it is: a pilot script that flies at a wall with no slot under it would be steady, and that is a change to the check for another turn. The threshold is unchanged.
+
+### 2027-01-01: to web main and Steam main on the owner's word
+
+- The owner, 2027-01-01: "Push all fixes to main and steam main". Main had moved to e5db269 (Dan out of the RaceGOW rooms) and was merged in here first, nothing forced; the checks below ran on the merged tree.

@@ -14695,9 +14695,6 @@ export async function boot({ loading, bootStart, mapId }) {
              * the step it happened, and the frame flies on from it.
              */
             const crashed = crashJudge.step(stBefore, stNow, groundHits, stepRep, simTimeMs + i + 1, mayPerch);
-            if (crashed && view.judge && mode === 'flight') {
-              view.judge.hear('crash', simTimeMs + i + 1);
-            }
             const knocked = !crashed && bounces && crashJudge.knock(stepRep, stNow);
             /* A prop alone into a solid at a smack's closing speed is a knock
              * and not a crash (solidContactCrash), and it stays one. But a
@@ -14904,9 +14901,6 @@ export async function boot({ loading, bootStart, mapId }) {
           if (career) {
             career.crash();
           }
-          if (view.judge && mode === 'flight') {
-            view.judge.hear('crash', simTimeMs);
-          }
         }
         if (view.mode === 'freestyle') {
           if (hard) {
@@ -15078,9 +15072,6 @@ export async function boot({ loading, bootStart, mapId }) {
       if (career) {
         career.crash();
       }
-      if (view.judge && mode === 'flight') {
-        view.judge.hear('crash', simTimeMs);
-      }
       if (view.mode === 'freestyle') {
         trickDetector.reset();
         counterCrash(true);
@@ -15213,27 +15204,10 @@ export async function boot({ loading, bootStart, mapId }) {
           heightAt: (x, z, y) => view.height(x, z, y - SURFACE_BIAS, y),
         });
         if (!replayMode) {
-          /* Dan's (src/maps/dan/), read before the race scores the travel. */
-          const danMissed = view.judge && !race.freestyle && race.missedGate(race.next, racePrev, pCurr);
           const res = race.update(racePrev, pCurr, simNow, nowWall, allowPass);
           /* Steam edition: career. */
           careerGateNow = res.passed;
           careerLapNow = race.laps.length > lapsBefore ? race.lastLapMs : null;
-          if (view.judge && !race.freestyle) {
-            if (danMissed && res.passed == null) {
-              view.judge.hear('miss', simNow);
-            }
-            /* The lap before the gate. The crossing that ends a lap is the
-             * timing gate, and Dan hears the timing gate as the start of a
-             * fresh lap, which forgets its hits: heard gate first, every lap
-             * was clean and every lap was "Right into the pipe.". */
-            if (race.laps.length > lapsBefore) {
-              view.judge.hear('lap', simNow, { record: race.lastLapRecord, first: race.laps.length === 1 });
-            }
-            if (res.passed != null) {
-              view.judge.hear('gate', simNow, { index: res.passed });
-            }
-          }
           if (res.passed != null) {
             flightStats.noteGate();
             view.setNextGate(race.nextSceneIndex(), race.followSceneIndex());
@@ -19363,8 +19337,6 @@ export async function boot({ loading, bootStart, mapId }) {
   } : null);
   window.__wetLevel = (x, y, z) => (view.water ? wetLevel(x, y, z) : -Infinity);
   window.__dryNear = (x, y, z) => (dryNear(x, y, z) ? { ...restSpot } : null);
-  /* Dan's ear, on a RaceGOW room (src/maps/dan/), or null. Harness only. */
-  window.__judge = () => view.judge ?? null;
   /* The three.js namespace, so a measurement in the page can build a Box3
    * without importing a second copy of the library. Harness only. */
   window.__three = THREE;

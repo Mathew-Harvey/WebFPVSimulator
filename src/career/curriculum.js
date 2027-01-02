@@ -39,7 +39,7 @@
  */
 
 import {
-  EAST, NORTH, WEST, FIELD_SPAWN, GAP_SPAWN, WEBFPV_CREDIT, gapSchool, trainingField,
+  EAST, NORTH, SOUTH, WEST, FIELD_SPAWN, GAP_SPAWN, WEBFPV_CREDIT, gapSchool, trainingField,
 } from './maps.js';
 import { OFFICIAL_COURSES, OFFICIAL_UTT, careerTrack, officialDoc } from './tracks.js';
 import { starterMap } from '../maps/built/starter.js';
@@ -143,11 +143,29 @@ function approachRings(doc, lead = 4, r = 1) {
  * Shared pieces of the field lessons.
  * ---------------------------------------------------------------- */
 
+/*
+ * Four flags round the pad, 18 m out, for Into the Goggles: the four
+ * headings its pilot turns to face, right, behind, left and ahead again.
+ *
+ * EACH SAIL IS BROADSIDE TO THE PAD. A flag's yaw is the way its sail
+ * streams from the mast (courseProps in src/render/scene.js turns the flag
+ * by it, and flagSailGeometry lofts the sail along the flag's own +x), so
+ * a sail is seen whole from across its yaw and as a bare 25 mm mast from
+ * along it. All four were set EAST, which put the sails of the flags east
+ * and west of the pad edge on to it: bug-849593a4, "2 of the flags are
+ * barely visible (viewed edge on)", and measured in the real shell, facing
+ * the right hand flag shows no flag at all and facing the left hand one a
+ * line a pixel wide. A pilot who can find only two flags turns between
+ * them, and the coach then says "Turn left" to a lesson that is all right
+ * turns. So each sail now streams a quarter turn clockwise of the line from
+ * the pad, to the right as the pilot faces it, which is the way the lesson
+ * turns. tests/career/career-maps.test.js holds every flag a face lesson
+ * asks for to being seen broadside from its zone.
+ */
 const fieldFlags = [
-  /* Four flags round the pad, 18 m out, for Look around. */
-  ['flag', 98, 25, EAST, { height: 2.5, poleRadius: 0.025, clearance: 1.5 }],
-  ['flag', 80, 7, EAST, { height: 2.5, poleRadius: 0.025, clearance: 1.5 }],
-  ['flag', 62, 25, EAST, { height: 2.5, poleRadius: 0.025, clearance: 1.5 }],
+  ['flag', 98, 25, SOUTH, { height: 2.5, poleRadius: 0.025, clearance: 1.5 }],
+  ['flag', 80, 7, WEST, { height: 2.5, poleRadius: 0.025, clearance: 1.5 }],
+  ['flag', 62, 25, NORTH, { height: 2.5, poleRadius: 0.025, clearance: 1.5 }],
   ['flag', 80, 43, EAST, { height: 2.5, poleRadius: 0.025, clearance: 1.5 }],
 ];
 

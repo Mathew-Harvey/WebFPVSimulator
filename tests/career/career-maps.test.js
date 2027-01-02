@@ -26,6 +26,8 @@ import { collectWarnings, freestyleReport } from '../../src/trackbuilder/warning
 import { courseFromDocument } from '../../src/game/trackdoc.js';
 import { placeDocument } from '../../src/maps/built/place.js';
 import { CHAPTERS, allLessons } from '../../src/career/curriculum.js';
+import { prepareObjective } from '../../src/career/objectives.js';
+import { angleDiff, headingOf, v3 } from '../../src/career/geometry.js';
 import { CAREER_TRACK_IDS, OFFICIAL_TRACKS, OFFICIAL_ROOMS, careerTrack } from '../../src/career/tracks.js';
 import { buildPath } from '../../src/trackbuilder/path.js';
 import { applyAutoFaces } from '../../src/trackbuilder/faces.js';
@@ -107,6 +109,49 @@ test('every gap a lesson names is a gap on its map', () => {
       }
     }
   }
+});
+
+/*
+ * EVERY HEADING A FACE LESSON ASKS FOR HAS A FLAG ON IT, AND THE PILOT SEES
+ * ITS SAIL. bug-849593a4, on Into the Goggles: "2 of the flags are barely
+ * visible (viewed edge on)". The four flags round the pad all had one yaw,
+ * and a flag's yaw is the way its sail streams from the mast (courseProps
+ * in src/render/scene.js sets the flag's rotation.y to it, and
+ * flagSailGeometry lofts the sail along the flag's own +x, which that turns
+ * onto yawDir(yaw)), so from the pad the flags east and west of it were a
+ * bare 25 mm mast each. This reads the flags the game builds, from the
+ * lesson's own document through courseFromDocument, and the zone and the
+ * headings as the judge prepares them, and asks of each heading: a flag
+ * stands on it, within the judge's tolerance, as seen from the middle of the
+ * zone; and its sail is no more than 45 degrees off broadside to that line
+ * of sight, so it shows at least 70 per cent of its width.
+ */
+test('every heading a face lesson asks for has a flag on it, broadside to the pad', () => {
+  let seen = 0;
+  for (const lesson of allLessons()) {
+    for (const { lesson: l, world } of flownWorlds(lesson)) {
+      for (const raw of l.objectives.filter((o) => o.kind === 'face')) {
+        assert.ok(world.doc, `${l.id} asks for headings on ${world.map}, which brings no document here`);
+        const { field } = normalize(world.doc).doc;
+        const o = prepareObjective(raw, field.width, field.depth);
+        const c = o.zone && o.zone.c ? o.zone.c : v3(0, 0, 0);
+        const flags = courseFromDocument(world.doc).structures.filter((s) => s.type === 'flag');
+        const tol = ((o.tol ?? 12) * Math.PI) / 180;
+        o.headings.forEach((want, i) => {
+          const near = flags
+            .map((s) => ({ s, bearing: headingOf(v3(s.x - c.x, 0, s.z - c.z)) }))
+            .sort((a, b) => Math.abs(angleDiff(a.bearing, want)) - Math.abs(angleDiff(b.bearing, want)))[0];
+          const label = `${l.id} heading ${i + 1} of ${o.headings.length} (${Math.round((want * 180) / Math.PI)} degrees)`;
+          assert.ok(near && Math.abs(angleDiff(near.bearing, want)) <= tol, `${label} has no flag standing on it`);
+          const broadside = Math.abs(Math.sin(angleDiff(near.s.yaw, near.bearing)));
+          assert.ok(broadside >= Math.SQRT1_2,
+            `${label}: the flag at ${near.s.x}, ${near.s.z} has its sail ${Math.round((Math.asin(Math.min(1, broadside)) * 180) / Math.PI)} degrees off edge on to the pad, under 45`);
+          seen += 1;
+        });
+      }
+    }
+  }
+  assert.ok(seen >= 4, `only ${seen} headings were checked: Into the Goggles alone asks for four`);
 });
 
 test('every lesson is flown in a map the game has, with a document or one of its own', () => {

@@ -90408,3 +90408,14 @@ World's house numbers (e39b507, merged from `test`), check:world-walk.
 ### Steam
 
 - The new test, copied with its imports pointed at the repack's game/src, fails there on the same line: the bug is on Steam too. See the repack's PROGRESS.md for the subtree pull.
+- Not pulled into the repack: its rule takes a fix only once it is on the simulator's main, and this one is not (below).
+
+### Not on main: the push was refused
+
+- `git push origin HEAD:main` (a fast forward, 54fe912 to 6a01b17, checked with `merge-base --is-ancestor` after a fresh fetch) was refused by this session's permission check (auto mode, "Destructive or Unwanted Actions") before it reached GitHub, in the same command as the branch push. Not tried again or worked round. The branch `claude/awesome-ramanujan-c7jp2f` was pushed on its own. Production still serves 54fe912, so the live check after a deploy was not run, and the Steam repack was left as it is.
+- What is left for the owner: fast forward main to 6a01b17 (or say so to the next run), then the repack's subtree pull by its rule; the copied test above is what to run in its `game/`.
+
+### The board, by the standing rule of 2026-11-07
+
+- Read again before closing (00:22:42Z): 17 open, nothing filed since the triage began, 0 in progress.
+- Sent 00:22:45Z to 00:23:08Z through `POST /board/api/bugs/:id`, 17 of 17 answered 200. `wontfix`, 16: bug-0b312289 with what to check in Windows, the 6 tunes ("kept for the owner: the Tunes panel reads its own table") and the 9 feel notes. bug-849593a4 is `in_progress` and not closed: it was reproduced and fixed, and `fixed` is for a fix on main, which this is not; `wontfix` would say it was not a fault. Its line names 6a01b17 and the branch. Afterwards 0 open, 1 in progress.

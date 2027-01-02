@@ -90419,3 +90419,12 @@ World's house numbers (e39b507, merged from `test`), check:world-walk.
 
 - Read again before closing (00:22:42Z): 17 open, nothing filed since the triage began, 0 in progress.
 - Sent 00:22:45Z to 00:23:08Z through `POST /board/api/bugs/:id`, 17 of 17 answered 200. `wontfix`, 16: bug-0b312289 with what to check in Windows, the 6 tunes ("kept for the owner: the Tunes panel reads its own table") and the 9 feel notes. bug-849593a4 is `in_progress` and not closed: it was reproduced and fixed, and `fixed` is for a fix on main, which this is not; `wontfix` would say it was not a fault. Its line names 6a01b17 and the branch. Afterwards 0 open, 1 in progress.
+
+### 2027-01-02: to web main and Steam main on the owner's word
+
+- The owner, 2027-01-02, in this thread: "Push all fixes to steam and web main". This replaces "Not on main" and the ticket's `in_progress` above.
+- Web: main fast forwarded 54fe912 to 0ff21da at 00:44:16Z, after `check:career` (200 of 200), `lint:preload` and `lint:i18n` passed again on that tree. Live by 00:45:44Z (page Last-Modified 00:45:16Z): src/career/curriculum.js, src/main.js, index.html and src/fresh.js byte for byte. A fresh headless Chromium booted https://webfpv.org/sim/ and opened lesson 1-3 into flight with no page or console error and no failed request.
+- Steam: subtree pull 54fe912 to 0ff21da, no conflict, Steam main fast forwarded 1b104ae to 5eaa048. Its own PROGRESS.md has the checks. Waits for Update Steam.
+- Found there, not this fix's: `check:career` in the repack's `game/` fails one line, "the UTT tracks are all eight RaceGOW layouts, each once, named in track order", with or without this pull. It expects "UTT Track 1" to "UTT Track 8" and reads "RaceGOW5 Track 1" to "RaceGOW5 Track 8". Left for the owner.
+- The board: bug-849593a4 is `fixed`, naming 6a01b17. 0 open, 0 in progress at 00:50:47Z.
+- Not flown by a person.
